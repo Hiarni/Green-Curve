@@ -1,275 +1,188 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
+
+<img src="packaging/arch/greencurve.png" width="112" alt="Green Curve">
+
 # Green Curve
 
-Green Curve is an open-source NVIDIA voltage/frequency (VF) curve tuning utility for Windows and Linux. It allows inspecting and editing the live VF curve, clock offsets, power limits, and fan curves on GeForce GPUs (Pascal, Turing, Ampere, Lovelace, and Blackwell), with a best-effort fallback backend for future architectures.
+**Spannungs- und Taktkurve von NVIDIA-Grafikkarten live anpassen, unter Windows und Linux.**
 
-Windows GDI GUI:
-<img width="883" height="757" alt="gcwin" src="https://github.com/user-attachments/assets/0f3ef4c0-7962-406c-b439-783aa5c3349b" />
+VF-Kurve bearbeiten · Takt, Speicher und Powerlimit · Lüfterkurven · 5 Profile mit Hotkeys · automatischer Profilwechsel je Programm
 
-Linux TUI (elements can be clicked with mouse):
-<img width="1669" height="1386" alt="gclin2" src="https://github.com/user-attachments/assets/ff2e28dd-523d-4c3d-ab9f-05838a387e4f" />
+![Version](https://img.shields.io/github/v/release/Hiarni/Green-Curve?label=Version&color=5b6cff)
+![Windows](https://img.shields.io/badge/Windows-x64-0078d4?logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x64-fcc624?logo=linux&logoColor=black)
+![C++](https://img.shields.io/badge/C%2B%2B-Win32_%7C_TUI-00599c?logo=cplusplus&logoColor=white)
+![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
 
-Version: see the [`VERSION`](VERSION) file at the repository root.
+[**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md) (Englisch)
 
-> ⚠️ **Platform support:** **Windows x64** and **Linux x64** are fully validated on real NVIDIA hardware (curve writes, power, and fan control). **Windows arm64** and **Linux arm64** are compile targets and have not yet completed live hardware validation.
->
-> **Integrated Grace/Blackwell parts (RTX Spark / GB10):** Green Curve probes each control domain read-only at startup and disables unavailable platform domains (such as unified memory or platform-managed cooling).
+<sub>GeForce-Karten von Pascal bis Blackwell · Windows x64 und Linux x64 · braucht den NVIDIA-Treiber · Oberfläche Englisch</sub>
 
-Before tuning an unvalidated GPU, driver, or architecture, run the read-only pre-flight (run elevated so the private VF surface is readable):
+</div>
 
-```bash
-# Windows (elevated prompt)
-greencurve.exe --self-test
+<img width="883" alt="Green Curve unter Windows" src="https://github.com/user-attachments/assets/0f3ef4c0-7962-406c-b439-783aa5c3349b" />
 
-# Linux
-greencurve --self-test
-```
+<details>
+<summary>Linux-Oberfläche im Terminal (auch mit der Maus bedienbar)</summary>
 
-It reports the loaded NVAPI image, whether the VF curve and control structs read back, the memory topology, and control domain availability.
+<img width="1669" alt="Green Curve unter Linux" src="https://github.com/user-attachments/assets/ff2e28dd-523d-4c3d-ab9f-05838a387e4f" />
 
-For an advanced clock-domain report, the regular binary also has a read-only
-capture that works when the driver response has an unrecognized layout:
+</details>
 
-```bash
-# Linux, from the folder containing the executable
-sudo ./greencurve --clk-domain-dump > greencurve-clkdomains.txt 2>&1
+## Schnellstart
 
-# Windows
-greencurve.exe --clk-domain-dump
-```
+1. **Windows:** `greencurve-<Version>-windows-x64-setup.exe` ausführen. **Linux:** das Paket deiner Distribution installieren oder das `.tar.xz` entpacken und `sudo ./greencurve-setup.sh install` ausführen.
+2. Vor dem ersten Tuning einer neuen Karte, eines neuen Treibers oder einer neuen Architektur den Selbsttest laufen lassen. Er ändert nichts:
+   `greencurve.exe --self-test` (Windows, als Administrator) oder `greencurve --self-test` (Linux).
+3. Green Curve starten, Kurve, Takt oder Lüfter einstellen, **Apply** drücken und in einem Profil speichern.
 
-Linux writes the report to stdout; the command above saves it in one text file.
-Windows saves `clkdomains_dump.txt` in `%LOCALAPPDATA%\Green Curve` and reports
-the location in the CLI log. The capture needs no service installation or
-restart and does not change GPU settings. Format 2 includes advanced clock-domain
-descriptions separately from client tuning ranges, raw control responses,
-numeric read statuses and clock measurements, including responses normal tuning
-cannot interpret. Reports are bounded to 1 MiB. Exit code 2 still leaves a useful
-partial report if the driver
-interfaces are unavailable or all domain reads are refused. Use this command
-alone; `--config` and Linux `--gpu DDDD:BB:DD.F` may select its read inputs
-without saving a selection. Report metadata omits GPU UUIDs, host names,
-environment variables and local file paths.
+> Green Curve ändert Takt, Spannung, Powerlimit und Lüfter. Das kann instabil machen oder der Hardware schaden. Temperaturen und Stabilität im Blick behalten, siehe [Sicherheitshinweis](#sicherheitshinweis).
 
-## Support
+## Funktionen
 
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on%20GitHub-%23EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/aufkrawall)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-%23FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/aufkrawall)
+| Bereich | Was es tut |
+|---|---|
+| **VF-Kurve** | Live-Kurve ansehen und einzelne Punkte ändern, unter Windows in einem eigenen Fenster, unter Linux im Terminal |
+| **Punkte sperren** | 1. Klick: Kurve ab dem Punkt flach abschneiden · 2. Klick: Takt fest einstellen (über NVML) · 3. Klick: wieder lösen; Rechtsklick wählt direkt |
+| **Takt und Leistung** | Versatz für GPU-Takt und Speicher, Powerlimit |
+| **Weitere Taktbereiche** | XBAR, SYS und VIDEO, dazu die XBAR-Spannung, wenn der Treiber sie meldet |
+| **Lüfter** | Treiber-Automatik, fester Wert oder eigene Kurve mit bis zu 8 Punkten, Hysterese und Abfrage-Intervall; Lüfter-Stopp im Leerlauf, wo die Karte das kann |
+| **Profile** | 5 Plätze je Benutzer, Wechsel per globalem Hotkey (z. B. `Strg+Alt+F2`) |
+| **Automatik** | Wechselt das Profil nach dem Programm im Vordergrund (Dateiname, Fenstertitel oder Vollbild) |
+| **Hintergrunddienst** | Ein Dienst (`LocalSystem` unter Windows, systemd-Dienst als root unter Linux) steuert die Karte, die Oberfläche läuft ohne Adminrechte |
+| **Mehrere Benutzer** | Unter Windows kann ein Administrator Profile für alle Konten freigeben und Standardkonten darauf beschränken |
+| **Import und Export** | Profile als `.gcprofile`-Datei sichern und laden, aktuelle Einstellungen der Karte in ein Profil übernehmen |
+| **Befehlszeile** | Abfragen, Profile anwenden, Live-Werte ausgeben (`--dump-live`, `--json-live`) |
 
-Support through GitHub Sponsors or Buy Me a Coffee helps with development time, hardware, and tooling. My other
-open-source projects would also profit from donations; they are listed in [Other projects](#other-projects) at the
-bottom of this page.
+## Was geht und was nicht
 
-## Features
+- **Geprüft auf echter Hardware:** Windows x64 und Linux x64 (Kurve schreiben, Leistung, Lüfter).
+- **Nur gebaut, noch nicht auf Hardware geprüft:** Windows arm64 und Linux arm64.
+- **Karten:** GeForce mit Pascal, Turing, Ampere, Lovelace und Blackwell. Neuere Architekturen laufen über einen vorsichtigen Ersatzweg.
+- **Grace/Blackwell-Chips (RTX Spark / GB10):** Green Curve prüft beim Start jeden Steuerbereich nur lesend und schaltet ab, was die Plattform nicht anbietet (z. B. gemeinsamer Speicher, plattformgesteuerte Kühlung).
+- **Nicht unterstützte Karten** werden trotzdem gelesen und beschrieben. Vorher den Selbsttest laufen lassen.
 
-- **Live VF-curve editing:** Inspect and modify visible curve points in a native Win32 GUI or raw-terminal Linux TUI.
-- **Tri-state point locking:**
-  - *Click 1 (Checkmark):* **Flattens the curve tail**, capping all points beyond the anchor to the anchor's frequency.
-  - *Click 2 (Filled dot):* **Pins the GPU clock** via NVML (hard lock, minimum = maximum frequency, no dynamic scaling).
-  - *Click 3:* Clears the lock. Right-clicking allows selecting any mode directly.
-- **Clock and power tuning:** Adjust global GPU core clock offset, effective VRAM offset, and power target limits.
-- **Fan control:** Three modes (driver auto, fixed percentage, or custom temperature curve). Supports up to 8 temperature-to-speed points with configurable hysteresis and polling intervals, plus native zero-RPM support where cards can stop fans at idle.
-- **Advanced clock domains:** Exposes XBAR, SYS, and VIDEO offsets, along with active XBAR MSVDD voltage readback when supported by the driver.
-- **Profiles and global hotkeys:** 5 saved profile slots per user with global hotkey switching (e.g. `Ctrl+Alt+F2`).
-- **Auto-profile switching:** Automatically applies profiles based on the active foreground application (by executable name, window title, or fullscreen state).
-- **Background service architecture:** Live hardware control is managed by a background service (`LocalSystem` on Windows, root systemd daemon on Linux) so the GUI and TUI clients run unprivileged.
-- **Multi-user support (Windows):** Administrators can publish machine-wide profiles in `%ProgramData%\Green Curve\shared-profiles.ini` to be applied on logon for all users.
-- **CLI automation:** Built-in commands for hardware probing, profile switching, and dumping live state (`--dump-live`, `--json-live`).
+## Installation unter Windows
 
-## Technical overview
+**Setup (empfohlen):** `greencurve-<Version>-windows-<arch>-setup.exe` installiert nach `%ProgramFiles%\Green Curve`, richtet den Hintergrunddienst mit reinen Administrator-Rechten ein und legt Verknüpfungen und einen Eintrag unter *Apps* an. Bei einem Update sichert es die aktiven Einstellungen, tauscht die Dateien, startet den Dienst neu und stellt die Einstellungen wieder her.
 
-- Native C++ application built without external runtime dependencies (Win32 GDI GUI on Windows; raw-terminal TUI on Linux).
-- Uses dynamically loaded NVAPI and NVML interfaces from the locally installed NVIDIA driver; does not bundle proprietary driver binaries.
-- Client/daemon split: unprivileged GUI and TUI clients communicate with the elevated background service via a local named pipe (Windows) or a restricted Unix domain socket (`0660 root:greencurve` on Linux).
-- Built-in diagnostic logging: logs are size-capped, rotated automatically, and sanitize user account names and filesystem paths.
-
-## Build
-
-Green Curve requires Python 3.10+ to build. The build script automatically downloads and manages pinned toolchains (Zig, llvm-mingw, and 7-Zip archiver) under `compilers/`:
-
-```bash
-python build.py
-```
-
-Running `python build.py` builds the release matrix under `dist/`, packaging release archives (`.7z` on Windows, `.tar.xz` on Linux), standalone setup installers (`greencurve-<version>-windows-<arch>-setup.exe`), and Linux distribution packages that name their target in the file name: Arch (`greencurve-<version>-1-arch-<arch>.pkg.tar.zst`), Debian/Ubuntu (`greencurve-<version>-1-debian-<arch>.deb`), Fedora (`greencurve-<version>-1-fedora-<arch>.rpm`) and openSUSE (`greencurve-<version>-1-suse-<arch>.rpm`).
-
-Common build options:
-
-```bash
-python build.py --target windows         # build Windows targets only
-python build.py --target linux           # build Linux targets only
-python build.py --check                  # compile without replacing release outputs
-python build.py --test                   # run automated regression tests
-```
-
-## Installing on Windows
-
-You can install Green Curve using the setup installer or by extracting the portable archive:
-
-### Option 1: Setup installer (Recommended)
-
-Run `greencurve-<version>-windows-<arch>-setup.exe`. The installer:
-- Installs to `%ProgramFiles%\Green Curve` by default.
-- Registers and starts the background service with proper administrator-only permissions.
-- Upgrades existing installations seamlessly: saves active settings, replaces files, restarts the service, and restores settings.
-- Provides desktop and Start menu shortcuts, plus an uninstaller in Add/Remove Programs.
-
-For unattended or scripted deployments:
+Ohne Rückfragen installieren:
 
 ```powershell
 greencurve-0.34.0-windows-x64-setup.exe /S
 ```
 
-Flags include `/D=<path>` to choose the installation folder, `--no-start-menu`, `--desktop`, `--launch`, and `--uninstall`.
+Weitere Schalter: `/D=<Pfad>` (Zielordner), `--no-start-menu`, `--desktop`, `--launch`, `--uninstall`.
 
-### Option 2: Portable archive
+**Portable:** Das `.7z` in einen Ordner entpacken, den nur Administratoren ändern dürfen (z. B. `C:\Program Files\Green Curve`), nicht in den Benutzerordner oder *Downloads*. Dann in einer Eingabeaufforderung als Administrator den Dienst einrichten:
 
-1. Extract the `.7z` archive into a dedicated administrative folder (e.g. `C:\Program Files\Green Curve`). Do not extract to user folders or Downloads, as the background service binary must be protected from unprivileged modification.
-2. From an elevated PowerShell or Command Prompt, register the service:
-   ```powershell
-   greencurve.exe --service-install
-   ```
+```powershell
+greencurve.exe --service-install
+```
 
-## Antivirus false positives
+## Installation unter Linux
 
-Antivirus scanners may flag Green Curve binaries (GUI, background service, or installer) with generic heuristic or machine learning tags such as `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant`, or `HEUR:Trojan...`.
-
-### Why this happens
-
-- **Unsigned utility:** Green Curve is an open-source project and does not carry an expensive commercial Authenticode code-signing certificate. Scanners treat newly released unsigned binaries with suspicion.
-- **Hardware control capabilities:** Green Curve requires an elevated background service, interacts directly with low-level GPU driver interfaces, adjusts clocks and voltages, and registers global hotkeys—actions commonly flagged by generic behavioral heuristics.
-
-### Recommended actions
-
-1. **Verify the download:** Verify the file's SHA-256 checksum or check its GitHub build provenance attestation:
-   ```bash
-   gh attestation verify <file> --repo aufkrawall/green-curve
-   ```
-2. **Add an exclusion:** Add the Green Curve installation folder (e.g. `C:\Program Files\Green Curve`) to your antivirus exclusion list.
-3. **Build from source:** If you prefer not to use prebuilt binaries, you can easily build Green Curve locally with `python build.py` (see [Build](#build)).
-
-## Updates
-
-Green Curve includes an optional updater that can check for, download, and install releases from GitHub:
-
-- **Opt-in checking:** On the first launch, Green Curve asks whether you want automatic daily update checks. You can toggle this setting or click **Check now** at any time in the **Updates** dialog.
-- **Cryptographic verification:** Releases carry an ECDSA P-256 signed manifest with exact file sizes and SHA-256 hashes. The updater checks the signature against an embedded public key before reading the manifest or downloading files.
-- **Safe installation:** Updates are never applied without user consent. Clicking **Install** saves current active GPU settings, stops the background service, updates binaries, restarts the service, and restores your active settings.
-
-## Installing on Linux
-
-### Option 1: Setup script
-
-Extract the `.tar.xz` archive and run the setup script:
+**Setup-Skript:**
 
 ```bash
-tar xf greencurve-<version>-linux-<arch>.tar.xz
+tar xf greencurve-<Version>-linux-<arch>.tar.xz
 sudo ./greencurve-setup.sh install
 ```
 
-The script installs and starts the root systemd daemon (`greencurve.service`), creates the `greencurve` group, adds your user to it, creates a desktop launcher, and symlinks the binary to `/usr/local/bin/greencurve`.
+Das Skript richtet den systemd-Dienst `greencurve.service` ein, legt die Gruppe `greencurve` an, nimmt dich dort auf, erstellt einen Starter im Menü und verlinkt das Programm nach `/usr/local/bin/greencurve`. Danach einmal ab- und wieder anmelden (oder `newgrp greencurve`).
 
-Membership in `greencurve` grants trusted GPU administration, including persistent boot settings. Removing an account from the group does not clear its saved boot policy; clear that policy separately before revoking access.
-
-After installation, reload your group membership (log out and back in, or run `newgrp greencurve` in your current shell).
-
-Useful setup commands:
-```bash
-./greencurve-setup.sh status                   # check daemon and socket status
-sudo ./greencurve-setup.sh uninstall           # uninstall daemon (keeps settings)
-sudo ./greencurve-setup.sh uninstall --purge   # complete removal including /var/lib/greencurve
-```
-
-### Option 2: Distribution packages
-
-Each release ships native packages for Arch, Debian/Ubuntu, Fedora and openSUSE; the distribution is part of the file name (examples for x64; ARM64 files use `aarch64`, or `arm64` for the `.deb`). They install the same files as the setup script, under `/usr`, and the install step tries to add the installing user to the `greencurve` group (otherwise it prints the `usermod` command to run).
+Wer in der Gruppe `greencurve` ist, darf die Grafikkarte verwalten, auch die Einstellungen beim Systemstart. Wird jemand aus der Gruppe entfernt, bleiben seine Starteinstellungen bestehen; diese vorher getrennt löschen.
 
 ```bash
-# Arch Linux
-sudo pacman -U greencurve-0.34.0-1-arch-x86_64.pkg.tar.zst
-# Debian / Ubuntu
-sudo apt install ./greencurve-0.34.0-1-debian-amd64.deb
-# Fedora / openSUSE: trust the package signing key once, then install
-sudo rpm --import https://github.com/aufkrawall/green-curve/releases/latest/download/greencurve-packages.asc
-sudo dnf install ./greencurve-0.34.0-1-fedora-x86_64.rpm
-sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm
+./greencurve-setup.sh status                   # Zustand von Dienst und Socket
+sudo ./greencurve-setup.sh uninstall           # entfernen, Einstellungen bleiben
+sudo ./greencurve-setup.sh uninstall --purge   # alles entfernen, auch /var/lib/greencurve
 ```
 
-Then enable the daemon with `sudo systemctl enable --now greencurve.service`. The NVIDIA proprietary driver must be installed separately. Release rpms are OpenPGP-signed with the key in [`packaging/greencurve-packages.asc`](packaging/greencurve-packages.asc) (also attached to each release; fingerprint `3398 3571 B8BE 81C7 8BF3  286A C852 B47E 8D7D D9D7`); `rpm -K <file>` checks a download. Every release is install-tested on Debian, Ubuntu, Fedora, openSUSE and Arch before it is published. Local `python build.py` builds under `dist/linux-<arch>/` produce unsigned rpms.
-
-On Arch, PKGBUILD templates are also available under [`packaging/arch/`](packaging/arch/) to build from source (`makepkg -si`) or install from prebuilt binaries (`makepkg -si -p PKGBUILD.bin`).
-
-### Launching and navigation
-
-Run `greencurve` (or `greencurve --tui`) from a terminal. If launched from a graphical file manager without a terminal, Green Curve automatically launches inside your desktop session's terminal emulator.
-
-The TUI supports full keyboard navigation and mouse interactions (clicks and scroll wheel):
-- `Tab` / `Shift+Tab` and arrow keys move focus.
-- `Enter` activates buttons or enters numeric edit mode.
-- `Ctrl+Page Up` / `Ctrl+Page Down` switches tabs.
-- `Home` / `End` jumps through the VF curve.
-- `[` / `]` selects the previous or next saved profile, `1`–`5` any slot. Selecting does not change anything yet.
-- `L` loads the selected profile into the editor, `G` applies the editor to the GPU, `S` saves the editor to the selected slot.
-- `R` refreshes, `I` toggles live sensors, `F1` shows the keys, `Q` quits.
-
-The full interface needs a 72x24 terminal. Down to 40x8, a mini view still lets you select, load and apply profiles.
-
-### Startup apply behavior
-
-By default, the Linux daemon re-applies the last active settings on startup. In the TUI, open **Profiles & Tools → Startup apply** to choose any saved slot, **Last applied**, or **Nothing**. Imported profiles appear in their saved slots.
-
-You can also set the startup policy from the CLI:
+**Pakete:** Für Arch, Debian/Ubuntu, Fedora und openSUSE gibt es fertige Pakete, die Distribution steht im Dateinamen (ARM64: `aarch64`, beim `.deb` `arm64`). Sie installieren dasselbe wie das Skript, nur unter `/usr`.
 
 ```bash
-greencurve --show-startup            # show configured boot action and status
-greencurve --startup-profile 3       # apply saved profile 3 at startup
-greencurve --startup-profile last    # re-apply last applied settings (default)
-greencurve --startup-profile none    # leave GPU untouched at boot
+sudo pacman -U greencurve-0.34.0-1-arch-x86_64.pkg.tar.zst     # Arch
+sudo apt install ./greencurve-0.34.0-1-debian-amd64.deb        # Debian / Ubuntu
+sudo dnf install ./greencurve-0.34.0-1-fedora-x86_64.rpm       # Fedora
+sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm      # openSUSE
+sudo systemctl enable --now greencurve.service                 # danach den Dienst starten
 ```
 
-Linux writes are transactional: the daemon journals settings before applying, verifies curve readback, and automatically rolls back if applying fails.
+Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete des Original-Projekts sind mit dem Schlüssel in [`packaging/greencurve-packages.asc`](packaging/greencurve-packages.asc) signiert (Fingerabdruck `3398 3571 B8BE 81C7 8BF3  286A C852 B47E 8D7D D9D7`); vor der Installation einmal `sudo rpm --import packaging/greencurve-packages.asc`, prüfen mit `rpm -K <Datei>`. Selbst gebaute rpm-Pakete sind nicht signiert. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).
 
-## Importing and exporting profiles
+### Bedienung im Terminal
 
-The **Profiles...** button (Windows) and the **FROM GPU** / **FILES** buttons
-(Linux TUI) offer three tools. All of them end in ordinary profile slots, so
-the result works with Load, the tray, hotkeys, auto-switch, app start and logon
-like any other profile.
+`greencurve` (oder `greencurve --tui`) startet die Oberfläche. Aus dem Dateimanager gestartet, öffnet sie sich selbst in einem Terminal.
 
-- **Import current GPU settings** copies the settings now on the GPU, for
-  example ones another tool set, into a slot. It reads the GPU when it opens
-  and lists the curve, core clock, memory clock, power limit and (when present)
-  advanced clocks in plain words. Untick anything you want to leave out, pick
-  how the curve is saved (a flat curve at its plateau, a hard clock lock when
-  one is known, or every point exactly) and the slot. Saving never changes the
-  GPU; apply the slot when you want Green Curve to manage those settings. If
-  another tool pins the clock and the driver cannot report it, start a game or
-  benchmark and use **Detect clock lock under load**.
-- **Export profiles to file** saves the slots you tick to a `.gcprofile` file.
-  No GPU is needed.
-- **Import profiles from file** reads a `.gcprofile` file or an older Green
-  Curve settings file and lets you choose the slot for each profile (empty
-  slots first). It names the slots it will replace and asks how an older file
-  stored its values only when the file does not say. The editor is not
-  changed; Load a slot to edit it.
+| Taste | Wirkung |
+|---|---|
+| `Tab` / `Shift+Tab`, Pfeile | Fokus wechseln |
+| `Enter` | Schaltfläche auslösen oder Zahl bearbeiten |
+| `Strg+Bild auf` / `Strg+Bild ab` | Reiter wechseln |
+| `Pos1` / `Ende` | durch die VF-Kurve springen |
+| `[` / `]`, `1`–`5` | Profil auswählen (ändert noch nichts) |
+| `L` / `G` / `S` | Profil in den Editor laden / auf die Karte anwenden / Editor im Profil speichern |
+| `R` / `I` / `F1` / `Q` | neu einlesen / Live-Sensoren / Tastenhilfe / beenden |
 
-## CLI commands
+Die volle Ansicht braucht ein Terminal mit 72x24 Zeichen. Bis hinunter auf 40x8 bleibt eine Mini-Ansicht, in der sich Profile auswählen, laden und anwenden lassen.
+
+### Einstellungen beim Systemstart
+
+Der Linux-Dienst wendet beim Start die zuletzt aktiven Einstellungen an. In der Oberfläche unter **Profiles & Tools → Startup apply** lässt sich ein Profil, **Last applied** oder **Nothing** wählen, oder per Befehl:
 
 ```bash
-greencurve --probe                  # verify NVAPI/NVML, GPU architecture, and clock ranges
-greencurve --self-test              # read-only validation of apply paths
-greencurve --clk-domain-dump        # raw clock-domain capture to stdout, read-only
-greencurve --gpu 0000:01:00.0 --tui # select target PCI GPU on multi-GPU systems
-sudo ./greencurve --service-install # install and verify background daemon
-greencurve --tui                    # launch the terminal interface
-greencurve --dump-live              # print all 128 live/base/target VF points
-greencurve --json-live              # dump live GPU state as JSON
-greencurve --apply-config           # apply active profile settings
-greencurve --reset --apply-config   # reset clocks and voltages to driver defaults
-sudo greencurve --service-remove    # uninstall daemon service
+greencurve --show-startup            # eingestellte Startaktion und Zustand
+greencurve --startup-profile 3       # Profil 3 beim Start anwenden
+greencurve --startup-profile last    # zuletzt angewendete Einstellungen (Standard)
+greencurve --startup-profile none    # Karte beim Start nicht anfassen
 ```
 
-Saved profiles can also be transferred without a connected GPU. Use the same
-options with `greencurve.exe` on Windows:
+Schreiben ist unter Linux abgesichert: Der Dienst hält die Einstellungen vorher fest, prüft die Kurve nach dem Schreiben und nimmt alles zurück, wenn etwas schiefgeht.
+
+## Windows: Dienst und automatisches Anwenden
+
+Der Hintergrunddienst (`greencurve-service.exe`) wendet Einstellungen nur zu festen Anlässen an:
+
+- **Anmeldung:** das Anmelde-Profil des Kontos.
+- **Aufwachen aus dem Standby:** einmal Kurve, Versatz, Leistung und Lüfter.
+- **Treiber-Neustart:** einmal nach einem bestätigten Neustart des Treibers (auch nach einem Treiber-Update), wenn das System seit dem Anwenden mindestens 10 Minuten stabil lief; nach einem Treiber-Update auch früher. Nach wiederholten Abstürzen oder TDR-Fehlern bleibt das automatische Anwenden gesperrt, bis du selbst neu anwendest, und Green Curve sagt das.
+- **Dienst-Neustart:** wendet nichts an, damit nach einem Notstopp keine Schleife entsteht.
+- Normale Boost- und Temperaturschwankungen werden nie überschrieben.
+
+**Mehrere Benutzer:** Weil der Dienst als `LocalSystem` läuft, gehört Green Curve in einen geschützten Ordner wie `%ProgramFiles%\Green Curve\`.
+
+- **Profile für alle:** Als Administrator ein Profil wählen und **Share slot N with all users** setzen (fragt per UAC). Es landet in `%ProgramData%\Green Curve\shared-profiles.ini` und gilt als Anmelde-Profil für Konten ohne eigenes. Alle Konten können es über **Shared profiles…** laden.
+- **Standardkonten beschränken:** Rechtsklick auf **Share with all users** → **Restrict standard users to shared profiles**, oder als Administrator `greencurve.exe --set-restrict-shared 1`. Dann nimmt der Dienst von Standardkonten nur noch Zurücksetzen oder freigegebene Profile an.
+
+## Profile importieren und exportieren
+
+Unter Windows über **Profiles...**, im Linux-Terminal über **FROM GPU** und **FILES**. Alles landet in normalen Profilplätzen und funktioniert danach mit Laden, Infobereich, Hotkeys, Automatik und Anmeldung.
+
+- **Import current GPU settings** übernimmt, was gerade auf der Karte eingestellt ist (z. B. von einem anderen Programm). Es zeigt Kurve, Takt, Speicher, Powerlimit und weitere Taktbereiche; du wählst, was mitkommt, wie die Kurve gespeichert wird (flach, fester Takt oder jeder Punkt genau) und den Platz. Speichern ändert die Karte nicht. Hält ein anderes Programm den Takt fest und der Treiber meldet ihn nicht: ein Spiel oder einen Benchmark starten und **Detect clock lock under load** nutzen.
+- **Export profiles to file** speichert die gewählten Plätze in eine `.gcprofile`-Datei, auch ohne Grafikkarte.
+- **Import profiles from file** liest `.gcprofile`-Dateien und ältere Green-Curve-Einstellungsdateien, zeigt, welche Plätze ersetzt werden, und ändert den Editor nicht.
+
+## Befehlszeile
+
+Unter Windows dieselben Befehle mit `greencurve.exe`.
+
+```bash
+greencurve --probe                  # NVAPI/NVML, Architektur und Taktbereiche prüfen
+greencurve --self-test              # nur lesender Test der Schreibwege
+greencurve --gpu 0000:01:00.0 --tui # Karte bei mehreren GPUs wählen
+greencurve --tui                    # Terminal-Oberfläche starten
+greencurve --dump-live              # alle 128 Punkte der Kurve (live, Basis, Ziel)
+greencurve --json-live              # aktuellen Zustand als JSON
+greencurve --apply-config           # aktives Profil anwenden
+greencurve --reset --apply-config   # Takt und Spannung auf Treiber-Standard
+sudo ./greencurve --service-install # Dienst einrichten und prüfen
+sudo greencurve --service-remove    # Dienst entfernen
+```
+
+Profile übertragen und prüfen, auch ohne Grafikkarte:
 
 ```bash
 greencurve --export-profiles profiles.gcprofile --slots all
@@ -278,124 +191,77 @@ greencurve --capture-current captured.gcprofile --domains vf,memory,power --allo
 greencurve --check-profile profiles.gcprofile --profile 1
 ```
 
-Import previews replacements and assignment references before asking for
-`IMPORT`. Capture reviews readable controls and omissions using the service's
-existing GPU session. Profile checking reports exact mapping, control ranges,
-precision grids and curve constraints without applying settings. It labels
-proven refusals, conditional estimates and unavailable reads separately.
-Use `--graphics-control p0|global|vf` or `--memory-control p0|global` to preview
-a specific control for an included clock domain. These choices preserve the
-saved source; a second nonzero control requires relationship review.
-Ownership, transition and recovery checks still require service review;
-the command returns exit code 3 even when controls are representable.
+| Option | Wofür |
+|---|---|
+| `--confirm-import` | Import zeigt erst eine Vorschau und fragt nach `IMPORT` |
+| `--representation exact\|flatten\|pin` | Kurve beim Übernehmen genau, flach oder als fester Takt speichern |
+| `--observe-pin`, `--confirm-pin-mhz N` | festen Takt unter Last messen und bestätigen oder korrigieren |
+| `--graphics-control p0\|global\|vf`, `--memory-control p0\|global` | bei der Prüfung eine bestimmte Steuerung ansehen |
+| `--convert-domain all` | Werte auf die Schritte dieser Karte umrechnen (Prüfung meldet sonst Code 4) |
+| `--restore-captured-tail` | flach geschnittenes oder festes Kurvenende wieder in die ursprünglichen Werte verwandeln |
+| `--prepare-curve prefix\|closest-target\|combined` | passende Kurve vorschlagen |
+| `--output <Datei>` | Ergebnis als neue Datei speichern; Quelle, Profile und Karte bleiben unverändert |
+| `--legacy-format windows-ini\|linux-ini` | ältere Green-Curve-INI lesen, dazu `--source-profiles`, `--legacy-memory-unit`, `--legacy-curve-semantics` |
 
-When a profile needs values converted to this GPU's steps, the check exits with
-code 4 and names each domain. `--convert-domain all` (or the reported domain
-names, comma-separated) converts them. `--restore-captured-tail` turns a
-flattened or locked captured tail back into the exact offsets it was captured
-with. `--prepare-curve prefix|closest-target|combined` proposes a compatible
-curve: `prefix` lowers conflicting lower-voltage points, `closest-target` finds
-the nearest reachable target clock, and `combined` does both. Add
-`--output <file>` to save the result as a new profile file; the source file,
-saved slots and GPU are never changed.
+`--check-profile` wendet nie etwas an und endet mit Code 3, weil Besitz, Übergang und Wiederherstellung erst der Dienst prüft.
 
-Capture offers `--representation exact|flatten|pin` as an explicit choice.
-Flatten proposals report their anchor and shared feasibility checks; pin
-proposals label getter evidence or retained applied intent. Unknown pins stay
-unknown. Converted tails retain original offsets as observations, while exact
-controls remain a separate choice. Windows and the Linux TUI offer the same
-choices, with omission and unfinished-draft decisions kept separate. A changed
-GPU session or ownership expires the snapshot. Acceptance saves source intent
-and does not Apply it. When the driver cannot report a clock lock, run a game
-or benchmark and add `--observe-pin` to sample the clock under load; it
-proposes a pin frequency, which `--confirm-pin-mhz N` confirms or corrects.
-
-To import an older Green Curve INI, select `--legacy-format windows-ini` or
-`--legacy-format linux-ini`. Select source slots with `--source-profiles 2,4`
-and destination slots with `--slots 1,5`. For a portable bank, source numbers
-select records in file order. Unmarked Linux memory requires
-`--legacy-memory-unit display-mhz|effective-mhz`; unmarked curve points require
-`--legacy-curve-semantics absolute|base-plus-offset|absolute-with-origin`.
-Choices cannot override a conflicting format marker. Half-MHz memory values
-are preserved; legacy point indices require mapping review, and rounded old
-voltage labels never become exact destination identities. The legacy options
-also work with export, where `--slots` selects source slots from `--config`.
-
-## GPU Probe Report
-
-If you are running an unrecognized GPU family or need to report driver compatibility details, generate a diagnostic probe report:
-
-```powershell
-# Windows (requires background service to be running)
-greencurve.exe --probe --probe-output gpu_probe.json
-```
+## Fehlersuche
 
 ```bash
-# Linux
-greencurve --probe --probe-output gpu_probe.json
+greencurve --self-test                              # nur lesend: Kurve, Steuerung, Speicher, Steuerbereiche
+greencurve --probe --probe-output gpu_probe.json    # Bericht für unbekannte Karten oder Treiber
+sudo ./greencurve --clk-domain-dump > greencurve-clkdomains.txt 2>&1   # Taktbereiche roh (Linux)
+greencurve.exe --clk-domain-dump                    # Windows: speichert clkdomains_dump.txt
 ```
 
-The report contains public NVAPI and PCI identifiers, selected VF backend, NVML state, and raw results from VF capability probes. Review and redact any sensitive host information before sharing.
+- **Probe-Bericht** (unter Windows muss der Dienst laufen): NVAPI- und PCI-Kennungen, gewählter Kurven-Weg, NVML-Zustand und Rohdaten. Vor dem Weitergeben auf Hostdaten durchsehen.
+- **Taktbereich-Mitschnitt:** nur lesend, ohne Dienst und Neustart, höchstens 1 MiB, ohne GPU-UUID, Hostname, Umgebungsvariablen und Pfade. Windows legt ihn in `%LOCALAPPDATA%\Green Curve` ab. Bei Code 2 (Treiber verweigert) bleibt ein Teilbericht.
+- **Protokoll:** `%LOCALAPPDATA%\Green Curve\greencurve_debug.txt` (Windows), `/var/lib/greencurve/` oder der Konfigurationsordner (Linux). Größenbegrenzt, rotiert, ohne Kontonamen und Pfade. Abschalten mit `[debug] enabled=0` in `config.ini` oder `GREEN_CURVE_DEBUG=0`.
+- **Absturzabbilder (Windows):** liegen neben der Konfiguration, die des Dienstes in einem Ordner nur für Administratoren; `greencurve_service_crash_dumps.txt` nennt den Ort. Abbilder können auch bei Treiber-Neustarts entstehen, die Green Curve sauber abfängt. Den Dienst **Windows-Fehlerberichterstattung** (`WerSvc`) auf *Manuell* lassen: Er sichert lokale Abbilder, auch wenn das Senden an Microsoft aus ist ([Microsoft-Doku](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps)).
+- **Linux:** Absturzspuren stehen im Protokoll und auf stderr, Core-Dumps regelt das System (`core_pattern`).
 
-## Windows Service & Automatic Apply
+## Darauf ist Verlass
 
-The background service (`greencurve-service.exe`) manages GPU access, allowing the GUI to run without elevation.
+- **Keine Telemetrie:** keine Statistik, kein Tracking, keine Fehlerberichte ins Netz.
+- **Netz nur für Updates:** Die Update-Prüfung ist abschaltbar und fragt beim ersten Start. Sie lädt nur Versionsangaben von GitHub und sendet keine Hardware-Daten, Profile oder Einstellungen.
+- **Signierte Updates:** Jede Version hat eine mit ECDSA P-256 signierte Liste mit Größe und SHA-256 jeder Datei. Ohne gültige Signatur wird nichts geladen. **Install** sichert die aktiven Einstellungen, tauscht die Dateien und stellt sie danach wieder her, nie ohne deine Zustimmung.
+- **Treiber bleibt beim Treiber:** NVAPI und NVML kommen aus dem installierten NVIDIA-Treiber, Green Curve liefert keine Treiberdateien mit.
+- **Getrennte Rechte:** Oberfläche und Dienst sprechen über eine lokale Named Pipe (Windows) oder einen Unix-Socket mit `0660 root:greencurve` (Linux).
 
-### Automatic restore events
+**Virenscanner-Fehlalarme** wie `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant` oder `HEUR:Trojan...` kommen vor: Die Dateien sind nicht kommerziell signiert, und ein Dienst mit Adminrechten, der Takt und Spannung ändert und globale Hotkeys setzt, wirkt auf Heuristiken verdächtig. Abhilfe: SHA-256 oder Herkunftsnachweis prüfen (`gh attestation verify <Datei> --repo <Besitzer>/<Repo>` mit dem Repo, aus dem die Datei stammt), den Installationsordner in die Ausnahmen aufnehmen oder [selbst bauen](#bauen).
 
-Green Curve applies settings only during specific lifecycle events:
-- **User logon:** Applies the account's configured logon profile.
-- **Standby resume:** Restores the active curve, offsets, power, and fan settings once after waking.
-- **Driver recovery:** Restores active settings once after a confirmed driver recovery event (including a driver update), provided the system has been stable for at least 10 minutes since they were applied; a driver update restores them even sooner. Repeated crashes or TDR events lock out automatic restoration until manually re-applied by the user, and Green Curve says so.
-- **Service starts/restarts:** Manual or unexpected service restarts do not automatically replay settings (preventing restart loops after emergency stops).
-- Normal boost clock and temperature drift are never artificially overwritten.
+## Grundlage
 
-## Multi-user setup (Windows)
+Green Curve stammt von [aufkrawall](https://github.com/aufkrawall/green-curve) und steht unter der [MIT-Lizenz](LICENSE). Dieses Repo führt den Stand 0.34.0 weiter; Copyright und Lizenz des Originals bleiben erhalten.
 
-Because the background service runs as `LocalSystem`, installing into a secure directory like `%ProgramFiles%\Green Curve\` ensures standard user accounts cannot modify or tamper with the service executable.
+Noch zeigt manches auf das Original: Die eingebaute Update-Prüfung, der Herausgeber im Installer, die Arch-Paketdateien und der Download der Compiler beim Bauen verweisen auf `aufkrawall/green-curve`, ebenso der rpm-Signaturschlüssel. Fertige Versionen und Spenden für den ursprünglichen Autor gibt es dort.
 
-### Sharing profiles across accounts
+## Sicherheitshinweis
 
-1. As an administrator, select a profile slot and check **"Share slot N with all users"** (elevates via UAC).
-2. The profile is saved to `%ProgramData%\Green Curve\shared-profiles.ini` (admin-writable, all-users-readable) and serves as the logon default for accounts without a personal profile.
-3. Standard users can load and apply shared profiles on demand via the **Shared profiles…** dialog.
+Takt, Spannungskurve, Powerlimit und Lüfter zu ändern kann zu Instabilität, Abstürzen, kürzerer Lebensdauer oder Schäden an der Hardware führen. Vorsicht besonders bei Lüfterkurven mit zu wenig Kühlung. Nutzung auf eigene Gefahr; Temperaturen, Stabilität und Kühlung beobachten.
 
-### Restricting standard users
+## Lizenz und Rechtliches
 
-Administrators can prevent standard accounts from applying arbitrary custom overclocks:
-- Right-click the **"Share with all users"** checkbox and select **"Restrict standard users to shared profiles"**, or run elevated:
-  ```powershell
-  greencurve.exe --set-restrict-shared 1
-  ```
-- When enabled, the background service rejects custom tuning requests from non-admin accounts and allows only stock resets or admin-approved shared profiles.
+- **Lizenz:** [MIT](LICENSE), Copyright (c) 2026 aufkrawall, ohne Gewähr.
+- **Marken:** NVIDIA, GeForce, Pascal, Turing, Ampere, Lovelace und Blackwell sind Marken der NVIDIA Corporation. Green Curve ist ein unabhängiges Projekt ohne Verbindung zu NVIDIA.
 
-## Privacy & Data Handling
+## Bauen
 
-- **No telemetry:** Green Curve contains no telemetry, analytics, cloud tracking, or remote error reporting.
-- **Network access:** The only network feature is the optional GitHub release check, which runs only if enabled. It queries GitHub for version manifests; no hardware information, profiles, or settings are ever transmitted.
-- **Local logs:** Debug logs are stored locally (`%LOCALAPPDATA%\Green Curve\greencurve_debug.txt` on Windows, or `/var/lib/greencurve/` / user config directory on Linux). Logs are size-capped, rotated, and redact sensitive account names and filesystem paths. Logging can be disabled by setting `[debug] enabled=0` in `config.ini` or environment variable `GREEN_CURVE_DEBUG=0`.
-- **Crash dumps:** On Windows, Green Curve writes local minidumps beside its configuration; service dumps stay in an administrator-only system folder. When service dumps exist, `greencurve_service_crash_dumps.txt` in your Green Curve folder lists their locations and how to copy them. Dumps can also be captured during driver restarts or installations that Green Curve recovers from successfully; their presence alone does not mean something is malfunctioning. On Linux, crash breadcrumbs are written to the debug log and stderr; core dumps are managed by the system's `core_pattern`.
-- **Windows crash capture:** Keep the **Windows Error Reporting Service** (`WerSvc`) available at its default **Manual** startup setting rather than disabling it, and retain Green Curve's per-application `LocalDumps` settings. These provide a local dump backstop for fatal crashes that bypass Green Curve's own handlers. This does **not** require enabling error reporting to Microsoft: [Microsoft documents that local dump collection works even when WER reporting is disabled](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps).
+```bash
+python build.py
+```
 
-## Other projects
+Braucht Python 3.10 oder neuer. Zig, llvm-mingw und 7-Zip lädt das Skript in festen Versionen nach `compilers/`. Für die Windows-Variante mit MSVC-Ziel muss zusätzlich LLVM mit `clang-cl` und `lld-link` installiert sein (z. B. unter `C:\Program Files\LLVM\bin`).
 
-- [capture-engine](https://github.com/aufkrawall/capture-engine) — game capture, recording, overlays, graphics overrides, and frame pacing for Windows
-- [testsmem4u](https://github.com/aufkrawall/testsmem4u) — cross-platform RAM testing tool using proven patterns
-- [Shader-Stress](https://github.com/aufkrawall/Shader-Stress) — CPU stress test with shader-compilation-like
-  workloads
-- [obs-indicator](https://github.com/aufkrawall/obs-indicator) — a low-overhead OBS recording-status indicator
+Ergebnis unter `dist/`: `.7z` (Windows), `.tar.xz` (Linux), Setup `greencurve-<Version>-windows-<arch>-setup.exe` und Pakete für Arch (`.pkg.tar.zst`), Debian/Ubuntu (`.deb`), Fedora und openSUSE (`.rpm`).
 
-More projects are available on [my GitHub profile](https://github.com/aufkrawall?tab=repositories). All of these
-projects would also profit from donations — see [Support](#support) at the top of this page.
+```bash
+python build.py --target windows   # nur Windows
+python build.py --target linux     # nur Linux
+python build.py --check            # nur übersetzen, Ergebnisse bleiben unverändert
+python build.py --test             # Regressionstests
+```
 
-## Safety warning
+---
 
-Modifying GPU clocks, voltage curves, power limits, and fan speeds can cause system instability, crashes, reduced hardware lifespan, or hardware damage. Custom fan curves in particular carry risk if configured with insufficient cooling thresholds.
-
-Use this software at your own risk. Monitor your temperatures, stability, and cooling behavior when applying custom settings.
-
-## License & Disclaimers
-
-- Licensed under the **MIT License**. Copyright (c) 2026 aufkrawall. See [`LICENSE`](LICENSE) for details.
-- Green Curve is an independent open-source project and is not affiliated with, endorsed by, or sponsored by NVIDIA Corporation.
-- NVIDIA, GeForce, Pascal, Turing, Ampere, Lovelace, and Blackwell are trademarks of NVIDIA Corporation.
+<div align="center"><sub>Weiterentwickelt von <a href="https://github.com/Hiarni">Hiarni</a> · auf Grundlage von <a href="https://github.com/aufkrawall/green-curve">Green Curve</a> von aufkrawall · <a href="LICENSE">MIT-Lizenz</a></sub></div>

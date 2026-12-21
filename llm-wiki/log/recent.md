@@ -5,6 +5,19 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-21: README split into German and English
+
+- `README.md` is now German and `README.en.md` English, with the same section
+  order and a language switch at the top. Content was checked against the
+  sources: every documented CLI option and installer switch exists.
+- Both pages state the project origin (MIT, original copyright kept) and that
+  the updater, installer publisher, Arch package files, compiler download and
+  rpm signing key still point to the original repository.
+- `README.md` is still the file shipped in archives and packages, so those now
+  carry the German text. Open question: ship `README.en.md` instead or both.
+- The install examples keep the `VERSION`-matched file names that
+  `tools/linux_gates.py` requires.
+
 ## 2026-12-11: Isolated two-hop updater release simulation for 0.34.0
 
 - Ran the prescribed isolated two-hop updater simulation
