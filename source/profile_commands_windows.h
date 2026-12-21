@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
+// SPDX-License-Identifier: MIT
+#ifndef GREEN_CURVE_PROFILE_COMMANDS_WINDOWS_H
+#define GREEN_CURVE_PROFILE_COMMANDS_WINDOWS_H
+#include "profile_commands.h"
+#include "profile_legacy_document.h"
+#include "profile_file_read.h"
+#include "profile_capture_commands.h"
+#include "profile_check_commands.h"
+#include "nvml_pin_observation_sampler.h"
+#include "profile_slot_io_windows.h"
+
+struct WindowsProfileCommands : WindowsProfileSlotIO {
+    ProfileCaptureProposalContext captureContext{};
+    ProfileCaptureProposalContext capture_proposal_context() const { return captureContext; }
+    void observe_pin(const HardwareCaptureObservation& obs, std::vector<PinWorkloadSample>& samples) {
+        char err[192]{};
+        if (!nvml_pin_observation_sample_burst(obs.binding, PROFILE_PIN_OBS_DEFAULT_SAMPLES, samples, err, sizeof(err),
+                []() -> void* { return (void*)load_trusted_nvml_library(); },
+                [](void* lib, const char* name) -> void* { return (void*)GetProcAddress((HMODULE)lib, name); },
+                [](void* lib) { if (lib) FreeLibrary((HMODULE)lib); })) {
+            samples.clear();
+            if (err[0]) message(std::string("Workload pin sampler: ") + err + "\n");
+        }
+    }
+    bool capture(gc_u32 domains, HardwareCaptureObservation& output, ProfileCodecError& error) {
+        captureContext = {};
+        ServiceRequest request{}; auto response = std::make_unique<ServiceResponse>();
+        request.magic = SERVICE_PROTOCOL_MAGIC; request.version = SERVICE_PROTOCOL_VERSION;
+        request.command = SERVICE_CMD_CAPTURE_CURRENT; request.captureDomains = domains;
+        request.callerPid = GetCurrentProcessId(); ProcessIdToSessionId(request.callerPid, &request.callerSessionId);
+        StringCchCopyA(request.source, ARRAY_COUNT(request.source), "client passive capture");
+        if (!service_send_request(&request, response.get(), (DWORD)service_state_read_response_timeout_ms(true), error.message, sizeof(error.message))) return false;
+        if (response->status != SERVICE_STATUS_OK || !response->capture.valid)
+            return profile_codec::fail(&error, 0, response->message[0] ? response->message : "capture is unavailable");
+        captureContext = profile_capture_proposal_context(*response);
+        output = response->capture; return true;
+    }
+    bool commit(const std::string& path, const ProfileBankEdit& edit, ProfileCodecError& error) {
+        const bool ok = WindowsProfileSlotIO::commit(path, edit, error);
+        if (ok) invalidate_tray_profile_cache();
+        return ok;
+    }
+    void message(const std::string& text) { gc_cli_console_write(text.c_str()); }
+    bool confirm() {
+        message("Type IMPORT to commit, or anything else to cancel: ");
+        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        bool own = false;
+        if (!input || input == INVALID_HANDLE_VALUE || GetFileType(input) == FILE_TYPE_UNKNOWN) {
+            if (!g_cliConsoleIsInteractive) return false;
+            input = CreateFileW(L"CONIN$", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            own = input != INVALID_HANDLE_VALUE;
+        }
+        char answer[16]{};
+        size_t count = 0; bool complete = false;
+        while (count + 1 < sizeof(answer)) {
+            char c = 0; DWORD read = 0;
+            if (!ReadFile(input, &c, 1, &read, nullptr) || read != 1) break;
+            if (c == '\n') { complete = true; break; }
+            answer[count++] = c;
+        }
+        if (own) CloseHandle(input);
+        if (count && answer[count - 1] == '\r') answer[count - 1] = 0;
+        return complete && !strcmp(answer, "IMPORT");
+    }
+};
+
+static bool profile_commands_windows(LPWSTR commandLine, int& exitCode) {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(commandLine, &argc);
+    if (!argv) return false;
+    bool transfer = false, exporting = false;
+    for (int i = 1; i < argc; ++i) {
+        exporting |= !wcscmp(argv[i], L"--export-profiles");
+        transfer |= exporting || !wcscmp(argv[i], L"--import-profiles") || !wcscmp(argv[i], L"--capture-current") || !wcscmp(argv[i], L"--check-profile");
+    }
+    if (!transfer) { LocalFree(argv); return false; }
+    gc_cli_console_ready();
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i) {
+        char value[4096]{};
+        if (!gc_wide_to_utf8(argv[i], value, sizeof(value), nullptr)) {
+            LocalFree(argv); exitCode = PROFILE_COMMAND_INVALID; gc_cli_console_write("Invalid profile command text.\n"); return true;
+        }
+        args.emplace_back(value);
+    }
+    LocalFree(argv);
+    WindowsProfileCommands io;
+    if (profile_check_commands_run(args, io, exitCode)) return true;
+    if (profile_capture_commands_run(args, g_app.configPath, io, exitCode)) return true;
+    // Keep one complete storage generation for both document and legacy slots.
+    if (exporting) {
+        ConfigStorageLockGuard lock;
+        if (!lock.locked()) { exitCode = PROFILE_COMMAND_IO; return true; }
+        return profile_commands_run(args, g_app.configPath, io, exitCode);
+    }
+    return profile_commands_run(args, g_app.configPath, io, exitCode);
+}
+#endif

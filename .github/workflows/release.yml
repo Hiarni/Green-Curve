@@ -1,0 +1,329 @@
+name: Release
+
+# Manual stable release: build the full Windows + Linux matrix on one Linux
+# runner, attest every artifact to the exact repo commit, then create a new
+# stable tag (<VERSION>, matching the public repo's no-prefix convention) and
+# GitHub Release for the artifacts.
+#
+# The toolchain is part of what is being attested here.  Every compiler, linker
+# and archiver is fetched from this repository's own Compilers release, checked
+# against a SHA-256 pinned in compilers/*/manifest.json, and the build then runs
+# with GREENCURVE_TOOLCHAIN_LOCAL_ONLY so that reaching for anything else is a
+# hard failure rather than a silent fallback to whatever the runner shipped.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  statuses: write
+
+jobs:
+  release:
+    # Explicit image, same as ci.yml: the floating label's move to Ubuntu 26.04
+    # left the pinned Python 3.12.10 without a setup-python build.
+    runs-on: ubuntu-24.04
+    env:
+      # Refuse any toolchain that did not come out of compilers/.
+      GREENCURVE_TOOLCHAIN_LOCAL_ONLY: "1"
+    steps:
+      # Actions are pinned to commit SHAs, not tags: a tag is mutable, and an
+      # attestation is only worth what the workflow that produced it was.
+      - name: Checkout the exact dispatch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Do not leave a write-scoped GITHUB_TOKEN materialised in
+          # .git/config for the whole job.  This workflow holds contents:write
+          # (it creates the tag and the release) and ~5300 lines of repository
+          # Python run in between; with credentials persisted, anything that
+          # executes in those steps inherits a repository-write credential.
+          # The two steps that actually publish authenticate explicitly below.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan the complete history for secrets
+        run: python3 tools/secret_scan.py
+
+      - name: Verify clean checkout
+        run: |
+          set -eu
+          dirty="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$dirty" ]; then
+            echo "::error::checkout is not clean; refusing to release modified code"
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+
+      - name: Resolve version and tag from VERSION
+        id: version
+        run: |
+          set -eu
+          version="$(tr -d '\r\n' < VERSION)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::VERSION must be numeric MAJOR.MINOR[.PATCH], got '$version'"
+            exit 1
+          fi
+          tag="${version}"
+          existing="$(git ls-remote --tags origin "refs/tags/${tag}")"
+          if [ -n "$existing" ]; then
+            echo "::error::tag '${tag}' already exists on origin"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12.10'
+
+      - name: Check release notes for this version
+        run: python tools/release_prep.py
+
+      # No toolchain cache on the release path.  A restored cache is writable by
+      # other workflow runs in a way a pinned archive is not, so the release
+      # always unpacks the compilers from the archive whose SHA-256 this repo
+      # commits to.  CI keeps its cache; CI does not publish anything.
+      - name: Fetch the pinned toolchain from our own Compilers release
+        run: python build.py --fetch-toolchain
+
+      # Written into the workspace (and gitignored, like every other release
+      # output) so it is attested and uploaded by the same globs as the
+      # binaries rather than needing a path of its own.
+      - name: Verify the toolchain and record what it is
+        run: |
+          python build.py --verify-toolchain \
+            --toolchain-manifest "greencurve-${{ steps.version.outputs.version }}-toolchain.json"
+
+      # The source-gate suite used to run only under `build.py --test`, which
+      # this workflow never invoked, so a regression in the "every GitHub Action
+      # is pinned to a commit SHA" gate, the developer-path gate, the key-
+      # material gate, or any of the per-subsystem check_all() guards could
+      # reach a published release.  `--gates` runs the same body with no compile
+      # and no link, so the release job pays about a second for it.
+      - name: Run the source and security regression gates
+        run: python build.py --gates
+
+      - name: Test the exact release commit
+        run: python build.py --test
+
+      - name: Fuzz release input boundaries
+        run: python build.py --fuzz --fuzz-runs 5000
+
+      # 7-Zip is no longer installed from apt: it writes the Windows .7z
+      # archives, so it is pinned and vendored with the compilers instead of
+      # floating with whatever version the runner image happens to carry.
+      # The Fedora/openSUSE rpms are OpenPGP-signed during this build.  The
+      # private key exists only for this one step, in a throwaway GNUPGHOME,
+      # and must be the key whose public half the repository publishes
+      # (packaging/greencurve-packages.asc); a missing or different key fails
+      # the release instead of publishing unsigned or unverifiable rpms.  The
+      # same step installs, upgrades and removes the x64 packages on native
+      # distros with signature checks enforced (no overrides) before anything
+      # is attested or published.
+      - name: Build all targets (Windows + Linux, x64 + arm64), sign and install-test
+        env:
+          RPM_SIGNING_KEY: ${{ secrets.RPM_SIGNING_KEY }}
+        run: |
+          set -eu
+          if [ -z "${RPM_SIGNING_KEY:-}" ]; then
+            echo "::error::the RPM_SIGNING_KEY secret is not configured; refusing to publish unsigned rpms"
+            exit 1
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/rpm-gnupg"
+          cleanup_signing_key() {
+            gpgconf --kill all 2>/dev/null || true
+            rm -rf "$GNUPGHOME"
+          }
+          trap cleanup_signing_key EXIT
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$RPM_SIGNING_KEY" | gpg --batch --quiet --import
+          fpr="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          published="$(gpg --batch --with-colons --show-keys packaging/greencurve-packages.asc \
+            | awk -F: '$1 == "fpr" { print $10; exit }')"
+          if [ -z "$fpr" ] || [ "$fpr" != "$published" ]; then
+            echo "::error::RPM_SIGNING_KEY is not the key published in packaging/greencurve-packages.asc"
+            exit 1
+          fi
+          export GREENCURVE_RPM_SIGNING_KEY="$fpr" GREENCURVE_REQUIRE_RPM_SIGNATURE=1
+          python build.py
+          python tools/linux_package_container_check.py --engine docker --signed \
+            --packages dist/linux-x64 --binary dist/linux-x64/greencurve/greencurve
+
+      - name: Verify clean tree and all expected release artifacts
+        run: |
+          set -eu
+          dirty="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$dirty" ]; then
+            echo "::error::build modified the tracked checkout"
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+          for f in \
+            dist/windows-x64/greencurve-${{ steps.version.outputs.version }}-windows-x64.7z \
+            dist/windows-arm64/greencurve-${{ steps.version.outputs.version }}-windows-arm64.7z \
+            dist/windows-x64/greencurve-${{ steps.version.outputs.version }}-windows-x64-setup.exe \
+            dist/windows-arm64/greencurve-${{ steps.version.outputs.version }}-windows-arm64-setup.exe \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-linux-x64.tar.xz \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-linux-arm64.tar.xz \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-arch-x86_64.pkg.tar.zst \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-arch-aarch64.pkg.tar.zst \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-debian-amd64.deb \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-debian-arm64.deb \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-fedora-x86_64.rpm \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-fedora-aarch64.rpm \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-suse-x86_64.rpm \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-suse-aarch64.rpm \
+            dist/windows-x64/greencurve-${{ steps.version.outputs.version }}-windows-x64.7z.sha256 \
+            dist/windows-arm64/greencurve-${{ steps.version.outputs.version }}-windows-arm64.7z.sha256 \
+            dist/windows-x64/greencurve-${{ steps.version.outputs.version }}-windows-x64-setup.exe.sha256 \
+            dist/windows-arm64/greencurve-${{ steps.version.outputs.version }}-windows-arm64-setup.exe.sha256 \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-linux-x64.tar.xz.sha256 \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-linux-arm64.tar.xz.sha256 \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-arch-x86_64.pkg.tar.zst.sha256 \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-arch-aarch64.pkg.tar.zst.sha256 \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-debian-amd64.deb.sha256 \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-debian-arm64.deb.sha256 \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-fedora-x86_64.rpm.sha256 \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-fedora-aarch64.rpm.sha256 \
+            dist/linux-x64/greencurve-${{ steps.version.outputs.version }}-1-suse-x86_64.rpm.sha256 \
+            dist/linux-arm64/greencurve-${{ steps.version.outputs.version }}-1-suse-aarch64.rpm.sha256; do
+            test -s "$f" || { echo "::error::missing or empty release artifact: $f"; exit 1; }
+          done
+          test -s "greencurve-${{ steps.version.outputs.version }}-toolchain.json" \
+            || { echo "::error::toolchain manifest was not written"; exit 1; }
+
+      # The toolchain record is attested alongside the binaries, so a consumer
+      # can verify not only what was built but what built it.
+      - name: Attest artifacts to the exact repo commit
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: |
+            dist/**/greencurve-${{ steps.version.outputs.version }}-windows-*.7z
+            dist/**/greencurve-${{ steps.version.outputs.version }}-windows-*-setup.exe
+            dist/**/greencurve-${{ steps.version.outputs.version }}-linux-*.tar.xz
+            dist/**/greencurve-${{ steps.version.outputs.version }}-1-arch-*.pkg.tar.zst
+            dist/**/greencurve-${{ steps.version.outputs.version }}-1-debian-*.deb
+            dist/**/greencurve-${{ steps.version.outputs.version }}-1-fedora-*.rpm
+            dist/**/greencurve-${{ steps.version.outputs.version }}-1-suse-*.rpm
+            packaging/greencurve-packages.asc
+            greencurve-${{ steps.version.outputs.version }}-toolchain.json
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          awk -v version="$VERSION" '
+            $0 == "## " version {
+              found = 1
+              next
+            }
+            found && /^## / { exit }
+            found { print }
+            END {
+              if (!found) {
+                print "missing ## " version " section in CHANGELOG.md" > "/dev/stderr"
+                exit 1
+              }
+            }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md" || {
+            echo "::error::release notes for ${VERSION} are empty"
+            exit 1
+          }
+
+      - name: Create stable tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          TAG_SIGNING_KEY: ${{ secrets.TAG_SIGNING_KEY }}
+        run: |
+          set -eu
+          # Authenticate for the push here, and only here.  The checkout ran
+          # with persist-credentials:false, so nothing else in this job has a
+          # write credential.
+          key_file=""
+          cleanup_publish_credentials() {
+            git config --local --unset-all http.https://github.com/.extraheader || true
+            if [ -n "$key_file" ]; then rm -f "$key_file"; fi
+          }
+          trap cleanup_publish_credentials EXIT
+          git config --local http.https://github.com/.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if [ -n "${TAG_SIGNING_KEY:-}" ]; then
+            echo "Signing tag ${TAG} with configured maintainer key"
+            key_file="$RUNNER_TEMP/tag_signing_key"
+            printf '%s\n' "$TAG_SIGNING_KEY" > "$key_file"
+            chmod 600 "$key_file"
+            if ! ssh-keygen -y -P "" -f "$key_file" > /dev/null 2>&1; then
+              echo "::error::TAG_SIGNING_KEY secret is invalid or password-protected. SSH signing keys in Actions secrets must be passphrase-free."
+              exit 1
+            fi
+            git config user.name "aufkrawall"
+            git config user.email "aufkrawall@users.noreply.github.com"
+            git config gpg.format ssh
+            git config user.signingkey "$key_file"
+            git tag -s -m "Green Curve ${VERSION}" "${TAG}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${TAG}"
+            rm -f "$key_file"
+          fi
+          # Drop the write credential again before the remaining steps run.
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          gh release create "${TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Green Curve ${VERSION}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            --target "${GITHUB_SHA}" \
+            dist/windows-x64/greencurve-${VERSION}-* \
+            dist/windows-arm64/greencurve-${VERSION}-* \
+            dist/linux-x64/greencurve-${VERSION}-* \
+            dist/linux-arm64/greencurve-${VERSION}-* \
+            packaging/greencurve-packages.asc \
+            greencurve-${VERSION}-toolchain.json
+
+      - name: Verify attestations on released artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          for f in \
+            dist/windows-x64/greencurve-${VERSION}-windows-x64.7z \
+            dist/windows-arm64/greencurve-${VERSION}-windows-arm64.7z \
+            dist/windows-x64/greencurve-${VERSION}-windows-x64-setup.exe \
+            dist/windows-arm64/greencurve-${VERSION}-windows-arm64-setup.exe \
+            dist/linux-x64/greencurve-${VERSION}-linux-x64.tar.xz \
+            dist/linux-arm64/greencurve-${VERSION}-linux-arm64.tar.xz \
+            dist/linux-x64/greencurve-${VERSION}-1-arch-x86_64.pkg.tar.zst \
+            dist/linux-arm64/greencurve-${VERSION}-1-arch-aarch64.pkg.tar.zst \
+            dist/linux-x64/greencurve-${VERSION}-1-debian-amd64.deb \
+            dist/linux-arm64/greencurve-${VERSION}-1-debian-arm64.deb \
+            dist/linux-x64/greencurve-${VERSION}-1-fedora-x86_64.rpm \
+            dist/linux-arm64/greencurve-${VERSION}-1-fedora-aarch64.rpm \
+            dist/linux-x64/greencurve-${VERSION}-1-suse-x86_64.rpm \
+            dist/linux-arm64/greencurve-${VERSION}-1-suse-aarch64.rpm \
+            packaging/greencurve-packages.asc \
+            greencurve-${VERSION}-toolchain.json; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
+              --source-digest "$GITHUB_SHA" \
+              --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml"
+          done
+
+      - name: Post commit status for attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="Provenance & Attestation" \
+            -f description="Artifact provenance attested to exact commit and verified" \
+            -f target_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
