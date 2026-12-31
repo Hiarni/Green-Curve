@@ -107,6 +107,10 @@ coalesced.
 - A per-slot hotkey or a tray/menu profile pick → `ap_on_hotkey()`: pins the slot
   and applies immediately (no debounce/cooldown); **pressing the same slot again
   resumes AUTO** and re-converges. A different slot moves the pin.
+- **An Apply or Reset from the window pauses auto too** (`ap_on_manual_write()`,
+  15401), whether or not it equals a stored slot. The controller learns the slot,
+  so disabling auto later returns to the default. The menu item reads "paused,
+  click to resume" and then ends any pause; a second click turns auto off.
 - **A pick while auto is disabled records no pin** — it is just an apply. The pin
   only exists to override automatic switching, and while disabled its documented
   release ("same slot again") is unreachable, so a pin taken then would be

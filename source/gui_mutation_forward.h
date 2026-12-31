@@ -10,6 +10,7 @@
 static void auto_profile_on_mutation_completed(int slot,
     ServiceApplyOrigin origin, bool success, const char* result, bool draftReplaced);
 static void auto_profile_on_mutation_superseded(int slot);
+static void auto_profile_on_manual_write(int slot);
 static void app_launch_on_mutation_completed(int slot, bool success,
     const char* result, bool draftReplaced);
 // A draft that stays keeps the slot it belongs to: Save writes to that one.

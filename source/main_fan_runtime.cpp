@@ -409,7 +409,7 @@ static HMENU build_auto_profile_menu() {
     UINT toggleFlags = MF_STRING;
     if (auto_profile_is_enabled()) toggleFlags |= MF_CHECKED;
     AppendMenuA(sub, toggleFlags, AUTO_PROFILE_MENU_TOGGLE_ID,
-        auto_profile_is_manual_pinned() ? "Auto-switch profiles (manually pinned)" : "Auto-switch profiles");
+        auto_profile_is_manual_pinned() ? "Auto-switch profiles (paused, click to resume)" : "Auto-switch profiles");
     AppendMenuA(sub, MF_STRING, AUTO_PROFILE_MENU_CONFIGURE_ID, "Configure auto-profiles...");
     return sub;
 }

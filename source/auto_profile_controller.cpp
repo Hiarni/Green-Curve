@@ -212,11 +212,28 @@ AutoProfileAction ap_on_hotkey(AutoProfileController* c, int slot) {
     return ap_action_apply(slot);
 }
 
-void ap_enter_manual_custom(AutoProfileController* c) {
+void ap_on_manual_write(AutoProfileController* c, int slot, long long nowMs) {
     if (!c) return;
-    c->mode = AP_MODE_MANUAL;
-    c->pinnedSlot = 0;      // custom editor state, not a known slot
+    c->appliedSlot = ap_slot_valid(slot) ? slot : 0;
+    c->lastApplyMs = nowMs;
+    if (c->applyingSlot != 0) return;
+    ap_clear_failure(c);
     c->pendingTarget = 0;
+    c->revertWhenIdle = false;
+    if (!c->autoEnabled) return;
+    c->mode = AP_MODE_MANUAL;
+    c->pinnedSlot = c->appliedSlot;
+}
+
+AutoProfileAction ap_resume_auto(AutoProfileController* c) {
+    if (!c || !c->autoEnabled || c->mode != AP_MODE_MANUAL) return ap_action_none();
+    ap_clear_failure(c);
+    c->mode = AP_MODE_AUTO;
+    c->pinnedSlot = 0;
+    c->pendingTarget = 0;
+    AutoProfileAction a = {};
+    a.kind = AP_ACTION_RESUME_AUTO;
+    return a;
 }
 
 AutoProfileAction ap_set_enabled(AutoProfileController* c, bool enabled) {

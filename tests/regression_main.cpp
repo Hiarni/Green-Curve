@@ -9649,11 +9649,26 @@ static int run_all_tests(int argc, char** argv) {
         a = ap_on_hotkey(&m, 2);
         if (a.kind != AP_ACTION_APPLY_SLOT || a.slot != 2 || m.mode != AP_MODE_MANUAL || m.pinnedSlot != 2) return 249;
 
-        // enter_manual_custom suspends auto.
+        // 15401: an Apply or Reset from the window pauses auto, knows its slot,
+        // and disabling returns to the default slot from there.
         AutoProfileController mc = {};
         ap_controller_init(&mc, &cfg);
-        ap_enter_manual_custom(&mc);
-        if (ap_controller_is_driving(&mc, false)) return 250;
+        ap_on_applied(&mc, 1, 0);
+        ap_on_manual_write(&mc, 3, 10);
+        if (ap_controller_is_driving(&mc, false) || mc.appliedSlot != 3 || mc.pinnedSlot != 3) return 250;
+        a = ap_resume_auto(&mc);
+        if (a.kind != AP_ACTION_RESUME_AUTO || !ap_controller_is_driving(&mc, false)) return 15401;
+        if (ap_resume_auto(&mc).kind != AP_ACTION_NONE) return 15401;
+        ap_on_manual_write(&mc, 0, 20);
+        if (mc.mode != AP_MODE_MANUAL || mc.appliedSlot || mc.pinnedSlot) return 15401;
+        a = ap_set_enabled(&mc, false);
+        if (a.kind != AP_ACTION_APPLY_SLOT || a.slot != 1) return 15401;
+        ap_on_manual_write(&mc, 2, 30);      // auto off: nothing to pause
+        if (mc.mode != AP_MODE_AUTO || mc.appliedSlot != 2) return 15401;
+        ap_set_enabled(&mc, true);
+        ap_on_apply_started(&mc, 2);         // a rule or pick already waits behind it
+        ap_on_manual_write(&mc, 3, 40);
+        if (mc.mode != AP_MODE_AUTO || mc.applyingSlot != 2) return 15401;
 
         // Master toggle: disable reverts to default; enable resumes auto.
         AutoProfileController t = {};

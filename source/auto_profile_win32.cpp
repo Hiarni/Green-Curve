@@ -572,7 +572,21 @@ void auto_profile_reload_config(HWND hwnd) {
     ap_converge_now(hwnd);
 }
 
+static void auto_profile_on_manual_write(int slot) {
+    if (!g_apInitialized) return;
+    ap_on_manual_write(&g_apCtrl, slot, ap_now_ms());
+    debug_log("auto-profile: Apply or Reset from the window, slot=%d; switching %s\n", slot,
+        !g_apCtrl.autoEnabled ? "is off" : g_apCtrl.mode == AP_MODE_MANUAL ? "paused" : "continues with a newer pick");
+}
+
 void auto_profile_toggle_enabled(HWND hwnd) {
+    // Paused by a pick or by the window: the menu item says that it resumes.
+    if (auto_profile_is_manual_pinned() && g_apCtrl.autoEnabled) {
+        ap_drop_deferred_pick("automatic switching resumed");
+        debug_log("auto-profile: resumed by user\n");
+        ap_execute(hwnd, ap_resume_auto(&g_apCtrl), SERVICE_APPLY_ORIGIN_FOREGROUND);
+        return;
+    }
     // The switch changes one value of what the file holds now, not of what this
     // process read at its start.
     const bool newEnabled = !g_apConfig.enabled;

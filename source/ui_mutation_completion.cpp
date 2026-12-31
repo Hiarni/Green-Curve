@@ -93,7 +93,9 @@ static gc_u32 set_mutation_result_status_line(const GuiMutationWork* work,
     char status[512] = {};
     gui_mutation_result_status_text(status, sizeof(status), work->kind,
         severity, label, completion->result, completion->outcomeUnknown);
-    set_profile_status_text("%s", status);
+    const bool pausedAuto = successForUi && work->context != GUI_MUTATION_CONTEXT_AUTO_PROFILE &&
+        auto_profile_is_manual_pinned();
+    set_profile_status_text(pausedAuto ? "%s Auto-switch is paused." : "%s", status);
     debug_log("mutation result: kind=%d context=%d origin=%u source=%u slot=%d "
         "successForUi=%d envelopeSeverity=%s presentedSeverity=%s prompt=%d\n",
         (int)work->kind, (int)work->context, (unsigned int)work->origin,
@@ -288,6 +290,10 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     // behind this operation starts now, not after OK.
     const bool manual = work.context == GUI_MUTATION_CONTEXT_MANUAL_APPLY ||
         work.context == GUI_MUTATION_CONTEXT_MANUAL_RESET;
+    // Before the queue moves on: a pick waiting there is newer than this write.
+    if (manual && completion->success)
+        auto_profile_on_manual_write(work.kind == GUI_MUTATION_APPLY &&
+            work.profileSource == SERVICE_PROFILE_SOURCE_USER_SLOT ? work.profileSlot : 0);
     if (manual) gui_mutation_acknowledge_and_dispatch_next();
 
     if (work.context == GUI_MUTATION_CONTEXT_MANUAL_APPLY) {

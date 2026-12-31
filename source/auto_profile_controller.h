@@ -112,9 +112,14 @@ long long ap_failure_backoff_remaining_ms(const AutoProfileController* c,
 // pick and suppress auto once it is enabled.
 AutoProfileAction ap_on_hotkey(AutoProfileController* c, int slot);
 
-// A manual GUI Apply of custom (non-slot) editor state — suspend auto without a
-// known pinned slot so auto never clobbers the user's deliberate action.
-void ap_enter_manual_custom(AutoProfileController* c);
+// An Apply or Reset from the window took effect; `slot` is the stored profile it
+// equals, or 0.  Like a hotkey pick it pauses automatic switching, so the next
+// foreground change does not overwrite the user's choice.  A pick that already
+// waits behind it is newer and keeps its own pin.
+void ap_on_manual_write(AutoProfileController* c, int slot, long long nowMs);
+
+// Ends the pause, whatever set it.
+AutoProfileAction ap_resume_auto(AutoProfileController* c);
 
 // Master enable/disable toggle.  Enabling resumes AUTO (re-resolve + converge);
 // disabling reverts to the default slot, through ap_on_idle() if a write runs.
