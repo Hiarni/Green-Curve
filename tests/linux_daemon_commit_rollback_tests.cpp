@@ -667,6 +667,27 @@ int run_linux_daemon_commit_rollback_tests() {
         return 15309;
     }
 
+    // 15386: a profile without a fan writes none, so an open fan stays owned
+    // and open; one that sets the fan ends it.
+    for (int withFan = 0; withFan < 2; ++withFan) {
+        fixture = DaemonFixture{};
+        fixture_controller(ctl);
+        ctl.fanOwnershipMarkerCommitted = true;
+        ctl.fanOwnershipRecord.targetGpu = ctl.gpu.selectedGpu;
+        ctl.fanOwnershipRecord.targetLocationRole = GPU_LOCATION_ROLE_REQUIRED;
+        ctl.fanUnreturned = FAN_UNRETURNED_UNCOOLED;
+        req = fixture_curve_apply_req(ctl, 22 + (gc_u64)withFan, fixture_observe(ctl));
+        req.desired.resetOcBeforeApply = 1;
+        if (!withFan) req.desired.hasFan = 0;
+        resp = ServiceResponse{};
+        handle_request(ctl, &req, &resp);
+        if (resp.status != SERVICE_STATUS_OK || !ctl.fanOwnershipMarkerCommitted ||
+            ctl.fanUnreturned != (withFan ? FAN_UNRETURNED_NONE : FAN_UNRETURNED_UNCOOLED)) {
+            std::fprintf(stderr, "daemon fixture open fan %d: %s\n", withFan, resp.message);
+            return 15386;
+        }
+    }
+
     // 15380: no usable GPU at start. The saved settings wait, a resume that
     // finds the GPU applies them once, and a later resume has an intent.
     fixture = DaemonFixture{};

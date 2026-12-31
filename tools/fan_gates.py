@@ -423,10 +423,12 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
     forbid_text(_p(ctx, "main_service_fan_worker.cpp"), "waitMs = INFINITE",
                 "a fan worker without work retires instead of sleeping for good")
     require_text(_p(ctx, "main_service_fan_worker.cpp"),
-                 "the worker retires\\n\");\n            stop_service_fan_runtime_thread();",
+                 "the worker retires\\n\");\n        stop_service_fan_runtime_thread();",
                  "the worker signals its own stop, so the next start replaces it")
     require_text(_p(ctx, "linux_fan_runtime.h"), "daemon_fan_retry_unreturned(ctl",
                  "the Linux fan worker retries a fan that was not returned")
+    require_text(_p(ctx, "linux_daemon.cpp"), "(ctl.fanUnreturned == FAN_UNRETURNED_NONE && d.applicationScope",
+                 "an Apply that writes no fan does not forget an open one")
     require_text(_p(ctx, "linux_daemon_serve.h"), "daemon_fan_unreturned_end(",
                  "an orderly daemon stop settles a counted retry")
     require_text(_p(ctx, "main_service_apply_runtime.cpp"), 'service_force_emergency_fan("service_reset_all:"',

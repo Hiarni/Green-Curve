@@ -37,6 +37,9 @@ static bool daemon_fan_unreturned_is_selected(LinuxGpuController& ctl) {
 
 static bool daemon_fan_unreturned_store_count(LinuxGpuController& ctl, bool up) {
     LinuxFanOwnershipMarker marker = ctl.fanOwnershipRecord;
+    // At the limit the next start already keeps away from the driver, whatever
+    // happens here; one more would only make the record invalid.
+    if (up && marker.handbackAttempts >= OWNERSHIP_HANDBACK_MAX_ATTEMPTS) return true;
     if (up) ++marker.handbackAttempts;
     else if (marker.handbackAttempts) --marker.handbackAttempts;
     char err[256] = {};

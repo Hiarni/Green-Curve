@@ -53,7 +53,7 @@ static bool injected, afterTimedWait, stateLocked, wakeLocked;
 static bool lockOrderValid, autoRefused, percentRefused, lockoutAutoOk;
 static int waits, polls, writes, lastDuty, iterations, lockouts;
 static unsigned long long nowMs, lockoutAtMs;
-static int stallSamples;
+static int stallSamples, iterationLimit;
 
 static bool stall_schedule() { return schedule >= STALL_FIXED; }
 static void commit_fixed(int duty) {
@@ -76,7 +76,7 @@ static void commit_curve(int duty) {
 static void pl_mutex_lock(int*) {
     if (wakeLocked) lockOrderValid = false;
     stateLocked = true;
-    if (++iterations > (stall_schedule() ? 400 : 8)) g_running = 0;
+    if (++iterations > iterationLimit) g_running = 0;
 }
 static void pl_mutex_unlock(int*) {
     stateLocked = false;
@@ -290,6 +290,7 @@ static void initialize(Schedule next) {
     stashNote = {};
     storeFails = false;
     schedule = next;
+    iterationLimit = stall_schedule() ? 400 : 8;
 }
 
 // The worker's stall check, 12893-12897.
@@ -446,6 +447,7 @@ static int run() {
     initialize(TELEMETRY_LOST);
     autoRefused = percentRefused = true;
     retrySucceedsAt = 3;
+    iterationLimit = 40;
     commit_curve(30);
     fan_reassert_thread(&fixture);
     if (lockouts != 1 || retries != 3 || waits != 1 || !lockOrderValid ||

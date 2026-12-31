@@ -449,9 +449,11 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                 }
                 ctl.stateUncertain = false;
                 if (req->desired.hasFan) daemon_fan_runtime_note_commit(ctl, "a committed Apply"); else ctl.fanFailureCount = 0;
+                // Without a fan write an open fan is as open as before.
+                if (d.hasFan) daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, "a committed Apply");
                 if (ctl.fanOwnershipMarkerCommitted &&
                     ((d.hasFan && d.fanMode == FAN_MODE_AUTO) ||
-                     (d.applicationScope != DESIRED_SCOPE_LEGACY && !committedDesired.hasFan)))
+                     (ctl.fanUnreturned == FAN_UNRETURNED_NONE && d.applicationScope != DESIRED_SCOPE_LEGACY && !committedDesired.hasFan)))
                     daemon_fan_ownership_retire(ctl, "committed intent leaves the fan to the driver");
                 char guardErr[256] = {};
                 if (!auto_restore_note_explicit_success(ctl, "apply", guardErr,

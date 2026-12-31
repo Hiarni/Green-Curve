@@ -458,6 +458,26 @@ static int run() {
     if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_AT_MAXIMUM || removed ||
         saved.handbackAttempts != 1 || fixture.fanUnreturned != FAN_UNRETURNED_AT_MAXIMUM ||
         !fixture.fanOwnershipMarkerCommitted) return 15377;
+    // 15384: at the limit a try is still made, and the record stays valid.
+    initialize();
+    autoFails = emergencyFails = true;
+    daemon_fan_ownership_handback_at_start(fixture);
+    fixture.fanOwnershipRecord.handbackAttempts = saved.handbackAttempts = OWNERSHIP_HANDBACK_MAX_ATTEMPTS;
+    stores = 0;
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_FAILED || stores ||
+        fixture.fanOwnershipRecord.handbackAttempts != OWNERSHIP_HANDBACK_MAX_ATTEMPTS) return 15384;
+    // 15385: an Apply that never wrote leaves the running episode counted once.
+    initialize();
+    autoFails = emergencyFails = true;
+    daemon_fan_ownership_handback_at_start(fixture);
+    daemon_fan_unreturned_try(fixture);
+    fixture.fanOwnershipHandbackPending = true;
+    const LinuxFanOwnershipHold counted = daemon_fan_ownership_hold(fixture);
+    if (!daemon_fan_ownership_ensure_before_write(fixture, &desired, error, sizeof(error)) ||
+        saved.handbackAttempts) return 15385;
+    daemon_fan_ownership_undo(fixture, counted, "fixture");
+    daemon_fan_unreturned_try(fixture);
+    if (saved.handbackAttempts != 1 || !fixture.fanUnreturnedCounted) return 15385;
     // 15378: a try that cannot be recorded is not made, but asked for again.
     initialize();
     storeFails = true;

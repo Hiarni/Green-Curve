@@ -172,7 +172,11 @@ static void service_runtime_pulse() {
     bool curveActive = g_app.fanCurveRuntimeActive;
     bool fixedActive = g_app.fanFixedRuntimeActive;
     LeaveCriticalSection(&g_appLock);
-    if (!curveActive && !fixedActive && g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return;
+    if (fan_worker_has_nothing_to_do(curveActive, fixedActive, g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED)) {
+        debug_log("service_runtime_pulse: no fan mode and no open fan, the worker retires\n");
+        stop_service_fan_runtime_thread();
+        return;
+    }
     ULONGLONG now = GetTickCount64();
     bool logPulse = g_serviceRuntimeLastPulseLogTickMs == 0 ||
         now - g_serviceRuntimeLastPulseLogTickMs >= SERVICE_RUNTIME_NOISY_LOG_INTERVAL_MS;
@@ -235,12 +239,7 @@ static void service_runtime_pulse() {
     }
 
     if (!curveActive && !fixedActive) {
-        service_retry_unreturned_fan();
-        if (fan_worker_has_nothing_to_do(g_app.fanCurveRuntimeActive, g_app.fanFixedRuntimeActive,
-                                         g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED)) {
-            debug_log("service_runtime_pulse: no fan mode and no open fan, the worker retires\n");
-            stop_service_fan_runtime_thread();
-        }
+        service_retry_unreturned_fan();  // settled: the next pulse retires
         return;
     }
 

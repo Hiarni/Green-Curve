@@ -28,7 +28,8 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
   first one of an episode counts `handbackAttempts` in the marker up and a normal
   end counts it down: a restart loop still ends at the limit. A try that cannot
   be recorded is not made, only asked for again. Only the owned card is written.
-  Tests 15374, 15376-15378.
+  An Apply that writes no fan leaves an open one open and owned. At the limit
+  tries go on without counting. Tests 15374, 15376-15378, 15384-15386.
 - **A marker that cannot be read is kept** (`hold-unreadable`), nothing is
   written from it, automatic restores stay latched and an explicit Reset may
   return the fan. Content that is not a marker is discarded as before (15379).

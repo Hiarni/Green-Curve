@@ -117,10 +117,12 @@ struct LinuxFanOwnershipHold {
     bool committed;
     bool pending;
     LinuxFanOwnershipMarker record;
+    bool counted;  // record.handbackAttempts includes the running episode
 };
 
 static LinuxFanOwnershipHold daemon_fan_ownership_hold(const LinuxGpuController& ctl) {
-    return {ctl.fanOwnershipMarkerCommitted, ctl.fanOwnershipHandbackPending, ctl.fanOwnershipRecord};
+    return {ctl.fanOwnershipMarkerCommitted, ctl.fanOwnershipHandbackPending, ctl.fanOwnershipRecord,
+            ctl.fanUnreturnedCounted};
 }
 
 static void daemon_fan_ownership_undo(LinuxGpuController& ctl, const LinuxFanOwnershipHold& hold,
@@ -135,6 +137,7 @@ static void daemon_fan_ownership_undo(LinuxGpuController& ctl, const LinuxFanOwn
         ctl.fanOwnershipMarkerCommitted = hold.committed;
         ctl.fanOwnershipHandbackPending = hold.pending;
         ctl.fanOwnershipRecord = hold.record;
+        ctl.fanUnreturnedCounted = hold.counted;
     }
     dlog("daemon fan ownership: this write's marker %s (%s); earlier marker=%d pending=%d%s%s\n",
          ok ? "taken back" : "could not be taken back", reason, hold.committed ? 1 : 0,
