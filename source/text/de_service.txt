@@ -145,18 +145,10 @@ Changing the shared-only policy requires administrator rights
 # Installing the service
 The Windows elevation prompt was declined. Registering a background service always requires administrator rights.
 = Die Windows-Abfrage wurde abgelehnt. Zum Einrichten des Hintergrunddienstes sind Administratorrechte nötig.
-The Windows elevation prompt was declined. Removing the background service requires administrator rights.
-= Die Windows-Abfrage wurde abgelehnt. Zum Entfernen des Hintergrunddienstes sind Administratorrechte nötig.
-The background service could not be removed.
-= Der Hintergrunddienst ließ sich nicht entfernen.
-The background service could not be removed. Check whether Services or a security product is blocking it, then try again after a restart.
-= Der Hintergrunddienst ließ sich nicht entfernen. Vielleicht blockiert ihn ein Schutzprogramm; nach einem Neustart noch einmal versuchen.
 The elevated helper could not be started.
 = Der Helfer mit Administratorrechten ließ sich nicht starten.
 The Green Curve service is disabled on this PC and Windows refused to start it. ~
 = Der Dienst von Green Curve ist auf diesem PC deaktiviert. Bitte in den Windows-Diensten wieder einschalten oder prüfen, ob eine Richtlinie oder ein Schutzprogramm ihn sperrt.
-The Windows Service Control Manager could not be opened. ~
-= Die Windows-Dienste ließen sich nicht öffnen. Meist verhindert das ein Schutzprogramm oder eine Richtlinie.
 The running Green Curve service did not stop in time, so its binary could not be replaced. Restart Windows and try again.
 = Der laufende Dienst wurde nicht rechtzeitig beendet und konnte nicht ersetzt werden. Bitte Windows neu starten und noch einmal versuchen.
 The service binary could not be written into the program folder. ~

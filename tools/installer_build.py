@@ -41,6 +41,7 @@ import subprocess
 import sys
 
 import build_state  # same one-way dependency: it never imports build.py
+import ui_text_build  # ditto; the German lines
 import pe_layout  # ditto; normalizes the .buildid debug layout post-link
 import msvc_toolchain  # same one-way dependency
 import zig_cache  # ditto; owns the cross-process Zig link lock + cache repair
@@ -462,6 +463,40 @@ def _append_payload(stub_path, output_path, container):
     return method
 
 
+UNINSTALLER_FORBIDDEN = {
+    "cabinet.dll": "the payload decompressor",
+    "GCAR0001": "the payload archive parser",
+    "GCPAY001": "the setup overlay footer parser",
+    "Copying program files": "the install orchestrator progress text",
+    "Updating the uninstall record": "the ARP registry writer",
+    "this setup file carries no program files": "the silent-install payload load",
+    "WTSQueryUserToken": "the unelevated GUI relaunch (session token theft shape)",
+    "CreateProcessWithTokenW": "the unelevated GUI relaunch (token impersonation shape)",
+    "WTSAPI32.dll": "the session-token relaunch import",
+    "USERENV.dll": "the session-token relaunch import",
+    "TASKSCHD.dll": "the scheduler import outside the COM path",
+    "regedit.exe": "the registry-editor heuristic",
+    "CreateRemoteThread": "the remote-thread injection import",
+    "WriteProcessMemory": "the process-memory injection import",
+    "GreenCurveSetup": "the setup manifest identity",
+    "Green Curve setup": "the setup manifest description",
+    "GreenCurveSetupClass": "the setup window class",
+    "greencurve-setup-error": "the setup failure-log identity",
+    "greencurve-service.exe is missing from the folder": "the install-only service reason text",
+    "The service binary could not be written into the program folder": "the install-only staging text",
+    "automatic service recovery": "the install-only recovery text",
+    "Running the install or repair again": "the install-only repair text",
+    "Extract the whole archive": "the install-only archive text",
+}
+
+
+def _untranslated_uninstaller_texts(contains):
+    """Sentences in the image that have a German line only in another table."""
+    return [english for where, english, _ in ui_text_build.entries()
+            if not where.startswith(("de_uninstall", "de_linux")) and " " in english and
+            not re.search(r"[%~\\\\]", english) and contains("\0" + english + "\0")]
+
+
 def _verify_uninstaller_surface(path):
     """The uninstaller image must not carry install/payload surface.
 
@@ -477,39 +512,18 @@ def _verify_uninstaller_surface(path):
         raise RuntimeError("uninstaller is not a PE image")
 
     def contains(value):
-        return (value.encode("ascii") in data or
+        return (value.encode("utf-8") in data or
                 value.encode("utf-16le") in data)
 
-    forbidden = {
-        "cabinet.dll": "the payload decompressor",
-        "GCAR0001": "the payload archive parser",
-        "GCPAY001": "the setup overlay footer parser",
-        "Copying program files": "the install orchestrator progress text",
-        "Updating the uninstall record": "the ARP registry writer",
-        "this setup file carries no program files": "the silent-install payload load",
-        "WTSQueryUserToken": "the unelevated GUI relaunch (session token theft shape)",
-        "CreateProcessWithTokenW": "the unelevated GUI relaunch (token impersonation shape)",
-        "WTSAPI32.dll": "the session-token relaunch import",
-        "USERENV.dll": "the session-token relaunch import",
-        "TASKSCHD.dll": "the scheduler import outside the COM path",
-        "regedit.exe": "the registry-editor heuristic",
-        "CreateRemoteThread": "the remote-thread injection import",
-        "WriteProcessMemory": "the process-memory injection import",
-        "GreenCurveSetup": "the setup manifest identity",
-        "Green Curve setup": "the setup manifest description",
-        "GreenCurveSetupClass": "the setup window class",
-        "greencurve-setup-error": "the setup failure-log identity",
-        "greencurve-service.exe is missing from the folder": "the install-only service reason text",
-        "The service binary could not be written into the program folder": "the install-only staging text",
-        "automatic service recovery": "the install-only recovery text",
-        "Running the install or repair again": "the install-only repair text",
-        "Extract the whole archive": "the install-only archive text",
-    }
-    found = [label for needle, label in forbidden.items() if contains(needle)]
+    found = [label for needle, label in UNINSTALLER_FORBIDDEN.items() if contains(needle)]
     if found:
         raise RuntimeError(
             "greencurve-uninstall.exe still contains setup/install surface: "
             + ", ".join(found))
+    english_only = _untranslated_uninstaller_texts(contains)
+    if english_only:
+        raise RuntimeError("greencurve-uninstall.exe shows texts whose German line is not in "
+                           "source/text/de_uninstall.txt: " + "; ".join(english_only))
     required = {
         "GreenCurveUninstall": "the uninstaller manifest identity",
         "Green Curve uninstaller": "the uninstaller manifest description",
@@ -523,7 +537,7 @@ def _verify_uninstaller_surface(path):
             "greencurve-uninstall.exe is missing uninstaller identity: "
             + ", ".join(missing))
     print(f"  installer: uninstaller {os.path.getsize(path):,} bytes, "
-          f"no setup/install surface ({len(forbidden)} markers)")
+          f"no setup/install surface ({len(UNINSTALLER_FORBIDDEN)} markers)")
 
 
 def _verify_setup_file(path, container):
@@ -725,6 +739,13 @@ def check_all(ctx, require_text, forbid_text):
                 f"UNINSTALLER_SOURCE_NAMES must not link {banned} "
                 "(install/payload surface in a removal-only image)")
 
+    # Its German texts are part of the image, so the same list counts for them.
+    for where, english, german in ui_text_build.entries():
+        if where.startswith("de_uninstall") and any(word in english or word in german for word in UNINSTALLER_FORBIDDEN):
+            raise RuntimeError(f"{where}: this text belongs to setup, move it to de_setup.txt")
+    require_text(os.path.join(ctx.SOURCE_DIR, "ui_text_de.h"),
+                 '#if defined(GREEN_CURVE_UNINSTALLER)\n#include "text/de_uninstall.inc"\n#else',
+                 "the uninstaller carries only its own German texts")
     # GREEN_CURVE_UNINSTALLER must compile the install path out of the shared
     # shards, not merely skip it at runtime: a runtime mode flip leaves the
     # whole install orchestrator reachable and therefore linked.

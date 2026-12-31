@@ -26,6 +26,9 @@ Linux: `source/linux_tui_text.h`, `tests/tui_translation_tests.cpp` (15409).
   Windows. Switching applies at once (`ui_text_refresh`). Setup has no setting
   and follows Windows. A program starts in English until it reads the setting,
   so command line runs and tests read the same on every system.
+- **Uninstaller:** its image carries only `de_uninstall.txt`. Setup words in it
+  would make it look like a program that installs something; the build checks
+  the finished file, and that none of its sentences lacks a German line.
 - **Terminal interface (Linux):** `TuiCanvas::text` translates, `raw` does not
   (typed values). Its table is `de_linux.txt`, separate because places are
   narrow. `auto` follows `LC_ALL`, `LC_MESSAGES`, `LANG`. Buttons take their

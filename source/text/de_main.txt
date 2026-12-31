@@ -30,8 +30,6 @@ Clear
 = Leeren
 Close
 = Schließen
-Cancel
-= Abbrechen
 Yes
 = Ja
 No

@@ -1,0 +1,68 @@
+# What the uninstaller shows; setup and the app use these lines too.
+# Nothing about installing may stand here (tools/installer_build.py checks it).
+Uninstall %s
+= %s deinstallieren
+Next
+= Weiter
+Back
+= Zurück
+Uninstall
+= Deinstallieren
+Finish
+= Fertig
+Uninstall version %s
+= Version %s deinstallieren
+Version %s
+= Version %s
+Green Curve will be removed from %s.
+= Green Curve wird aus %s entfernt.
+The background service is stopped and unregistered, and your GPU returns to its default settings. ~
+= Der Hintergrunddienst wird beendet und entfernt, die Karte läuft wieder mit Standardwerten. Die gespeicherten Profile in %%LOCALAPPDATA%%\\Green Curve bleiben erhalten.
+Green Curve was removed
+= Green Curve wurde entfernt
+Uninstall did not finish
+= Die Deinstallation wurde nicht fertig
+Removing Green Curve...
+= Green Curve wird entfernt...
+Green Curve has been removed. Its program folder is deleted at the next restart. Files that were not part of this installation were left in place, and your saved profiles are untouched.
+= Green Curve ist entfernt. Der Programmordner wird beim nächsten Neustart gelöscht. Fremde Dateien darin und die gespeicherten Profile bleiben erhalten.
+Green Curve has been removed. Files that were not part of this installation were left in place, and your saved profiles are untouched.
+= Green Curve ist entfernt. Fremde Dateien im Ordner und die gespeicherten Profile bleiben erhalten.
+The installation could not be removed.
+= Die Installation ließ sich nicht entfernen.
+Removed.
+= Entfernt.
+Failed.
+= Fehlgeschlagen.
+Starting...
+= Start...
+Green Curve is being removed.
+= Green Curve wird entfernt.
+Green Curve is being installed.
+= Green Curve wird installiert.
+Closing Green Curve...
+= Green Curve wird geschlossen...
+Green Curve is already being installed or removed. Wait until it has finished and try again.
+= Green Curve wird gerade installiert oder entfernt. Bitte danach noch einmal versuchen.
+A running Green Curve program could not be closed. Close it and try again.
+= Green Curve ließ sich nicht schließen. Bitte selbst schließen und noch einmal versuchen.
+Green Curve is still open, possibly for another signed-in user. Close it there and try again.
+= Green Curve ist noch offen, vielleicht bei einem anderen angemeldeten Benutzer. Bitte dort schließen und noch einmal versuchen.
+The background service has not exited. Restart Windows and run uninstall again.
+= Der Hintergrunddienst läuft noch. Bitte Windows neu starten und noch einmal deinstallieren.
+The Green Curve uninstaller needs administrator rights to remove the background service. ~
+= Zum Entfernen des Hintergrunddienstes sind Administratorrechte nötig. Bitte mit Rechtsklick „Als Administrator ausführen“ wählen.
+No Green Curve installation was found to remove.
+= Es wurde keine Installation von Green Curve gefunden.
+Uninstall did not finish. A log describing what failed was written to:
+= Die Deinstallation wurde nicht fertig. Was fehlgeschlagen ist, steht in:
+Cancel
+= Abbrechen
+The Windows elevation prompt was declined. Removing the background service requires administrator rights.
+= Die Windows-Abfrage wurde abgelehnt. Zum Entfernen des Hintergrunddienstes sind Administratorrechte nötig.
+The background service could not be removed.
+= Der Hintergrunddienst ließ sich nicht entfernen.
+The background service could not be removed. Check whether Services or a security product is blocking it, then try again after a restart.
+= Der Hintergrunddienst ließ sich nicht entfernen. Vielleicht blockiert ihn ein Schutzprogramm; nach einem Neustart noch einmal versuchen.
+The Windows Service Control Manager could not be opened. ~
+= Die Windows-Dienste ließen sich nicht öffnen. Meist verhindert das ein Schutzprogramm oder eine Richtlinie.

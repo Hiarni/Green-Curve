@@ -12,7 +12,6 @@
 { "Load", "Laden" },
 { "Save", "Speichern" },
 { "Clear", "Leeren" },
-{ "Cancel", "Abbrechen" },
 { "Yes", "Ja" },
 { "No", "Nein" },
 { "OK", "OK" },
