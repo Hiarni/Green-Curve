@@ -57,7 +57,7 @@ def validate_release_notes(version, changelog):
         if cat not in ALLOWED_CATEGORIES and cat not in ("Highlights", "Fixes & Hardening"):
             raise ValueError(f"invalid category subheading: '{cat}'. Allowed: {', '.join(sorted(ALLOWED_CATEGORIES))}")
     compare = (f"**Full changelog:** [{previous}...{version}]"
-               f"(https://github.com/aufkrawall/green-curve/compare/{previous}...{version})")
+               f"(https://github.com/Hiarni/Green-Curve/compare/{previous}...{version})")
     if compare not in current:
         raise ValueError("current release notes need the previous-to-current compare link")
     validate_release_note_size(current)
@@ -164,7 +164,7 @@ def self_test():
             "### Fixed\n- **Bugfix.** Detail.\n### Compatibility notes\n"
             "### Downloads and verification\n"
             "**Full changelog:** [0.26.0...0.27.0]"
-            "(https://github.com/aufkrawall/green-curve/compare/0.26.0...0.27.0)\n"
+            "(https://github.com/Hiarni/Green-Curve/compare/0.26.0...0.27.0)\n"
             "## 0.26.0\nEarlier release\n")
     validate_release_notes("0.27.0", good)
     validate_release_notes("0.27.0", good.replace("### New\n- **Feature.** Detail.\n", ""))

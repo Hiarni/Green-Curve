@@ -1,18 +1,18 @@
-# Maintainer: aufkrawall <https://github.com/aufkrawall/green-curve>
+# Maintainer: Hiarni <https://github.com/Hiarni/Green-Curve>
 
 pkgname=greencurve
 pkgver=0.34.0
 pkgrel=1
 pkgdesc="NVIDIA VF curve, overclock, undervolt and fan control daemon & terminal UI"
 arch=('x86_64' 'aarch64')
-url="https://github.com/aufkrawall/green-curve"
+url="https://github.com/Hiarni/Green-Curve"
 license=('MIT')
 depends=('glibc')
 optdepends=('nvidia-utils: proprietary NVIDIA driver libraries (libnvidia-api.so.1, libnvidia-ml.so.1)')
 makedepends=('python' 'zig')
 install=greencurve.install
 # GitHub tag archives unpack to <repository>-<tag>, not <pkgname>-<pkgver>.
-_srcname="green-curve-$pkgver"
+_srcname="Green-Curve-$pkgver"
 source=(
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz"
     "greencurve.service"
@@ -26,8 +26,8 @@ source=(
 # line to pkgver. Until then makepkg rejects the pkgver downloads.
 sha256sums=(
     'd739e9479e4b8aad576155929bd788d06ce55a5e9443bf77e4bc104d91f9655d'
-    'ab54902d53821b375a471990d515eb38a006971cc2b66352dba9a2d69793726e'
-    '2aa2e91a0ae63c2dac16689ed8b824a2f774fb550cb5d56d3385516fd6e71528'
+    'a9d53ec4d49ef5dbfdaa7c4828439541fb195815c1a91bbaa19511efd99f3d1d'
+    'a9d3595f6e00c327e72d86199eab46e1254f2c32d5b177662d9c8bc78127d546'
     'ea609d86699918483679359aff45bcd5d1344a76fee3b4dac6cf6805b6b272c7'
     '70df9616dbba8cd76600dca962432813f2a4562175a8f322cc0c103a760b82e0'
     'b834cc7fc3a5614a65b55f2d1c49c73927bf7d512b7ebb4fb9a02c1408ef19d1'

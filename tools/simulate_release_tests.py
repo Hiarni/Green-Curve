@@ -35,8 +35,8 @@ from windows_service_tools_tests import ServiceControlTests, SettingsTransferTes
 
 class SimulateReleaseTests(unittest.TestCase):
     def test_parse_repo(self):
-        owner, repo = simulate_release.parse_repo("aufkrawall/green-curve-update-test")
-        self.assertEqual(owner, "aufkrawall")
+        owner, repo = simulate_release.parse_repo("Hiarni/Green-Curve-update-test")
+        self.assertEqual(owner, "Hiarni")
         self.assertEqual(repo, "green-curve-update-test")
 
         owner, repo = simulate_release.parse_repo("user-name/repo.name_v2")
@@ -69,7 +69,7 @@ class SimulateReleaseTests(unittest.TestCase):
             original_content = (
                 '#ifndef GREEN_CURVE_UPDATE_URL_POLICY_H\n'
                 '#define GREEN_CURVE_UPDATE_URL_POLICY_H\n\n'
-                '#define GC_UPDATE_REPO_OWNER "aufkrawall"\n'
+                '#define GC_UPDATE_REPO_OWNER "Hiarni"\n'
                 '#define GC_UPDATE_REPO_NAME  "green-curve"\n\n'
                 '#define GC_UPDATE_MANIFEST_ASSET "greencurve-update-manifest.txt"\n'
                 '#endif\n'
@@ -81,7 +81,7 @@ class SimulateReleaseTests(unittest.TestCase):
 
             self.assertIn('#define GC_UPDATE_REPO_OWNER "test-owner"', patched)
             self.assertIn('#define GC_UPDATE_REPO_NAME  "test-repo"', patched)
-            self.assertNotIn('"aufkrawall"', patched)
+            self.assertNotIn('"Hiarni"', patched)
             self.assertNotIn('"green-curve"', patched)
 
             # Test failure on missing macro
@@ -141,7 +141,7 @@ def _key_array(name, raw):
     return f"static const unsigned char {name}[GC_UPDATE_PUBLIC_KEY_BYTES] = {{\n{rows}\n}};\n"
 
 
-def _fake_root(tmp, active_raw, next_raw, owner="aufkrawall", name="green-curve"):
+def _fake_root(tmp, active_raw, next_raw, owner="Hiarni", name="Green-Curve"):
     src = tmp / "source"
     src.mkdir(parents=True, exist_ok=True)
     (src / "update_verify_keys.h").write_text(

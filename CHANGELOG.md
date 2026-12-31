@@ -31,6 +31,10 @@
 
 Reliability and security fixes for the background service, the updater and the Linux daemon.
 
+### Changed
+
+- **Updates:** the update check now uses this repository, with its own signing key. Installed copies up to 0.34.0 still ask the original project: run this version's setup once to switch.
+
 ### Fixed
 
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.

@@ -15842,7 +15842,7 @@ static int run_all_tests_final() {
 
         // --- URLs ----------------------------------------------------
         if (!gc_update_url_is_acceptable(
-                "https://github.com/aufkrawall/green-curve/releases/latest/download/x"))
+                "https://github.com/Hiarni/Green-Curve/releases/latest/download/x"))
             return 4158;
         if (!gc_update_url_is_acceptable("https://objects.githubusercontent.com/a?b=c"))
             return 4159;
@@ -15950,7 +15950,7 @@ static int run_all_tests_final() {
         if (!gc_update_build_latest_url(GC_UPDATE_MANIFEST_ASSET, url, sizeof(url)))
             return 4168;
         if (strcmp(url,
-                   "https://github.com/aufkrawall/green-curve/releases/latest/download/"
+                   "https://github.com/Hiarni/Green-Curve/releases/latest/download/"
                    "greencurve-update-manifest.txt") != 0) return 4169;
         if (!gc_update_build_latest_url(GC_UPDATE_SIGNATURE_ASSET, url, sizeof(url)))
             return 4170;
@@ -15959,7 +15959,7 @@ static int run_all_tests_final() {
                                        "greencurve-0.23.0-windows-x64-setup.exe",
                                        url, sizeof(url))) return 4171;
         if (strcmp(url,
-                   "https://github.com/aufkrawall/green-curve/releases/download/0.23.0/"
+                   "https://github.com/Hiarni/Green-Curve/releases/download/0.23.0/"
                    "greencurve-0.23.0-windows-x64-setup.exe") != 0) return 4172;
         // The builders re-validate their inputs even though callers only pass
         // signature-checked values, so a future reordering of the steps cannot

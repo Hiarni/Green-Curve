@@ -319,7 +319,7 @@ static bool stage_resume_unit(LinuxInstallFile& file, char* err, size_t errSize)
     int written = fprintf(stream,
         "[Unit]\n"
         "Description=Green Curve settings restore after suspend\n"
-        "Documentation=https://github.com/aufkrawall/greencurve\n"
+        "Documentation=https://github.com/Hiarni/Green-Curve\n"
         "After=suspend.target hibernate.target hybrid-sleep.target"
         " suspend-then-hibernate.target\n"
         "After=nvidia-resume.service\n"

@@ -130,7 +130,7 @@ def parse_version_parts(version, build_number):
 # greencurve-service.exe claim OriginalFilename "greencurve.exe", which is the
 # "renamed executable" signal antivirus heuristics look for.
 # tools/pe_verify.verify_version_identity() gates it on every build.
-VERSION_COMPANY_NAME = "aufkrawall"
+VERSION_COMPANY_NAME = "Hiarni"
 # One neutral sentence shared by every shipped PE's VERSIONINFO Comments field.
 # Antivirus/reputation tooling scores an incomplete version resource as mildly
 # suspicious, so all four binaries (GUI, service, setup stub, uninstaller) carry

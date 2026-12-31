@@ -267,8 +267,8 @@ jobs:
               echo "::error::TAG_SIGNING_KEY secret is invalid or password-protected. SSH signing keys in Actions secrets must be passphrase-free."
               exit 1
             fi
-            git config user.name "aufkrawall"
-            git config user.email "aufkrawall@users.noreply.github.com"
+            git config user.name "Hiarni"
+            git config user.email "199269349+Hiarni@users.noreply.github.com"
             git config gpg.format ssh
             git config user.signingkey "$key_file"
             git tag -s -m "Green Curve ${VERSION}" "${TAG}" "${GITHUB_SHA}"

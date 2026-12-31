@@ -1,6 +1,6 @@
 [Unit]
 Description=Green Curve settings restore after suspend
-Documentation=https://github.com/aufkrawall/green-curve
+Documentation=https://github.com/Hiarni/Green-Curve
 After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
 After=nvidia-resume.service
 After=greencurve.service

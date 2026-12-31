@@ -226,6 +226,17 @@ a guarantee the signing key already dominates.
 SmartScreen and the "unknown publisher" UAC caption. It has no bearing on the
 update channel, and the update channel does not need a CA.
 
+### Repository and keys of this continuation
+
+`GC_UPDATE_REPO_OWNER`/`NAME` name `Hiarni/Green-Curve`, and both key slots hold
+keys generated for it. Neither the original project's repository nor its keys are
+trusted any more, so an update can only come from here. A copy built before the
+switch keeps asking the original project and cannot verify metadata signed here;
+moving over takes one manual run of the setup. Releases up to 0.34.0 carry no
+update metadata, which `tools/freshness_watch.py` accepts for exactly that
+version. The rpm key of the original project was removed: `release.yml` refuses
+to publish until an own key is provisioned.
+
 ### Key rotation
 
 Two slots ship from the first release that has an updater at all
@@ -1233,7 +1244,7 @@ Two things this must get right or it proves nothing:
   (test repo present, real-repo release URL absent).
 - **Automated 2-hop simulation (`tools/simulate_release.py`):**
   Formalizes the throwaway clone-repo runbook into a repeatable, safe sequence:
-  1. `init`: Validates signing key ACL, gh auth, and sets clone repo (`aufkrawall/green-curve-update-test`) visibility to public.
+  1. `init`: Validates signing key ACL, gh auth, and sets clone repo (`Hiarni/Green-Curve-update-test`) visibility to public.
   2. `build-baseline`: Checks out stable tag (e.g. `0.27.0`) in an isolated worktree, repoints `GC_UPDATE_REPO_NAME`, and builds the installer for manual installation by the operator.
   3. `publish-hop1`: Checks out candidate HEAD in an isolated worktree, repoints repo, signs v1 + v2 manifests with offline P-256 key, and publishes release candidate to the test repo. The installed client detects and applies the update, verifying settings transfer.
   4. `publish-hop2`: Builds and publishes follow-up patch to test repo. The newly upgraded client detects and applies the update, verifying that the new updater code has not regressed.

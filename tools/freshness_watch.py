@@ -23,6 +23,7 @@ import os
 import sys
 import time
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import release_post
@@ -31,6 +32,15 @@ import update_signing
 
 RENEW_AHEAD_DAYS = 10
 CLOCK_SKEW_SECONDS = 300  # GC_UPDATE_FRESH_CLOCK_SKEW in update_freshness_policy.h
+# The one release here that was published without signed update metadata.  While
+# it is the latest there is nothing to renew; any later one must carry the pair.
+RELEASE_WITHOUT_METADATA = "0.34.0"
+
+
+def nothing_to_renew(latest_url):
+    """True while `releases/latest` still leads to RELEASE_WITHOUT_METADATA."""
+    path = urllib.parse.urlparse(latest_url).path
+    return path.rstrip("/").endswith("/releases/tag/" + RELEASE_WITHOUT_METADATA)
 
 
 def assess(envelope, signature_text, pubkey_hex, now, renew_ahead_seconds):
@@ -113,6 +123,12 @@ def run_self_tests():
     ok, message = assess(unsigned_header, bad, public, 4, ahead)
     assert not ok and "malformed" in message, message
 
+    tag = "https://github.com/owner/repo/releases/tag/"
+    assert nothing_to_renew(tag + RELEASE_WITHOUT_METADATA)
+    assert not nothing_to_renew(tag + "0.35.0")
+    assert not nothing_to_renew(tag + "1" + RELEASE_WITHOUT_METADATA)
+    assert not nothing_to_renew("https://github.com/owner/repo/releases")
+
     _require_allowlisted_host("https://release-assets.githubusercontent.com/x")
     for url in ("https://example.invalid/x", "file:///tmp/x"):
         try:
@@ -136,6 +152,11 @@ def main(argv=None):
     root = Path(__file__).resolve().parent.parent
     base = f"https://github.com/{args.repo}/releases/latest/download"
     try:
+        with urllib.request.urlopen(f"https://github.com/{args.repo}/releases/latest",
+                                    timeout=30) as response:
+            if nothing_to_renew(response.geturl()):
+                print(f"{RELEASE_WITHOUT_METADATA} carries no update metadata; nothing to renew yet")
+                return 0
         envelope, final_url = release_post.fetch_url(
             f"{base}/{update_freshness.MANIFEST_ASSET}")
         _require_allowlisted_host(final_url)

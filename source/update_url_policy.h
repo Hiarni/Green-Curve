@@ -46,8 +46,8 @@
 
 #include "update_manifest_policy.h"
 
-#define GC_UPDATE_REPO_OWNER "aufkrawall"
-#define GC_UPDATE_REPO_NAME  "green-curve"
+#define GC_UPDATE_REPO_OWNER "Hiarni"
+#define GC_UPDATE_REPO_NAME  "Green-Curve"
 
 // Version-independent names, uploaded to every release by `release.yml`.
 // These must never contain the version: the whole point is that the updater

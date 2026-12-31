@@ -42,6 +42,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **Updater identity:** the update repository, both verification keys, the
+  publisher and the package metadata belong to this repository now (updates.md,
+  "Repository and keys of this continuation").
 - **Tooling:** CI caches toolchain archives instead of unpacked trees
   (`toolchain_cache_gate.py`); a freshness renewal whose upload breaks off puts
   the published pair back; the release-tag and package-signing tests no longer

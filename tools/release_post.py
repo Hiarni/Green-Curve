@@ -36,7 +36,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-DEFAULT_REPO = "aufkrawall/green-curve"
+DEFAULT_REPO = "Hiarni/Green-Curve"
 ALLOWLISTED_REDIRECT_HOSTS = frozenset({
     "release-assets.githubusercontent.com",
     "objects.githubusercontent.com",

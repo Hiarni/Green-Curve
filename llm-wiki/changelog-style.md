@@ -58,7 +58,7 @@ Every release section, without exception:
 
 ### Downloads and verification
 
-**Full changelog:** [<prev>...<VERSION>](https://github.com/aufkrawall/green-curve/compare/<prev>...<VERSION>)
+**Full changelog:** [<prev>...<VERSION>](https://github.com/Hiarni/Green-Curve/compare/<prev>...<VERSION>)
 ```
 
 `Compatibility notes` and `Downloads and verification` are boilerplate; copy

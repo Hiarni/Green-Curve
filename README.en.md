@@ -152,7 +152,7 @@ sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # then start the service
 ```
 
-The NVIDIA driver must be installed separately. The original project's rpm packages are signed with the key in [`packaging/greencurve-packages.asc`](packaging/greencurve-packages.asc) (fingerprint `3398 3571 B8BE 81C7 8BF3  286A C852 B47E 8D7D D9D7`); import it once with `sudo rpm --import packaging/greencurve-packages.asc`, check a file with `rpm -K <file>`. Locally built rpms are unsigned. On Arch you can also build with [`packaging/arch/`](packaging/arch/) (`makepkg -si`, prebuilt files with `makepkg -si -p PKGBUILD.bin`).
+The NVIDIA driver must be installed separately. The rpm packages are unsigned; check them against the `.sha256` file next to them before installing. On Arch you can also build with [`packaging/arch/`](packaging/arch/) (`makepkg -si`, prebuilt files with `makepkg -si -p PKGBUILD.bin`).
 
 ### Terminal controls
 
@@ -296,7 +296,7 @@ greencurve.exe --clk-domain-dump                    # Windows: saves clkdomains_
 
 Green Curve was created by [aufkrawall](https://github.com/aufkrawall/green-curve) and is licensed under the [MIT License](LICENSE). This repository continues from version 0.34.0; the original copyright and license are kept.
 
-Some parts still point to the original: the built-in update check, the publisher shown by the installer, the Arch package files and the compiler download during the build refer to `aufkrawall/green-curve`, as does the rpm signing key. Ready-made releases and donations for the original author are found there.
+From the next version after 0.34.0, updates come from this repository and are signed with its own key. Version 0.34.0 and the original's versions still look for updates at the original: to switch, run the setup from here once, after that the update function works as usual. Only the compilers are still downloaded from the original during the build, checked against fixed SHA-256 values. To support the original author, visit the original project's page.
 
 ## Safety warning
 

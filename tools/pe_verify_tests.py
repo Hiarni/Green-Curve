@@ -206,7 +206,7 @@ def _synthetic_metadata_pe(original_filename, with_buildid=False,
     struct.pack_into("<I", data, 0x800, 112)
     struct.pack_into("<H", data, 0x800 + 78, 0x800)
     data += b"".join([
-        _version_string_entry("CompanyName", "aufkrawall"),
+        _version_string_entry("CompanyName", "Hiarni"),
         _version_string_entry("Comments", "Green Curve release build"),
         _version_string_entry("FileDescription", "Green Curve"),
         _version_string_entry("FileVersion", "0.27.0.0"),
@@ -522,7 +522,7 @@ def run_self_tests():
 
     identity = b"".join([
         b"\x00" * 7,  # misalignment the parser must not depend on
-        _version_string_entry("CompanyName", "aufkrawall"),
+        _version_string_entry("CompanyName", "Hiarni"),
         _version_string_entry("Comments", "Green Curve release build"),
         _version_string_entry("FileDescription", "Green Curve background service"),
         _version_string_entry("FileVersion", "0.27.0.0"),
@@ -536,7 +536,7 @@ def run_self_tests():
     ])
     expect(version_string_value(identity, "OriginalFilename") == "greencurve-service.exe",
            "OriginalFilename is read back")
-    expect(version_string_value(identity, "CompanyName") == "aufkrawall", "CompanyName is read back")
+    expect(version_string_value(identity, "CompanyName") == "Hiarni", "CompanyName is read back")
     expect(version_string_value(identity, "LegalTrademarks") is None, "an absent key reads as None")
     expect(_version_translation(identity) == (0x0409, 1200), "the Translation pair is read back")
     try:

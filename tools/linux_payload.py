@@ -21,7 +21,7 @@ except ImportError:
     from icon_render import render_icon, rgba_to_png
 
 PACKAGE_NAME = "greencurve"
-PACKAGE_URL = "https://github.com/aufkrawall/green-curve"
+PACKAGE_URL = "https://github.com/Hiarni/Green-Curve"
 PACKAGE_LICENSE = "MIT"
 PACKAGE_SUMMARY = "NVIDIA VF curve, overclock, undervolt and fan control daemon & terminal UI"
 PACKAGE_DESCRIPTION = (

@@ -64,7 +64,7 @@ from simulate_release_guards import (  # noqa: E402  (after the sys.path insert)
     simulation_pubkey_hex,
 )
 
-DEFAULT_TEST_REPO = "aufkrawall/green-curve-update-test"
+DEFAULT_TEST_REPO = "Hiarni/Green-Curve-update-test"
 DEFAULT_ARCH = "x64"
 ALLOWLISTED_REDIRECT_HOSTS = frozenset({
     "release-assets.githubusercontent.com",

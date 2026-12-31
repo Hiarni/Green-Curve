@@ -1,6 +1,6 @@
 [Unit]
 Description=Green Curve NVIDIA GPU control daemon
-Documentation=https://github.com/aufkrawall/green-curve
+Documentation=https://github.com/Hiarni/Green-Curve
 After=nvidia-persistenced.service
 StartLimitIntervalSec=600
 StartLimitBurst=5

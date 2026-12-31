@@ -965,8 +965,8 @@ public repository's existing tags (`0.22.1`, `0.22`, ...).
 
 ## Public repository
 
-`aufkrawall/green-curve` (public, default branch `main`) is the development
-repository. Everything ignored or untracked (logs, dumps, PDBs, toolchains,
+`Hiarni/Green-Curve` (public, default branch `main`) is the development
+repository; it continues `aufkrawall/green-curve` from version 0.34.0. Everything ignored or untracked (logs, dumps, PDBs, toolchains,
 release archives, baselines, `llm-wiki/private/`, `update-procedure.md`)
 must never be committed (the `llm-wiki/log/` engineering log is tracked and
 public since 2026-10-21); `tools/security_gates.py`

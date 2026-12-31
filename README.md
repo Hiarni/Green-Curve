@@ -152,7 +152,7 @@ sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # danach den Dienst starten
 ```
 
-Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete des Original-Projekts sind mit dem Schlüssel in [`packaging/greencurve-packages.asc`](packaging/greencurve-packages.asc) signiert (Fingerabdruck `3398 3571 B8BE 81C7 8BF3  286A C852 B47E 8D7D D9D7`); vor der Installation einmal `sudo rpm --import packaging/greencurve-packages.asc`, prüfen mit `rpm -K <Datei>`. Selbst gebaute rpm-Pakete sind nicht signiert. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).
+Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete sind nicht signiert; prüfe sie vor der Installation mit der `.sha256`-Datei daneben. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).
 
 ### Bedienung im Terminal
 
@@ -296,7 +296,7 @@ greencurve.exe --clk-domain-dump                    # Windows: speichert clkdoma
 
 Green Curve stammt von [aufkrawall](https://github.com/aufkrawall/green-curve) und steht unter der [MIT-Lizenz](LICENSE). Dieses Repo führt den Stand 0.34.0 weiter; Copyright und Lizenz des Originals bleiben erhalten.
 
-Noch zeigt manches auf das Original: Die eingebaute Update-Prüfung, der Herausgeber im Installer, die Arch-Paketdateien und der Download der Compiler beim Bauen verweisen auf `aufkrawall/green-curve`, ebenso der rpm-Signaturschlüssel. Fertige Versionen und Spenden für den ursprünglichen Autor gibt es dort.
+Ab der nächsten Version nach 0.34.0 kommen Updates aus diesem Repo und sind mit einem eigenen Schlüssel signiert. Version 0.34.0 und die Versionen des Originals suchen noch beim Original nach Updates: Für den Wechsel einmal das Setup von hier ausführen, danach läuft die Update-Funktion wie gewohnt. Nur die Compiler lädt der Bau weiterhin vom Original, geprüft gegen feste SHA-256-Werte. Den ursprünglichen Autor unterstützen kannst du auf der Seite des Originals.
 
 ## Sicherheitshinweis
 

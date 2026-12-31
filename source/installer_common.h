@@ -89,8 +89,8 @@
 
 #define GC_SETUP_PRODUCT_NAME "Green Curve"
 #define GC_SETUP_PRODUCT_NAME_W L"Green Curve"
-#define GC_SETUP_PUBLISHER "aufkrawall"
-#define GC_SETUP_PUBLISHER_W L"aufkrawall"
+#define GC_SETUP_PUBLISHER "Hiarni"
+#define GC_SETUP_PUBLISHER_W L"Hiarni"
 #define GC_SETUP_GUI_EXE "greencurve.exe"
 #define GC_SETUP_GUI_EXE_W L"greencurve.exe"
 #define GC_SETUP_SERVICE_EXE "greencurve-service.exe"
