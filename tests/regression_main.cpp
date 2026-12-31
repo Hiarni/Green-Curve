@@ -1155,6 +1155,7 @@ int run_tui_translation_tests();
 // Mouse on the VF graph undo steps and sensor history (tests/graph_interaction_tests.cpp, 15411-15416).
 int run_graph_interaction_tests();
 int run_card_list_tests();  // 15417-15418
+int run_german_texts_tests();  // 15419
 // Measured flatten-tail depth, the planner's clock window, its offers and the
 // v41 record (tests/vf_tail_floor_tests.cpp, 14630-14689).
 int run_vf_tail_floor_tests();
@@ -3048,6 +3049,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int cardListFailure = run_card_list_tests()) {
         fprintf(stderr, "Card list regression failed: %d\n", cardListFailure);
         return cardListFailure;
+    }
+    if (int germanTextsFailure = run_german_texts_tests()) {
+        fprintf(stderr, "German text regression failed: %d\n", germanTextsFailure);
+        return germanTextsFailure;
     }
     if (int tuiTextFailure = run_tui_translation_tests()) {
         fprintf(stderr, "Terminal translation regression failed: %d\n", tuiTextFailure);

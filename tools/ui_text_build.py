@@ -38,6 +38,14 @@ def source_lines():
     return lines
 
 
+def in_source(part, everything):
+    """Whole, or as two pieces the program puts together while it runs."""
+    if "\u00b0" in part:  # the degree sign is a macro in the source
+        return all(in_source(piece, everything) for piece in part.split("\u00b0") if piece)
+    return part in everything or any(
+        part[:cut] in everything and part[cut:] in everything for cut in range(1, len(part)))
+
+
 def entries():
     for path in sorted(glob.glob(os.path.join(ROOT, "source", "text", "de_*.txt"))):
         english = None
@@ -75,7 +83,7 @@ def build():
             problems.append(f"{where}: number of lines differs")
         for en, de in pairs:
             fixed = [part for part in CODE.split(en) if re.search(r"[A-Za-z]{2}", part)]
-            missing = [part for part in fixed if part.strip() not in everything]
+            missing = [part for part in fixed if not in_source(part.strip(), everything)]
             if missing or not fixed:
                 problems.append(f"{where}: not in the source: {missing or [en]}")
             if [c[-1] for c in CODE.findall(en)] != [c[-1] for c in CODE.findall(de)]:
@@ -95,8 +103,25 @@ def build():
     return files, problems
 
 
+DIALOG_TEXT = re.compile(r"gui_profile_dialog_(?:label|button|combo_add|set_text)\([^;]*;")
+
+
+def untranslated_dialog_texts():
+    """Words of the profile windows without a German line."""
+    known = "\n".join(english for _, english, _ in entries())
+    problems = []
+    for path in glob.glob(os.path.join(ROOT, "source", "gui_profile_*.cpp")):
+        name = os.path.basename(path)
+        for call in DIALOG_TEXT.finditer(read("source/" + name)):
+            for literal in re.findall(r'"((?:[^"\\\n]|\\.)*)"', call.group()):
+                if re.search(r"[A-Za-z]{3}", literal) and literal.strip() not in known:
+                    problems.append(f"{name}: no German text for {literal!r}")
+    return problems
+
+
 def check():
     files, problems = build()
+    problems += untranslated_dialog_texts()
     for path, text in files.items():
         if not os.path.exists(os.path.join(ROOT, path)) or read(path) != text:
             problems.append(f"{path} is out of date: run python tools/ui_text_build.py")

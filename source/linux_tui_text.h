@@ -13,6 +13,7 @@ namespace ui_text {
 inline constexpr Entry kGermanTui[] = {
 #include "text/de_linux.inc"
 #include "text/de_service.inc"
+#include "text/de_curve.inc"
 };
 }  // namespace ui_text
 

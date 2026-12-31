@@ -63,8 +63,8 @@ Enabled fan curve percentages must be nondecreasing
 = Die Lüfterwerte dürfen nicht kleiner werden
 Fan point %d temperature must be %s
 = Die Temperatur von Punkt %d muss %s sein
-Fan point %d temperature must be between %s
-= Die Temperatur von Punkt %d muss in diesem Bereich liegen: %s
+Fan point %d temperature must be between %d°C and %d°C
+= Die Temperatur von Punkt %d muss zwischen %d°C und %d°C liegen
 Fan point %d percentage must be %d%%
 = Der Lüfterwert von Punkt %d muss %d%% sein
 Fan point %d percentage must be between %d%% and %d%%
@@ -320,6 +320,8 @@ Forcing the fan to 100% also failed.
 # Capture of the current settings
 (recommended)
 = (empfohlen)
+%s (recommended)
+= %s (empfohlen)
 Replaces the profile saved in slot %s.
 = Ersetzt das Profil auf Platz %s.
 Slot %s is empty.

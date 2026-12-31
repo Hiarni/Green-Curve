@@ -22,6 +22,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - A signed card list can map a new architecture to a built-in layout
   (`updates.md`, 15417-15418); protocol v42 carries the architecture number for
   the report. The download from a real release is not tried yet.
+- German messages built from several parts: `text/de_curve.txt`, the most exact
+  pattern wins, a value never swallows a following sentence (15419). Words of the
+  profile windows without a German line fail `ui_text_build.py --check`.
 
 ## 2026-12-31: German and English interface
 

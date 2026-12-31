@@ -21,7 +21,8 @@ static ServiceProfileSource g_keepSettingsBeforeSource = SERVICE_PROFILE_SOURCE_
 static int g_keepSettingsBeforeSlot = 0;
 static GpuAdapterInfo g_keepSettingsGpu = {};
 static bool g_keepSettingsReverting = false;
-enum { KEEP_DLG_HEADING = 100, KEEP_DLG_TEXT, KEEP_DLG_BAR, KEEP_DLG_KEEP, KEEP_DLG_REVERT, KEEP_DLG_NEVER, KEEP_DLG_TIMER = 1 };
+enum { KEEP_DLG_HEADING = 100, KEEP_DLG_TEXT = 101, KEEP_DLG_BAR = 102, KEEP_DLG_KEEP = 103, KEEP_DLG_REVERT = 104,
+       KEEP_DLG_NEVER = 105, KEEP_DLG_TIMER = 1 };
 
 static bool gui_keep_settings_open() { return g_keepSettings.hwnd != nullptr; }
 
@@ -172,6 +173,7 @@ static LRESULT CALLBACK gui_keep_settings_proc(HWND hwnd, UINT msg, WPARAM wPara
             if (g_app.hMainWnd) PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
             return 0;
         }
+        default: break;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }

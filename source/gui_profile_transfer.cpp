@@ -418,7 +418,7 @@ static GC_NOINLINE void gui_profile_transfer_open(bool importing) {
     gui_profile_dialog_combo_add(d.curve, "Offsets from the stock curve", PROFILE_LEGACY_CURVE_BASE);
     SendMessageW(d.curve, CB_SETCURSEL, 0, 0);
     for (int i = 0; i < TRANSFER_ROWS; ++i) {
-        d.rowCheck[i] = gui_profile_dialog_button(d.hwnd, ("Slot " + std::to_string(i + 1)).c_str(), TRANSFER_DLG_ROW_CHECK + i);
+        d.rowCheck[i] = gui_profile_dialog_button(d.hwnd, profile_name_label(i + 1, profile_name(i + 1)).c_str(), TRANSFER_DLG_ROW_CHECK + i);
         d.rowText[i] = gui_profile_dialog_label(d.hwnd, "", TRANSFER_DLG_ROW_TEXT + i, SS_ENDELLIPSIS);
         d.rowSlot[i] = gui_profile_dialog_combo(d.hwnd, TRANSFER_DLG_ROW_SLOT + i);
     }

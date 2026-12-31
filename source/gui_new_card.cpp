@@ -21,8 +21,8 @@ static std::unique_ptr<DesiredSettings> g_newCardBefore;
 static ServiceProfileSource g_newCardBeforeSource = SERVICE_PROFILE_SOURCE_NONE;
 static int g_newCardBeforeSlot = 0;
 static GpuAdapterInfo g_newCardGpu = {};
-enum { NEW_CARD_HEADING = 100, NEW_CARD_INTRO, NEW_CARD_NOTE, NEW_CARD_START, NEW_CARD_REPORT, NEW_CARD_LATER,
-       NEW_CARD_MARK = 120, NEW_CARD_NAME = 130, NEW_CARD_STATUS = 140 };
+enum { NEW_CARD_HEADING = 100, NEW_CARD_INTRO = 101, NEW_CARD_NOTE = 102, NEW_CARD_START = 103, NEW_CARD_REPORT = 104,
+       NEW_CARD_LATER = 105, NEW_CARD_MARK = 120, NEW_CARD_NAME = 130, NEW_CARD_STATUS = 140 };
 
 static bool gui_new_card_running() {
     return g_newCardTest == NEW_CARD_TEST_WRITING || g_newCardTest == NEW_CARD_TEST_RESTORING;
@@ -264,6 +264,7 @@ static LRESULT CALLBACK gui_new_card_proc(HWND hwnd, UINT msg, WPARAM wParam, LP
             d = GuiNewCard{};
             gui_profile_dialog_restore_owner();
             return 0;
+        default: break;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }

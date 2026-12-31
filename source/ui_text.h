@@ -106,7 +106,12 @@ private:
     std::string translate(const std::string& text, int depth) const {
         std::string out;
         for (const std::string& word : kept_) if (!word.empty() && word == text) return text;
-        if (depth > kMaxDepth || whole(text, &out, depth)) return depth > kMaxDepth ? text : out;
+        if (depth > kMaxDepth) return text;
+        if (whole(text, &out, depth, true)) return out;
+        if (text.find(". ") != std::string::npos && text.find_first_of("\r\n|") == std::string::npos)
+            for (size_t cut = text.rfind(". "); cut != std::string::npos; cut = cut ? text.rfind(". ", cut - 1) : std::string::npos)
+                if (whole(text.substr(0, cut + 1), &out, depth, true)) return out + " " + translate(text.substr(cut + 2), depth);
+        if (whole(text, &out, depth)) return out;
         for (const char* mark : { " ", "[x] ", "[ ] " })
             if (text.compare(0, strlen(mark), mark) == 0) return mark + translate(text.substr(strlen(mark)), depth);
         if (!text.empty() && text.back() == ' ') return translate(text.substr(0, text.size() - 1), depth) + " ";
@@ -124,31 +129,59 @@ private:
         if (first != std::string::npos) return text.substr(0, first + 2) + translate(text.substr(first + 2), depth);
         const size_t comma = text.find(", ");
         std::string rest;
-        if (comma != std::string::npos && whole(text.substr(0, comma), &out, depth) &&
-            whole(text.substr(comma + 2), &rest, depth)) return out + ", " + rest;
+        if (comma != std::string::npos && list(text, &out, depth)) return out;
+        // "Quiet: flat at 2700 MHz": a name of the user before known words.
+        const size_t colon = text.find(": ");
+        if (colon != std::string::npos && list(text.substr(colon + 2), &rest, depth))
+            return text.substr(0, colon + 2) + rest;
         return text;
     }
 
-    bool whole(const std::string& text, std::string* out, int depth) const {
+    // "a, b, c", only when every part is known.
+    bool list(const std::string& text, std::string* out, int depth) const {
+        if (whole(text, out, depth)) return true;
+        const size_t comma = text.find(", ");
+        std::string first, rest;
+        if (comma == std::string::npos || !whole(text.substr(0, comma), &first, depth) ||
+            !list(text.substr(comma + 2), &rest, depth)) return false;
+        *out = first + ", " + rest;
+        return true;
+    }
+
+    // A value that holds a whole sentence more is a pattern stretched too far.
+    bool whole(const std::string& text, std::string* out, int depth, bool oneSentence = false) const {
         for (size_t i = 0; i < count_; ++i)
             if (text == entries_[i].en) { *out = entries_[i].de; return true; }
-        std::vector<std::string> values;
+        // Of all that fit, the one with the most fixed words: "must be %s" also
+        // fits "must be between ...", but says less.
+        std::vector<std::string> values, found;
+        size_t best = count_, words = 0;
         for (size_t i = 0; i < count_; ++i) {
-            if (!strchr(entries_[i].en, '%') || !match(entries_[i].en, text, &values)) continue;
-            out->clear();
-            size_t used = 0;
-            char kind = 0;
-            for (const char* p = entries_[i].de; *p;) {
-                const size_t code = code_length(p, &kind);
-                if (!code) { *out += *p; p += *p == '%' && p[1] == '%' ? 2 : 1; continue; }
-                const bool drop = p[1] == '.' && p[2] == '0';  // "%.0s": an English plural s
-                if (used < values.size() && !drop && !values[used].empty()) *out += translate(values[used], depth + 1);
-                ++used;
-                p += code;
+            if (!strchr(entries_[i].en, '%') || !match(entries_[i].en, text, &found)) continue;
+            size_t carried = 0;
+            bool sentences = false;
+            for (const std::string& value : found) {
+                carried += value.size();
+                sentences = sentences || value.find(". ") != std::string::npos;
             }
-            return true;
+            if ((oneSentence && sentences) || (best != count_ && text.size() - carried <= words)) continue;
+            best = i;
+            words = text.size() - carried;
+            values = found;
         }
-        return false;
+        if (best == count_) return false;
+        out->clear();
+        size_t used = 0;
+        char kind = 0;
+        for (const char* p = entries_[best].de; *p;) {
+            const size_t code = code_length(p, &kind);
+            if (!code) { *out += *p; p += *p == '%' && p[1] == '%' ? 2 : 1; continue; }
+            const bool drop = p[1] == '.' && p[2] == '0';  // "%.0s": an English plural s
+            if (used < values.size() && !drop && !values[used].empty()) *out += translate(values[used], depth + 1);
+            ++used;
+            p += code;
+        }
+        return true;
     }
 
     const Entry* entries_;

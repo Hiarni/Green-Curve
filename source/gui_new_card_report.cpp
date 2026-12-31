@@ -68,6 +68,7 @@ static LRESULT CALLBACK gui_new_card_report_proc(HWND hwnd, UINT msg, WPARAM wPa
             if (parent && IsWindow(parent)) { EnableWindow(parent, TRUE); SetForegroundWindow(parent); }
             return 0;
         }
+        default: break;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }

@@ -14,6 +14,7 @@ namespace ui_text {
 inline constexpr Entry kGerman[] = {
 #include "text/de_main.inc"
 #include "text/de_dialogs.inc"
+#include "text/de_curve.inc"
 #include "text/de_details.inc"
 #include "text/de_service.inc"
 #if defined(_WIN32)

@@ -55,6 +55,7 @@ static LRESULT CALLBACK gui_profile_name_proc(HWND hwnd, UINT msg, WPARAM wParam
             d = GuiProfileNameDialog{};
             gui_profile_dialog_restore_owner();
             return 0;
+        default: break;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }

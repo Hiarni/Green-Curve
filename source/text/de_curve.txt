@@ -1,0 +1,450 @@
+# German texts about what a curve point or a lock can hold, the offers that
+# follow, and the one-line summary of a profile.  A number that the source puts
+# in as text is written as %d here, so it cannot swallow the words behind it.
+# What a lock can hold (hint at the lock box)
+At %u mV a flat tail holds from %u to %u MHz%s.
+= Bei %u mV hält ein flaches Ende von %u bis %u MHz%s.
+At %u mV a flat tail holds up to %u MHz.
+= Bei %u mV hält ein flaches Ende bis %u MHz.
+At %u mV a flat tail or a pin holds up to %u MHz.
+= Bei %u mV halten ein flaches Ende und Pin bis %u MHz.
+At %u mV a flat tail fits only from %u to %u MHz%s, too narrow to hold through temperature drift.
+= Bei %u mV passt ein flaches Ende nur von %u bis %u MHz%s. Das ist zu eng, weil der Takt mit der Temperatur schwankt.
+At %u mV no flat tail is possible on this GPU: the tail cannot drop below %u MHz%s, but this point reaches at most %u MHz.
+= Bei %u mV geht auf dieser Karte kein flaches Ende: Es kommt nicht unter %u MHz%s, dieser Punkt schafft aber höchstens %u MHz.
+A pin holds from %u to %u MHz.
+= Pin hält von %u bis %u MHz.
+A pin holds up to %u MHz.
+= Pin hält bis %u MHz.
+(measured driver limit)
+= (gemessene Grenze des Treibers)
+Estimated from the current shaped curve (no aligned stock reading for this point); these clocks keep %u MHz inside the limits, for temperature drift and estimate error.
+= Geschätzt aus der jetzigen Kurve (für diesen Punkt fehlt der Standardwert); %u MHz Abstand zu den Grenzen sind für Temperatur und Schätzfehler eingerechnet.
+Estimated from this GPU's stock curve, since the curve carries offsets; these clocks keep %u MHz inside the limits, for temperature drift and estimate error.
+= Geschätzt aus der Standardkurve, weil die Kurve schon Offsets hat; %u MHz Abstand zu den Grenzen sind für Temperatur und Schätzfehler eingerechnet.
+These clocks keep %u MHz inside the limits, since the stock clock drifts with temperature.
+= %u MHz Abstand zu den Grenzen sind eingerechnet, weil der Takt mit der Temperatur schwankt.
+# Window of a lock behind a refusal
+No %s is possible at %u mV (it needs at least %u MHz, %u mV reaches at most %u MHz).
+= Nicht möglich: %s bei %u mV (nötig sind mindestens %u MHz, %u mV schaffen höchstens %u MHz).
+At %u mV %s fits only from %u to %u MHz, too narrow to hold when the stock clock drifts with temperature.
+= Bei %u mV passt %s nur von %u bis %u MHz. Das ist zu eng, weil der Takt mit der Temperatur schwankt.
+At %u mV %s holds from %u to %u MHz (%u MHz inside its %s..%u MHz limits, for %s).
+= Bei %u mV hält %s von %u bis %u MHz (%u MHz Abstand zu den Grenzen %s..%u MHz, für %s).
+At %u mV %s holds up to %u MHz (%u MHz below its %s MHz limit, for %s).
+= Bei %u mV hält %s bis %u MHz (%u MHz unter der Grenze von %s MHz, für %s).
+estimated %u
+= geschätzt %u
+a flat tail
+= ein flaches Ende
+a pin
+= Pin
+a lock
+= eine Sperre
+temperature drift
+= Schwankungen durch die Temperatur
+temperature drift and estimate error
+= Schwankungen durch die Temperatur und Schätzfehler
+application fallback
+= Vorgabe des Programms
+driver graphics offset range
+= Offset-Bereich des Treibers
+driver P-state range
+= Bereich des Treibers
+# Why a curve is refused
+The %u MHz %s at %u mV (point %d) is below point %d at %u mV, which is set to %u MHz.
+= Die Sperre auf %u MHz (%s) bei %u mV (Punkt %d) liegt unter Punkt %d bei %u mV; dieser steht auf %u MHz.
+The %u MHz %s at %u mV (point %d) is below point %d at %u mV, which keeps an offset programmed on the GPU and lands at %u MHz.
+= Die Sperre auf %u MHz (%s) bei %u mV (Punkt %d) liegt unter Punkt %d bei %u mV; dieser behält den Offset der Karte und landet bei %u MHz.
+The %u MHz %s at %u mV (point %d) is below point %d at %u mV, which lands at %u MHz.
+= Die Sperre auf %u MHz (%s) bei %u mV (Punkt %d) liegt unter Punkt %d bei %u mV; dieser landet bei %u MHz.
+The %u MHz %s at %u mV (point %d) is below point %d at %u mV, which stays at its stock %u MHz.
+= Die Sperre auf %u MHz (%s) bei %u mV (Punkt %d) liegt unter Punkt %d bei %u mV; dieser bleibt beim Standard von %u MHz.
+%d earlier points are above the target; the highest is point %d at %u mV (%u MHz).
+= %d frühere Punkte liegen über dem Ziel; der höchste ist Punkt %d bei %u mV (%u MHz).
+Points below %d mV are listed at the start of the curve.
+= Punkte unter %d mV stehen am Anfang der Kurve.
+Lower those points or raise the target.
+= Diese Punkte senken oder das Ziel erhöhen.
+%u MHz at %u mV requires a %+d MHz point adjustment.
+= %u MHz bei %u mV brauchen einen Offset von %+d MHz.
+The current permitted maximum is %+d MHz (%s).
+= Erlaubt sind höchstens %+d MHz (%s).
+The current permitted minimum is %+d MHz (%s).
+= Erlaubt sind mindestens %+d MHz (%s).
+A flat tail at %u mV cannot hold %u MHz: this GPU lowers a VF point at most %d MHz below stock (measured driver limit), so the tail cannot drop below %u MHz (at %u mV).
+= Ein flaches Ende bei %u mV kann %u MHz nicht halten: Diese Karte senkt einen Punkt höchstens %d MHz unter den Standard (gemessene Grenze des Treibers), darum kommt das Ende nicht unter %u MHz (bei %u mV).
+A flat tail at %u mV cannot hold %u MHz: with the %+d MHz minimum (%s), the tail cannot drop below %u MHz (at %u mV).
+= Ein flaches Ende bei %u mV kann %u MHz nicht halten: Mit dem Minimum von %+d MHz (%s) kommt das Ende nicht unter %u MHz (bei %u mV).
+Pin (hard lock) can hold %u MHz at %u mV as a fixed clock.
+= Pin (fester Takt) kann %u MHz bei %u mV halten.
+Holding %u MHz on point %d at %u mV needs a %+d MHz adjustment, beyond the permitted %+d MHz (%s).
+= Um %u MHz an Punkt %d bei %u mV zu halten, wäre ein Offset von %+d MHz nötig; erlaubt sind %+d MHz (%s).
+%d tail points are affected.
+= %d Punkte am Ende sind betroffen.
+Captured offset of %+lld Hz at %u mV (point %d) exceeds the permitted %+lld Hz (%s).
+= Der eingelesene Offset von %+lld Hz bei %u mV (Punkt %d) liegt über den erlaubten %+lld Hz (%s).
+%u MHz at %u mV (point %d) requires a %+d MHz point adjustment, beyond the permitted %+d MHz (%s).
+= %u MHz bei %u mV (Punkt %d) brauchen einen Offset von %+d MHz; erlaubt sind %+d MHz (%s).
+At %s %u MHz holds there (%u MHz %s its %s MHz limit, for %s).
+= Dort halten %s %u MHz (%u MHz %s der Grenze von %s MHz, für %s).
+most
+= höchstens
+least
+= mindestens
+below
+= unter
+above
+= über
+%d points are affected: %s, each %u MHz inside its %slimit for %s.
+= %d Punkte sind betroffen: %s, jeweils mit %u MHz Abstand zur %sGrenze für %s.
+estimated
+= geschätzten
+%d points are affected; the worst is point %d at %u mV.
+= %d Punkte sind betroffen, am stärksten Punkt %d bei %u mV.
+%u MHz at %u mV
+= %u MHz bei %u mV
+%u MHz at %u mV (at %s %u MHz holds)
+= %u MHz bei %u mV (dort halten %s %u MHz)
+%u MHz at %u mV (reaches at %s %u MHz)
+= %u MHz bei %u mV (erreicht %s %u MHz)
+%u MHz at %u mV (at %s %u MHz holds) and %u MHz at %u mV (at %s %u MHz holds)
+= %u MHz bei %u mV (dort halten %s %u MHz) und %u MHz bei %u mV (dort halten %s %u MHz)
+%u MHz at %u mV (reaches at %s %u MHz) and %u MHz at %u mV (reaches at %s %u MHz)
+= %u MHz bei %u mV (erreicht %s %u MHz) und %u MHz bei %u mV (erreicht %s %u MHz)
+%d point%s (the first at %u mV)
+= %d Punkte%.0s (der erste bei %u mV)
+Also, %s is outside the %+d..%+d MHz range.
+= Außerdem außerhalb der Grenzen: %s (%+d..%+d MHz).
+Also, %s are outside the %+d..%+d MHz range.
+= Außerdem außerhalb der Grenzen: %s (%+d..%+d MHz).
+Also, %s exceed%s the %+d MHz maximum.
+= Außerdem über dem Maximum: %s%.0s (%+d MHz).
+Also, %s go below the %+d MHz minimum.
+= Außerdem unter dem Minimum: %s (%+d MHz).
+Also, %s goes below the %+d MHz minimum.
+= Außerdem unter dem Minimum: %s (%+d MHz).
+Point %d is not a populated graphics VF point on this GPU.
+= Punkt %d gibt es auf dieser Karte nicht.
+Point %d belongs to another clock domain, not the graphics VF curve.
+= Punkt %d gehört zu einem anderen Taktbereich, nicht zur GPU-Kurve.
+Point %d at %u mV is inside the driver's flat low-voltage floor (%d MHz); writes there are clamped back to the floor.
+= Punkt %d bei %u mV liegt im untersten, flachen Bereich des Treibers (%d MHz); Änderungen dort wirken nicht.
+This driver's VF offset range (%s) cannot flatten the curve.
+= Mit den Grenzen dieses Treibers (%s) lässt sich die Kurve nicht abflachen.
+The curve request is out of numeric range.
+= Die Werte der Kurve sind zu groß.
+VF point %d has contradictory tuning intent or overlaps the lock tail.
+= Punkt %d hat widersprüchliche Vorgaben oder liegt im Bereich der Sperre.
+VF point %d needs an explicit precision conversion for this write surface (adjustment %+lld Hz, grid %lld Hz).
+= Punkt %d passt nicht zur Schrittweite dieser Karte (Offset %+lld Hz, Schritt %lld Hz).
+The VF curve could not be read.
+= Die Kurve konnte nicht gelesen werden.
+Exact values: target %lld Hz, adjustment %+lld Hz, bound/grid %lld Hz.
+= Genaue Werte: Ziel %lld Hz, Offset %+lld Hz, Grenze/Schritt %lld Hz.
+The curve request passed its checks.
+= Die Kurve hat alle Prüfungen bestanden.
+%d further constraint%s also fail%s.
+= Weitere nicht erfüllte Grenzen: %d%.0s%.0s.
+These limits are estimated from this GPU's stock curve, since the current curve carries offsets; Apply checks them exactly after its reset.
+= Diese Grenzen sind aus der Standardkurve geschätzt, weil die Kurve schon Offsets hat; beim Übernehmen werden sie genau geprüft.
+This is an estimate from a curve that still carries programmed offsets; full validation requires the normal protected Apply.
+= Das ist geschätzt, weil die Kurve noch Offsets hat; genau geprüft wird beim Übernehmen.
+... (more omitted)
+= ... (weiteres ausgelassen)
+# Offers
+the %s to %u MHz
+= %s auf %u MHz
+the point%s at %s mV to %s MHz
+= Punkt%.0s bei %s mV auf %s MHz
+the %s to %u MHz and the point%s at %s mV to %s MHz
+= %s auf %u MHz und Punkt%.0s bei %s mV auf %s MHz
+%u and %u
+= %u und %u
+%u, %u and %u
+= %u, %u und %u
+pin
+= Pin
+flatten
+= Abflachen
+(estimated from this GPU's stock curve)
+= (aus der Standardkurve geschätzt)
+Yes: set %s in the editor%s.
+= Ja: %s einstellen%s.
+Cancel: keep the current draft.
+= Abbrechen: den Entwurf so lassen.
+Set %s in the editor%s? Review it, then press Apply.
+= Einstellen: %s%s? Danach prüfen und „Übernehmen“ drücken.
+%u MHz at %u mV is at the edge of what this lock can reach there (%u MHz).
+= %u MHz bei %u mV liegen knapp an der oberen Grenze dieser Sperre (%u MHz).
+%u MHz at %u mV is at the edge of how low this lock can go there (%u MHz).
+= %u MHz bei %u mV liegen knapp an der unteren Grenze dieser Sperre (%u MHz).
+The stock clock moves by up to %u MHz with temperature between reading and applying, so the lock may verify %s than asked and the Apply be undone.
+= Der Standardtakt schwankt mit der Temperatur um bis zu %u MHz. Die Sperre kann darum %s ausfallen als gewünscht, dann wird das Übernehmen zurückgenommen.
+lower
+= niedriger
+higher
+= höher
+# Fitting earlier points
+The %u MHz %s at %u mV (point %d) is below %d earlier point%s between %u and %u mV, so Apply would refuse it.
+= Die Sperre auf %u MHz (%s) bei %u mV (Punkt %d) liegt unter %d früheren Punkten%.0s zwischen %u und %u mV und würde deshalb abgelehnt.
+Prepare compatible curve can lower %s in the editor draft:
+= „Passende Kurve vorbereiten“ kann %s im Entwurf senken:
+it
+= ihn
+them
+= sie
+%u mV (point %d): %u -> %u MHz%s
+= %u mV (Punkt %d): %u -> %u MHz%s
+(stock now; becomes a typed value)
+= (jetzt Standard; wird ein fester Wert)
+(projected; converts to typed value)
+= (berechnet; wird ein fester Wert)
+(keeps captured offset)
+= (behält den eingelesenen Offset)
+... and %d more
+= ... und %d weitere
+The lock point and its target stay as they are, and no point is raised.
+= Die Sperre und ihr Ziel bleiben, wie sie sind, und kein Punkt wird erhöht.
+The rest of the curve can only be confirmed during Apply, after the reset to stock.
+= Der Rest der Kurve lässt sich erst beim Übernehmen prüfen.
+Only the draft changes; nothing is applied until you press Apply again.
+= Nur der Entwurf ändert sich; bis zum nächsten „Übernehmen“ bleibt die Karte, wie sie ist.
+Lower these points in the draft?
+= Diese Punkte im Entwurf senken?
+Prepare compatible curve cannot fix this: %u mV (point %d) is inside the driver's flat low-voltage floor (%d MHz) and cannot be lowered to %u MHz.
+= Das lässt sich nicht anpassen: %u mV (Punkt %d) liegt im untersten, flachen Bereich des Treibers (%d MHz) und kann nicht auf %u MHz sinken.
+Prepare compatible curve cannot fix this: lowering %u mV (point %d) to %u MHz needs a %+d MHz point adjustment, beyond the permitted minimum of %+d MHz (%s).
+= Das lässt sich nicht anpassen: %u mV (Punkt %d) auf %u MHz zu senken braucht einen Offset von %+d MHz; erlaubt sind mindestens %+d MHz (%s).
+Prepare compatible curve cannot fix this automatically: %u mV (point %d) keeps a captured offset instead of a typed value, and lowering it would turn it into one.
+= Das lässt sich nicht selbsttätig anpassen: %u mV (Punkt %d) behält einen eingelesenen Offset und würde beim Senken zu einem festen Wert.
+Prepare compatible curve cannot fix this automatically: %u mV (point %d) follows the GPU offset instead of a typed value, and lowering it would turn it into one.
+= Das lässt sich nicht selbsttätig anpassen: %u mV (Punkt %d) folgt dem GPU-Offset und würde beim Senken zu einem festen Wert.
+Type a value of at most %u MHz for it.
+= Dort höchstens %u MHz eintragen.
+Type a value of at most %u MHz for it, or lower the GPU offset.
+= Dort höchstens %u MHz eintragen oder den GPU-Offset senken.
+Prepare compatible curve cannot prepare a proven fix yet: %u mV (point %d) %s, and the clock it lands at cannot be read while the current curve carries programmed offsets.
+= Das lässt sich noch nicht anpassen: %u mV (Punkt %d) %s, und der Takt dort ist nicht lesbar, solange die Kurve Offsets hat.
+keeps a captured offset
+= behält einen eingelesenen Offset
+follows the GPU offset
+= folgt dem GPU-Offset
+Prepare compatible curve cannot prepare a proven fix yet: %u mV (point %d) is not part of this draft, and its stock value cannot be read while the current curve carries programmed offsets.
+= Das lässt sich noch nicht anpassen: %u mV (Punkt %d) fehlt in diesem Entwurf, und sein Standardwert ist nicht lesbar, solange die Kurve Offsets hat.
+Reset to stock, then try again.
+= Bitte zurücksetzen und noch einmal versuchen.
+Prepare compatible curve cannot fix this: lowering the earlier points is not enough.
+= Das lässt sich nicht anpassen: Die früheren Punkte zu senken reicht nicht.
+The draft was not changed.
+= Der Entwurf wurde nicht geändert.
+# A point that did not arrive as written
+The flat tail point at %u mV
+= Der Punkt im flachen Ende bei %u mV
+VF point %d at %u mV
+= Punkt %d bei %u mV
+%s stays at %u MHz instead of %u MHz: the driver lowers it only %d MHz below its stock %u MHz, although %+d MHz is programmed
+= %s bleibt bei %u statt %u MHz: Der Treiber senkt ihn nur %d MHz unter seinen Standard von %u MHz, obwohl %+d MHz eingestellt sind
+%s stays at %u MHz instead of %u MHz: the driver did not lower it below its stock %u MHz, although %+d MHz is programmed
+= %s bleibt bei %u statt %u MHz: Der Treiber senkt ihn nicht unter seinen Standard von %u MHz, obwohl %+d MHz eingestellt sind
+%s stays at %u MHz instead of %u MHz: it already carries the %+d MHz %s, and %s during the Apply (it drifts with temperature).
+= %s bleibt bei %u statt %u MHz: Er hat schon %+d MHz (%s), und %s beim Übernehmen (er schwankt mit der Temperatur).
+%s reached only %u MHz instead of %u MHz: it already carries the %+d MHz %s, and %s during the Apply (it drifts with temperature).
+= %s schafft nur %u statt %u MHz: Er hat schon %+d MHz (%s), und %s beim Übernehmen (er schwankt mit der Temperatur).
+maximum
+= Maximum
+minimum
+= Minimum
+its stock clock %s from %u to %u MHz
+= sein Standardtakt %s von %u auf %u MHz
+fell
+= fiel
+rose
+= stieg
+its stock clock was %u MHz
+= sein Standardtakt war %u MHz
+At most %u MHz holds there
+= Höchstens %u MHz halten dort
+At least %u MHz holds there
+= Mindestens %u MHz halten dort
+%s cannot reach %u MHz: that is %d MHz below its %s %u MHz, beyond the %+d MHz minimum (it is at %u MHz)
+= %s kann %u MHz nicht erreichen: Das sind %d MHz unter %s %u MHz, erlaubt sind mindestens %+d MHz (jetzt %u MHz)
+%s cannot reach %u MHz: that is %d MHz above its %s %u MHz, beyond the %+d MHz maximum (it is at %u MHz)
+= %s kann %u MHz nicht erreichen: Das sind %d MHz über %s %u MHz, erlaubt sind höchstens %+d MHz (jetzt %u MHz)
+stock
+= Standard
+base
+= Basis
+%s verified at %u MHz instead of the requested %u MHz
+= %s steht bei %u statt der gewünschten %u MHz
+# High overclock
+GPU offset %+d MHz is a high overclock (warning threshold %d MHz, currently applied %+d MHz).
+= GPU-Offset %+d MHz ist eine hohe Übertaktung (Warnung ab %d MHz, jetzt gelten %+d MHz).
+Memory offset %+d MHz is a high overclock (warning threshold %d MHz, currently applied %+d MHz).
+= Speicher-Offset %+d MHz ist eine hohe Übertaktung (Warnung ab %d MHz, jetzt gelten %+d MHz).
+XBAR voltage offset %+d mV is a high overvolt (warning threshold %d mV, currently applied %+d mV).
+= XBAR-Spannungs-Offset %+d mV ist eine hohe Überspannung (Warnung ab %d mV, jetzt gelten %+d mV).
+Unstable clocks can hang or crash the GPU driver and the system, and memory errors can corrupt data silently.
+= Zu hoher Takt kann Treiber und System abstürzen lassen, und Speicherfehler können unbemerkt Daten beschädigen.
+Raising a rail voltage stresses the GPU beyond its validated operating point and can damage it permanently.
+= Eine höhere Spannung belastet die Karte über ihre geprüften Werte hinaus und kann sie dauerhaft beschädigen.
+Apply anyway?
+= Trotzdem übernehmen?
+# Summary of a profile
+Flat at %d MHz
+= Flach bei %d MHz
+Locked at %d MHz
+= Fest bei %d MHz
+%d curve point%s
+= %d Kurvenpunkte%.0s
+core %d MHz
+= GPU %d MHz
+Core %d MHz
+= GPU %d MHz
+memory %d MHz
+= Speicher %d MHz
+Memory %d MHz
+= Speicher %d MHz
+power %d %%
+= Leistung %d %%
+Power %d %%
+= Leistung %d %%
+fan %d %%
+= Lüfter %d %%
+Fan %d %%
+= Lüfter %d %%
+fan auto
+= Lüfter automatisch
+Fan auto
+= Lüfter automatisch
+fan curve
+= Lüfterkurve
+Fan curve
+= Lüfterkurve
+advanced clocks
+= weitere Takte
+No settings
+= Keine Einstellungen
+# Summary of what is set on the card
+Not readable on this GPU
+= Auf dieser Karte nicht lesbar
+No offset (stock)
+= Kein Offset (Standard)
+No offsets (stock)
+= Keine Offsets (Standard)
+No separate offset (stock)
+= Kein eigener Offset (Standard)
+No separate offset (included in Curve)
+= Kein eigener Offset (steckt in der Kurve)
+%d MHz, cannot be saved separately on this GPU
+= %d MHz, auf dieser Karte nicht einzeln speicherbar
+Stock curve (no changes)
+= Standardkurve (nichts geändert)
+Custom curve
+= Eigene Kurve
+%d points changed
+= %d Punkte geändert
+%d MHz on all %d points
+= %d MHz auf allen %d Punkten
+%d MHz on %d point%s
+= %d MHz auf %d Punkten%.0s
+Flat at %d MHz from %d mV
+= Flach bei %d MHz ab %d mV
+Flat at %d MHz from %d mV (%d MHz on %d lower point%s)
+= Flach bei %d MHz ab %d mV (%d MHz auf %d Punkten%.0s darunter)
+Flat at %d MHz from %d mV (%d lower points changed)
+= Flach bei %d MHz ab %d mV (%d Punkte darunter geändert)
+locked at %d mV (%d MHz)
+= fest bei %d mV (%d MHz)
+voltage locked at %d mV
+= Spannung fest bei %d mV
+clock capped at %d MHz
+= Takt begrenzt auf %d MHz
+clock locked at %d MHz
+= Takt fest bei %d MHz
+clock held at %d MHz
+= Takt gehalten bei %d MHz
+%d %% (%lld W of %lld W)
+= %d %% (%lld W von %lld W)
+XBAR %d MHz
+= XBAR %d MHz
+XBAR voltage %d mV
+= XBAR-Spannung %d mV
+Flat curve at %d MHz from %d mV%s
+= Flache Kurve bei %d MHz ab %d mV%s
+Hard clock lock at %d MHz%s
+= Fester Takt bei %d MHz%s
+(detected under load)
+= (unter Last erkannt)
+(set by Green Curve)
+= (von Green Curve gesetzt)
+(read from the driver)
+= (vom Treiber gelesen)
+(replaces the voltage lock at %d mV)
+= (ersetzt die Spannungssperre bei %d mV)
+Copy every curve point exactly%s
+= Jeden Kurvenpunkt genau übernehmen%s
+(cannot be applied on this GPU)
+= (auf dieser Karte nicht anwendbar)
+# Windows for import, export and reading the card
+Saves profiles to a file you can import on another PC or after reinstalling. No GPU is needed.
+= Sichert Profile in eine Datei, für einen anderen PC oder nach einer Neuinstallation. Eine Grafikkarte ist dafür nicht nötig.
+Adds profiles from a file to your slots. Your GPU and the editor are not changed.
+= Holt Profile aus einer Datei in deine Plätze. Karte und Eingaben bleiben unverändert.
+File: %s
+= Datei: %s
+Saved by Green Curve on
+= Gespeichert von Green Curve unter
+Memory clock values are
+= Der Speichertakt steht
+Choose...
+= Bitte wählen...
+As shown in Green Curve (MHz)
+= wie in Green Curve (MHz)
+Doubled, as some tools show them (effective MHz)
+= doppelt, wie in manchen Programmen (effektive MHz)
+Curve point values are
+= Die Kurvenpunkte stehen als
+Final clocks
+= fertige Takte
+Final clocks, some following the core offset
+= fertige Takte, einige folgen dem GPU-Offset
+Offsets from the stock curve
+= Offsets zur Standardkurve
+Export...
+= Exportieren...
+Into slot %d (replace)
+= Auf Platz %d (ersetzen)
+Into slot %d (empty)
+= Auf Platz %d (leer)
+Profile %d: %s
+= Profil %d: %s
+Copies the settings currently on your GPU, for example ones set by another tool, into a profile slot. Nothing on the GPU is changed.
+= Übernimmt, was gerade auf der Karte eingestellt ist (auch von einem anderen Programm), auf einen Profilplatz. An der Karte ändert sich nichts.
+Save the curve as
+= Kurve speichern als
+Detect clock lock under load...
+= Taktsperre unter Last erkennen...
+This driver did not report clock locks. Only if another tool pins the clock: start a game or benchmark first, then detect.
+= Dieser Treiber meldet keine Taktsperren. Nur wenn ein anderes Programm den Takt festhält: zuerst ein Spiel oder einen Benchmark starten, dann erkennen.
+Save to
+= Speichern auf
+Read again
+= Neu einlesen
+Save profile
+= Profil speichern
+Slot %d is empty.
+= Platz %d ist leer.
+No clock lock detected: %s
+= Keine Taktsperre erkannt: %s
+Saving failed: %s
+= Speichern fehlgeschlagen: %s
+# Limits of the fan curve
+Fan curve hysteresis must be between 0°C and %d°C
+= Die Hysterese muss zwischen 0°C und %d°C liegen
+Zero-RPM fan-off gap must be between %d°C and %d°C
+= Der Abstand bis zum Lüfterstopp muss zwischen %d°C und %d°C liegen
+Fan curve temperatures must be between 0°C and 100°C
+= Die Temperaturen der Lüfterkurve müssen zwischen 0°C und 100°C liegen
+Reading...
+= Wird gelesen...
