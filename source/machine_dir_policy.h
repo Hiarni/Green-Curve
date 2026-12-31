@@ -54,6 +54,29 @@ static inline bool gc_machine_dir_name_equals(const char* a, const char* b) {
     }
 }
 
+// "<bank>.unproven-<suffix>": a bank that could not be proven, set aside by
+// service_acl_handle.cpp.  It is never read again, but it may be the only copy
+// an administrator restored, so the sweep must not finish what the set-aside
+// deliberately left undone.
+static inline bool gc_machine_dir_is_set_aside_bank(const char* name,
+                                                    const char* configFileName) {
+    static const char marker[] = ".unproven-";
+    if (!name || !configFileName || !configFileName[0]) return false;
+    size_t length = 0;
+    while (configFileName[length]) ++length;
+    char head[260];
+    if (length + sizeof(marker) > sizeof(head)) return false;
+    for (size_t i = 0; i < length; ++i) {
+        if (!name[i]) return false;
+        head[i] = name[i];
+    }
+    head[length] = '\0';
+    if (!gc_machine_dir_name_equals(head, configFileName)) return false;
+    for (size_t i = 0; i + 1 < sizeof(marker); ++i)
+        if (name[length + i] != marker[i]) return false;
+    return name[length + sizeof(marker) - 1] != '\0';
+}
+
 // True for a file that CURRENTLY belongs in %ProgramData%\Green Curve and must
 // survive the legacy sweep.
 //
@@ -63,6 +86,7 @@ static inline bool gc_machine_dir_file_is_current(const char* name,
                                                   const char* configFileName) {
     if (!name || !name[0]) return false;
     if (configFileName && gc_machine_dir_name_equals(name, configFileName)) return true;
+    if (gc_machine_dir_is_set_aside_bank(name, configFileName)) return true;
     if (gc_machine_dir_name_equals(name, GC_UPDATE_CACHE_MANIFEST_NAME)) return true;
     if (gc_machine_dir_name_equals(name, GC_UPDATE_CACHE_SIGNATURE_NAME)) return true;
     return false;

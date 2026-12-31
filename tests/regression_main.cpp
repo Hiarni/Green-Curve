@@ -17361,6 +17361,11 @@ static int run_all_tests_final() {
         if (gc_machine_dir_file_is_current("update-manifest.cache.bak", kConfig))
             return 4460;
         if (gc_machine_dir_file_is_current("update-manifest", kConfig)) return 4461;
+        // A bank set aside as unproven outlives the sweep of the next start.
+        if (!gc_machine_dir_file_is_current("shared-profiles.ini.unproven-0123456789abcdef", kConfig) ||
+            gc_machine_dir_file_is_current("shared-profiles.ini.unproven-", kConfig) ||
+            gc_machine_dir_file_is_current("shared-profiles.ini.tmp.0123", kConfig) ||
+            gc_machine_dir_file_is_current("crash.dmp.unproven-01", kConfig)) return 15134;
     }
 
     // --- XBAR ClkDomains version-checked schema (4500-4519) ----------------

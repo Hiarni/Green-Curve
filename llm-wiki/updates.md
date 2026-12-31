@@ -54,7 +54,8 @@ Rules:
   rewrites unproven bytes in place; the name is moved aside and the bank is
   absent until an administrator writes it. The file itself is kept as
   `shared-profiles.ini.unproven-<suffix>`, because it may be an administrator's
-  restored or hand-edited copy.
+  restored or hand-edited copy, and the startup sweep
+  (`machine_dir_policy.h`) leaves it alone (15134).
 - **The legacy ProgramData sweep pins its folder** (no-follow, no delete
   sharing) and refuses a reparse point before deleting anything inside it.
 - **Setup runs from a private launch folder.** At install time the verified
