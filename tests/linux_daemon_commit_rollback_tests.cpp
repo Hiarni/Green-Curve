@@ -678,7 +678,11 @@ int run_linux_daemon_commit_rollback_tests() {
         ctl.fanUnreturned = FAN_UNRETURNED_UNCOOLED;
         req = fixture_curve_apply_req(ctl, 22 + (gc_u64)withFan, fixture_observe(ctl));
         req.desired.resetOcBeforeApply = 1;
-        if (!withFan) req.desired.hasFan = 0;
+        if (!withFan) {
+            // A whole profile: it would retire the ownership of a settled fan.
+            req.desired.hasFan = 0;
+            req.desired.applicationScope = DESIRED_SCOPE_REPLACE_PROFILE;
+        }
         resp = ServiceResponse{};
         handle_request(ctl, &req, &resp);
         if (resp.status != SERVICE_STATUS_OK || !ctl.fanOwnershipMarkerCommitted ||

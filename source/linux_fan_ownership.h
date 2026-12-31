@@ -166,6 +166,8 @@ static void daemon_fan_ownership_retire(LinuxGpuController& ctl, const char* rea
          err[0] ? ": " : "", err);
 }
 
+static void daemon_fan_unreturned_note(LinuxGpuController& ctl, FanUnreturnedState state, const char* why);
+
 // Uncertain state idles the fan worker, so a manual duty this daemon may hold
 // would stop tracking temperature. Return it to the driver first, as Windows
 // rollback does; only an explicit Apply/Reset takes manual control again.
@@ -188,7 +190,7 @@ static void daemon_fan_ownership_release_for_uncertain(LinuxGpuController& ctl, 
         emergency = linux_backend_set_curve_fan_percent(
             &ctl.gpu, (unsigned int)FAN_RUNTIME_EMERGENCY_PERCENT);
     }
-    ctl.fanUnreturned = fan_unreturned_after(autoOk, emergency);
+    daemon_fan_unreturned_note(ctl, fan_unreturned_after(autoOk, emergency), why);
     dlog("daemon fan ownership: uncertain state (%s) returned the fan: driver auto ok=%d%s\n",
          why, autoOk ? 1 : 0,
          autoOk ? "" : (emergency ? "; forced emergency duty"

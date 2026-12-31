@@ -97,7 +97,7 @@ static void daemon_fan_runtime_lockout(LinuxGpuController& ctl, gc_u32 kind, con
         dlog("daemon: fan runtime emergency: driver auto restore failed, forced %d%% ok=%d\n",
              FAN_RUNTIME_EMERGENCY_PERCENT, emergencyOk ? 1 : 0);
     }
-    ctl.fanUnreturned = fan_unreturned_after(autoOk, emergencyOk);
+    daemon_fan_unreturned_note(ctl, fan_unreturned_after(autoOk, emergencyOk), why);
     const gc_u8 handback = autoOk ? (gc_u8)SERVICE_FAN_HANDBACK_DRIVER_AUTO
         : (emergencyOk ? (gc_u8)SERVICE_FAN_HANDBACK_EMERGENCY_MAX
                        : (gc_u8)SERVICE_FAN_HANDBACK_FAILED);

@@ -64,6 +64,13 @@ static void daemon_fan_unreturned_end(LinuxGpuController& ctl, FanUnreturnedStat
     ctl.fanUnreturnedFailures = 0;
 }
 
+// What a hand-back outside the retry left.  An episode it settles ends here
+// too: nothing tries again after it, so nothing else would count back.
+static void daemon_fan_unreturned_note(LinuxGpuController& ctl, FanUnreturnedState state, const char* why) {
+    if (state == FAN_UNRETURNED_UNCOOLED) ctl.fanUnreturned = state;
+    else daemon_fan_unreturned_end(ctl, state, why);
+}
+
 static LinuxFanRetryResult daemon_fan_unreturned_try(LinuxGpuController& ctl) {
     if (!daemon_fan_unreturned_is_selected(ctl)) return LINUX_FAN_RETRY_WAITING;
     if (ctl.fanOwnershipMarkerCommitted && !ctl.fanUnreturnedCounted &&

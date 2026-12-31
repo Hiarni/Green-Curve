@@ -190,6 +190,9 @@ static LinuxFanRetryResult daemon_fan_unreturned_try(LinuxGpuController& ctl) {
 static void daemon_fan_unreturned_end(LinuxGpuController& ctl, FanUnreturnedState state, const char*) {
     ctl.fanUnreturned = state;
 }
+static void daemon_fan_unreturned_note(LinuxGpuController& ctl, FanUnreturnedState state, const char*) {
+    ctl.fanUnreturned = state;
+}
 static DesiredSettings storedUncertainDesired;
 // An UNCERTAIN record that does not land (14372).
 static bool storeFails;

@@ -33,7 +33,8 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
 - **Linux** does the same in `source/linux_fan_unreturned.h`, called by the fan
   worker (`daemon_fan_retry_unreturned()`). A try can hang in the driver, so the
   first one of an episode counts `handbackAttempts` in the marker up and a normal
-  end counts it down: a restart loop still ends at the limit. A try that cannot
+  end counts it down, also when a failed Apply or the lockout reaches 100 %
+  instead of the retry (15396): a restart loop still ends at the limit. A try that cannot
   be recorded is not made, only asked for again. Only the owned card is written.
   An Apply that writes no fan leaves an open one open and owned. At the limit
   tries go on without counting. Tests 15374, 15376-15378, 15384-15386.

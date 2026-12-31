@@ -478,6 +478,14 @@ static int run() {
     daemon_fan_ownership_undo(fixture, counted, "fixture");
     daemon_fan_unreturned_try(fixture);
     if (saved.handbackAttempts != 1 || !fixture.fanUnreturnedCounted) return 15385;
+    // 15396: a failed Apply reaches 100% while the episode is counted. Nothing
+    // tries again after that, so the count goes back right there.
+    daemon_fan_ownership_release_for_uncertain(fixture, "fixture");
+    if (saved.handbackAttempts != 1 || fixture.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return 15396;
+    emergencyFails = false;
+    daemon_fan_ownership_release_for_uncertain(fixture, "fixture");
+    if (saved.handbackAttempts || fixture.fanUnreturnedCounted || !fixture.fanOwnershipMarkerCommitted ||
+        fixture.fanUnreturned != FAN_UNRETURNED_AT_MAXIMUM) return 15396;
     // 15378: a try that cannot be recorded is not made, but asked for again.
     initialize();
     storeFails = true;
