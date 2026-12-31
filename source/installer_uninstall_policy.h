@@ -35,6 +35,23 @@
 #define GC_TRAY_AUTOSTART_RUN_SUBKEY "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define GC_TRAY_AUTOSTART_VALUE_NAME "Green Curve"
 
+// The working folders setup makes under Program Files: this prefix and 20 hex
+// digits (gc_create_private_temp_directory).
+#define GC_SETUP_TEMP_DIRECTORY_PREFIX_W L"greencurve-setup-"
+#define GC_SETUP_TEMP_DIRECTORY_DIGITS 20
+static inline bool gc_is_setup_temp_directory_name(const wchar_t* name) {
+    const wchar_t prefix[] = GC_SETUP_TEMP_DIRECTORY_PREFIX_W;
+    if (!name) return false;
+    size_t at = 0;
+    for (; prefix[at]; ++at) if (name[at] != prefix[at]) return false;
+    size_t digits = 0;
+    for (; name[at]; ++at, ++digits) {
+        const wchar_t c = name[at];
+        if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
+    }
+    return digits == GC_SETUP_TEMP_DIRECTORY_DIGITS;
+}
+
 static inline char gc_uninstall_lower_ascii(char c) {
     return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
 }

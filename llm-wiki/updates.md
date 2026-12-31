@@ -393,6 +393,21 @@ which, and refuses the install if that cannot be stored. After the restart
 version: keep it while the install is unfinished, confirm it once, forget it, or
 report a failure. A confirmed install never turns into a failed one later.
 
+The new service confirms only once nothing in its own start can fail any more
+(`service_update_start_succeeded()`), and only then drops the downloaded
+package. If it does not come up, setup puts the previous version back, which
+then finds the record unconfirmed and says so. Settings that were unreadable at
+start are judged on the first later load.
+
+That message starts with `GC_UPDATE_NOT_COMPLETED_PREFIX`; the window shows it
+once in the status line and as a balloon, ahead of "ready to install". When
+setup fails while the service still runs, the cause from setup's own log is
+added to the message (`gc_update_setup_failure_reason()`: rollback lines only
+count when there is nothing else). Tests 15358-15360.
+
+Windows of other signed-in users close too and stay closed; the question before
+the install says so.
+
 ### Windows opened while an install runs
 
 `guiShutdownRequested` is published for as long as `installRunning` is set, so a
@@ -1698,8 +1713,11 @@ GUIs and resuming it afterwards. It would remove the one remaining fallible
 step (CreateProcess, e.g. blocked by antivirus) after the windows are gone, but
 suspended-create + `ResumeThread` in a binary that already "reads like a
 downloader" is the process-hollowing shape ML engines flag
-([antivirus-heuristics](antivirus-heuristics.md)). Still open: if setup cannot
-be started, the closed GUIs are not relaunched.
+([antivirus-heuristics](antivirus-heuristics.md)). Instead setup is run once
+with `--self-check` before anything is reserved or closed
+(`service_update_setup_checks_itself()`): it reads its own payload and exits.
+What keeps Windows from running it, or a payload it cannot read, is therefore
+known while every window is still open.
 
 ## Open questions / stale-risk
 

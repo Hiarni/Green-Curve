@@ -220,6 +220,14 @@ static inline bool gc_update_compose_notification(GcUpdateAlert alert,
     return true;
 }
 
+// How the service words an install that did not arrive, and how the window
+// recognises it among the other failures.
+#define GC_UPDATE_NOT_COMPLETED_PREFIX "The update to "
+static inline bool gc_update_detail_says_not_completed(bool failedPhase, const char* detail) {
+    return failedPhase && detail &&
+        strncmp(detail, GC_UPDATE_NOT_COMPLETED_PREFIX, sizeof(GC_UPDATE_NOT_COMPLETED_PREFIX) - 1) == 0;
+}
+
 // The edge, kept separate from the composition so both halves are testable.
 //
 // `alreadyNotified` is per process rather than persisted: a machine that is
@@ -327,7 +335,9 @@ static inline void gc_update_install_prompt(char* out, size_t outSize,
         "Install the update now?\n\n"
         "Green Curve will close, the background service will restart, and your "
         "applied settings will be restored afterwards. Your GPU returns to stock "
-        "settings for a few seconds during the update.",
+        "settings for a few seconds during the update.\n\n"
+        "Green Curve also closes for other signed-in users and has to be opened "
+        "again there.",
         unappliedChanges ? "\n\nYou have changes that are not applied. They will be "
                            "lost unless you apply or save them first." : "");
 }

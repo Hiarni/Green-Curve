@@ -28,6 +28,25 @@
 
 #define GC_UPDATE_LAUNCH_DIR_PREFIX "launch-"
 
+// How much longer a setup process that overran its timeout keeps the GPU
+// reserved.  The reservation must not be permanent: it disables the fan runtime
+// pulse, every auto-restore path and every Apply/Reset, so leaving it set for
+// the remaining life of the service process turns one hung installer into fan
+// control that stays dead until somebody restarts the service.
+#define GC_UPDATE_INSTALL_ABANDON_TIMEOUT_MS 120000
+// The exit code forced onto a setup process we had to terminate.  Chosen to sit
+// outside setup's own documented contract (0 success, 1 failure, 2 cancelled,
+// 3 bad arguments) so a log never confuses "we killed it" with "it decided".
+//
+// Spelled here rather than shared with installer_main.cpp's GC_EXIT_*, because
+// installer.md invariant 11 keeps the setup program and the application model
+// from including each other's headers -- the same reason
+// GC_UPDATE_UNINSTALL_KEY is written twice.  Nothing reads this value back, so
+// the duplication carries no drift risk.
+#define GC_UPDATE_INSTALLER_ABANDONED_EXIT_CODE 4
+// Longer than an antivirus scan of the fresh copy takes.
+#define GC_UPDATE_SELF_CHECK_TIMEOUT_MS 120000
+
 struct GcUpdateLaunchDir {
     WCHAR dirW[MAX_PATH];
     WCHAR fileW[MAX_PATH];
@@ -51,6 +70,17 @@ static void service_update_launch_dir_close(GcUpdateLaunchDir* launch) {
     launch->dir = INVALID_HANDLE_VALUE;
 }
 
+static bool service_update_remove_stale_launch_dir(const char* dirUtf8);
+
+// The folder `launch->fileUtf8` lies in.
+static bool service_update_launch_dir_utf8(const GcUpdateLaunchDir* launch, char* out, size_t outSize) {
+    if (FAILED(StringCchCopyA(out, outSize, launch->fileUtf8))) return false;
+    char* slash = strrchr(out, '\\');
+    if (!slash) return false;
+    *slash = 0;
+    return true;
+}
+
 // Remove this launch's folder.  Path operations are safe here: the folder is
 // SYSTEM/Administrators-only and was created by this process.
 static void service_update_launch_dir_discard(GcUpdateLaunchDir* launch, const char* why) {
@@ -58,7 +88,11 @@ static void service_update_launch_dir_discard(GcUpdateLaunchDir* launch, const c
     if (!launch->dirW[0]) return;
     const bool fileGone = !launch->fileW[0] || DeleteFileW(launch->fileW) ||
         GetLastError() == ERROR_FILE_NOT_FOUND;
-    const bool dirGone = RemoveDirectoryW(launch->dirW) != FALSE;
+    // A setup that failed left its log beside itself.
+    char dirUtf8[MAX_PATH] = {};
+    const bool dirGone = RemoveDirectoryW(launch->dirW) ||
+        (service_update_launch_dir_utf8(launch, dirUtf8, sizeof(dirUtf8)) &&
+         service_update_remove_stale_launch_dir(dirUtf8));
     debug_log("update launch: discarded launch directory (%s) file=%d dir=%d\n",
               why ? why : "no reason", fileGone ? 1 : 0, dirGone ? 1 : 0);
     launch->dirW[0] = 0;
@@ -257,4 +291,65 @@ static bool service_update_reverify_launch_dir(const GcUpdateLaunchDir* launch,
         return false;
     }
     return true;
+}
+
+// What setup wrote about its failure, added to the message the user sees.  The
+// folder is new for every launch, so the log has its plain name.
+static void service_update_append_setup_reason(const GcUpdateLaunchDir* launch, char* err, size_t errSize) {
+    char path[MAX_PATH] = {};
+    if (!service_update_launch_dir_utf8(launch, path, sizeof(path)) ||
+        FAILED(StringCchCatA(path, sizeof(path), "\\greencurve-setup-error.log"))) return;
+    HANDLE file = gc_CreateFileUtf8(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        debug_log("update install: setup left no log (error %lu)\n", GetLastError());
+        return;
+    }
+    static char text[64 * 1024];  // the single install worker only
+    DWORD got = 0;
+    const bool read = ReadFile(file, text, sizeof(text) - 1, &got, nullptr) != FALSE;
+    CloseHandle(file);
+    text[read ? got : 0] = 0;
+    char reason[160] = {};
+    if (!gc_update_setup_failure_reason(text, reason, sizeof(reason))) return;
+    debug_log("update install: setup says: %s\n", reason);
+    StringCchCatA(err, errSize, ": ");
+    StringCchCatA(err, errSize, reason);
+}
+
+// Have setup check itself and exit, while every window is still open: whatever
+// keeps Windows from running it, or a payload it cannot read, then costs the
+// user nothing.  Not a suspended start of the real run (updates.md, Rejected).
+static bool service_update_setup_checks_itself(const GcUpdateLaunchDir* launch, char* err, size_t errSize) {
+    char command[GC_UPDATE_COMMAND_LINE_MAX_CHARS] = {};
+    const bool built = gc_update_build_self_check_command_line(launch->fileUtf8, command, sizeof(command));
+    Win32Utf8Path wide(command);
+    if (!built || !wide.valid_for(command)) {
+        set_message(err, errSize, "Cannot build the installer's self-check command line");
+        return false;
+    }
+    if (!service_update_reverify_launch_dir(launch, err, errSize)) return false;
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(nullptr, wide.value, nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                        nullptr, nullptr, &si, &pi)) {
+        set_message(err, errSize, "Windows did not start the installer (error %lu); nothing was changed",
+                    GetLastError());
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    DWORD exitCode = 0;
+    const bool finished = WaitForSingleObject(pi.hProcess, GC_UPDATE_SELF_CHECK_TIMEOUT_MS) == WAIT_OBJECT_0;
+    if (!finished) {
+        TerminateProcess(pi.hProcess, GC_UPDATE_INSTALLER_ABANDONED_EXIT_CODE);
+        WaitForSingleObject(pi.hProcess, GC_UPDATE_SELF_CHECK_TIMEOUT_MS);
+        set_message(err, errSize, "The installer did not answer its self-check; nothing was changed");
+    } else if (!GetExitCodeProcess(pi.hProcess, &exitCode) || exitCode != 0) {
+        set_message(err, errSize, "The installer failed its self-check (exit %lu); nothing was changed", exitCode);
+        service_update_append_setup_reason(launch, err, errSize);
+    }
+    CloseHandle(pi.hProcess);
+    debug_log("update launch: setup self-check finished=%d exit=%lu\n", finished ? 1 : 0, exitCode);
+    return finished && exitCode == 0;
 }

@@ -239,6 +239,12 @@ static bool service_update_load_settings() {
     return true;
 }
 
+// main_service_update_cache.cpp
+static void service_update_settle_install_record(bool startSucceeded);
+static bool g_updateStartSucceeded = false;
+// The package on disk is of no use to the version that is starting.
+static bool g_updateStagingObsolete = false;
+
 // Called before anything changes the settings in memory, so a start that could
 // not read them is caught up first.
 static bool service_update_ensure_settings_loaded() {
@@ -246,7 +252,10 @@ static bool service_update_ensure_settings_loaded() {
         GcUpdateStateLock guard;
         if (g_updateState.settingsLoaded) return true;
     }
-    return service_update_load_settings();
+    if (!service_update_load_settings()) return false;
+    // The start could not judge the recorded install without its record.
+    if (g_updateStartSucceeded) service_update_settle_install_record(true);
+    return true;
 }
 
 // Returns false, with the reason logged, when the settings are not on disk.

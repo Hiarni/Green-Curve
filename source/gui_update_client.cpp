@@ -140,6 +140,34 @@ static bool gui_update_is_available() {
 }
 
 #ifndef GREEN_CURVE_SERVICE_BINARY
+// The update the last window was closed for did not arrive.  Said once, in the
+// status line and as a balloon; the Updates dialog alone would have to be
+// opened to find out.  True once the balloon was shown.
+static bool gui_update_tell_unfinished_install() {
+    static bool s_statusTold = false;
+    static bool s_balloonTold = false;
+    ServiceUpdateState state = {};
+    if (s_balloonTold || !gui_update_state(&state) ||
+        !gc_update_detail_says_not_completed(state.phase == SERVICE_UPDATE_PHASE_FAILED, state.detail))
+        return false;
+    if (!s_statusTold) {
+        s_statusTold = true;
+        debug_log("gui update: %s\n", state.detail);
+        set_profile_status_text("%s", state.detail);
+    }
+    if (!g_app.trayIconAdded) return false;
+    NOTIFYICONDATAA nid = {};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = g_app.hMainWnd;
+    nid.uID = 1;
+    nid.uFlags = NIF_INFO;
+    nid.dwInfoFlags = NIIF_WARNING | NIIF_NOSOUND;
+    StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), "Green Curve was not updated");
+    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), state.detail);
+    s_balloonTold = Shell_NotifyIconA(NIM_MODIFY, &nid) != FALSE;
+    return s_balloonTold;
+}
+
 // Repaint the Updates button when the alert flips.
 //
 // The button is owner-drawn from `gui_update_alert()`, and the state behind it
@@ -157,6 +185,8 @@ static void gui_update_refresh_alert_presentation() {
     // this transition may clear it -- a persisted or externally-resettable flag
     // is how a "once" notification becomes a recurring one.
     static bool s_notified = false;
+    // "Ready to install" for the same package would replace the reason at once.
+    if (gui_update_tell_unfinished_install()) s_notified = true;
 
     GcUpdateAlert alert = gui_update_alert();
 

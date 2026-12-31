@@ -364,14 +364,17 @@ static void service_update_adopt_cache() {
     }
     // Anything else means nothing staged could be wanted: an installer for the
     // version already running, or for a release this machine has no build for,
-    // is dead weight in a directory the service launches things from.
-    service_update_clear_staging();
+    // is dead weight in a directory the service launches things from.  Cleared
+    // once this start is known to succeed: until then setup may still put the
+    // previous version back, and that one needs the package for another try.
+    g_updateStagingObsolete = true;
 }
 
 #include "update_restore_policy.h"
 
-static void service_update_restore_from_cache() {
-    service_update_adopt_cache();
+// `startSucceeded` is false while this service can still fail to start.  Only a
+// service that made it may call the install that put it here complete.
+static void service_update_settle_install_record(bool startSucceeded) {
     // An install that was started and did not put its version here failed, and
     // nobody was left to say so: setup had stopped the service and the updater
     // had closed the window.
@@ -381,6 +384,7 @@ static void service_update_restore_from_cache() {
         GcUpdateStateLock guard;
         StringCchCopyA(version, sizeof(version), g_updateState.installVersion);
         fate = gc_update_install_record_fate(version, g_updateState.installConfirmed, APP_VERSION);
+        if (fate == GC_UPDATE_RECORD_CONFIRM && !startSucceeded) fate = GC_UPDATE_RECORD_KEEP;
         if (fate == GC_UPDATE_RECORD_CONFIRM) g_updateState.installConfirmed = true;
     }
     if (fate == GC_UPDATE_RECORD_KEEP) return;
@@ -394,9 +398,23 @@ static void service_update_restore_from_cache() {
     if (fate == GC_UPDATE_RECORD_FORGET) return;
     char detail[256] = {};
     StringCchPrintfA(detail, sizeof(detail),
-        "The update to %s was not completed; %s is still installed and the GPU may run at stock settings.",
+        GC_UPDATE_NOT_COMPLETED_PREFIX "%s was not completed; %s is still installed and the GPU may run at stock settings.",
         version, APP_VERSION);
     // Also when the package is still there: READY shows no reason, and a failed
     // install leaves the button enabled for it.
     service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, detail);
+}
+
+static void service_update_restore_from_cache() {
+    service_update_adopt_cache();
+    service_update_settle_install_record(false);
+}
+
+// Called when nothing is left in this start that can fail, before the first
+// client request is accepted.
+static void service_update_start_succeeded() {
+    g_updateStartSucceeded = true;
+    service_update_settle_install_record(true);
+    if (g_updateStagingObsolete) service_update_clear_staging();
+    g_updateStagingObsolete = false;
 }

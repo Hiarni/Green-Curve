@@ -10,6 +10,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Window:** a confirmed Reset or Apply that loses its turn is reported, a
   refusal no longer reads as a lost service, an unknown result is called unknown
   (`windows-ui-layout.md`, 15354-15356).
+- **Update:** setup checks itself before a window closes, a start that fails no
+  longer confirms the install, setup's own reason reaches the window
+  (`updates.md`, "The install record"; `installer.md`, "Self-check").
 - **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership
   mark says they may be set (`reset_advanced_domain_needs_write()`, 15353).
 

@@ -219,6 +219,9 @@ bool gc_directory_exists(const WCHAR* path);
 // protected DACL prevents an unelevated process from replacing a staged
 // executable between extraction and CreateProcess.
 bool gc_create_private_temp_directory(WCHAR* out, size_t outCount);
+// Remove such directories left behind by a setup that was cut off.  Only after
+// a finished install or uninstall: until then they may hold the only backup.
+void gc_remove_leftover_temp_directories();
 // (Where an install may go is decided by classify_path_protection() in
 // service_acl.h: the administrator picks the folder, the classification says
 // how well it can be protected, and interactive runs acknowledge the

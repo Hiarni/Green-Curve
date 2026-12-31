@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <string.h>
 #include "installer_plan_policy.h"
+#include "installer_cli_policy.h"
+#include "installer_uninstall_policy.h"
+#include "update_install_policy.h"
+#include "update_presentation_policy.h"
 #include "update_settings_policy.h"
 #include "update_channel_policy.h"
 #include "update_freshness_policy.h"
@@ -219,9 +223,50 @@ int run_transport_and_retry() {
     return 0;
 }
 
+// An install that does not arrive: tried out before a window closes, and its
+// reason kept (15358-15361).
+int run_failed_install_cases() {
+    char command[GC_UPDATE_COMMAND_LINE_MAX_CHARS];
+    if (!gc_update_build_self_check_command_line("C:\\Data Dir\\setup.exe", command, sizeof(command)) ||
+        strcmp(command, "\"C:\\Data Dir\\setup.exe\" /S --self-check") != 0 ||
+        gc_update_build_self_check_command_line("C:\\a\"b.exe", command, sizeof(command)) || command[0]) return 15358;
+    const char* const arguments[] = {"/S", "--self-check"};
+    GcInstallerOptions options;
+    gc_installer_parse_options(2, arguments, &options);
+    if (!options.valid || !options.silent || options.mode != GC_INSTALLER_MODE_SELF_CHECK) return 15358;
+    // The cause, not what went wrong while undoing it.
+    char reason[160];
+    const char* log = "[10:00] step\r\n[10:01] FAILED: Could not replace greencurve.exe (error 5).\r\n"
+                      "[10:02] FAILED: rollback: restart previous service error 1053\r\n[10:03] done\r\n";
+    if (!gc_update_setup_failure_reason(log, reason, sizeof(reason)) ||
+        strcmp(reason, "Could not replace greencurve.exe (error 5).") != 0) return 15359;
+    if (!gc_update_setup_failure_reason("FAILED: rollback: a", reason, sizeof(reason)) ||
+        strcmp(reason, "rollback: a") != 0 ||
+        gc_update_setup_failure_reason("all fine", reason, sizeof(reason)) || reason[0] ||
+        gc_update_setup_failure_reason(nullptr, reason, sizeof(reason))) return 15359;
+    // Shortened between characters.
+    char small[4];
+    if (!gc_update_setup_failure_reason("FAILED: ab\xc3\xa4z", small, sizeof(small)) ||
+        strcmp(small, "ab") != 0) return 15359;
+    if (!gc_update_detail_says_not_completed(true, GC_UPDATE_NOT_COMPLETED_PREFIX "1.0.0 was not completed") ||
+        gc_update_detail_says_not_completed(false, GC_UPDATE_NOT_COMPLETED_PREFIX "1.0.0") ||
+        gc_update_detail_says_not_completed(true, "The server did not answer") ||
+        gc_update_detail_says_not_completed(true, nullptr)) return 15360;
+    // Only folders setup itself made are cleared away.
+    if (!gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef0123") ||
+        gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef012") ||
+        gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef01234") ||
+        gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef012g") ||
+        gc_is_setup_temp_directory_name(L"greencurve-setup-") ||
+        gc_is_setup_temp_directory_name(L"Green Curve") ||
+        gc_is_setup_temp_directory_name(nullptr)) return 15361;
+    return 0;
+}
+
 } // namespace
 
 int run_update_settings_tests() {
+    if (int failure = run_failed_install_cases()) return failure;
     if (int failure = run_transport_and_retry()) return failure;
     if (int failure = run_settings_text()) return failure;
     if (int failure = run_channel_silence()) return failure;

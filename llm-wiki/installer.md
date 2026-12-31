@@ -284,7 +284,9 @@ staged folder is deliberate: an archive and an installed copy are the same bits.
    `WAIT_OBJECT_0` is the only successful wait result — "all exited" must be a
    fact, not an assumption, before the files are replaced.
 5. **Extract** — into the target that was pinned and hardened before step 2. Each staged file is copied to `<target>\<name>.gcnew` and
-   replaced with `MoveFileEx(REPLACE_EXISTING | WRITE_THROUGH)`.
+   replaced with `MoveFileEx(REPLACE_EXISTING | WRITE_THROUGH)`. The service
+   executable is the last file of the payload (`payload_order()`): a power cut in
+   between leaves the old service, which reports the unfinished update.
 6. **Uninstall record** — update the Add/Remove Programs values while the old
    values remain available for rollback.
 7. **Register** — run the *new* `greencurve.exe --service-install`. The installed
@@ -663,6 +665,21 @@ is now recorded in `GcInstallContext` and stated on the final page either way.
 
 Pinned by assertions 1801-1805 (the exact invalid request, then each
 precondition added in turn) plus a `require_order_in_operation` gate.
+
+## Working folders under Program Files
+
+Staged files, backups and captured settings live in
+`greencurve-setup-<20 hex digits>`, administrators and SYSTEM only. A run that
+was cut off leaves its folder behind; the next finished install or uninstall
+removes it (`gc_remove_leftover_temp_directories()`), never one that did not
+finish, because the folder may hold the only copy of the previous version. Only
+the exact name counts (`gc_is_setup_temp_directory_name()`, test 15361).
+
+## Self-check
+
+`--self-check` reads the payload and exits (0 readable, 1 not), changing
+nothing. The updater runs it before it closes a window. A silent run started
+with `--launch` opens Green Curve again on every way out, also when it refused.
 
 ## Failure log
 

@@ -183,14 +183,25 @@ static int gc_run_silent_install(const GcInstallerOptions* options, const GcPrio
     gc_log_step("capture handoff: explicit=%d legacy-service=%d handled=%d",
                 options->settingsCaptureHandledByGui ? 1 : 0,
                 legacyServiceHandoff ? 1 : 0, context.settingsCaptureHandledByGui ? 1 : 0);
+    // The updater has closed the windows already, so every way out of here
+    // brings one back, also when nothing was installed.
+    auto relaunch = [&]() {
+        if (options->launchAfterInstall != GC_TOGGLE_ON) return;
+        WCHAR directory[GC_INSTALLER_MAX_PATH_CHARS] = {};
+        const char* target = context.plan.targetDirectory[0] ? context.plan.targetDirectory : prior->directory;
+        if (gc_utf8_to_wide(target, directory, (int)GC_ARRAY_COUNT(directory)))
+            gc_launch_installed_gui(directory, options->hasLaunchSession ? options->launchSessionId : (DWORD)-1);
+    };
     if (!context.plan.valid) {
         gc_log_fail("silent: %s", context.plan.error);
+        relaunch();
         return GC_EXIT_BAD_ARGUMENTS;
     }
     WCHAR modulePath[GC_INSTALLER_MAX_PATH_CHARS] = {};
     if (!gc_module_path(modulePath, GC_ARRAY_COUNT(modulePath)) ||
         !gc_payload_load(modulePath, &context.payload)) {
         gc_log_fail("silent: this setup file carries no program files");
+        relaunch();
         return GC_EXIT_FAILED;
     }
     bool ok = gc_install_execute(&context);
@@ -208,14 +219,7 @@ static int gc_run_silent_install(const GcInstallerOptions* options, const GcPrio
     // present, so a half-copied installation starts nothing at all rather than
     // something broken; and because a GUI that no longer matches its service is
     // a case the protocol version check already handles visibly.
-    if (context.plan.launchAfterInstall) {
-        WCHAR directory[GC_INSTALLER_MAX_PATH_CHARS] = {};
-        if (gc_utf8_to_wide(context.plan.targetDirectory, directory, (int)GC_ARRAY_COUNT(directory))) {
-            gc_launch_installed_gui(
-                directory,
-                options->hasLaunchSession ? options->launchSessionId : (DWORD)-1);
-        }
-    }
+    relaunch();
     gc_payload_release(&context.payload);
     return ok ? GC_EXIT_OK : GC_EXIT_FAILED;
 }
@@ -328,6 +332,20 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     if (options.mode == GC_INSTALLER_MODE_HELP) {
         gc_show_message(nullptr, GC_USAGE_TEXT, GC_INSTALLER_CAPTION, false);
         return GC_EXIT_OK;
+    }
+
+    if (options.mode == GC_INSTALLER_MODE_SELF_CHECK) {
+#if defined(GREEN_CURVE_UNINSTALLER)
+        return GC_EXIT_BAD_ARGUMENTS;
+#else
+        WCHAR modulePath[GC_INSTALLER_MAX_PATH_CHARS] = {};
+        GcPayload payload = {};
+        const bool readable = gc_module_path(modulePath, GC_ARRAY_COUNT(modulePath)) &&
+            gc_payload_load(modulePath, &payload);
+        gc_payload_release(&payload);
+        gc_log_flush_on_failure();
+        return readable ? GC_EXIT_OK : GC_EXIT_FAILED;
+#endif
     }
 
     // Registering a Windows service and writing under Program Files both need

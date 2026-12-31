@@ -51,7 +51,7 @@ def check_signature_precedes_parse(ctx, require_order):
         "the manifest signature is verified before the manifest is parsed")
 
 
-def check_verification_precedes_launch(ctx, require_order, require_text):
+def check_verification_precedes_launch(ctx, require_order, require_text, forbid_text):
     """The staged installer is re-verified immediately before it is launched,
     through a handle that is held across process creation.
 
@@ -114,6 +114,16 @@ def check_verification_precedes_launch(ctx, require_order, require_text):
         worker, "service_update_run_install",
         "freshAtLaunch = gc_update_fresh_time_valid", "service_update_stop_gui_processes(",
         "the freshness refusal comes before any GUI is closed")
+    # Setup is tried out before anything is reserved or closed; a suspended
+    # start of the real run is rejected (llm-wiki/updates.md).
+    require_order(
+        worker, "service_update_run_install",
+        "service_update_setup_checks_itself(", "lock_service_runtime",
+        "setup proves it can run before anything is reserved or closed")
+    forbid_text(_p(ctx, "main_service_update_launch.cpp"), "CREATE_SUSPENDED",
+                "setup is never started suspended")
+    require_text(worker, "service_update_append_setup_reason(&launch, err, errSize);",
+                 "a failed setup's own reason reaches the message")
     # What runs is the verified private copy, re-proven after the stop.
     require_text(
         worker, "gc_update_build_installer_command_line(launch.fileUtf8",
@@ -409,6 +419,14 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     require_text(_p(ctx, "main_service_update_cache.cpp"),
                  "service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, detail);",
                  "an unfinished install is shown even while its package is ready")
+    require_text(_p(ctx, "main_service_update_cache.cpp"),
+                 "if (fate == GC_UPDATE_RECORD_CONFIRM && !startSucceeded) fate = GC_UPDATE_RECORD_KEEP;",
+                 "only a service that made it through its start confirms the install")
+    require_text(_p(ctx, "main_service_host.cpp"),
+                 "    service_resume_carried_logon();\n    service_update_start_succeeded();\n",
+                 "the install is confirmed after the last step of the start that can fail")
+    require_text(client, "if (gui_update_tell_unfinished_install()) s_notified = true;",
+                 "an update that did not arrive is announced before the same package is offered again")
     require_text(_p(ctx, "main_service_update_state.cpp"), '"install_confirmed", 0) != 0;',
                  "a completed install stays known as completed")
     require_text(_p(ctx, "ui_mutation_completion.cpp"),
@@ -739,7 +757,7 @@ def check_update_envelope_is_authorized_only(ctx, require_text, forbid_text):
 def check_all(ctx, require_text, forbid_text, require_order, harness_source_path):
     check_gui_cannot_choose_the_target(ctx, require_text, forbid_text)
     check_signature_precedes_parse(ctx, require_order)
-    check_verification_precedes_launch(ctx, require_order, require_text)
+    check_verification_precedes_launch(ctx, require_order, require_text, forbid_text)
     check_install_requires_consent(ctx, require_text, forbid_text)
     check_no_client_supplied_target(ctx, require_text, forbid_text)
     check_no_certificate_bypass(ctx, forbid_text)

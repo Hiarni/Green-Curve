@@ -59,6 +59,7 @@ ARCHIVE_MAX_NAME = 63
 
 METHOD_STORE = 0
 
+SERVICE_EXE_NAME = "greencurve-service.exe"
 ARCHIVE_FLAG_NONE = 0
 ARCHIVE_FLAG_UNINSTALLER = 1
 
@@ -273,6 +274,14 @@ def crc32(data):
     """Same polynomial as gc_crc32() in installer_archive_policy.h."""
     import zlib  # stdlib; only the *installer* is barred from third-party code
     return zlib.crc32(data) & 0xFFFFFFFF
+
+
+def payload_order(names):
+    """Setup replaces the files in this order.  With the service last, a power
+    cut in between leaves the old one, which reports the unfinished update."""
+    if SERVICE_EXE_NAME not in names:
+        raise RuntimeError(f"installer payload is missing {SERVICE_EXE_NAME}")
+    return sorted(set(names) - {SERVICE_EXE_NAME}) + [SERVICE_EXE_NAME]
 
 
 def build_archive(entries):
@@ -564,14 +573,14 @@ def build_setup_executable(ctx, arch, payload_dir, expected_names, output_dir=No
                                       installer_original_filename(ctx, arch, is_uninstaller))
 
         entries = []
-        for name in sorted(expected_names):
+        for name in payload_order(expected_names):
             source = os.path.join(payload_dir, name)
             if not os.path.isfile(source):
                 raise RuntimeError(f"installer payload is missing {name}")
             with open(source, "rb") as handle:
                 entries.append((name, handle.read(), ARCHIVE_FLAG_NONE))
         with open(uninstaller_path, "rb") as handle:
-            entries.append(("greencurve-uninstall.exe", handle.read(), ARCHIVE_FLAG_UNINSTALLER))
+            entries.insert(0, ("greencurve-uninstall.exe", handle.read(), ARCHIVE_FLAG_UNINSTALLER))
 
         container = build_archive(entries)
         if output_dir:
@@ -616,6 +625,9 @@ def run_rc_identity_self_tests():
     """
     comment = build_state.VERSION_COMMENTS
     failures = []
+    if payload_order({"README.md", SERVICE_EXE_NAME, "greencurve.exe"}) != \
+            ["README.md", "greencurve.exe", SERVICE_EXE_NAME]:
+        failures.append("setup must replace the service executable last")
     if not comment.strip():
         failures.append("the shared Comments sentence is empty")
     cases = (
@@ -629,7 +641,7 @@ def run_rc_identity_self_tests():
         if f'VALUE "Comments", "{comment}"' not in rc:
             failures.append(f"{label}: Comments is missing or not the shared sentence")
     if failures:
-        raise RuntimeError("VERSIONINFO Comments self-tests failed:\n  " + "\n  ".join(failures))
+        raise RuntimeError("Installer self-tests failed:\n  " + "\n  ".join(failures))
     print("VERSIONINFO Comments self-tests passed")
 
 

@@ -37,22 +37,6 @@
 // UAC prompt at all, because the service is already SYSTEM.
 
 #define GC_UPDATE_INSTALL_TIMEOUT_MS 600000
-// How much longer a setup process that overran its timeout keeps the GPU
-// reserved.  The reservation must not be permanent: it disables the fan runtime
-// pulse, every auto-restore path and every Apply/Reset, so leaving it set for
-// the remaining life of the service process turns one hung installer into fan
-// control that stays dead until somebody restarts the service.
-#define GC_UPDATE_INSTALL_ABANDON_TIMEOUT_MS 120000
-// The exit code forced onto a setup process we had to terminate.  Chosen to sit
-// outside setup's own documented contract (0 success, 1 failure, 2 cancelled,
-// 3 bad arguments) so a log never confuses "we killed it" with "it decided".
-//
-// Spelled here rather than shared with installer_main.cpp's GC_EXIT_*, because
-// installer.md invariant 11 keeps the setup program and the application model
-// from including each other's headers -- the same reason
-// GC_UPDATE_UNINSTALL_KEY is written twice.  Nothing reads this value back, so
-// the duplication carries no drift risk.
-#define GC_UPDATE_INSTALLER_ABANDONED_EXIT_CODE 4
 
 // ---------------------------------------------------------------------------
 // Where this copy is installed
@@ -551,6 +535,11 @@ static bool service_update_run_install(char* err, size_t errSize) {
         return false;
     }
 
+    if (!service_update_setup_checks_itself(&launch, err, errSize)) {
+        service_update_launch_dir_discard(&launch, "setup failed its self-check");
+        return false;
+    }
+
     lock_service_runtime();
     if (service_update_install_reserved()) {
         unlock_service_runtime();
@@ -716,6 +705,7 @@ static bool service_update_run_install(char* err, size_t errSize) {
                         exitCode == 3
                             ? "The installer rejected the updater's arguments (exit 3)"
                             : "The installer reported failure (exit %lu)", exitCode);
+            service_update_append_setup_reason(&launch, err, errSize);
         }
     } else {
         set_message(err, errSize,

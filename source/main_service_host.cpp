@@ -432,6 +432,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // explicit Apply could be overwritten by a later arm operation.
     service_arm_validated_controlled_recovery();
     service_resume_carried_logon();
+    service_update_start_succeeded();
     InterlockedExchange(&g_serviceClientRequestsReady, 1);
     // SERVICE_ACCEPT_DEVICE_EVENTS is required for display-adapter readiness
     // cues; exact selected-GPU authority comes from the CM notification that is

@@ -349,5 +349,6 @@ bool gc_uninstall_execute(const WCHAR* installDirectory, bool* folderLeftForRest
     } else {
         gc_log_step("uninstall: removed %ls", installDirectory);
     }
+    gc_remove_leftover_temp_directories();
     return true;
 }

@@ -147,4 +147,48 @@ static inline bool gc_update_build_installer_command_line(const char* setupPath,
     return true;
 }
 
+// `"<setup>" /S --self-check`: setup reads its own payload and exits.
+static inline bool gc_update_build_self_check_command_line(const char* setupPath,
+                                                           char* out, size_t outSize) {
+    if (!out || outSize == 0) return false;
+    out[0] = 0;
+    size_t at = 0;
+    if (gc_update_path_is_quotable(setupPath) &&
+        gc_update_command_append(out, outSize, &at, "\"") &&
+        gc_update_command_append(out, outSize, &at, setupPath) &&
+        gc_update_command_append(out, outSize, &at, "\" /S --self-check")) return true;
+    out[0] = 0;
+    return false;
+}
+
+// The reason in the log setup writes when it fails.  Rolling back comes after
+// the failure and may fail too, so those lines only count when nothing else does.
+static inline bool gc_update_setup_failure_reason(const char* log, char* out, size_t outSize) {
+    if (!out || outSize == 0) return false;
+    out[0] = 0;
+    if (!log) return false;
+    const char marker[] = "FAILED: ";
+    const size_t markerChars = sizeof(marker) - 1;
+    const char* best = nullptr;
+    bool bestIsRollback = true;
+    for (const char* at = strstr(log, marker); at; at = strstr(at + markerChars, marker)) {
+        const char* text = at + markerChars;
+        const bool rollback = strncmp(text, "rollback:", 9) == 0 ||
+            strncmp(text, "stop-failure recovery:", 22) == 0;
+        if (rollback && !bestIsRollback) continue;
+        best = text;
+        bestIsRollback = rollback;
+    }
+    if (!best) return false;
+    size_t length = strcspn(best, "\r\n");
+    if (length >= outSize) {
+        length = outSize - 1;
+        // Not in the middle of a character.
+        while (length > 0 && ((unsigned char)best[length] & 0xC0u) == 0x80u) --length;
+    }
+    memcpy(out, best, length);
+    out[length] = 0;
+    return length > 0;
+}
+
 #endif // GREEN_CURVE_UPDATE_INSTALL_POLICY_H

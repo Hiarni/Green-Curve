@@ -341,7 +341,7 @@ bool gc_create_private_temp_directory(WCHAR* out, size_t outCount) {
         if (FAILED(CoCreateGuid(&id))) break;
         WCHAR leaf[96] = {};
         if (FAILED(StringCchPrintfW(leaf, GC_ARRAY_COUNT(leaf),
-                L"greencurve-setup-%08lx%04x%04x%02x%02x",
+                GC_SETUP_TEMP_DIRECTORY_PREFIX_W L"%08lx%04x%04x%02x%02x",
                 id.Data1, id.Data2, id.Data3, id.Data4[0], id.Data4[1])) ||
             !gc_join_path(tempRoot, leaf, out, outCount)) break;
         if (CreateDirectoryW(out, &security)) {
@@ -365,6 +365,54 @@ bool gc_create_private_temp_directory(WCHAR* out, size_t outCount) {
         return false;
     }
     return true;
+}
+
+// The plain files directly inside `directory`, nothing below it.
+static void gc_delete_flat_files(const WCHAR* directory) {
+    WCHAR pattern[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    if (!gc_join_path(directory, L"*", pattern, GC_ARRAY_COUNT(pattern))) return;
+    WIN32_FIND_DATAW found = {};
+    HANDLE search = FindFirstFileW(pattern, &found);
+    if (search == INVALID_HANDLE_VALUE) return;
+    do {
+        WCHAR path[GC_INSTALLER_MAX_PATH_CHARS] = {};
+        if (!(found.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+            gc_join_path(directory, found.cFileName, path, GC_ARRAY_COUNT(path)))
+            DeleteFileW(path);
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+}
+
+void gc_remove_leftover_temp_directories() {
+    PWSTR root = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &root)) || !root) return;
+    WCHAR pattern[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    const bool named = gc_join_path(root, GC_SETUP_TEMP_DIRECTORY_PREFIX_W L"*", pattern, GC_ARRAY_COUNT(pattern));
+    WIN32_FIND_DATAW found = {};
+    HANDLE search = named ? FindFirstFileW(pattern, &found) : INVALID_HANDLE_VALUE;
+    unsigned int removed = 0, kept = 0;
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            // A name only setup makes, in a folder only administrators write to.
+            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+                (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+                !gc_is_setup_temp_directory_name(found.cFileName)) continue;
+            WCHAR directory[GC_INSTALLER_MAX_PATH_CHARS] = {};
+            WCHAR backups[GC_INSTALLER_MAX_PATH_CHARS] = {};
+            if (!gc_join_path(root, found.cFileName, directory, GC_ARRAY_COUNT(directory)) ||
+                !gc_join_path(directory, L"old", backups, GC_ARRAY_COUNT(backups))) continue;
+            const DWORD attributes = GetFileAttributesW(backups);
+            if (attributes != INVALID_FILE_ATTRIBUTES &&
+                !(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) gc_delete_flat_files(backups);
+            RemoveDirectoryW(backups);
+            gc_delete_flat_files(directory);
+            if (RemoveDirectoryW(directory)) ++removed; else ++kept;
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    CoTaskMemFree(root);
+    if (removed || kept)
+        gc_log_step("cleanup: working folders of earlier setup runs removed=%u kept=%u", removed, kept);
 }
 
 bool gc_create_directory_tree(const WCHAR* path) {

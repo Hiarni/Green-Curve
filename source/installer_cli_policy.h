@@ -23,6 +23,7 @@
 //                    --launch-session id the authenticated session to relaunch
 //                                        into (used only by the updater)
 //   --settings-captured-by-gui          updater GUI handled the settings read
+//   --self-check                        read the payload and exit
 //   /?  -h           --help              usage
 //
 // `/S` and `/D=` keep their NSIS spelling on purpose: the previous releases
@@ -51,6 +52,8 @@ enum GcInstallerMode {
     GC_INSTALLER_MODE_INSTALL = 0,
     GC_INSTALLER_MODE_UNINSTALL = 1,
     GC_INSTALLER_MODE_HELP = 2,
+    // Read the payload and exit.  For the updater, before it closes a window.
+    GC_INSTALLER_MODE_SELF_CHECK = 3,
 };
 
 struct GcInstallerOptions {
@@ -185,6 +188,9 @@ static inline void gc_installer_parse_options(int argc, const char* const* argv,
         } else if (gc_installer_arg_equals(arg, "/?") || gc_installer_arg_equals(arg, "-h") ||
                    gc_installer_arg_equals(arg, "--help") || gc_installer_arg_equals(arg, "/help")) {
             options->mode = GC_INSTALLER_MODE_HELP;
+        } else if (gc_installer_arg_equals(arg, "--self-check")) {
+            options->mode = GC_INSTALLER_MODE_SELF_CHECK;
+            options->silent = true;
         } else if (gc_installer_arg_equals(arg, "--uninstall") || gc_installer_arg_equals(arg, "/uninstall")) {
             options->mode = GC_INSTALLER_MODE_UNINSTALL;
         } else if (gc_installer_arg_prefix(arg, "/D=", &rest)) {

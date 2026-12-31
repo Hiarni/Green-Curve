@@ -643,6 +643,8 @@ bool gc_install_execute(GcInstallContext* context) {
     // Only after the new registration, shortcuts, and ARP entry succeed is the
     // previous setup-managed directory unused. Never remove a portable copy.
     gc_retire_previous_directory(context);
+    // Last: the captured settings above still lived in such a folder.
+    gc_remove_leftover_temp_directories();
 
     gc_report(context, 100, "Installation complete.");
     return true;
