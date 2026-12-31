@@ -21,6 +21,10 @@ struct ProfileEditorTransferProbe {
     bool ok = false, legacyFile = false, needsMemoryUnit = false, needsCurveMeaning = false;
     std::string error, sourceBytes;
     std::string skipped;                  // profiles an older file holds but that cannot be read
+    // The number shown for a row: an older file keeps its slot numbers.
+    int profile_number(size_t row) const {
+        return legacyFile && row < sources.size() ? sources[row] : (int)row + 1;
+    }
 };
 static inline std::string profile_editor_transfer_list(const std::vector<int>& values) {
     std::string text;

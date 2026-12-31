@@ -31,6 +31,7 @@ static bool g_apApplyInFlight = false;
 // the most recent is kept, earlier queued picks are overwritten).
 static volatile int g_apPendingPickSlot = 0;
 static volatile LONG g_apPendingPickOrigin = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
+static unsigned int g_apPendingPickEdits = 0;  // guiDraftEdits when it was made
 static HotkeyBinding g_apHotkeys[CONFIG_NUM_SLOTS + 1] = {};      // 1-based by slot
 static bool g_apHotkeyRegistered[CONFIG_NUM_SLOTS + 1] = {};
 
@@ -103,7 +104,7 @@ enum ApApplyStart {
     AP_APPLY_FAILED = 3,
 };
 
-static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
+static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin, unsigned int draftEdits) {
     if (slot < 1 || slot > CONFIG_NUM_SLOTS) return AP_APPLY_FAILED;
     if (g_apApplyInFlight) {
         debug_log("auto-profile: apply slot %d SKIPPED (apply in flight)\n", slot);
@@ -144,15 +145,13 @@ static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
             // answer: the user asked for slot N and nothing visibly happened.
             if (service_apply_origin_is_explicit(origin))
                 set_profile_status_text("Profile %d is already applied.", slot);
-            if (gui_mutation_may_replace_draft(gui_state_dirty(), g_app.guiDraftEdits,
-                    g_app.guiDraftEdits, !service_apply_origin_is_explicit(origin))) {
+            const bool replace = gui_mutation_may_replace_draft(gui_state_dirty(), draftEdits,
+                g_app.guiDraftEdits, !service_apply_origin_is_explicit(origin));
+            if (replace) {
                 populate_desired_into_gui(&desired);
                 gui_editor_base_attach(&desired, slot, "tray pick already active");
             }
-            if (!set_config_int(g_app.configPath, "profiles", "selected_slot", slot)) {
-                debug_log("auto-profile: slot %d already active but selected_slot persistence failed\n",
-                    slot);
-            }
+            gui_selected_slot_follow_editor(slot, replace, "auto-profile");
             sync_applied_profile_from_service_metadata();
             refresh_profile_controls_from_config();
             ap_on_applied(&g_apCtrl, slot, ap_now_ms());
@@ -170,7 +169,7 @@ static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
     if (!gui_mutation_queue_apply(&desired, false, origin,
             SERVICE_PROFILE_SOURCE_USER_SLOT, slot,
             GUI_MUTATION_CONTEXT_AUTO_PROFILE, "auto-profile apply",
-            queueStatus, sizeof(queueStatus))) {
+            queueStatus, sizeof(queueStatus), 0, &draftEdits)) {
         g_apApplyInFlight = false;
         debug_log("auto-profile: queue slot %d FAILED: %s\n", slot,
             queueStatus[0] ? queueStatus : "unknown");
@@ -211,19 +210,22 @@ static void ap_arm_debounce(HWND hwnd, int delayMs) {
 }
 
 static void ap_execute(HWND hwnd, AutoProfileAction a,
-    ServiceApplyOrigin origin = SERVICE_APPLY_ORIGIN_FOREGROUND);
+    ServiceApplyOrigin origin = SERVICE_APPLY_ORIGIN_FOREGROUND,
+    const unsigned int* draftEditsAtPick = nullptr);
 
 // An explicit pick, from a hotkey, the tray or one that waited for a write.  An
 // empty slot is refused before it can pin anything and hold automatic switching;
 // false then, and whatever was due before the pick is still due.
-static bool ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin) {
+// `draftEditsAtPick`: a pick that waited replaces only the input it was made over.
+static bool ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin,
+    const unsigned int* draftEditsAtPick = nullptr) {
     const bool releasesPin = g_apCtrl.mode == AP_MODE_MANUAL && g_apCtrl.pinnedSlot == slot;
     if (!releasesPin && !is_profile_slot_saved(g_app.configPath, slot)) {
         debug_log("auto-profile: pick of empty slot %d ignored\n", slot);
         set_profile_status_text("Profile %d is empty; nothing was changed.", slot);
         return false;
     }
-    ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot), origin);
+    ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot), origin, draftEditsAtPick);
     update_tray_icon();
     return true;
 }
@@ -248,14 +250,16 @@ static void ap_drop_deferred_pick(const char* why) {
 // and dispatches a follow-up action that is only ever ARM_DEBOUNCE or NONE.
 // The typed origin keeps hotkey and tray actions distinct while both remain
 // explicit user actions permitted to clear a sticky lockout after success.
-static void ap_execute(HWND hwnd, AutoProfileAction a, ServiceApplyOrigin origin) {
+static void ap_execute(HWND hwnd, AutoProfileAction a, ServiceApplyOrigin origin,
+    const unsigned int* draftEditsAtPick) {
     switch (a.kind) {
         case AP_ACTION_ARM_DEBOUNCE:
             ap_arm_debounce(hwnd, a.delayMs);
             break;
         case AP_ACTION_APPLY_SLOT: {
             KillTimer(hwnd, AUTO_PROFILE_DEBOUNCE_TIMER_ID);
-            ApApplyStart started = ap_do_apply_slot(a.slot, origin);
+            ApApplyStart started = ap_do_apply_slot(a.slot, origin,
+                draftEditsAtPick ? *draftEditsAtPick : g_app.guiDraftEdits);
             // While a write runs, its completion decides what is next; a pick
             // that waits for it stays where it is.
             if (started == AP_APPLY_QUEUED || started == AP_APPLY_SKIPPED) break;
@@ -280,14 +284,11 @@ static void ap_execute(HWND hwnd, AutoProfileAction a, ServiceApplyOrigin origin
 }
 
 static void auto_profile_on_mutation_completed(int slot,
-    ServiceApplyOrigin origin, bool success, const char* result) {
+    ServiceApplyOrigin origin, bool success, const char* result, bool draftReplaced) {
     bool manual = service_apply_origin_is_explicit(origin);
     g_apApplyInFlight = false;
     if (success) {
-        if (!set_config_int(g_app.configPath, "profiles", "selected_slot", slot)) {
-            debug_log("auto-profile: applied slot %d but selected_slot persistence failed\n",
-                slot);
-        }
+        gui_selected_slot_follow_editor(slot, draftReplaced, "auto-profile");
         sync_applied_profile_from_service_metadata();
         refresh_profile_controls_from_config();
         ap_on_applied(&g_apCtrl, slot, ap_now_ms());
@@ -302,12 +303,13 @@ static void auto_profile_on_mutation_completed(int slot,
     }
 
     ServiceApplyOrigin pendingOrigin = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
+    const unsigned int pendingEdits = g_apPendingPickEdits;
     const int pending = ap_take_deferred_pick(&pendingOrigin);
     // The same slot again still means something while automatic switching is on:
     // it pins an automatic switch, or releases the pin it just set.
     if (pending && (pending != slot || !success || g_apCtrl.autoEnabled)) {
         debug_log("auto-profile: draining deferred pick of slot %d\n", pending);
-        if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin)) return;
+        if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin, &pendingEdits)) return;
     }
     const AutoProfileAction due = ap_on_idle(&g_apCtrl);
     if (due.kind != AP_ACTION_NONE) {
@@ -366,6 +368,7 @@ void auto_profile_on_hotkey(HWND hwnd, int hotkeyId) {
     if (slot < 1 || slot > CONFIG_NUM_SLOTS) return;
     if (g_apApplyInFlight) {
         g_apPendingPickSlot = slot;
+        g_apPendingPickEdits = g_app.guiDraftEdits;
         InterlockedExchange(&g_apPendingPickOrigin,
             SERVICE_APPLY_ORIGIN_HOTKEY);
         debug_log("auto-profile: deferred hotkey slot %d (apply in flight)\n", slot);
@@ -378,6 +381,7 @@ void auto_profile_pick_slot(HWND hwnd, int slot) {
     if (slot < 1 || slot > CONFIG_NUM_SLOTS) return;
     if (g_apApplyInFlight) {
         g_apPendingPickSlot = slot;
+        g_apPendingPickEdits = g_app.guiDraftEdits;
         InterlockedExchange(&g_apPendingPickOrigin,
             SERVICE_APPLY_ORIGIN_TRAY);
         debug_log("auto-profile: deferred tray pick of slot %d (apply in flight)\n", slot);

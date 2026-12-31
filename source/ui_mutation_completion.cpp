@@ -24,6 +24,13 @@ static bool gui_main_window_can_close() {
     return gui_profile_tools_can_exit();
 }
 
+static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const char* source) {
+    if (!draftReplaced)
+        debug_log("%s: slot %d is applied, the editor keeps its draft and its slot\n", source, slot);
+    else if (!set_config_int(g_app.configPath, "profiles", "selected_slot", slot))
+        debug_log("%s: applied slot %d but selected_slot persistence failed\n", source, slot);
+}
+
 static void gui_finish_deferred_close() {
     if (!g_guiCloseWhenIdle || gui_mutation_queue_busy()) return;
     g_guiCloseWhenIdle = false;
@@ -82,7 +89,7 @@ static void handle_auto_profile_mutation_completion_presentation_silent(
     if (service_apply_origin_is_explicit(work->origin))
         set_mutation_result_status_line(work, completion, successForUi);
     auto_profile_on_mutation_completed(work->profileSlot, work->origin,
-        successForUi, completion->result);
+        successForUi, completion->result, mayReplaceDraft);
 }
 
 // The result of a MANUAL Apply / Reset, i.e. the only two contexts a window is
@@ -97,7 +104,9 @@ static void present_manual_mutation_result(const GuiMutationWork* work,
     gc_u32 severity = set_mutation_result_status_line(work, completion,
         successForUi);
     if (!gui_mutation_result_needs_prompt(severity)) return;
-    if (g_guiCloseWhenIdle) {
+    // Closing skips the window, except for the last word on a failure: the user
+    // confirmed that operation and must learn that it did not happen.
+    if (g_guiCloseWhenIdle && (successForUi || gui_mutation_queue_busy())) {
         debug_log("mutation result: no window, Green Curve is closing: %s\n", completion->result);
         return;
     }
@@ -239,7 +248,7 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             gui_draft_mark_clean();
         }
         app_launch_on_mutation_completed(work.profileSlot,
-            successForUi, completion->result);
+            successForUi, completion->result, mayReplaceDraft);
     }
 
     HeapFree(GetProcessHeap(), 0, completion);

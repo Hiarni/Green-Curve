@@ -660,7 +660,8 @@ static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     bool interactive, ServiceApplyOrigin origin,
     ServiceProfileSource profileSource, int profileSlot,
     GuiMutationUiContext context, const char* source,
-    char* status, size_t statusSize, gc_u64 reviewedControls) {
+    char* status, size_t statusSize, gc_u64 reviewedControls,
+    const unsigned int* draftEditsAtPick) {
     GuiMutationWork work = {};
     work.kind = GUI_MUTATION_APPLY;
     work.context = context;
@@ -672,7 +673,7 @@ static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     work.presentationEpoch = gui_service_presentation_epoch();
     ProcessIdToSessionId(GetCurrentProcessId(), &work.sessionId);
     work.queuedTickMs = GetTickCount64();
-    work.draftEdits = g_app.guiDraftEdits;
+    work.draftEdits = draftEditsAtPick ? *draftEditsAtPick : g_app.guiDraftEdits;
     work.notifyWindow = g_app.hMainWnd;
     if (!service_client_build_apply_request(desired, source, interactive,
             origin, profileSource, profileSlot, &work.request, status, statusSize)) return false;

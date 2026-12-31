@@ -318,7 +318,8 @@ missed the control it had written.
 nothing was armed, no clamp is retained and no outgoing hard pin exists. The
 answer is remembered for the transaction (`clockControlAbsent`), so Reset,
 baseline, final lock and rollback agree on a board without clock control
-(15299). A failure before any natural release still refuses the rollback.
+(15299). A rollback whose operation had not asked for a release yet asks for
+one itself, but only after its own clamp was refused as unsupported (15308).
 
 ## Final named-control recovery verification (2026-11-14)
 

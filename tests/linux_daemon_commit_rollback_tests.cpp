@@ -647,6 +647,25 @@ int run_linux_daemon_commit_rollback_tests() {
         std::fprintf(stderr, "daemon fixture dropped offset: %s\n", resp.message);
         return 15301;
     }
+    // 15309: while that control cannot be read, nothing is written and the
+    // offset keeps its owner.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    ctl.hasActiveDesired = true;
+    ctl.activeDesired = DesiredSettings{};
+    ctl.activeDesired.hasXbarOffsetKhz = true;
+    ctl.activeDesired.xbarOffsetKhz = 100000;
+    ctl.activeTarget = ctl.gpu.selectedGpu;
+    req = fixture_curve_apply_req(ctl, 21, fixture_observe(ctl));
+    req.desired.resetOcBeforeApply = 1;
+    fixture.available = 0;
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (resp.status != SERVICE_STATUS_ERROR || fixture.applyCalls != 0 ||
+        !ctl.activeDesired.hasXbarOffsetKhz || !std::strstr(resp.message, "cannot be put back")) {
+        std::fprintf(stderr, "daemon fixture unreadable control: %s\n", resp.message);
+        return 15309;
+    }
     return 0;
 }
 #else

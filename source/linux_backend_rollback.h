@@ -30,7 +30,7 @@ bool linux_backend_restore_snapshot(LinuxGpuState* g, LinuxApplyCeilingTransacti
         (t.armResult == APPLY_CEILING_ARM_UNSUPPORTED ||
          t.armResult == APPLY_CEILING_ARM_UNAVAILABLE))
         return true;
-    const bool noClockControl = linux_clock_control_proven_absent(g, t);
+    bool noClockControl = linux_clock_control_proven_absent(g, t);
     if (phaseMask & (LINUX_MUTATION_RESET_BASELINE | LINUX_MUTATION_GPU_OFFSET)) {
         g->graphicsRecovery.covered |= g->graphicsRecovery.attempted;
         g->graphicsRecovery.uncertain |= g->graphicsRecovery.attempted;
@@ -44,9 +44,13 @@ bool linux_backend_restore_snapshot(LinuxGpuState* g, LinuxApplyCeilingTransacti
         // writes may have side effects, so require protection before restoring
         // whenever this GPU has a locked-clock control. A GPU without one
         // (Pascal, or a driver that answered so) cannot install any; restore and verify its prior snapshot without inventing a pin.
-        bool protectedRestore = !noClockControl && bound > 0 &&
-            g->nvml.setGpuLockedClocks &&
-            g->nvml.setGpuLockedClocks(g->nvmlDevice, 0, bound) == NVML_SUCCESS;
+        const bool mayArm = !noClockControl && bound > 0 && g->nvml.setGpuLockedClocks;
+        const int armRc = mayArm ? (int)g->nvml.setGpuLockedClocks(g->nvmlDevice, 0, bound) : -1;
+        bool protectedRestore = armRc == NVML_SUCCESS;
+        // The operation may have failed before any release asked. Only a refused
+        // clamp asks now, so a restriction that works is never let go here.
+        if (armRc == NVML_ERROR_NOT_SUPPORTED && linux_release_locked_clocks(g, t))
+            noClockControl = linux_clock_control_proven_absent(g, t);
         if (!protectedRestore && bound > 0 && t.outgoingHadHardPin &&
             g->nvml.setGpuLockedClocks)
             protectedRestore = g->nvml.setGpuLockedClocks(

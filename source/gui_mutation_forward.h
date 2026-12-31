@@ -8,17 +8,20 @@
 
 #ifndef GREEN_CURVE_SERVICE_BINARY
 static void auto_profile_on_mutation_completed(int slot,
-    ServiceApplyOrigin origin, bool success, const char* result);
+    ServiceApplyOrigin origin, bool success, const char* result, bool draftReplaced);
 static void auto_profile_on_mutation_superseded(int slot);
 static void app_launch_on_mutation_completed(int slot, bool success,
-    const char* result);
+    const char* result, bool draftReplaced);
+// A draft that stays keeps the slot it belongs to: Save writes to that one.
+static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const char* source);
 static void gui_mutation_pending_was_superseded(GuiMutationUiContext context,
     int profileSlot, ServiceApplyOrigin origin, gc_u64 operationId);
 static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     bool interactive, ServiceApplyOrigin origin,
     ServiceProfileSource profileSource, int profileSlot,
     GuiMutationUiContext context, const char* source,
-    char* status, size_t statusSize, gc_u64 reviewedControls = 0);
+    char* status, size_t statusSize, gc_u64 reviewedControls = 0,
+    const unsigned int* draftEditsAtPick = nullptr);
 static void gui_mutation_advance_gpu_epoch(const char* reason, bool queueFullSync = true);
 // Re-asserts the Apply button's enable gate, which follows the in-flight state
 // (gui_service_actionability_policy.h).  Declared here because the queue that

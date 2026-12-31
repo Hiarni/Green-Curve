@@ -126,10 +126,10 @@ static bool gui_transfer_import_note(std::string& note) {
         char why[192]{};
         if (needsGpu && !haveLive) {
             if (!note.empty()) note += " ";
-            note += "Profile " + std::to_string(row + 1) + " needs this GPU to be ready before it can be applied.";
+            note += "Profile " + std::to_string(d.probe->profile_number((size_t)row)) + " needs this GPU to be ready before it can be applied.";
         } else if (!profile_slot_document_runtime(document, needsGpu ? live.get() : nullptr, *converted, why, sizeof(why))) {
             if (!note.empty()) note += " ";
-            note += "Profile " + std::to_string(row + 1) + ": " + why + ".";
+            note += "Profile " + std::to_string(d.probe->profile_number((size_t)row)) + ": " + why + ".";
         }
     }
     return true;
@@ -173,7 +173,7 @@ static void gui_transfer_fill_import_rows() {
     std::vector<int> assignedSlots;
     for (int i = 0; i < d.rows; ++i) {
         const auto& document = d.probe->documents[(size_t)i];
-        std::string caption = "Profile " + std::to_string(d.probe->legacyFile && preferred ? preferred[i] : i + 1);
+        std::string caption = "Profile " + std::to_string(d.probe->profile_number((size_t)i));
         gui_profile_dialog_set_text(d.rowCheck[i], caption.c_str());
         std::string text = document.displayName[0] ? std::string(document.displayName) + ": " : std::string();
         text += profile_document_summary(document);

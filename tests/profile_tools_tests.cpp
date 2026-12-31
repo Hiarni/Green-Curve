@@ -113,7 +113,8 @@ int run_profile_tools_tests() {
     io.files["old.ini"] = "[profile2]\nmem_offset_mhz=700\npower_limit_pct=90\n[profile5]\nmem_offset_mhz=100\n";
     if (!profile_editor_transfer_probe("old.ini", {}, io, *probe) || !probe->legacyFile ||
         probe->legacy.format != PROFILE_LEGACY_WINDOWS_INI || probe->sources != std::vector<int>({2, 5}) ||
-        probe->documents[0].memoryOffsetHz != 700000000LL)
+        probe->documents[0].memoryOffsetHz != 700000000LL ||
+        probe->profile_number(0) != 2 || probe->profile_number(1) != 5)  // caption and note agree
         return 9977;
     // 15295: a profile an older file holds but that cannot be read is named, not just missing.
     io.files["partly.ini"] = "[profile1]\nmem_offset_mhz=700\n[profile3]\nmem_offset_mhz=abc\n";

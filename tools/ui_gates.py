@@ -843,7 +843,7 @@ def check_auto_profile_enable_is_a_transition(ctx, require_text, forbid_text):
         _require_in_operation(ctx, win32_cpp, newer, "ap_drop_deferred_pick(",
                               "a newer operation drops the picks that waited before it")
     _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_completed(",
-                          "if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin)) return;",
+                          "if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin, &pendingEdits)) return;",
                           "a refused pick leaves what was due before it")
     _require_in_operation(ctx, win32_cpp, "static void ap_register_hotkeys(",
                           "if (g_apHotkeysHeld) return;",

@@ -74,6 +74,15 @@ static int linux_ceiling_transaction_cases() {
     if (!linux_backend_restore_snapshot(&c, tc, &snapshot,
             LINUX_MUTATION_GPU_OFFSET | LINUX_MUTATION_CURVE, err, sizeof(err)) ||
         clockOffsetWrites != offsets + 1 || curveOffsetWrites != curves + 1) return 15299;
+    // 15308: the same card when nothing had asked for a release yet. A hard pin
+    // that was there before still refuses.
+    linux_apply_ceiling_begin(tc, nullptr);
+    tc.outgoingCeilingMHz = 2000; tc.outgoingHadHardPin = true;
+    if (linux_backend_restore_snapshot(&c, tc, &snapshot, LINUX_MUTATION_GPU_OFFSET, err, sizeof(err))) return 15308;
+    tc.outgoingHadHardPin = false;
+    offsets = clockOffsetWrites;
+    if (!linux_backend_restore_snapshot(&c, tc, &snapshot, LINUX_MUTATION_GPU_OFFSET, err, sizeof(err)) ||
+        !tc.clockControlAbsent || clockOffsetWrites != offsets + 1) return 15308;
     // Learned from the release alone, as for a request that names no lock.
     linux_apply_ceiling_begin(tc, nullptr);
     if (tc.clockControlAbsent || !linux_apply_write_final_lock(&c, tc, &flat) || !tc.clockControlAbsent) return 15299;

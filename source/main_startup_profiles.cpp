@@ -252,16 +252,14 @@ static void maybe_load_app_launch_profile_to_gui() {
 }
 
 static void app_launch_on_mutation_completed(int slot, bool success,
-    const char* result) {
+    const char* result, bool draftReplaced) {
     if (success) {
-        if (!set_config_int(g_app.configPath, "profiles", "selected_slot", slot)) {
-            debug_log("app-start profile: applied slot %d but selected_slot persistence failed\n",
-                slot);
-        }
+        gui_selected_slot_follow_editor(slot, draftReplaced, "app-start profile");
         sync_applied_profile_from_service_metadata();
         refresh_profile_controls_from_config();
-        set_profile_status_text(
-            "Loaded slot %d into the GUI and applied it through the background service on app start.",
+        set_profile_status_text(draftReplaced
+            ? "Loaded slot %d into the GUI and applied it through the background service on app start."
+            : "Slot %d was applied on app start; the values you entered meanwhile were kept.",
             slot);
         invalidate_main_window();
         return;

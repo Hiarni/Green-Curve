@@ -48,6 +48,12 @@ static bool daemon_prepare_apply_ownership(LinuxGpuController& ctl, const Desire
                 live.availableMutationDomains, requested, &dropped);
             dlog("daemon apply: profile omits offsets of the previous one; released=0x%x unavailable=0x%x\n",
                  (unsigned)released, (unsigned)dropped);
+            if (dropped) {
+                // Going on would leave the offset on the card with no owner.
+                gc_strlcpy(why, whySize, "a clock offset of the previous profile cannot be put back right now;"
+                    " try again or reset to stock first");
+                return false;
+            }
         }
     }
     if (requested->resetOcBeforeApply)
