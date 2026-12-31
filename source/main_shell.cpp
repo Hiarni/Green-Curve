@@ -235,6 +235,7 @@ static LRESULT CALLBACK LicenseDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LP
 
 // Ahead of every shard that lays out or creates a labeled checkbox, so the hit-
 // area fit needs no separate forward declaration (F-CHECKBOX-HIT).
+#include "profile_lock_index_policy.h"
 #include "ui_theme_checkbox.cpp"
 #include "ui_main_layout.cpp"
 
@@ -426,7 +427,7 @@ static void unlock_all() {
     trim_ascii(buf);
     if (buf[0]) {
         int value = -1;
-        if (!parse_int_strict(buf, &value)) {
+        if (!parse_int_strict(buf, &value) || !profile_lock_index_valid(value)) {
             set_message(err, errSize, "Invalid lock_ci in %s", path);
             return false;
         }

@@ -80,6 +80,7 @@ REGRESSION_SOURCES = (
     'service_control_review_tests.cpp',
     'service_pipe_access_tests.cpp',
     'update_settings_tests.cpp',
+    'config_section_copy_tests.cpp',
     'profile_control_feasibility_tests.cpp',
     'scalar_curve_submission_tests.cpp',
     'modeled_curve_transition_tests.cpp',

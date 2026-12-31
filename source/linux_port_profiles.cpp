@@ -4,6 +4,7 @@
 #include "linux_port_internal.h"
 #include "linux_debug_log.h"
 #include "linux_profile_mem_migration.h"
+#include "profile_lock_index_policy.h"
 #include "profile_persistence_policy.h"
 #include "linux_profile_curve_codec.h"
 #include "linux_config_lock.h"
@@ -255,7 +256,7 @@ static bool load_desired_settings_from_sections(const IniDocument* doc,
     value = get_section_value(doc, controlsSection, "lock_ci");
     if (!value.empty()) {
         int parsed = -1;
-        if (!parse_int_strict(value.c_str(), &parsed)) {
+        if (!parse_int_strict(value.c_str(), &parsed) || !profile_lock_index_valid(parsed)) {
             set_message(err, errSize, "Invalid lock_ci in %s", messageContext);
             return false;
         }

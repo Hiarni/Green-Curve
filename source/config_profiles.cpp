@@ -5,6 +5,9 @@
 // Profile Slot I/O
 // ============================================================================
 
+#include "config_section_copy.h"
+#include "profile_lock_index_policy.h"
+
 #define CFG_BUFFER_SIZE (1024ULL * 1024ULL)
 
 // Whole-file profile rewrites are read/modify/write transactions.  Holding only
@@ -143,7 +146,7 @@ static bool load_profile_from_config(const char* path, int slot, DesiredSettings
     bool lockCiWasExplicit = buf[0] != '\0';
     if (buf[0]) {
         int value = -1;
-        if (!parse_int_strict(buf, &value)) {
+        if (!parse_int_strict(buf, &value) || !profile_lock_index_valid(value)) {
             set_message(err, errSize, "Invalid lock_ci in profile %d", slot);
             return false;
         }
@@ -674,21 +677,17 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
                     free(cfg); free(existingBuf); return false;
                 }
                 if (documentFound) { appendf("%s\r\n", documentBody.c_str()); p += strlen(p) + 1; continue; }
-                char keys[16384] = {};
-                char val[4096] = {};
                 EnterCriticalSection(&g_configLock);
-                gc_GetPrivateProfileStringUtf8(p, nullptr, "", keys, sizeof(keys), path);
-                const char* kp = keys;
-                while (*kp) {
-                    gc_GetPrivateProfileStringUtf8(p, kp, "", val, sizeof(val), path);
-                    if (strchr(kp, '\r') || strchr(kp, '\n') || strchr(val, '\r') || strchr(val, '\n')) {
-                        kp += strlen(kp) + 1;
-                        continue;
-                    }
-                    appendf("%s=%s\r\n", kp, val);
-                    kp += strlen(kp) + 1;
-                }
+                const bool copied = config_section_copy_values(path, p, [&](const char* key, const char* value) {
+                    if (strchr(key, '\r') || strchr(key, '\n') || strchr(value, '\r') || strchr(value, '\n')) return;
+                    appendf("%s=%s\r\n", key, value);
+                });
                 LeaveCriticalSection(&g_configLock);
+                if (!copied) {
+                    debug_log("profile rewrite: section [%s] could not be read completely; config left unchanged\n", p);
+                    set_message(err, errSize, "Existing config section [%s] is too large to carry over safely", p);
+                    free(cfg); free(existingBuf); return false;
+                }
                 appendf("\r\n");
             }
             p += strlen(p) + 1;
@@ -822,17 +821,16 @@ static bool clear_profile_from_config(const char* path, int slot, char* err, siz
                 free(cfg); free(existingBuf); return false;
             }
             if (documentFound) { appendf("%s\r\n", documentBody.c_str()); p += strlen(p) + 1; continue; }
-            char keys[16384] = {};
-            char val[4096] = {};
             EnterCriticalSection(&g_configLock);
-            gc_GetPrivateProfileStringUtf8(p, nullptr, "", keys, sizeof(keys), path);
-            const char* kp = keys;
-            while (*kp) {
-                gc_GetPrivateProfileStringUtf8(p, kp, "", val, sizeof(val), path);
-                appendf("%s=%s\r\n", kp, val);
-                kp += strlen(kp) + 1;
-            }
+            const bool copied = config_section_copy_values(path, p, [&](const char* key, const char* value) {
+                appendf("%s=%s\r\n", key, value);
+            });
             LeaveCriticalSection(&g_configLock);
+            if (!copied) {
+                debug_log("profile rewrite: section [%s] could not be read completely; config left unchanged\n", p);
+                set_message(err, errSize, "Existing config section [%s] is too large to carry over safely", p);
+                free(cfg); free(existingBuf); return false;
+            }
             appendf("\r\n");
         }
         p += strlen(p) + 1;

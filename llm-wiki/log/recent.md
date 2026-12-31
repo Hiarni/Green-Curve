@@ -31,6 +31,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   requesting session is recorded together with the worker slot, setup records the
   target folder with single backslashes, and the GUI stop matches the running
   file by identity as well as by text.
+- **Whole-file profile rewrites** carry foreign sections over through
+  `config_section_copy.h` and abandon the save when a key list or value does not
+  fit (15060-15066). `lock_ci` is range-checked on every INI load path
+  (`profile_lock_index_policy.h`, 15067), like the profile import.
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

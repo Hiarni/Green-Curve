@@ -36,6 +36,8 @@ Reliability and security fixes for the background service, the updater and the L
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.
 - **Service availability:** a program that connects and leaves at once no longer costs the service a connection slot.
 - **Update settings:** they are written in one step, so an interruption cannot leave them half saved, and a failed save is reported.
+- **Saving profiles:** very large sections of other profiles are carried over completely, or the save stops with an error.
+- **Hand-edited profiles:** a lock point outside the curve is refused instead of being moved to the last point.
 - **Updating a custom folder:** installing with forward slashes in the path no longer makes a later update miss the running window.
 - **Second install request:** it no longer changes which user's window reopens after the running update.
 
