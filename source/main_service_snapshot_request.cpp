@@ -137,6 +137,7 @@ static void service_handle_snapshot_request(const ServiceRequest* request,
     char selectionRefusal[256] = {};
     const bool selectionHonoured = service_snapshot_select_requested_gpu(
         request, callerIsAdmin, selectionRefusal, sizeof(selectionRefusal));
+    const LONGLONG readSince = InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0);
     bool initialized = hardware_initialize(detail, sizeof(detail));
     service_note_hardware_progress();
     bool authoritativeRefresh = initialized;
@@ -184,10 +185,14 @@ static void service_handle_snapshot_request(const ServiceRequest* request,
             ? SERVICE_GPU_PHASE_RECOVERING : SERVICE_GPU_PHASE_DEGRADED;
     bool lostReadyAuthority = !authoritativeRefresh &&
         currentPhase == SERVICE_GPU_PHASE_READY;
-    service_publish_gpu_phase(publishedPhase, lostReadyAuthority,
-        authoritativeRefresh
-        ? "full snapshot confirmed current hardware"
-        : "full snapshot could not confirm every live section");
+    if (!service_publish_gpu_phase_read_since(publishedPhase, lostReadyAuthority,
+            authoritativeRefresh
+            ? "full snapshot confirmed current hardware"
+            : "full snapshot could not confirm every live section",
+            authoritativeRefresh ? &readSince : nullptr)) {
+        authoritativeRefresh = false;
+        set_message(detail, sizeof(detail), "The GPU was removed while it was being read");
+    }
     response->status = SERVICE_STATUS_OK;
     // A refused GPU selection is the client's explanation; the snapshot still
     // describes the GPU the service kept, which is how the client notices.

@@ -193,13 +193,13 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
             return apply_recover_clock_failure(clockCeiling, result, result, resultSize);
         // TDR settle after reset-to-stock: let VRM/memory controllers stabilize
         // before the new aggressive clocks (commit 4b225e1). The 1s default is
-        // deliberately conservative; make it tunable so rapid profile-switching can
-        // trade some of it back after GPU verification. Default preserves the exact
-        // current behaviour; clamp to a sane ceiling. Lowering it is a TDR/speed
+        // deliberately conservative; it is tunable, and lowering it is a TDR/speed
         // trade-off that MUST be validated on the real GPU under game load.
-        int settleMs = g_app.configPath[0]
-            ? get_config_int(g_app.configPath, "apply", "reset_settle_ms", 1000)
-            : 1000;
+        int settleMs = 1000;
+        if (g_app.configPath[0]) {
+            ServiceUserFileAccess userFile("reset settle time");
+            settleMs = get_config_int(g_app.configPath, "apply", "reset_settle_ms", 1000);
+        }
         if (settleMs < 0) settleMs = 0;
         if (settleMs > 5000) settleMs = 5000;
         if (settleMs > 0) Sleep((DWORD)settleMs);

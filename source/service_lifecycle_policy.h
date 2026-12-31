@@ -142,6 +142,14 @@ struct ServiceLifecycleIdentity {
     char sid[184];
 };
 
+// One that comes from outside this process, as the bytes it was stored as.
+static inline bool service_carried_logon_is_usable(
+    const ServiceLifecycleIdentity* identity, unsigned long size) {
+    return identity && size == sizeof(*identity) && identity->valid == 1 &&
+        identity->authenticationId != 0 && identity->sid[0] &&
+        memchr(identity->sid, 0, sizeof(identity->sid)) != nullptr;
+}
+
 static inline bool service_lifecycle_identity_equal(
     const ServiceLifecycleIdentity* a,
     const ServiceLifecycleIdentity* b)

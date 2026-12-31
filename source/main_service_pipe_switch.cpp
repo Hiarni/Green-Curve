@@ -574,8 +574,7 @@ switch (request->command) {
     case SERVICE_CMD_WRITE_LOG_SNAPSHOT:
     case SERVICE_CMD_WRITE_JSON_SNAPSHOT:
     case SERVICE_CMD_WRITE_PROBE_REPORT:
-        service_handle_file_write_command(*request, *response,
-            caller->token, caller->pid);
+        reportPending = service_handle_file_write_command(*request, *response, report);
         break;
     // v19 updater; see main_service_update_commands.cpp.
     case SERVICE_CMD_GET_UPDATE_STATE:

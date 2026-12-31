@@ -10,6 +10,21 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Hangs:** reads run inside the watchdog's scope and a stop no longer waits
   forever; a called-off restart leaves the workers alone
   (`auto-restore-policy.md`, 15196, 15197).
+- **Watchdog coverage:** driver initialization, every preparation and the driver
+  calls of a stop are watched; standby time does not count; a stalled file in a
+  user's folder is cancelled (15198-15206).
+- **Reports** are built under the runtime lock and written as the caller after
+  it and the dispatch queue are released. The first pipe instance exists before any worker runs.
+- **Restart, sign-in and GPU change:** an unserved sign-in crosses a plain
+  restart, "removed" belongs to one GPU, and a Reset takes over a pending
+  handback only with its own marker stored (`auto-restore-policy.md`,
+  15216-15220).
+- **Pipe answers:** the service waits, bounded, until the client has closed its
+  end before it disconnects (`service_pipe_wait_for_client_close()`).
+- **SYS and VIDEO clocks** follow a Reset in the editor like XBAR
+  (`control_state_clock_domains.h`, 15224).
+- **Save without a curve** names a foreign VF curve also when another field was
+  edited, and compares the exact offset (`profile_save_policy.h`, 15221-15223).
 - **Mutations that were never sent** say that nothing was changed instead of an
   unknown outcome (`service_client_mutation_may_have_run`, 15193-15195).
 - **Late logon handoff:** after the LUID is aligned with the session, the logon

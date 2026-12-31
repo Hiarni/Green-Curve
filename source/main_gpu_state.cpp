@@ -168,6 +168,7 @@ static bool load_runtime_selective_gpu_offset_request(int* gpuOffsetMHzOut, int*
 
     char buf[32] = {};
     HANDLE configMutex = nullptr;
+    ServiceUserFileAccess userFile("runtime selective offset");
     if (!enter_config_storage_lock(&configMutex)) return false;
     gc_GetPrivateProfileStringUtf8("runtime", "selective_gpu_offset_mhz", "", buf, sizeof(buf), g_app.configPath);
     trim_ascii(buf);
@@ -199,6 +200,7 @@ static bool load_runtime_selective_gpu_offset_request(int* gpuOffsetMHzOut, int*
         gc_GetPrivateProfileStringUtf8("runtime", "selective_gpu_offset_exclude_low_70", "", excludeBuf, sizeof(excludeBuf), g_app.configPath);
     }
     leave_config_storage_lock(configMutex);
+    if (userFile.finish()) return false;
 
     int excludeLowCount = 0;
     trim_ascii(excludeBuf);

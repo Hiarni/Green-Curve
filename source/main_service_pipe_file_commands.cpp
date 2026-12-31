@@ -15,8 +15,8 @@
 // validated under that impersonation, and the written file is verified
 // afterwards, because validation and creation are two separate moments.
 //
-// By then the runtime lock is released: how long that folder takes concerns
-// this request alone (service_user_file_watch.h).
+// By then the runtime lock and the dispatch queue are released: how long that
+// folder takes concerns this request alone (service_user_file_watch.h).
 
 static bool service_build_requested_report(unsigned int command, HeapBuffer* report,
     char* err, size_t errSize) {
@@ -44,11 +44,11 @@ static bool service_write_report_as_caller(const ServiceRequest& request, const 
         service_verify_written_file_path(request.path, err, errSize);
 }
 
-static void service_handle_file_write_command(const ServiceRequest& request,
-    ServiceResponse& response, HANDLE callerToken, DWORD callerPid) {
+// True if `report` is ready and still has to be written.
+static bool service_handle_file_write_command(const ServiceRequest& request,
+    ServiceResponse& response, HeapBuffer& report) {
     char detail[256] = {};
     char fileErr[256] = {};
-    HeapBuffer report(0);
     bool ok = false;
     lock_service_runtime();
     {
@@ -61,7 +61,7 @@ static void service_handle_file_write_command(const ServiceRequest& request,
         response.status = SERVICE_STATUS_ERROR;
         StringCchCopyA(response.message, ARRAY_COUNT(response.message), detail[0] ? detail : "Hardware initialization failed");
         unlock_service_runtime();
-        return;
+        return false;
     }
     bool offsetsOk = false;
     if (ok && !read_live_curve_snapshot_settled(4, 40, &offsetsOk)) {
@@ -78,12 +78,25 @@ static void service_handle_file_write_command(const ServiceRequest& request,
     if (g_serviceControlStateValid) response.controlState = g_serviceControlState;
     }
     unlock_service_runtime();
-    const bool writeOk = ok && service_write_report_as_caller(request, report,
+    response.status = ok ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
+    if (!ok) {
+        StringCchCopyA(response.message, ARRAY_COUNT(response.message), fileErr[0] ? fileErr : "Failed building requested file");
+    }
+    return ok;
+}
+
+// The rest of the answer is complete by now; only its outcome is still open.
+static void service_finish_file_write_command(const ServiceRequest& request,
+    ServiceResponse& response, const HeapBuffer& report, HANDLE callerToken, DWORD callerPid) {
+    char fileErr[256] = {};
+    const bool writeOk = service_write_report_as_caller(request, report,
         callerToken, callerPid, fileErr, sizeof(fileErr));
-    response.status = writeOk ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
     if (writeOk) {
         StringCchPrintfA(response.message, ARRAY_COUNT(response.message), "Wrote %s", request.path[0] ? request.path : "requested output file");
     } else {
+        response.status = SERVICE_STATUS_ERROR;
+        response.outcomeSeverity = service_response_resolve_outcome_severity(
+            response.status, response.outcomeSeverity);
         StringCchCopyA(response.message, ARRAY_COUNT(response.message), fileErr[0] ? fileErr : "Failed writing requested file");
     }
 }

@@ -259,6 +259,42 @@ int old_process_to_fresh_start() {
     gate.scmDemandStart = gate.authorizationValid = gate.helperValidated = gate.snapshotValid = true;
     if (!service_controlled_recovery_start_is_authorized(gate))
         return fail(7210, "the helper's demand start with a valid snapshot is authorized");
+    // A stop somebody asked for is never undone by Windows, and it never hides
+    // that the driver was unstable.
+    for (int mask = 0; mask < 4; ++mask) {
+        const bool stop = (mask & 1) != 0, restartFailed = (mask & 2) != 0;
+        const ServiceEmergencyExit leave = service_emergency_exit(stop, restartFailed);
+        if (leave.reportsError == stop || leave.latchLockout != restartFailed)
+            return fail(15217, "the emergency exit honours a requested stop and keeps the lockout");
+    }
+    // An arrival that a newer removal or a GPU switch has overtaken is void.
+    if (!service_gpu_arrival_still_stands(true, false) ||
+        service_gpu_arrival_still_stands(true, true) ||
+        service_gpu_arrival_still_stands(false, false))
+        return fail(15220, "an arrival counts only while the watched GPU is there");
+    // The wish for a plain restart outlives an installation, not new settings.
+    if (service_plain_restart_step(true, false, false, false) != SERVICE_PLAIN_RESTART_NOW ||
+        service_plain_restart_step(true, false, false, true) != SERVICE_PLAIN_RESTART_WAIT ||
+        service_plain_restart_step(true, false, true, true) != SERVICE_PLAIN_RESTART_DROP ||
+        service_plain_restart_step(true, true, false, false) != SERVICE_PLAIN_RESTART_NONE ||
+        service_plain_restart_step(false, false, false, false) != SERVICE_PLAIN_RESTART_NONE)
+        return fail(15218, "a plain restart waits for an installation and yields to a stop");
+    // A sign-in that crossed the restart is taken only complete.
+    ServiceLifecycleIdentity carried = {};
+    carried.valid = 1;
+    carried.sessionId = 2;
+    carried.authenticationId = 77;
+    snprintf(carried.sid, sizeof(carried.sid), "S-1-5-21-1");
+    ServiceLifecycleIdentity unterminated = carried, nameless = carried, noLogin = carried;
+    memset(unterminated.sid, 'S', sizeof(unterminated.sid));
+    nameless.sid[0] = 0;
+    noLogin.authenticationId = 0;
+    if (!service_carried_logon_is_usable(&carried, sizeof(carried)) ||
+        service_carried_logon_is_usable(&carried, sizeof(carried) - 1) ||
+        service_carried_logon_is_usable(&unterminated, sizeof(unterminated)) ||
+        service_carried_logon_is_usable(&nameless, sizeof(nameless)) ||
+        service_carried_logon_is_usable(&noLogin, sizeof(noLogin)))
+        return fail(15219, "a carried sign-in is used only when it is complete");
     if (ownership_handback_windows_start_scope(true) != OWNERSHIP_HANDBACK_SCOPE_FAN_ONLY)
         return fail(7210, "a validated recovery start hands back the fan only");
     return 0;

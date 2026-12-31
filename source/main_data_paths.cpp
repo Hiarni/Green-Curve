@@ -540,7 +540,8 @@ static bool debug_log_config_read_cached(const char* path, bool defaultEnabled,
                 readOk = true;
             }
         }
-        if (!readOk) {
+        // A read that was cancelled looks like a missing key.
+        if (!readOk || service_user_file_was_cut_short()) {
             return false;
         }
         AcquireSRWLockExclusive(&s_lock);

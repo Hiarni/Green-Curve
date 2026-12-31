@@ -36,6 +36,48 @@ static ServiceSelectedGpuNotificationContext g_serviceSelectedGpuNotificationCon
 static volatile LONG g_serviceSelectedGpuNotificationsStopping = 0;
 static volatile LONGLONG g_serviceSelectedGpuEventGeneration = 0;
 static volatile LONG g_serviceSelectedGpuRemoved = 0;
+// Which GPU the queued removal and arrival cues speak about; a switch to
+// another one starts a new number.
+static volatile LONGLONG g_serviceSelectedGpuWatch = 0;
+
+// "Device removed" belongs to the GPU it was reported for.  Taking over another
+// one drops it, under the runtime lock; a switch that fails gives it back.
+struct ServiceGpuSwitch {
+    bool otherGpu;
+    bool removed;
+    LONGLONG watch;
+};
+
+static ServiceGpuSwitch service_leave_removed_gpu(const GpuAdapterInfo* previous,
+    bool previousValid, const GpuAdapterInfo* next) {
+    ServiceGpuSwitch left = {};
+    if (!previousValid || !previous->pciInfoValid || !next->pciInfoValid ||
+        gpu_adapter_has_same_pci_identity(previous, next)) return left;
+    left.otherGpu = true;
+    EnterCriticalSection(&g_appLock);
+    left.removed = g_app.deviceRemoved;
+    g_app.deviceRemoved = false;
+    left.watch = InterlockedIncrement64(&g_serviceSelectedGpuWatch) - 1;
+    LeaveCriticalSection(&g_appLock);
+    if (left.removed)
+        debug_log("selected_gpu_pnp: another GPU is selected; the removal of the previous one no longer applies\n");
+    return left;
+}
+
+static void service_take_back_gpu_switch(const ServiceGpuSwitch& left) {
+    if (!left.otherGpu) return;
+    EnterCriticalSection(&g_appLock);
+    g_app.deviceRemoved = left.removed ||
+        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0;
+    InterlockedExchange64(&g_serviceSelectedGpuWatch, left.watch);
+    LeaveCriticalSection(&g_appLock);
+}
+
+// True if the watched GPU was removed after `generation` and has not returned.
+static bool service_selected_gpu_lost_since(LONGLONG generation) {
+    return InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0) != generation &&
+        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0;
+}
 
 struct ServiceSelectedGpuWriteEpoch {
     LONGLONG generation;
@@ -271,6 +313,13 @@ static bool service_unregister_selected_gpu_notification(
     return ok;
 }
 
+static bool service_devinst_is_present(const WCHAR* instanceId) {
+    DEVINST node = 0;
+    WCHAR id[MAX_DEVICE_ID_LEN] = {};
+    StringCchCopyW(id, ARRAY_COUNT(id), instanceId);
+    return CM_Locate_DevNodeW(&node, id, CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS;
+}
+
 static bool service_register_selected_gpu_notification(
     const GpuAdapterInfo* target, char* err, size_t errSize)
 {
@@ -302,9 +351,16 @@ static bool service_register_selected_gpu_notification(
     StringCchCopyW(filter.u.DeviceInstance.InstanceId,
         ARRAY_COUNT(filter.u.DeviceInstance.InstanceId), selected.instanceId);
 
+    if (_wcsicmp(g_serviceSelectedGpuNotificationContext.instanceId, selected.instanceId) != 0)
+        InterlockedIncrement64(&g_serviceSelectedGpuWatch);
     StringCchCopyW(g_serviceSelectedGpuNotificationContext.instanceId,
         ARRAY_COUNT(g_serviceSelectedGpuNotificationContext.instanceId),
         selected.instanceId);
+    // Registration establishes a new exact target generation.  Invalidate any
+    // pre-write epoch captured for the prior target and publish the newly
+    // enumerated target as present -- before the first callback can say more.
+    const LONG previouslyRemoved = InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
+    InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
     InterlockedExchange(&g_serviceSelectedGpuNotificationContext.active, 1);
     HCMNOTIFICATION notification = nullptr;
     CONFIGRET result = CM_Register_Notification(
@@ -312,6 +368,7 @@ static bool service_register_selected_gpu_notification(
         service_selected_gpu_notification_callback, &notification);
     if (result != CR_SUCCESS || !notification) {
         InterlockedExchange(&g_serviceSelectedGpuNotificationContext.active, 0);
+        InterlockedExchange(&g_serviceSelectedGpuRemoved, previouslyRemoved);
         set_message(err, errSize,
             "Cannot register selected-GPU notification (CM error 0x%08lX)",
             (unsigned long)result);
@@ -319,11 +376,17 @@ static bool service_register_selected_gpu_notification(
         return false;
     }
     g_serviceSelectedGpuNotification = notification;
-    // Registration establishes a new exact target generation.  Invalidate any
-    // pre-write epoch captured for the prior target and publish the newly
-    // enumerated target as present.
-    InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
-    InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
+    // One that left between the search above and the registration is not reported.
+    const bool leftUnnoticed = !service_devinst_is_present(selected.instanceId);
+    if (leftUnnoticed) {
+        InterlockedExchange(&g_serviceSelectedGpuRemoved, 1);
+        InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
+        if (service_devinst_is_present(selected.instanceId))
+            InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
+    }
+    debug_log("selected_gpu_pnp: registration generation=%lld present=%d\n",
+        (long long)InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0),
+        leftUnnoticed ? 0 : 1);
     if (selected.bdfValid) {
         debug_log("selected_gpu_pnp: registered exact display DEVINST at PCI %lu:%lu.%lu\n",
             selected.bus, selected.device, selected.function);

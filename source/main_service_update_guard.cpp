@@ -125,4 +125,6 @@ static void service_update_release_install_reservation(const char* why) {
     unlock_service_runtime();
     // A recovery or logon that became due meanwhile was held back; look again.
     service_lifecycle_post_prerequisite_signal("update install reservation released");
+    if (InterlockedExchangeAdd(&g_servicePlainRestartRequested, 0) != 0 && g_serviceRestartWakeEvent)
+        SetEvent(g_serviceRestartWakeEvent);
 }

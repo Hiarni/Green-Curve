@@ -129,13 +129,15 @@ static void service_report_start_progress(const char* stage) {
 // writing g_serviceStatus concurrently with this thread.
 static void service_report_stop_progress(const char* stage) {
     if (!g_serviceStatusHandle) return;
+    AcquireSRWLockExclusive(&g_serviceStopStatusLock);
     g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
     g_serviceStatus.dwControlsAccepted = 0;
-    g_serviceStatus.dwCheckPoint++;
+    const DWORD checkpoint = ++g_serviceStatus.dwCheckPoint;
     g_serviceStatus.dwWaitHint = SERVICE_STOP_WAIT_HINT_MS;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
+    ReleaseSRWLockExclusive(&g_serviceStopStatusLock);
     debug_log("service_main: stop progress checkpoint=%lu stage=%s\n",
-        (unsigned long)g_serviceStatus.dwCheckPoint, stage ? stage : "(unnamed)");
+        (unsigned long)checkpoint, stage ? stage : "(unnamed)");
 }
 
 static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
@@ -180,11 +182,15 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     g_serviceStatus.dwWaitHint = SERVICE_START_WAIT_HINT_MS;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
 
-    service_resolve_active_user_paths_for_startup("service_main startup");
-    if (!envExplicitlyEnabled) {
-        refresh_service_debug_logging_from_config();
-    } else {
-        refresh_debug_log_verbose();
+    {
+        ServiceStopGuard fileGuard(false);
+        ServiceUserFileScope userFiles("startup configuration");
+        service_resolve_active_user_paths_for_startup("service_main startup");
+        if (!envExplicitlyEnabled) {
+            refresh_service_debug_logging_from_config();
+        } else {
+            refresh_debug_log_verbose();
+        }
     }
 
     if (g_debug_logging) {
@@ -424,6 +430,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // client can observe RUNNING. This closes the startup race where an
     // explicit Apply could be overwritten by a later arm operation.
     service_arm_validated_controlled_recovery();
+    service_resume_carried_logon();
     InterlockedExchange(&g_serviceClientRequestsReady, 1);
     // SERVICE_ACCEPT_DEVICE_EVENTS is required for display-adapter readiness
     // cues; exact selected-GPU authority comes from the CM notification that is
@@ -553,10 +560,18 @@ service_watchdog_loop:
     // is committed; if an explicit request won first it has already cleared
     // the flags. No worker saw the restart wake, so the watchdog loop resumes.
     service_lock_runtime_for_stop("runtime lock");
-    if (InterlockedExchange(&g_servicePlainRestartRequested, 0) != 0 &&
-        InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0 &&
-        !g_serviceHasActiveDesired && !service_update_install_reserved()) {
-        service_exit_poisoned_runtime_for_ordinary_restart("the loaded driver files are no longer usable");
+    const ServicePlainRestartStep plainRestart = service_plain_restart_step(
+        InterlockedExchangeAdd(&g_servicePlainRestartRequested, 0) != 0,
+        InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0,
+        g_serviceHasActiveDesired, service_update_install_reserved());
+    if (plainRestart == SERVICE_PLAIN_RESTART_NOW) {
+        service_refuse_further_controls();
+        // A stop accepted until just now takes the normal way out below.
+        if (InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0)
+            service_exit_poisoned_runtime_for_ordinary_restart("the loaded driver files are no longer usable");
+    } else if (plainRestart == SERVICE_PLAIN_RESTART_DROP) {
+        InterlockedExchange(&g_servicePlainRestartRequested, 0);
+        service_lifecycle_signal();  // automatic work was held back for it
     }
     if (service_internal_restart_was_called_off(lifecycleWorkerFailed,
             InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0,

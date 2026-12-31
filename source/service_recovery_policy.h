@@ -221,6 +221,32 @@ static inline ServicePoisonedRuntimeExit service_poisoned_runtime_exit_plan(
                                               : SERVICE_POISONED_EXIT_ORDINARY_RESTART;
 }
 
+// How a process that cannot be shut down normally tells Windows it is gone.  An
+// error makes Windows start the service again, which nobody wants who has just
+// stopped it.  The lockout records an unstable driver, so a stop never hides it:
+// it is spared only when the stop alone kept the restart from happening.
+struct ServiceEmergencyExit {
+    bool reportsError;
+    bool latchLockout;
+};
+static inline ServiceEmergencyExit service_emergency_exit(bool externalStop, bool restartFailed) {
+    return { !externalStop, restartFailed };
+}
+
+// A requested restart without anything to restore.
+enum ServicePlainRestartStep {
+    SERVICE_PLAIN_RESTART_NONE = 0,
+    SERVICE_PLAIN_RESTART_NOW,
+    SERVICE_PLAIN_RESTART_WAIT,  // an update is being installed; asked again after it
+    SERVICE_PLAIN_RESTART_DROP,  // settings were applied meanwhile and work
+};
+static inline ServicePlainRestartStep service_plain_restart_step(bool requested,
+    bool externalStop, bool settingsActive, bool installReserved) {
+    if (!requested || externalStop) return SERVICE_PLAIN_RESTART_NONE;
+    if (settingsActive) return SERVICE_PLAIN_RESTART_DROP;
+    return installReserved ? SERVICE_PLAIN_RESTART_WAIT : SERVICE_PLAIN_RESTART_NOW;
+}
+
 // What an exact-device arrival (CM STARTED) of the selected GPU means.
 enum ServiceSelectedGpuArrivalAction {
     SERVICE_GPU_ARRIVAL_RECOVER = 0,        // controlled restart, then replay
@@ -249,6 +275,12 @@ static inline ServiceSelectedGpuArrivalAction service_selected_gpu_arrival_actio
         return hasIntent ? SERVICE_GPU_ARRIVAL_RECOVER : SERVICE_GPU_ARRIVAL_ABANDON_EVIDENCE;
     return (hasIntent && !recoveryWritePending) ? SERVICE_GPU_ARRIVAL_RECOVER
                                                 : SERVICE_GPU_ARRIVAL_NONE;
+}
+
+// Removal and arrival cues are two flags without an order.  An arrival counts
+// only while the watched GPU is still there; its next arrival reports again.
+static inline bool service_gpu_arrival_still_stands(bool cueIsForSelectedGpu, bool removedNow) {
+    return cueIsForSelectedGpu && !removedNow;
 }
 
 static inline bool service_controlled_recovery_start_is_authorized(

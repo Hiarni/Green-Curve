@@ -141,6 +141,36 @@ static bool service_pipe_read_request_header(HANDLE pipe,
     return ok;
 }
 
+// Disconnecting throws away an answer the client has not read yet.  A client
+// closes its end once it has read it, so wait for that -- and for nothing else:
+// whatever it still sends is discarded, within one total deadline.  Ends early
+// when `stopEvent` (optional) is set.  True if the client has closed its end.
+static bool service_pipe_wait_for_client_close(HANDLE pipe, DWORD timeoutMs, HANDLE stopEvent) {
+    OVERLAPPED ov = {};
+    ov.hEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+    if (!ov.hEvent) return false;
+    const HANDLE waits[2] = { ov.hEvent, stopEvent };
+    const ULONGLONG startMs = GetTickCount64();
+    unsigned char scratch[256];
+    DWORD error = ERROR_SUCCESS;
+    while (error == ERROR_SUCCESS || error == ERROR_MORE_DATA) {
+        const DWORD remainingMs = service_ipc_remaining_ms(startMs, timeoutMs, GetTickCount64());
+        if (remainingMs == 0) break;
+        ResetEvent(ov.hEvent);
+        error = ReadFile(pipe, scratch, sizeof(scratch), nullptr, &ov) ? ERROR_SUCCESS : GetLastError();
+        if (error != ERROR_IO_PENDING) continue;
+        DWORD transferred = 0;
+        if (WaitForMultipleObjects(stopEvent ? 2 : 1, waits, FALSE, remainingMs) != WAIT_OBJECT_0) {
+            CancelIoEx(pipe, &ov);
+            error = GetOverlappedResult(pipe, &ov, &transferred, TRUE) ? ERROR_SUCCESS : GetLastError();
+            break;
+        }
+        error = GetOverlappedResult(pipe, &ov, &transferred, FALSE) ? ERROR_SUCCESS : GetLastError();
+    }
+    CloseHandle(ov.hEvent);
+    return error == ERROR_BROKEN_PIPE;
+}
+
 // Consume any further inbound bytes in fixed-size chunks until nothing is
 // queued, the message stream ends, or the deadline expires. Used when the
 // header already decided the response (protocol mismatch / refused admission /

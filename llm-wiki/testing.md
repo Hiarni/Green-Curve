@@ -1831,8 +1831,9 @@ real message-mode pipes in-process to cover what pure tests cannot see:
   the response — `DisconnectNamedPipe` DISCARDS unread buffered pipe data, so
   an unsequenced disconnect handed a descheduled client a spurious
   `ERROR_BROKEN_PIPE` (CI: client exit 907, server exit 0). The server waits
-  bounded on a response-consumed event before disconnecting; the client
-  signals it on BOTH terminal paths. The client also verifies the read itself
+  with the production helper `service_pipe_wait_for_client_close()`: a client
+  that begins to read only after the answer was written still gets it, and one
+  that stays is left after the deadline or at once when the service stops. The client also verifies the read itself
   (a completed-but-FAILED overlapped read signals the event too, so
   `GetOverlappedResult` must be checked — new exit 909) and the pong content
   (magic/version/status — new exit 910); the stalled case deliberately

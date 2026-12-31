@@ -12,10 +12,14 @@ static bool load_selected_gpu_from_config(ConfiguredGpuSelection* configured) {
         return true;
     }
     char err[256] = {};
-    if (!load_configured_gpu_selection(g_app.configPath, configured,
-            err, sizeof(err))) {
-        debug_log("gpu selection: config is incoherent: %s\n",
-            err[0] ? err : "unknown error");
+    ServiceUserFileAccess userFile("gpu selection");
+    const bool loaded = load_configured_gpu_selection(g_app.configPath, configured, err, sizeof(err));
+    // Read again next time instead of taking the first GPU for the chosen one.
+    const bool cutShort = userFile.finish();
+    if (!loaded || cutShort) {
+        if (cutShort) memset(configured, 0, sizeof(*configured));
+        debug_log("gpu selection: config is %s: %s\n",
+            cutShort ? "not answering" : "incoherent", err[0] ? err : "unknown error");
         g_app.configuredGpuSelectionUnresolved = true;
         return false;
     }

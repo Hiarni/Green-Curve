@@ -398,8 +398,10 @@ static bool service_prepare_requested_gpu(const ServiceRequest* request,
         const GpuAdapterInfo prevGpu = g_app.selectedGpu;
         const bool prevIdentityValid = g_app.selectedGpuIdentityValid;
         const bool prevOrdinalFallback = g_app.selectedGpuOrdinalFallback;
+        const ServiceGpuSwitch gpuSwitch = service_leave_removed_gpu(&prevGpu, prevIdentityValid, &live);
         auto restore_previous_selection = [&](const char* why) {
             if (!prevIdentityValid) return;
+            service_take_back_gpu_switch(gpuSwitch);
             reset_gpu_runtime_selection();
             g_app.selectedGpuIndex = prevGpuIndex;
             g_app.selectedNvmlIndex = prevNvmlIndex;
@@ -493,10 +495,14 @@ static bool service_profile_record_describes_intent(
         return false;
     }
     DesiredSettings profile = {};
-    if (!load_profile_from_config(profilePath, slot, &profile,
-            detail, detailSize, PROFILE_READ_FOR_OWNERSHIP)) {
+    ServiceUserFileAccess userFile("profile comparison");
+    const bool loaded = load_profile_from_config(profilePath, slot, &profile,
+        detail, detailSize, PROFILE_READ_FOR_OWNERSHIP);
+    if (userFile.finish()) {
+        set_message(detail, detailSize, "the profile file did not answer in time");
         return false;
     }
+    if (!loaded) return false;
     return desired_settings_match_active_service_intent(&profile,
         candidateIntent, detail, detailSize, allowUnclaimedFan);
 }

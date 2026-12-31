@@ -1853,17 +1853,24 @@ static int run_ownership_handback_tests() {
     // A thread that waits for a user's file is really let go, and only while it
     // is inside its registered stretch.
     {
-        struct Stalled { HANDLE readEnd, entered; DWORD error; } stalled = {};
+        struct Stalled { HANDLE readEnd, entered; DWORD error; bool seenInside, outerCut, laterCut; } stalled = {};
         HANDLE writeEnd = nullptr;
         if (!CreatePipe(&stalled.readEnd, &writeEnd, nullptr, 0)) return 15202;
         stalled.entered = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         HANDLE thread = CreateThread(nullptr, 0, [](void* p) -> DWORD {
             Stalled* s = static_cast<Stalled*>(p);
-            ServiceUserFileScope scope("test file", true);
-            SetEvent(s->entered);
-            char byte = 0;
-            DWORD got = 0;
-            s->error = ReadFile(s->readEnd, &byte, 1, &got, nullptr) ? ERROR_SUCCESS : GetLastError();
+            ServiceUserFileScope outer("test stretch");
+            {
+                ServiceUserFileScope scope("test file", true);
+                SetEvent(s->entered);
+                char byte = 0;
+                DWORD got = 0;
+                s->error = ReadFile(s->readEnd, &byte, 1, &got, nullptr) ? ERROR_SUCCESS : GetLastError();
+                s->seenInside = service_user_file_was_cut_short();
+            }
+            s->outerCut = outer.finish();
+            ServiceUserFileScope later("next stretch");
+            s->laterCut = service_user_file_was_cut_short() || later.finish();
             return 0;
         }, &stalled, 0, nullptr);
         if (!stalled.entered || !thread) return 15203;
@@ -1878,6 +1885,9 @@ static int run_ownership_handback_tests() {
         CloseHandle(writeEnd);
         if (stalled.error != ERROR_OPERATION_ABORTED) return 15205;
         if (after.excusesSilence || after.cancelledLabel) return 15206;
+        // What was read then must not pass for "no such file", at any level.
+        if (!stalled.seenInside || !stalled.outerCut || stalled.laterCut ||
+            service_user_file_was_cut_short()) return 15216;
     }
 #endif
     // A user's stalled file is let go of long before it could pass for a hung driver.

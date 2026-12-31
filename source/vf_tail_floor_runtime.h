@@ -41,6 +41,7 @@ static void vf_tail_floor_load_if_needed() {
     if (!load) return;
     char buf[160] = {};
     HANDLE configMutex = nullptr;
+    ServiceUserFileAccess userFile("tail floor");
     if (!enter_config_storage_lock(&configMutex)) {
         debug_log("tail floor: config lock unavailable while loading; will retry\n");
         return;
@@ -48,6 +49,10 @@ static void vf_tail_floor_load_if_needed() {
     gc_GetPrivateProfileStringUtf8(VF_TAIL_FLOOR_CONFIG_SECTION, VF_TAIL_FLOOR_CONFIG_KEY, "",
         buf, sizeof(buf), configPath);
     leave_config_storage_lock(configMutex);
+    if (userFile.finish()) {
+        debug_log("tail floor: config file did not answer in time while loading; will retry\n");
+        return;
+    }
     trim_ascii(buf);
     VfTailFloor stored = {};
     if (buf[0] && !vf_tail_floor_parse(buf, &stored)) {

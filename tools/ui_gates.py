@@ -1204,7 +1204,7 @@ def check_manual_mutation_result_presentation(ctx, require_text, forbid_text):
     # Per-handler assignment is what would eventually ship a branch that forgot.
     ctx.require_order_in_operation(
         pipe_cpp, "static bool service_finish_admitted_connection(",
-        "service_execute_checked_request(&request, caller, response);",
+        "service_execute_checked_request(&request, caller, response, report, reportPending);",
         'service_pipe_write_exact(pipe, response, sizeof(*response)',
         "the Windows service resolves severity before it writes the response")
     ctx.require_text_in_operation(

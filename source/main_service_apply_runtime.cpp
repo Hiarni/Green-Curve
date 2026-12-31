@@ -335,15 +335,15 @@ static bool service_reset_all(char* result, size_t resultSize,
         set_message(result, resultSize, "%s", detail[0] ? detail : "Hardware initialization failed");
         return false;
     }
-    // A Reset returns everything a pending ownership handback would.
-    if (!service_ownership_handback_superseded_by_reset_locked()) {
-        set_message(result, resultSize, "Pending graphics recovery belongs to another or unresolved GPU. Nothing was reset.");
-        return false;
-    }
     // Before anything is given up: a Reset that cannot start leaves the profile,
     // and what is known about it, in force.
     if (!nvapi_read_curve()) {
         set_message(result, resultSize, "Cannot read the curve before Reset");
+        return false;
+    }
+    // A Reset returns everything a pending ownership handback would.
+    if (!service_ownership_handback_superseded_by_reset_locked()) {
+        set_message(result, resultSize, "Pending graphics recovery belongs to another or unresolved GPU. Nothing was reset.");
         return false;
     }
     if (!service_invalidate_oc_apply_proof_before_write()) {

@@ -1243,14 +1243,33 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                                "service_refuse_further_controls();",
                                "ExitProcess(SERVICE_CONTROLLED_RECOVERY_EXIT_CODE);",
                                "a stop that was accepted is never undone by a restart")
+    for cpp, anchor in ((_p(ctx, "main_service_recovery.cpp"),
+                         "[[noreturn]] static void service_exit_poisoned_runtime_for_ordinary_restart("),
+                        (_p(ctx, "main_service_controlled_restart.cpp"),
+                         "[[noreturn]] static void service_emergency_restart_from_poisoned_runtime(")):
+        require_order_in_operation(cpp, anchor, "service_refuse_further_controls();",
+                                   "service_emergency_exit(externalStop,",
+                                   "an emergency exit reads the stop request after no more can arrive")
+    require_order_in_operation(_p(ctx, "main_service_lifecycle_apply.cpp"),
+                               "static void service_lifecycle_attempt_logon()",
+                               'ServiceUserFileScope userFiles("logon profile");',
+                               "service_resolve_session_config_context(",
+                               "the first read of a sign-in's profile cannot stall the service")
+    require_order_in_operation(_p(ctx, "main_service_lifecycle_apply.cpp"),
+                               "static void service_lifecycle_attempt_logon()",
+                               "    if (userFiles.finish()) {", "lock_service_runtime();",
+                               "the user's files are let go of before the runtime lock is taken")
     require_text(stop_wait_h, "externalStop ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR",
                  "a requested stop never makes Windows start the service again")
     # The caller's folder decides how long a file takes: not under the runtime
     # lock, not inside the watchdog's scope, and no driver call as the caller.
-    require_order_in_operation(file_commands_cpp, "static void service_handle_file_write_command(",
-                               "    unlock_service_runtime();\n    const bool writeOk",
-                               "service_write_report_as_caller(",
-                               "a report is written after the runtime lock is released")
+    require_order_in_operation(file_commands_cpp, "static bool service_handle_file_write_command(",
+                               "service_build_requested_report(", "    unlock_service_runtime();\n    response.status",
+                               "a report is built under the runtime lock")
+    require_order_in_operation(_p(ctx, "main_service_pipe.cpp"),
+                               "static bool service_finish_admitted_connection(",
+                               "service_execute_checked_request(", "service_finish_file_write_command(",
+                               "a report is written after the locks and the dispatch queue are released")
     require_order_in_operation(file_commands_cpp, "static bool service_write_report_as_caller(",
                                "ServiceUserFileScope userFile(", "ScopedServiceClientImpersonation impersonation(",
                                "a report file that stalls is cancelled")

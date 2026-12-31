@@ -168,9 +168,19 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         if (inbox.devnodesChangedPending) {
             debug_log("lifecycle PnP: global DEVNODES_CHANGED is a read-only re-enumeration cue; it cannot authorize recovery\n");
         }
-        if (inbox.selectedGpuRemovalPending) {
+        // Checked under the runtime lock, where a switch to another GPU happens.
+        auto cueIsForSelectedGpu = [&]() {
+            const bool current = inbox.selectedGpuWatch ==
+                InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0);
+            if (!current)
+                debug_log("lifecycle PnP: cue for a GPU that is no longer selected; ignored\n");
+            return current;
+        };
+        if (inbox.selectedGpuRemovalPending) lock_service_runtime();
+        if (inbox.selectedGpuRemovalPending && !cueIsForSelectedGpu()) {
+            unlock_service_runtime();
+        } else if (inbox.selectedGpuRemovalPending) {
             bool shouldRecord = false;
-            lock_service_runtime();
             bool hasIntent = g_serviceHasActiveDesired;
             EnterCriticalSection(&g_appLock);
             if (!g_app.deviceRemoved) {
@@ -195,8 +205,12 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
             }
             unlock_service_runtime();
         }
-        if (inbox.selectedGpuArrivalPending) {
-            lock_service_runtime();
+        if (inbox.selectedGpuArrivalPending) lock_service_runtime();
+        if (inbox.selectedGpuArrivalPending && !service_gpu_arrival_still_stands(
+                cueIsForSelectedGpu(), InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0)) {
+            debug_log("lifecycle PnP: arrival overtaken by a newer removal or GPU switch; waiting for the next one\n");
+            unlock_service_runtime();
+        } else if (inbox.selectedGpuArrivalPending) {
             const bool driverChanged = service_check_disk_version_on_device_arrival();
             EnterCriticalSection(&g_appLock);
             const bool wasRemoved = g_app.deviceRemoved;
@@ -245,6 +259,8 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         if (shouldAttemptLifecycle &&
             InterlockedExchangeAdd(&g_serviceRestartRequested, 0) == 0 &&
             InterlockedExchangeAdd(&g_serviceRestartPreparing, 0) == 0 &&
+            // A waiting sign-in crosses that restart (main_service_logon_carryover.cpp).
+            InterlockedExchangeAdd(&g_servicePlainRestartRequested, 0) == 0 &&
             InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0) {
             // First: nothing automatic may be layered over state a crashed
             // previous instance still owns.

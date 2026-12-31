@@ -143,6 +143,7 @@ static bool service_lifecycle_revalidate_logon_context(
     if (!service_resolve_session_config_context(
             originalContext->identity.sessionId, &currentContext,
             detail, detailSize)) {
+        if (userFiles.finish()) service_lifecycle_signal();
         return false;
     }
     if (!service_lifecycle_identity_equal(
@@ -156,6 +157,11 @@ static bool service_lifecycle_revalidate_logon_context(
     ServiceLogonProfileResolveResult resolved =
         service_load_logon_profile_from_context(&currentContext,
             &currentDesired, &currentSlot, &currentSource);
+    if (userFiles.finish()) {
+        set_message(detail, detailSize, "the user's files did not answer in time");
+        service_lifecycle_signal();  // nothing has changed, so nothing else asks again
+        return false;
+    }
     if (resolved == SERVICE_LOGON_PROFILE_RESOLVED &&
         !configured_gpu_selection_equal(&currentContext.configuredGpu,
             &originalContext->configuredGpu)) {
@@ -288,6 +294,7 @@ static bool service_lifecycle_select_context_gpu(
             target.nvapiIndex, target.nvmlIndex,
             target.pciInfoValid ? 1 : 0,
             target.name[0] ? target.name : "<unnamed>");
+        service_leave_removed_gpu(&g_app.selectedGpu, g_app.selectedGpuIdentityValid, &target);
         reset_gpu_runtime_selection();
         g_app.selectedGpuIndex = target.nvapiIndex;
         g_app.selectedNvmlIndex = target.nvmlIndex;
@@ -362,8 +369,12 @@ static void service_lifecycle_attempt_logon() {
     }
 
     ServiceSessionConfigContext context = {};
+    // The user's folder may answer late or never.  Ends before the runtime lock.
+    ServiceUserFileScope userFiles("logon profile");
     if (!service_resolve_session_config_context(identity.sessionId, &context,
             detail, sizeof(detail))) {
+        // An attempt that was cut short took its full time, so this cannot spin.
+        if (userFiles.finish()) service_lifecycle_signal();
         EnterCriticalSection(&g_appLock);
         service_lifecycle_set_result_locked(trigger,
             SERVICE_LIFECYCLE_RESULT_TRANSIENT_NOT_READY);
@@ -391,6 +402,12 @@ static void service_lifecycle_attempt_logon() {
     ServiceLogonProfileResolveResult profileResult =
         service_load_logon_profile_from_context(&context, &desired,
             &slot, &profileSource);
+    if (userFiles.finish()) {
+        // A selector that could not be read looks like "no profile configured".
+        profileResult = SERVICE_LOGON_PROFILE_TRANSIENT;
+        debug_log("lifecycle logon: the user's files did not answer in time; retaining intent for another read\n");
+        service_lifecycle_signal();
+    }
     if (service_lifecycle_consume_config_change_if_signaled()) {
         profileResult = SERVICE_LOGON_PROFILE_TRANSIENT;
         debug_log("lifecycle logon: config changed while resolving profile; retaining intent for a clean reread\n");

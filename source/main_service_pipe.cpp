@@ -248,7 +248,8 @@ static bool service_logon_handoff_caller_owns_session(
 // checks in the same order, same refusal texts, same response stamps.
 // ---------------------------------------------------------------------------
 static void service_execute_checked_request(ServiceRequest* request,
-        ServiceClientIdentity* caller, ServiceResponse* response) {
+        ServiceClientIdentity* caller, ServiceResponse* response,
+        HeapBuffer& report, bool& reportPending) {
     gc_pipe_dispatch::ScopedDispatchLock dispatchLock;
     bool stateEnvelopeAuthorized = false;
 
@@ -379,6 +380,11 @@ static void service_execute_checked_request(ServiceRequest* request,
 // dispatch, and hand back the response snapshot. Transport faults here cost
 // the identity far more than a completed request.
 // ---------------------------------------------------------------------------
+static void service_let_client_read_response(HANDLE pipe) {
+    if (!service_pipe_wait_for_client_close(pipe, SERVICE_PIPE_SERVER_IO_TIMEOUT_MS, g_serviceStopEvent))
+        debug_log("service_pipe_server: client kept its connection after the answer; disconnecting\n");
+}
+
 static bool service_finish_admitted_connection(HANDLE pipe,
         ServiceClientIdentity* caller, const ServicePipePrefixRead* prefix,
         ServiceResponse* response, ServiceIpcRequestClass requestClass) {
@@ -410,7 +416,11 @@ static bool service_finish_admitted_connection(HANDLE pipe,
     // Full dispatch under the serialization lock; the response write happens
     // AFTER the lock is released so a slow reader cannot stall the next
     // hardware command.
-    service_execute_checked_request(&request, caller, response);
+    HeapBuffer report(0);
+    bool reportPending = false;
+    service_execute_checked_request(&request, caller, response, report, reportPending);
+    if (reportPending)
+        service_finish_file_write_command(request, *response, report, caller->token, caller->pid);
 
     // Exactly one charge for this connection: the outcome of the exchange.
     ServiceIpcConnectionOutcome outcome = SERVICE_IPC_CONNECTION_EXCHANGED;
@@ -424,6 +434,7 @@ static bool service_finish_admitted_connection(HANDLE pipe,
     }
     service_admission_charge(caller->throttleKey, requestClass,
         service_ipc_connection_cost_tokens(outcome));
+    if (outcome == SERVICE_IPC_CONNECTION_EXCHANGED) service_let_client_read_response(pipe);
     DisconnectNamedPipe(pipe);
     return true;
 }
@@ -577,6 +588,7 @@ static bool service_serve_pipe_connection(HANDLE pipe) {
     }
     service_admission_charge(caller.throttleKey, requestClass,
         service_ipc_connection_cost_tokens(connectionOutcome));
+    if (connectionOutcome != SERVICE_IPC_CONNECTION_TRANSPORT_FAULT) service_let_client_read_response(pipe);
     DisconnectNamedPipe(pipe);
     return true;
 }

@@ -592,9 +592,9 @@ static bool main_layout_grow_window_for_content(
         client.right, client.bottom,
         window.right - window.left, window.bottom - window.top,
         desiredClientWidth, desiredClientHeight,
-        preferredOuter.cx, preferredOuter.cy,
+        (int)preferredOuter.cx, (int)preferredOuter.cy,
         work.right - work.left, work.bottom - work.top,
-        (int)target.left, (int)target.top, target.right - target.left, target.bottom - target.top,
+        target.left, target.top, target.right - target.left, target.bottom - target.top,
         changed ? 1 : 0);
     if (changed) {
         SetWindowPos(hwnd, nullptr, target.left, target.top,

@@ -24,6 +24,10 @@ static void service_release_stalled_user_files() {
     if (check.excusesSilence) service_note_hardware_progress();
 }
 
+// While a stop is watched, two threads report its state.  Whoever writes the
+// last word keeps this.
+static SRWLOCK g_serviceStopStatusLock = SRWLOCK_INIT;
+
 static bool service_driver_call_is_wedged() {
     const ULONGLONG progressAgeMs = service_progress_age_ms(
         service_awake_ms(), g_serviceHardwareProgressMs);
@@ -45,6 +49,7 @@ static bool service_driver_call_is_wedged() {
     debug_log_writer_stop();
     // A start right after STOPPED needs the pipe name.
     service_pipe_listener_drop_instances();
+    AcquireSRWLockExclusive(&g_serviceStopStatusLock);
     g_serviceStatus.dwControlsAccepted = 0;
     g_serviceStatus.dwWin32ExitCode = externalStop ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR;
     g_serviceStatus.dwServiceSpecificExitCode = externalStop ? 0 : ERROR_TIMEOUT;
@@ -52,6 +57,9 @@ static bool service_driver_call_is_wedged() {
     g_serviceStatus.dwWaitHint = 0;
     g_serviceStatus.dwCurrentState = SERVICE_STOPPED;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
+    // ExitProcess would wait for the loader lock, which a library that hangs
+    // while it is unloaded never gives back.
+    TerminateProcess(GetCurrentProcess(), ERROR_TIMEOUT);
     ExitProcess(ERROR_TIMEOUT);
 }
 
@@ -81,13 +89,16 @@ static void service_lock_runtime_for_stop(const char* stage) {
 }
 
 // The last steps of a stop call the driver from the main thread itself, which
-// is also the watchdog.  This thread watches those.
+// is also the watchdog.  This thread watches those, and the user's files the
+// main thread reads before the watchdog runs.
 class ServiceStopGuard {
 public:
-    ServiceStopGuard() : done_(CreateEventA(nullptr, TRUE, FALSE, nullptr)), thread_(nullptr) {
-        if (done_) thread_ = CreateThread(nullptr, 0, watch, done_, 0, nullptr);
+    explicit ServiceStopGuard(bool stopping = true)
+        : done_(CreateEventA(nullptr, TRUE, FALSE, nullptr)), thread_(nullptr) {
+        if (done_) thread_ = CreateThread(nullptr, 0, stopping ? watch : watch_files, done_, 0, nullptr);
         if (!thread_)
-            debug_log("service_main: driver teardown runs unwatched (error=%lu)\n", GetLastError());
+            debug_log("service_main: %s runs unwatched (error=%lu)\n",
+                stopping ? "driver teardown" : "startup configuration", GetLastError());
     }
     ~ServiceStopGuard() { finish(); }
     // Before the final status is written: nobody else may touch it then.
@@ -106,8 +117,17 @@ public:
 
 private:
     static DWORD WINAPI watch(void* done) {
-        while (WaitForSingleObject((HANDLE)done, SERVICE_FAN_WATCHDOG_INTERVAL_MS) == WAIT_TIMEOUT)
+        while (WaitForSingleObject((HANDLE)done, SERVICE_FAN_WATCHDOG_INTERVAL_MS) == WAIT_TIMEOUT) {
+            if (InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0)
+                service_report_stop_progress("driver teardown");
+            service_release_stalled_user_files();
             if (service_driver_call_is_wedged()) service_exit_with_wedged_driver("driver teardown");
+        }
+        return 0;
+    }
+    static DWORD WINAPI watch_files(void* done) {
+        while (WaitForSingleObject((HANDLE)done, SERVICE_FAN_WATCHDOG_INTERVAL_MS) == WAIT_TIMEOUT)
+            service_release_stalled_user_files();
         return 0;
     }
     HANDLE done_;

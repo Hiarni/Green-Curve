@@ -76,6 +76,8 @@ static void debug_log_set_route_path(const char*, HANDLE = nullptr);
 
 #include "main_debug_log_writer.cpp"
 static void debug_log(const char*, ...) {}
+static bool g_fixtureHoldsGate = false;
+static bool service_runtime_lock_held_by_current_thread() { return g_fixtureHoldsGate; }
 #include "service_user_file_identity.h"
 
 static bool write_file(const char* path, const char* value) {
@@ -271,6 +273,13 @@ int run_debug_log_identity_tests() {
     if (int failure = client_identity_fixture::exercise()) return failure;
     InitializeCriticalSection(&g_debugLogLock);
     debug_log_initialize_locks();
+    // Only a stretch under the runtime lock explains a hardware gate that stands still.
+    for (const bool holdsGate : {false, true}) {
+        g_fixtureHoldsGate = holdsGate;
+        ServiceUserFileAccess userFile("test access");
+        if (service_user_file_check().excusesSilence != holdsGate) return 15225;
+    }
+    g_fixtureHoldsGate = false;
     HANDLE process = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &process)) return 7014;
     unsigned char sid[SECURITY_MAX_SID_SIZE] = {};

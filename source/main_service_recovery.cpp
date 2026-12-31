@@ -65,21 +65,36 @@ static ServiceRestartSnapshotState service_restart_snapshot_state() {
         ? SERVICE_RESTART_SNAPSHOT_ABSENT : SERVICE_RESTART_SNAPSHOT_UNKNOWN;
 }
 
+// From here on no stop can be asked for any more; one that was, counts.
+static void service_refuse_further_controls() {
+    g_serviceStatus.dwControlsAccepted = 0;
+    g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
+    SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
+}
+
+static void service_carry_pending_logon_over_restart();  // main_service_logon_carryover.cpp
+
 // Restart plainly after a driver failure: the runtime was poisoned while no
 // settings intent existed, or a controlled restart could not be prepared while a
 // fan runtime was live.  Nothing can be replayed.  Automatic restore stays armed
 // for the next logon/explicit apply unless the caller latched it off.  Reporting STOPPED with an error lets
 // the SCM's non-crash failure actions start a fresh process with fresh driver
 // libraries; that start hands back anything a previous write still owned.
+// If somebody asked for a stop meanwhile, it is one: no error, no new process.
 [[noreturn]] static void service_exit_poisoned_runtime_for_ordinary_restart(
     const char* reason) {
+    service_refuse_further_controls();
+    const bool externalStop = InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0;
+    const ServiceEmergencyExit leave = service_emergency_exit(externalStop, false);
+    if (!externalStop) service_carry_pending_logon_over_restart();
     service_clear_controlled_recovery_files();
     service_clear_oc_apply_stamp();
-    debug_log("controlled recovery: nothing is replayed (%s); ordinary restart, the next start hands back what is still owned\n",
-        reason && reason[0] ? reason : "corroborated driver failure");
+    debug_log("controlled recovery: nothing is replayed (%s); %s, the next start hands back what is still owned\n",
+        reason && reason[0] ? reason : "corroborated driver failure",
+        externalStop ? "requested stop" : "ordinary restart");
     debug_log_drain_pending_for_crash();
     g_serviceStatus.dwControlsAccepted = 0;
-    g_serviceStatus.dwWin32ExitCode = ERROR_PROCESS_ABORTED;
+    g_serviceStatus.dwWin32ExitCode = leave.reportsError ? ERROR_PROCESS_ABORTED : NO_ERROR;
     g_serviceStatus.dwServiceSpecificExitCode = 0;
     g_serviceStatus.dwCurrentState = SERVICE_STOPPED;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);

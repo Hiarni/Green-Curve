@@ -119,8 +119,45 @@ instance in the same boot provably owned.** Pure decision in
 - **A stop is bounded the same way:** the watchdog loop has ended by then, so
   `main_service_stop_wait.h` waits for the lifecycle worker, the pipe workers
   and the runtime lock in slices, keeps the SCM checkpoint moving and gives up
-  by the watchdog's own rule. It then stops with an error code and leaves the
-  ownership marker, so the next start returns what was owned (15196).
+  by the watchdog's own rule. The driver calls the main thread makes itself
+  (fan return, library teardown) are watched by a second thread for that time
+  (`ServiceStopGuard`). The ownership marker stays, so the next start returns
+  what was owned (15196). A stop somebody asked for ends with success: an error
+  code would trigger the SCM's failure action and start the service again.
+- **A stop and a restart cannot both win:** the service first refuses further
+  controls, then looks once more whether a stop was accepted, and only then
+  leaves for the recovery helper. `service_emergency_exit()` decides both parts
+  of such an exit: an error code only when nobody asked for the stop, a lockout
+  only when the restart itself failed (15217).
+- **The clock stands still in standby:** every stamp uses `service_awake_ms()`,
+  so a driver call that was under way when the PC went to sleep is not a hang
+  after waking up (15201).
+- **Files in a user's folder are not the driver:** `ServiceUserFileScope`
+  (`service_user_file_watch.h`) marks each stretch that reads or writes one. The
+  watchdog cancels the file call after 5 s and does not blame the driver for up
+  to a minute (15198, 15202-15206). A cancelled read looks like a missing file,
+  so the stretch says that it was cut short and the caller retries instead of
+  taking "no profile" for an answer (15216). Only a stretch that runs with the
+  runtime lock held excuses a hardware gate standing still
+  (`ServiceUserFileAccess`).
+- **A plain restart waits or is dropped:** `service_plain_restart_step()` lets an
+  explicit change or an update reservation finish first and gives the restart up
+  once its reason is gone. Automatic work stays held back meanwhile. A sign-in
+  that has not been served yet crosses the restart
+  (`main_service_logon_carryover.cpp`): its identity waits in a volatile key
+  below the service's own, is removed before it is used, and is checked like any
+  other sign-in.
+- **Removal belongs to one GPU:** `g_serviceSelectedGpuWatch` numbers the watched
+  GPU. A cue from an earlier number is ignored, a switch drops the "removed"
+  state and a failed switch gives it back. An arrival counts only while the GPU
+  is present (`service_gpu_arrival_still_stands()`, 15220), and a snapshot is not
+  published as ready when the GPU left while it was read.
+- **A Reset takes a pending handback over only once its own marker is stored:** a
+  Reset that never gets as far as writing has returned nothing.
+- **Replaced driver files without settings in force:** nothing can be replayed,
+  but loaded libraries never follow an update, so the service restarts plainly
+  (`SERVICE_GPU_ARRIVAL_PLAIN_RESTART`, 15199). After a mere fault it does so
+  only when the process has run for five minutes, which rules out a loop (15200).
 - **User-visible:** `SERVICE_AUTO_RESTORE_LOCKOUT_HANDBACK_INCOMPLETE` (protocol
   v28) is announced by the Windows GUI ("Service stopped unexpectedly; GPU
   may not be at stock. Press Reset."); since v29 a failed automatic apply is

@@ -505,12 +505,6 @@ static bool service_prepare_controlled_restart(const char* reason,
 // strictly file/process based: close the client gate, bind the already-durable
 // active snapshot to a fresh nonce, validate the helper, report a clean SCM
 // stop, and exit.  It never reads mutable live intent and never calls hardware.
-static void service_refuse_further_controls() {
-    g_serviceStatus.dwControlsAccepted = 0;
-    g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
-    SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
-}
-
 [[noreturn]] static void service_emergency_restart_from_poisoned_runtime(
     const char* reason, bool corroboratedDriverFailure) {
     InterlockedExchange(&g_serviceRuntimeLockPoisoned, 1);
@@ -524,6 +518,8 @@ static void service_refuse_further_controls() {
         service_poisoned_runtime_plan_or_exit(reason, corroboratedDriverFailure);
     bool prepared = false;
     char err[256] = {};
+    // Whether something other than a requested stop kept the restart from happening.
+    bool restartFailed = plan == SERVICE_POISONED_EXIT_LATCH_AND_STOP;
     ServiceRecoveryEvidenceKey diagnosticEvidence = {};
     bool evidenceRecorded = plan != SERVICE_POISONED_EXIT_CONTROLLED_RESTART ||
         service_record_current_recovery_evidence(
@@ -531,7 +527,9 @@ static void service_refuse_further_controls() {
     if (plan == SERVICE_POISONED_EXIT_CONTROLLED_RESTART && evidenceRecorded &&
         InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0) {
         prepared = service_prepare_controlled_restart(reason, err, sizeof(err));
+        restartFailed = !prepared && InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0;
     } else if (plan == SERVICE_POISONED_EXIT_CONTROLLED_RESTART && !evidenceRecorded) {
+        restartFailed = true;
         set_message(err, sizeof(err),
             "Recovery evidence could not be persisted");
     }
@@ -564,6 +562,7 @@ static void service_refuse_further_controls() {
         if (helper) CloseHandle(helper);
         service_abort_controlled_restart(
             "validated helper exited before poisoned-runtime commit");
+        restartFailed = true;
         set_message(err, sizeof(err),
             "Validated helper exited before poisoned-runtime commit");
     } else if (prepared) {
@@ -577,18 +576,23 @@ static void service_refuse_further_controls() {
     service_clear_controlled_recovery_files();
     service_clear_restart_reapply_snapshot();
     service_clear_oc_apply_stamp();
-    service_latch_auto_restore_lockout(
-        SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
-        corroboratedDriverFailure
-            ? "controlled recovery could not be prepared from a poisoned runtime"
-            : "runtime mutex was abandoned without corroborated driver evidence");
-    debug_log("controlled recovery: poisoned runtime stopped without replay (%s%s%s)\n",
+    const bool externalStop = InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0;
+    const ServiceEmergencyExit leave = service_emergency_exit(externalStop, restartFailed);
+    if (leave.latchLockout) {
+        service_latch_auto_restore_lockout(
+            SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
+            corroboratedDriverFailure
+                ? "controlled recovery could not be prepared from a poisoned runtime"
+                : "runtime mutex was abandoned without corroborated driver evidence");
+    }
+    debug_log("controlled recovery: poisoned runtime stopped without replay, requestedStop=%d lockout=%d (%s%s%s)\n",
+        externalStop ? 1 : 0, leave.latchLockout ? 1 : 0,
         reason && reason[0] ? reason : "unspecified",
         err[0] ? ": " : "", err[0] ? err : "");
     debug_log_drain_pending_for_crash();
     g_serviceStatus.dwControlsAccepted = 0;
-    g_serviceStatus.dwWin32ExitCode = ERROR_PROCESS_ABORTED;
-    g_serviceStatus.dwServiceSpecificExitCode = ERROR_ABANDONED_WAIT_0;
+    g_serviceStatus.dwWin32ExitCode = leave.reportsError ? ERROR_PROCESS_ABORTED : NO_ERROR;
+    g_serviceStatus.dwServiceSpecificExitCode = leave.reportsError ? ERROR_ABANDONED_WAIT_0 : 0;
     g_serviceStatus.dwCurrentState = SERVICE_STOPPED;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
     ExitProcess(ERROR_PROCESS_ABORTED);

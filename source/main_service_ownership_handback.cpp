@@ -138,6 +138,7 @@ static bool service_ownership_current_target(GpuAdapterInfo* out) {
 static bool service_ownership_marker_ensure_before_write(bool forReset) {
     if (!app_is_service_process() || g_serviceHandbackRunning) return true;
     bool namedResetTakeover = false;
+    bool pendingSuperseded = false;
     if (InterlockedExchangeAdd(&g_serviceHandbackPending, 0) != 0) {
         if (g_serviceHandbackMarker.graphicsControlSurfaces) {
             if (!forReset || !service_ownership_handback_superseded_by_reset_locked()) {
@@ -147,8 +148,7 @@ static bool service_ownership_marker_ensure_before_write(bool forReset) {
             namedResetTakeover = true;
         } else {
             // Legacy pending markers keep their established takeover policy.
-            debug_log("ownership handback: superseded by a newer hardware write before it could run\n");
-            service_ownership_handback_finish_locked();
+            pendingSuperseded = true;
         }
     }
     GpuAdapterInfo target = {};
@@ -156,6 +156,7 @@ static bool service_ownership_marker_ensure_before_write(bool forReset) {
     if (!namedResetTakeover && InterlockedExchangeAdd(&g_serviceOwnershipMarkerCommitted, 0) != 0 &&
         (!target.valid || !g_serviceOwnershipMarkerTarget.valid ||
          gpu_adapter_has_same_pci_identity(&target, &g_serviceOwnershipMarkerTarget))) {
+        if (pendingSuperseded) service_ownership_handback_finish_locked();
         return true;
     }
     ServiceBootIdentity boot = {};
@@ -175,6 +176,10 @@ static bool service_ownership_marker_ensure_before_write(bool forReset) {
     g_serviceOwnershipGraphicsSurfaces = marker.graphicsControlSurfaces;
     InterlockedExchange(&g_serviceOwnershipMarkerCommitted, 1);
     if (namedResetTakeover) service_ownership_handback_finish_locked();
+    if (pendingSuperseded) {
+        debug_log("ownership handback: superseded by a newer hardware write before it could run\n");
+        service_ownership_handback_finish_locked();
+    }
     debug_log("ownership marker: committed before the first hardware write (target=%s)\n",
         target.valid && target.name[0] ? target.name : "<current selection>");
     return true;
@@ -259,9 +264,10 @@ static void service_ownership_handback_finish_locked() {
     InterlockedExchange(&g_serviceHandbackPending, 0);
 }
 
-// An explicit Reset returns everything a pending handback would; it takes the
-// handback over whatever its own outcome (a failed Reset is reported to the
-// user who asked for it).
+// An explicit Reset returns everything a pending handback would.  The handback
+// stays due until the Reset's own marker is on disk
+// (service_ownership_marker_ensure_before_write): a Reset that never gets as far
+// as writing has returned nothing.
 static bool service_ownership_handback_superseded_by_reset_locked() {
     if (InterlockedExchangeAdd(&g_serviceHandbackPending, 0) == 0 ||
         g_serviceHandbackRunning) return true;
@@ -274,12 +280,7 @@ static bool service_ownership_handback_superseded_by_reset_locked() {
             debug_log("graphics recovery: explicit Reset cannot adopt a different or unresolved GPU target\n");
             return false;
         }
-        // Keep pending authority until the Reset pre-write marker stores this
-        // coverage durably. A failed preparation cannot discard the handback.
-        return true;
     }
-    debug_log("ownership handback: superseded by a Reset to stock\n");
-    service_ownership_handback_finish_locked();
     return true;
 }
 

@@ -29,6 +29,7 @@ struct ServiceLifecycleInbox {
     bool devnodesChangedPending;
     bool selectedGpuRemovalPending;
     bool selectedGpuArrivalPending;
+    LONGLONG selectedGpuWatch;  // the g_serviceSelectedGpuWatch both speak about
     bool suspendDiagnosticPending;
     bool resumeDiagnosticPending;
     DWORD suspendDiagnosticEventType;
@@ -363,22 +364,27 @@ static void service_lifecycle_post_devnodes_changed() {
     service_lifecycle_signal();
 }
 
-static void service_lifecycle_post_selected_gpu_removal() {
+static void service_lifecycle_post_selected_gpu_event(bool ServiceLifecycleInbox::* pending) {
     EnterCriticalSection(&g_appLock);
     if (!g_serviceLifecycleState.stopped) {
-        g_serviceLifecycleInbox.selectedGpuRemovalPending = true;
+        const LONGLONG watch = InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0);
+        if (g_serviceLifecycleInbox.selectedGpuWatch != watch) {
+            g_serviceLifecycleInbox.selectedGpuRemovalPending = false;
+            g_serviceLifecycleInbox.selectedGpuArrivalPending = false;
+            g_serviceLifecycleInbox.selectedGpuWatch = watch;
+        }
+        g_serviceLifecycleInbox.*pending = true;
     }
     LeaveCriticalSection(&g_appLock);
     service_lifecycle_signal();
 }
 
+static void service_lifecycle_post_selected_gpu_removal() {
+    service_lifecycle_post_selected_gpu_event(&ServiceLifecycleInbox::selectedGpuRemovalPending);
+}
+
 static void service_lifecycle_post_selected_gpu_arrival() {
-    EnterCriticalSection(&g_appLock);
-    if (!g_serviceLifecycleState.stopped) {
-        g_serviceLifecycleInbox.selectedGpuArrivalPending = true;
-    }
-    LeaveCriticalSection(&g_appLock);
-    service_lifecycle_signal();
+    service_lifecycle_post_selected_gpu_event(&ServiceLifecycleInbox::selectedGpuArrivalPending);
 }
 
 // Whether a fan runtime handback now falls inside a standby window

@@ -31,11 +31,13 @@ static inline bool service_user_file_excuses_silence(unsigned long long ageMs) {
 // runs its destructors.
 struct ServiceUserFileSlot {
     HANDLE thread;
+    DWORD threadId;
+    bool cutShort;  // a file call of this stretch was cancelled
     unsigned long long startedMs;
     const char* label;
     bool holdsGate;
 };
-static ServiceUserFileSlot g_serviceUserFileSlots[8] = {};
+static ServiceUserFileSlot g_serviceUserFileSlots[16] = {};
 static SRWLOCK g_serviceUserFileLock = SRWLOCK_INIT;
 
 class ServiceUserFileScope {
@@ -47,22 +49,28 @@ public:
         AcquireSRWLockExclusive(&g_serviceUserFileLock);
         for (ServiceUserFileSlot& slot : g_serviceUserFileSlots) {
             if (slot.thread) continue;
-            slot = { thread, service_awake_ms(), label, holdsGate };
+            slot = { thread, GetCurrentThreadId(), false, service_awake_ms(), label, holdsGate };
             slot_ = &slot;
             break;
         }
         ReleaseSRWLockExclusive(&g_serviceUserFileLock);
         if (!slot_) CloseHandle(thread);
     }
-    ~ServiceUserFileScope() {
-        if (!slot_) return;
+    ~ServiceUserFileScope() { finish(); }
+    // Ends the stretch.  True if one of its file calls was cancelled: whatever
+    // was read then looks like a missing file or key, and must not count as one.
+    bool finish() {
+        if (!slot_) return false;
         // Taken together with the cancellation, so none can reach a file call
         // this thread makes after the stretch has ended.
         AcquireSRWLockExclusive(&g_serviceUserFileLock);
         HANDLE thread = slot_->thread;
+        const bool cutShort = slot_->cutShort;
         *slot_ = {};
+        slot_ = nullptr;
         ReleaseSRWLockExclusive(&g_serviceUserFileLock);
         CloseHandle(thread);
+        return cutShort;
     }
     ServiceUserFileScope(const ServiceUserFileScope&) = delete;
     ServiceUserFileScope& operator=(const ServiceUserFileScope&) = delete;
@@ -70,6 +78,16 @@ public:
 private:
     ServiceUserFileSlot* slot_;
 };
+
+// The same answer for code inside a stretch that somebody else opened.
+static inline bool service_user_file_was_cut_short() {
+    bool cutShort = false;
+    AcquireSRWLockShared(&g_serviceUserFileLock);
+    for (const ServiceUserFileSlot& slot : g_serviceUserFileSlots)
+        if (slot.thread && slot.threadId == GetCurrentThreadId() && slot.cutShort) cutShort = true;
+    ReleaseSRWLockShared(&g_serviceUserFileLock);
+    return cutShort;
+}
 
 struct ServiceUserFileCheck {
     bool excusesSilence;         // a user's file explains why the hardware gate has not moved
@@ -89,6 +107,8 @@ static inline ServiceUserFileCheck service_user_file_check(
         if (service_user_file_is_overdue(ageMs, deadlineMs) && CancelSynchronousIo(slot.thread)) {
             check.cancelledLabel = slot.label;
             check.cancelledAgeMs = ageMs;
+            for (ServiceUserFileSlot& same : g_serviceUserFileSlots)
+                if (same.thread && same.threadId == slot.threadId) same.cutShort = true;
         }
     }
     ReleaseSRWLockExclusive(&g_serviceUserFileLock);

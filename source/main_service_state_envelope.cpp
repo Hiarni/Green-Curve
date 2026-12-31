@@ -38,9 +38,16 @@ static bool service_initialize_state_identity() {
 #endif
 }
 
-static void service_publish_gpu_phase(ServiceGpuPhase phase,
-    bool advanceGeneration, const char* reason) {
+static bool service_selected_gpu_lost_since(LONGLONG generation);  // main_service_selected_gpu_pnp.cpp
+
+// With `readSince`, the event generation the values were read under, a GPU that
+// was removed meanwhile stays missing.  Decided under the lock the removal
+// itself is published with.  Returns false then.
+static bool service_publish_gpu_phase_read_since(ServiceGpuPhase phase,
+    bool advanceGeneration, const char* reason, const LONGLONG* readSince) {
     AcquireSRWLockExclusive(&g_servicePublishedStateLock);
+    const bool lost = readSince && service_selected_gpu_lost_since(*readSince);
+    if (lost) phase = SERVICE_GPU_PHASE_DEVICE_MISSING;
     if (advanceGeneration) InterlockedIncrement64(&g_serviceGpuGeneration);
     LONG previous = InterlockedExchange(&g_serviceGpuPhase, (LONG)phase);
     gc_u64 revision = (gc_u64)InterlockedIncrement64(
@@ -67,8 +74,15 @@ static void service_publish_gpu_phase(ServiceGpuPhase phase,
             (unsigned long long)g_serviceInstanceId,
             (unsigned long long)InterlockedCompareExchange64(
                 &g_serviceGpuGeneration, 0, 0),
+            lost ? "removed while it was being read" :
             reason && reason[0] ? reason : "state transition");
     }
+    return !lost;
+}
+
+static void service_publish_gpu_phase(ServiceGpuPhase phase,
+    bool advanceGeneration, const char* reason) {
+    service_publish_gpu_phase_read_since(phase, advanceGeneration, reason, nullptr);
 }
 
 static GpuAdapterInfo g_servicePublishedSelectedGpu = {};

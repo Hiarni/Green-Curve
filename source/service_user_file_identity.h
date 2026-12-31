@@ -6,6 +6,17 @@
 #define GREEN_CURVE_SERVICE_USER_FILE_IDENTITY_H
 
 #include "debug_log_identity.h"
+#include "service_user_file_watch.h"
+
+static bool service_runtime_lock_held_by_current_thread();
+
+// A stretch that may be part of an Apply or Reset.  Only then does the hardware
+// gate stand still because of it; elsewhere it must not excuse a hung driver.
+class ServiceUserFileAccess : public ServiceUserFileScope {
+public:
+    explicit ServiceUserFileAccess(const char* what)
+        : ServiceUserFileScope(what, service_runtime_lock_held_by_current_thread()) {}
+};
 
 // main_debug_log_writer.cpp: the destination and user identity in force now.
 static bool debug_log_capture_current_route(GcDebugLogRoute* out);
@@ -17,6 +28,7 @@ static bool debug_log_capture_current_route(GcDebugLogRoute* out);
 template <typename Write>
 static bool with_service_user_file_identity(const char* what, Write write) {
     if (!app_is_service_process()) return write();
+    ServiceUserFileAccess userFile(what);
     HANDLE current = nullptr;
     if (OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &current)) {
         CloseHandle(current);

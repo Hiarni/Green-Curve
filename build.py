@@ -3736,7 +3736,7 @@ def run_source_regression_checks():
     require_text(service_state_envelope_cpp, "ImmutablePublishedServiceState",
                  "service publications replace one immutable complete state")
     require_order_in_operation(service_state_envelope_cpp,
-                 "static void service_publish_gpu_phase(",
+                 "static bool service_publish_gpu_phase_read_since(",
                  "AcquireSRWLockExclusive(&g_servicePublishedStateLock);",
                  "gc_u64 revision =",
                  "phase revision allocation is serialized in publication order")
@@ -4025,7 +4025,7 @@ def run_source_regression_checks():
     require_text(service_server_cpp, "ScopedServiceClientImpersonation impersonation(callerToken)",
                  "privileged file output is written under caller impersonation")
     require_order_in_operation(os.path.join(SOURCE_DIR, "main_service_pipe_file_commands.cpp"),
-                  "static void service_handle_file_write_command(", "hardware_initialize(detail, sizeof(detail))", "service_write_report_as_caller(",
+                  "static bool service_handle_file_write_command(", "hardware_initialize(detail, sizeof(detail))", "service_build_requested_report(",
                   "hardware capture precedes caller-scoped destination writes")
     require_text(secure_write_cpp, "BCryptGenRandom",
                  "Windows secure-write temporary names use the OS CSPRNG")

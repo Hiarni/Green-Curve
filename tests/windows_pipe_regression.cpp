@@ -20,9 +20,10 @@
 //   5. one stalled connection does not prevent another from completing;
 //   6. a timed-out probe ends cleanly (no crash, no hang, no leak);
 //   7. the server disconnects only after the client consumed the response
-//      (DisconnectNamedPipe discards unread buffered data, so an unsequenced
-//      disconnect turns into a spurious client ERROR_BROKEN_PIPE), and the
-//      client verifies the answer it received rather than ignoring it.
+//      (DisconnectNamedPipe discards unread buffered data): a client that
+//      begins to read only after the answer was written, and sends more
+//      meanwhile, still gets and verifies it, and one that stays cannot hold
+//      the server beyond its deadline or a stop.
 //
 // Sequencing between server and client threads is event-driven (the server
 // signals instance-ready and client-connected), so there are no blind sleeps;
@@ -64,13 +65,11 @@ struct ClientContext {
     // disconnects while the answer is still buffered. Null for clients that
     // never read (the stalled case).
     HANDLE responseConsumedEvent;
+    // Set by the server once its answer is written: this client begins to read
+    // only then, so an early disconnect always costs it the answer (exit 907).
+    HANDLE answerWrittenEvent;
 };
 
-// DisconnectNamedPipe discards everything still buffered in the pipe, so a
-// server-side disconnect racing the client's ReadFile would surface as a
-// spurious client ERROR_BROKEN_PIPE (exit 907, 2026-08-29 CI) instead of the
-// fixture's answer. The server therefore waits for this notification before
-// disconnecting; it stays bounded so even a dead client releases it.
 static void notify_response_consumed(ClientContext* ctx) {
     if (ctx && ctx->responseConsumedEvent) SetEvent(ctx->responseConsumedEvent);
 }
@@ -185,6 +184,23 @@ static DWORD WINAPI client_thread_proc(void* parameter) {
             return 906;
         }
     }
+    if (ctx->answerWrittenEvent) {
+        if (WaitForSingleObject(ctx->answerWrittenEvent, 4000) != WAIT_OBJECT_0) {
+            CloseHandle(ov.hEvent);
+            CloseHandle(pipe);
+            return 911;
+        }
+        // More than the server keeps waiting for is never sent; this much is.
+        BYTE late[300] = {};
+        ResetEvent(ov.hEvent);
+        DWORD sent = 0;
+        if ((!WriteFile(pipe, late, sizeof(late), nullptr, &ov) && GetLastError() != ERROR_IO_PENDING) ||
+            !GetOverlappedResult(pipe, &ov, &sent, TRUE)) {
+            CloseHandle(ov.hEvent);
+            CloseHandle(pipe);
+            return 912;
+        }
+    }
     // Read the response (the stalled case simply times out here).
     ServiceResponse response = {};
     ResetEvent(ov.hEvent);
@@ -252,6 +268,8 @@ struct ServerOutcome {
     // Created by main for servers that answer: the client signals it once the
     // response is consumed, releasing the server's pre-disconnect wait.
     HANDLE responseConsumedEvent;
+    HANDLE answerWrittenEvent;
+    bool clientClosed;  // the production wait saw the client leave
     // Timestamps for the ordering assertion: when the connection was
     // established and when the header probe finished (timeout or success).
     ULONGLONG connectedAtMs;
@@ -371,7 +389,18 @@ static DWORD WINAPI serve_one_connection(void* parameter) {
         outcome->responded =
             fixture_io_exact(pipe, true, &response, (DWORD)sizeof(response),
                              2000);
-        if (outcome->responded && outcome->responseConsumedEvent) {
+        if (outcome->responded && outcome->answerWrittenEvent) {
+            // The production wait; it must also end by itself while the client
+            // stays, and at once when the service is stopping.
+            if (service_pipe_wait_for_client_close(pipe, 1, nullptr)) return 813;
+            HANDLE stopping = CreateEventA(nullptr, TRUE, TRUE, nullptr);
+            const ULONGLONG beganMs = GetTickCount64();
+            const bool left = service_pipe_wait_for_client_close(pipe, 60000, stopping);
+            CloseHandle(stopping);
+            if (left || GetTickCount64() - beganMs > 30000) return 814;
+            SetEvent(outcome->answerWrittenEvent);
+            outcome->clientClosed = service_pipe_wait_for_client_close(pipe, 4000, nullptr);
+        } else if (outcome->responded && outcome->responseConsumedEvent) {
             // Never disconnect a delivered-but-unread answer: the disconnect
             // would discard the buffered response and hand the client a
             // spurious ERROR_BROKEN_PIPE instead of the pong. Bounded so a
@@ -397,6 +426,8 @@ int main() {
         outcome.responseConsumedEvent =
             CreateEventA(nullptr, TRUE, FALSE, nullptr);
         if (!outcome.responseConsumedEvent) return 700;
+        outcome.answerWrittenEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+        if (!outcome.answerWrittenEvent) return 700;
         HANDLE serverThread =
             CreateThread(nullptr, 0, serve_one_connection, &outcome, 0,
                          nullptr);
@@ -412,6 +443,7 @@ int main() {
         ctx.stall = false;
         ctx.extraBodyBytes = 7; // hostile tail beyond the declared structure
         ctx.responseConsumedEvent = outcome.responseConsumedEvent;
+        ctx.answerWrittenEvent = outcome.answerWrittenEvent;
         HANDLE clientThread =
             CreateThread(nullptr, 0, client_thread_proc, &ctx, 0, nullptr);
         if (!clientThread) return 701;
@@ -437,6 +469,8 @@ int main() {
         if (!outcome.impersonated) return 704;        // THE incident check
         if (!outcome.bodyReadExact) return 705;
         if (!outcome.responded) return 706;
+        if (!outcome.clientClosed) return 707;
+        CloseHandle(outcome.answerWrittenEvent);
         CloseHandle(outcome.readyEvent);
         CloseHandle(outcome.connectedEvent);
         CloseHandle(outcome.responseConsumedEvent);

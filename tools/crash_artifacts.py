@@ -119,7 +119,7 @@ def _check_driver_recovery_wiring(ctx, require_text, forbid_text, require_order)
     require_order(coordinator_cpp, "service_lifecycle_attempt_ownership_handback();",
                   "service_lifecycle_attempt_driver_restore();",
                   "the lifecycle worker attempts the driver restore after the handback")
-    ctx.require_order_in_operation(coordinator_cpp, "if (inbox.selectedGpuArrivalPending)",
+    ctx.require_order_in_operation(coordinator_cpp, "} else if (inbox.selectedGpuArrivalPending) {",
         "InterlockedExchangeAdd(&g_serviceReapplyInProgress, 0) != 0;",
         "service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending, driverChanged);",
         "a device arrival during a pending recovery write is read as readiness")

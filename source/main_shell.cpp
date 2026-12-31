@@ -351,6 +351,7 @@ static void unlock_all() {
 #include "service_user_file_watch.h"
 #include "main_service_sessions.cpp"
 #include "main_service_lifecycle_events.cpp"
+#include "main_service_logon_carryover.cpp"
 #include "main_service_dxgi_readiness.cpp"
 // Before the lifecycle and request-policy shards that ask it.
 #include "main_service_intent_owner.cpp"
