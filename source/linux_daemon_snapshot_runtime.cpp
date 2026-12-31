@@ -304,9 +304,8 @@ static bool daemon_retry_backend_for_read(LinuxGpuController& ctl, bool explicit
     linux_backend_shutdown(&ctl.gpu);
     ctl.gpu = replacement;
     ctl.gpuReady = true;
-    if (previous.valid &&
-        !linux_gpu_identity_matches(&previous, &ctl.gpu.selectedGpu))
-        ++ctl.gpuGeneration;
+    if (previous.valid)
+        linux_gpu_generation_rebind(&ctl.gpuGenerations, previous, ctl.gpu.selectedGpu, &ctl.gpuGeneration);
     dlog("daemon backend retry: untargeted discovery online adapters=%u"
          " writeIdentityResolved=%d explicit=%d initMs=%llu\n",
          ctl.gpu.adapterCount, ctl.gpu.writeIdentityResolved ? 1 : 0,
@@ -383,8 +382,8 @@ static bool select_request_gpu(LinuxGpuController& ctl, const ServiceRequest* re
         ctl.gpuReady = true;
         wake_fan_runtime(ctl);
     }
-    if (!linux_gpu_identity_matches(&previous, &ctl.gpu.selectedGpu)) {
-        ++ctl.gpuGeneration;
+    if (linux_gpu_generation_rebind(&ctl.gpuGenerations, previous, ctl.gpu.selectedGpu,
+                                    &ctl.gpuGeneration)) {
         dlog("daemon state: selected GPU changed; generation=%llu\n",
              (unsigned long long)ctl.gpuGeneration);
     }
@@ -398,6 +397,17 @@ static bool mutation_preconditions_match(LinuxGpuController& ctl, const ServiceR
     if (!req->expectedServiceInstanceId && !req->expectedGpuGeneration &&
         !req->expectedTopologySignature) return true;
 
+    // Another client's read may have bound another GPU since this client's own
+    // read. Judge the request against the GPU it names.
+    if (ctl.gpuReady && !req->expectedControlFingerprint && req->targetGpu.valid) {
+        char targetErr[256] = {};
+        if (!select_request_gpu(ctl, req, targetErr, sizeof(targetErr))) {
+            resp->status = SERVICE_STATUS_ERROR;
+            gc_strlcpy(resp->message, sizeof(resp->message), targetErr);
+            dlog("daemon mutation rejected before write: requested GPU not selectable: %s\n", targetErr);
+            return false;
+        }
+    }
     if (ctl.gpuReady && !req->expectedControlFingerprint) linux_backend_refresh(&ctl.gpu);
     ServiceSnapshot current = {};
     ControlState controls = {};

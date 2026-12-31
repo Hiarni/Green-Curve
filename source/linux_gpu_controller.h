@@ -24,6 +24,7 @@
 #include <new>
 #include <type_traits>
 #include "linux_backend.h"
+#include "linux_gpu_generation.h"
 #include "linux_daemon_state.h"
 #include "linux_auto_restore_policy.h"
 #include "linux_standby_fan_stash_policy.h"
@@ -39,8 +40,9 @@ struct LinuxGpuController {
     // A read-time retry may initialize an unavailable backend once per
     // automatic attempt (linux_daemon_snapshot_runtime.cpp).
     bool backendReadInitAttempted = false;
-    // Bumped whenever the bound GPU identity changes; clients compare it.
+    // The bound GPU's own number (linux_gpu_generation.h); clients compare it.
     gc_u64 gpuGeneration = 1;
+    LinuxGpuGenerations gpuGenerations = {};
 
     // The committed intent and the GPU it belongs to.
     DesiredSettings activeDesired = {};

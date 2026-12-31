@@ -46,6 +46,11 @@ struct DaemonFixture {
     bool failActiveStore;
     bool failStateRemove;
     int stateStores;
+    // The backend's own checks refuse before the first write.
+    bool applyRefuses;
+    // The state file, served to loads only where a case asks for it.
+    bool serveDisk, diskPresent;
+    LinuxDaemonStateRecord disk;
 };
 static DaemonFixture fixture;
 // Distinct values for every transaction field the rollback reads, so a
@@ -76,6 +81,7 @@ LinuxMutationResult linux_backend_apply(LinuxGpuState*, LinuxApplyCeilingTransac
     fixture_record(ceiling, 1777, 1888, true);
     gc_strlcpy(result, resultSize, "fixture apply");
     LinuxMutationResult r = {};
+    if (fixture.applyRefuses) return r;
     r.success = r.anyWrite = true;
     r.attemptedPhases = r.completedPhases = 1u;
     return r;
@@ -121,9 +127,14 @@ bool linux_backend_capture_current(const LinuxGpuState*, gc_u64, gc_u32, const D
 bool linux_backend_init(LinuxGpuState*, LinuxDriverContext*, const GpuAdapterInfo*, char*, size_t,
                         GpuLocationRole, const LinuxGpuUuid*) { return false; }
 void linux_backend_shutdown(LinuxGpuState*) {}
-bool linux_backend_select_target(LinuxGpuState* g, const GpuAdapterInfo*, char*, size_t,
+bool linux_backend_select_target(LinuxGpuState* g, const GpuAdapterInfo* target, char*, size_t,
                                  GpuLocationRole, const LinuxGpuUuid*, LinuxGpuUuidVerdict* verdict) {
     if (verdict) *verdict = LINUX_GPU_UUID_FALLBACK;
+    for (unsigned int i = 0; target && i < g->adapterCount; ++i) {
+        if (!linux_gpu_identity_matches(target, &g->adapters[i])) continue;
+        g->selectedGpu = g->adapters[i];
+        g->selectedAdapterIndex = i;
+    }
     return g->writeIdentityResolved;
 }
 LinuxBackendRefreshResult linux_backend_refresh(LinuxGpuState* g) {
@@ -146,8 +157,12 @@ void linux_driver_close(LinuxDriverContext*) {}
 
 // --- persistence -----------------------------------------------------------
 int linux_daemon_lock_instance(const char*, char*, size_t) { return -1; }
-LinuxDaemonStateLoadResult linux_daemon_state_load(const char*, LinuxDaemonStateRecord*,
+LinuxDaemonStateLoadResult linux_daemon_state_load(const char*, LinuxDaemonStateRecord* record,
                                                    char*, size_t, bool*) {
+    if (fixture.serveDisk && fixture.diskPresent) {
+        *record = fixture.disk;
+        return LINUX_DAEMON_STATE_LOADED;
+    }
     return LinuxDaemonStateLoadResult{};
 }
 bool linux_daemon_state_store(const char*, const LinuxDaemonStateRecord* record,
@@ -157,6 +172,8 @@ bool linux_daemon_state_store(const char*, const LinuxDaemonStateRecord* record,
         gc_strlcpy(err, errSize, "fixture: active record not stored");
         return false;
     }
+    fixture.disk = *record;
+    fixture.diskPresent = true;
     return true;
 }
 bool linux_daemon_state_remove(const char*, char* err, size_t errSize) {
@@ -164,6 +181,7 @@ bool linux_daemon_state_remove(const char*, char* err, size_t errSize) {
         gc_strlcpy(err, errSize, "fixture: state not removed");
         return false;
     }
+    fixture.diskPresent = false;
     return true;
 }
 bool linux_daemon_operation_store(const char*, const LinuxDaemonOperationRecord*, char*, size_t) { return true; }
@@ -533,6 +551,79 @@ int run_linux_daemon_commit_rollback_tests() {
     handle_request(ctl, &req, &resp);
     if (resp.status != SERVICE_STATUS_ERROR || fixture.applyCalls != 0 ||
         !ctl.stateUncertain || ctl.standbyFanStash.valid) return 14415;
+
+    // 15291: an Apply refused before its first write deletes no settings this
+    // start had not loaded and keeps no fan ownership.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    fixture.serveDisk = fixture.diskPresent = fixture.applyRefuses = true;
+    fixture.disk.state = LINUX_DAEMON_RECORD_ACTIVE;
+    fixture.disk.targetGpu = ctl.gpu.selectedGpu;
+    fixture.disk.targetLocationRole = GPU_LOCATION_ROLE_REQUIRED;
+    fixture.disk.desired.hasGpuOffset = 1;
+    fixture.disk.desired.gpuOffsetMHz = 77;
+    req = fixture_curve_apply_req(ctl, 16, fixture_observe(ctl));
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (fixture.applyCalls != 1 || resp.status != SERVICE_STATUS_ERROR || ctl.stateUncertain ||
+        !fixture.diskPresent || fixture.disk.state != LINUX_DAEMON_RECORD_ACTIVE ||
+        fixture.disk.desired.gpuOffsetMHz != 77 || ctl.fanOwnershipMarkerCommitted) return 15291;
+
+    // 15292: the same refusal on the resume path: no lockout, no uncertainty,
+    // the committed record stands.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    fixture.serveDisk = true;
+    req = fixture_curve_apply_req(ctl, 17, fixture_observe(ctl));
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (resp.status != SERVICE_STATUS_OK || fixture.disk.state != LINUX_DAEMON_RECORD_ACTIVE) return 15292;
+    fixture.applyRefuses = true;
+    req = fixture_resume_req();
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (fixture.applyCalls != 2 || resp.status != SERVICE_STATUS_ERROR || ctl.stateUncertain ||
+        ctl.autoRestoreGuard.lockedOut || !ctl.hasActiveDesired || !ctl.fanOwnershipMarkerCommitted ||
+        !fixture.diskPresent || fixture.disk.state != LINUX_DAEMON_RECORD_ACTIVE) return 15292;
+
+    // 15293-15294: two GPUs. A read of the second leaves a request reviewed on
+    // the first valid; uncertainty on the first refuses a write to the second.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    ctl.gpu.adapterCount = 2;
+    ctl.gpu.adapters[1] = ctl.gpu.adapters[0];
+    ctl.gpu.adapters[1].pciBus = 2;
+    const ServiceStateEnvelope onFirst = fixture_observe(ctl);
+    fixture_request(req, ctl, SERVICE_CMD_APPLY, 18, onFirst);
+    const GpuAdapterInfo otherGpu = ctl.gpu.adapters[1];
+    ServiceRequest readOther = {};
+    readOther.magic = SERVICE_PROTOCOL_MAGIC;
+    readOther.version = SERVICE_PROTOCOL_VERSION;
+    readOther.command = SERVICE_CMD_GET_SNAPSHOT;
+    readOther.flags = service_request_flags_for_command(SERVICE_CMD_GET_SNAPSHOT, true);
+    readOther.callerPid = (gc_u32)getpid();
+    readOther.targetGpu = otherGpu;
+    resp = ServiceResponse{};
+    handle_request(ctl, &readOther, &resp);
+    const ServiceStateEnvelope onSecond = resp.state;
+    if (ctl.gpu.selectedAdapterIndex != 1 || onSecond.gpuGeneration == onFirst.gpuGeneration) return 15293;
+    ServiceRequest onOther = {};
+    fixture_request(onOther, ctl, SERVICE_CMD_APPLY, 19, onSecond);
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (resp.status != SERVICE_STATUS_OK || ctl.gpu.selectedAdapterIndex != 0) {
+        std::fprintf(stderr, "daemon fixture two GPUs: %s\n", resp.message);
+        return 15293;
+    }
+    ctl.hasActiveDesired = false;
+    ctl.stateUncertain = true;
+    fixture.serveDisk = true;
+    fixture.disk.state = LINUX_DAEMON_RECORD_UNCERTAIN;
+    fixture.applyCalls = 0;
+    resp = ServiceResponse{};
+    handle_request(ctl, &onOther, &resp);
+    if (resp.status != SERVICE_STATUS_ERROR || fixture.applyCalls != 0 || !ctl.stateUncertain ||
+        !std::strstr(resp.message, "Apply or Reset that GPU first")) return 15294;
     return 0;
 }
 #else

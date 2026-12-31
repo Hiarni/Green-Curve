@@ -230,11 +230,8 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
             const GpuAdapterInfo before = ctl.gpu.selectedGpu;
             if (daemon_fan_ownership_resume_deferred_handback(ctl)) {
                 const GpuAdapterInfo& after = ctl.gpu.selectedGpu;
-                const bool changed = before.valid != after.valid ||
-                    (before.valid && after.valid &&
-                     !linux_gpu_identity_matches(&before, &after));
-                if (changed) {
-                    ++ctl.gpuGeneration;
+                if ((before.valid || after.valid) &&
+                    linux_gpu_generation_rebind(&ctl.gpuGenerations, before, after, &ctl.gpuGeneration)) {
                     dlog("daemon fan ownership: deferred handback changed the"
                          " selected GPU; generation=%llu\n",
                          (unsigned long long)ctl.gpuGeneration);

@@ -109,6 +109,37 @@ static bool daemon_fan_ownership_ensure_before_write(LinuxGpuController& ctl,
     return true;
 }
 
+// The ownership before a write.  ensure_before_write() records the fan first;
+// when the write then never happens or is rolled back, the fan was not taken
+// and the earlier ownership, or none, stands again.
+struct LinuxFanOwnershipHold {
+    bool committed;
+    bool pending;
+    LinuxFanOwnershipMarker record;
+};
+
+static LinuxFanOwnershipHold daemon_fan_ownership_hold(const LinuxGpuController& ctl) {
+    return {ctl.fanOwnershipMarkerCommitted, ctl.fanOwnershipHandbackPending, ctl.fanOwnershipRecord};
+}
+
+static void daemon_fan_ownership_undo(LinuxGpuController& ctl, const LinuxFanOwnershipHold& hold,
+                                      const char* reason) {
+    if (ctl.fanOwnershipMarkerCommitted == hold.committed &&
+        ctl.fanOwnershipHandbackPending == hold.pending) return;
+    char err[256] = {};
+    const bool ok = hold.committed
+        ? linux_fan_ownership_marker_store(GC_DAEMON_FAN_MARKER_FILE, &hold.record, err, sizeof(err))
+        : linux_daemon_state_remove(GC_DAEMON_FAN_MARKER_FILE, err, sizeof(err));
+    if (ok) {
+        ctl.fanOwnershipMarkerCommitted = hold.committed;
+        ctl.fanOwnershipHandbackPending = hold.pending;
+        ctl.fanOwnershipRecord = hold.record;
+    }
+    dlog("daemon fan ownership: this write's marker %s (%s); earlier marker=%d pending=%d%s%s\n",
+         ok ? "taken back" : "could not be taken back", reason, hold.committed ? 1 : 0,
+         hold.pending ? 1 : 0, err[0] ? ": " : "", err);
+}
+
 // The fan is the driver's again (or was never ours): nothing to hand back.
 static void daemon_fan_ownership_retire(LinuxGpuController& ctl, const char* reason, bool explicitReset = false) {
     char err[256] = {};

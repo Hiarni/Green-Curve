@@ -1901,6 +1901,28 @@ completely unsymbolizable.
   private-workspace-path scan still runs strictly against the bytes that ship.
   Symbols live outside the release payload and are not packaged.
 
+## Per-GPU state across requests
+
+- **A write that never happened leaves nothing behind.** When the backend's own
+  checks refuse before the first write (`anyWrite == false`), Apply, Reset and
+  the automatic restore put the earlier state record back unchanged and return
+  the fan marker to what it was (`daemon_fan_ownership_hold()` /
+  `daemon_fan_ownership_undo()`). The automatic restore then treats it like a
+  GPU that is not ready: no uncertainty and no lockout, the next start or resume
+  may try again.
+- **Saved settings a start did not load are captured before PREPARED** and put
+  back byte for byte, not rebuilt from the bound GPU (`capture_prior_record()`).
+- **Uncertainty belongs to the GPU its record names.** A write to another GPU is
+  refused while the recorded one is present and resolves. A record without a
+  target, or whose GPU is gone or ambiguous, does not block.
+- **Generations are kept per adapter** (`linux_gpu_generation.h`). A read for
+  another GPU switches the binding but does not end the first GPU's drafts;
+  numbers are never shared between adapters. Apply and Reset select the GPU they
+  name before their preconditions are compared, except a reviewed request with a
+  control fingerprint, whose session must be unchanged.
+- Fixtures: `tests/linux_fan_ownership_tests.cpp` 15287-15290 (every platform),
+  `tests/linux_daemon_commit_rollback_tests.cpp` 15291-15294 (Linux only).
+
 ## systemd unit: persistence directives
 
 `--service-install` writes two units. Parity target is the Windows service's

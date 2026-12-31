@@ -7,6 +7,7 @@
 #include "linux_backend.h"
 #include "linux_daemon_state.h"
 #include "linux_gpu_controller.h"
+#include "linux_graphics_recovery_policy.h"
 #include <cstdio>
 #include <cstring>
 
@@ -38,7 +39,21 @@ static bool linux_fan_ownership_marker_store(const char*, const LinuxFanOwnershi
     saved = *value;
     return true;
 }
-static bool linux_daemon_state_remove(const char*, char*, size_t) { removed = true; return true; }
+static LinuxDaemonStateRecord diskRecord;
+static LinuxDaemonStateLoadResult diskState;
+static bool linux_daemon_state_remove(const char* path, char*, size_t) {
+    removed = true;
+    if (!std::strcmp(path, "fixture-state")) diskState = LINUX_DAEMON_STATE_MISSING;
+    return true;
+}
+static LinuxDaemonStateLoadResult fixture_state_load(const char*, LinuxDaemonStateRecord* out, char*, size_t, bool*) {
+    if (diskState == LINUX_DAEMON_STATE_LOADED) *out = diskRecord;
+    return diskState;
+}
+static bool fixture_state_store(const char*, const LinuxDaemonStateRecord* record, char*, size_t) {
+    diskRecord = *record; diskState = LINUX_DAEMON_STATE_LOADED;
+    return true;
+}
 static bool linux_daemon_guard_store(const char*, const LinuxAutoRestoreGuard*, char*, size_t) {
     lockedOut = true; return true;
 }
@@ -67,6 +82,13 @@ static bool linux_backend_set_curve_fan_percent(LinuxGpuState* gpu, unsigned int
 #define GC_DAEMON_FAN_MARKER_FILE "fixture-marker"
 #define GC_DAEMON_GUARD_FILE "fixture-guard"
 #include "linux_fan_ownership.h"
+#define GC_DAEMON_STATE_FILE "fixture-state"
+#define linux_daemon_state_load fixture_state_load
+#define linux_daemon_state_store fixture_state_store
+#include "linux_daemon_record_recovery.h"
+#undef GC_DAEMON_STATE_FILE
+#undef linux_daemon_state_load
+#undef linux_daemon_state_store
 #undef GC_DAEMON_FAN_MARKER_FILE
 #undef GC_DAEMON_GUARD_FILE
 #undef linux_fan_ownership_marker_load
@@ -379,6 +401,93 @@ static int run() {
     daemon_enter_uncertain_state(fixture, "fixture: first GPU owns its fan");
     if (!fixture.stateUncertain || writes != 1 || writtenAdapter != 1 ||
         !other.fanOwnershipMarkerCommitted || !other.stateUncertain) return 14233;
+
+    // 15287: every adapter keeps its own generation, so another client's read
+    // of the second card leaves the first card's drafts valid.
+    LinuxGpuGenerations known = {};
+    gc_u64 generation = 1;
+    const GpuAdapterInfo first = fixture.gpu.adapters[0], second = fixture.gpu.adapters[1];
+    if (linux_gpu_generation_rebind(&known, first, first, &generation) || generation != 1 ||
+        !linux_gpu_generation_rebind(&known, first, second, &generation) || generation != 2 ||
+        !linux_gpu_generation_rebind(&known, second, first, &generation) || generation != 1 ||
+        !linux_gpu_generation_rebind(&known, first, second, &generation) || generation != 2) return 15287;
+    GpuAdapterInfo many = first;
+    for (unsigned int i = 0; i < 3 * MAX_GPU_ADAPTERS; ++i) {
+        const GpuAdapterInfo previous = i ? many : second;
+        const gc_u64 before = generation;
+        many.pciBus = 20 + i;
+        if (!linux_gpu_generation_rebind(&known, previous, many, &generation) || generation <= before)
+            return 15287;
+    }
+
+    // 15288: a write that did not happen leaves the ownership of before it:
+    // none, or the inherited marker still waiting for its handback.
+    initialize(1);
+    LinuxFanOwnershipHold hold = daemon_fan_ownership_hold(fixture);
+    if (!daemon_fan_ownership_ensure_before_write(fixture, &desired, error, sizeof(error)) ||
+        !fixture.fanOwnershipMarkerCommitted) return 15288;
+    removed = false;
+    daemon_fan_ownership_undo(fixture, hold, "fixture");
+    if (!removed || fixture.fanOwnershipMarkerCommitted || writes) return 15288;
+    fixture.fanOwnershipMarkerCommitted = fixture.fanOwnershipHandbackPending = true;
+    fixture.fanOwnershipRecord = saved;
+    fixture.fanOwnershipRecord.handbackAttempts = 1;
+    hold = daemon_fan_ownership_hold(fixture);
+    if (!daemon_fan_ownership_ensure_before_write(fixture, &desired, error, sizeof(error)) ||
+        fixture.fanOwnershipHandbackPending) return 15288;
+    removed = false;
+    daemon_fan_ownership_undo(fixture, hold, "fixture");
+    if (removed || !fixture.fanOwnershipMarkerCommitted || !fixture.fanOwnershipHandbackPending ||
+        fixture.fanOwnershipRecord.handbackAttempts != 1 || saved.handbackAttempts != 1) return 15288;
+    stores = 0;
+    daemon_fan_ownership_undo(fixture, hold, "fixture: nothing was taken");
+    if (stores || removed) return 15288;
+
+    // 15289: saved settings this start did not load are captured, so a request
+    // that changes nothing can put them back; an active intent needs no copy.
+    initialize();
+    fixture.gpu.writeIdentityResolved = true;
+    static LinuxDaemonStateRecord record;
+    bool captured = false;
+    diskRecord = {};
+    diskRecord.state = LINUX_DAEMON_RECORD_ACTIVE;
+    diskRecord.targetGpu = fixture.gpu.adapters[0];
+    diskRecord.targetLocationRole = GPU_LOCATION_ROLE_REQUIRED;
+    diskState = LINUX_DAEMON_STATE_LOADED;
+    fixture.hasActiveDesired = false;
+    if (!capture_prior_record(fixture, false, &record, &captured, error, sizeof(error)) || !captured ||
+        record.state != LINUX_DAEMON_RECORD_ACTIVE) return 15289;
+    fixture.hasActiveDesired = true;
+    if (!capture_prior_record(fixture, false, &record, &captured, error, sizeof(error)) || captured) return 15289;
+    fixture.hasActiveDesired = false;
+    diskState = LINUX_DAEMON_STATE_IO_ERROR;
+    if (capture_prior_record(fixture, false, &record, &captured, error, sizeof(error))) return 15289;
+    LinuxDurablePriorRecord prior = {};
+    if (daemon_prior_record_load(&prior, error, sizeof(error))) return 15289;
+    diskState = LINUX_DAEMON_STATE_LOADED;
+    if (!daemon_prior_record_load(&prior, error, sizeof(error)) || !prior.present) return 15289;
+    diskRecord.state = LINUX_DAEMON_RECORD_PREPARED;
+    if (!daemon_prior_record_put_back(prior, error, sizeof(error)) ||
+        diskRecord.state != LINUX_DAEMON_RECORD_ACTIVE) return 15289;
+    prior.present = false;
+    if (!daemon_prior_record_put_back(prior, error, sizeof(error)) ||
+        diskState != LINUX_DAEMON_STATE_MISSING) return 15289;
+
+    // 15290: uncertainty stays with the GPU its record names. Another GPU is
+    // refused while that one is present, and only then.
+    diskState = LINUX_DAEMON_STATE_LOADED;
+    diskRecord.state = LINUX_DAEMON_RECORD_UNCERTAIN;
+    error[0] = 0;
+    if (!capture_prior_record(fixture, true, &record, &captured, error, sizeof(error)) || !captured) return 15290;
+    fixture.gpu.selectedAdapterIndex = 1;
+    fixture.gpu.selectedGpu = fixture.gpu.adapters[1];
+    if (capture_prior_record(fixture, true, &record, &captured, error, sizeof(error)) ||
+        !std::strstr(error, "GPU 0000:01:00.0") || !std::strstr(error, "Apply or Reset that GPU first")) return 15290;
+    diskRecord.targetGpu.pciBus = 9;
+    diskRecord.targetGpu.deviceId++;
+    if (!capture_prior_record(fixture, true, &record, &captured, error, sizeof(error))) return 15290;
+    diskRecord.targetGpu = {};
+    if (!capture_prior_record(fixture, true, &record, &captured, error, sizeof(error))) return 15290;
     return 0;
 }
 } // namespace linux_fan_ownership_fixture

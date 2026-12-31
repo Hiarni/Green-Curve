@@ -158,13 +158,13 @@ static bool store_daemon_record(LinuxGpuController& ctl, LinuxDaemonRecordState 
 static bool restore_committed_record(LinuxGpuController& ctl, bool wasUncertain, bool hadPrevious,
                                      const GpuAdapterInfo* previousTarget,
                                      const DesiredSettings* previousDesired,
-                                     const LinuxDaemonStateRecord* uncertainRecord) {
+                                     const LinuxDaemonStateRecord* priorRecord) {
     char err[256] = {};
     switch (linux_failed_operation_record(wasUncertain, hadPrevious)) {
         case LINUX_FAILED_OPERATION_KEEP_UNCERTAIN: {
-            if (uncertainRecord) {
+            if (priorRecord) {
                 const LinuxDaemonStateRecord restored =
-                    linux_daemon_record_as_uncertain(uncertainRecord);
+                    linux_daemon_record_as_uncertain(priorRecord);
                 const bool ok = linux_daemon_state_store(GC_DAEMON_STATE_FILE,
                                                          &restored, err, sizeof(err));
                 dlog("daemon state: restored prior uncertain intent ok=%d%s%s\n",
@@ -184,6 +184,12 @@ static bool restore_committed_record(LinuxGpuController& ctl, bool wasUncertain,
                                        previousDesired, err, sizeof(err), 0, SERVICE_OPERATION_NONE,
                                        ctl.activeTargetRole, &ctl.activeTargetUuid);
         case LINUX_FAILED_OPERATION_REMOVE_RECORD:
+            if (priorRecord) {
+                const bool ok = linux_daemon_state_store(GC_DAEMON_STATE_FILE, priorRecord, err, sizeof(err));
+                dlog("daemon state: put back the saved intent this start had not loaded ok=%d%s%s\n",
+                     ok ? 1 : 0, err[0] ? ": " : "", err);
+                return ok;
+            }
             break;
     }
     return linux_daemon_state_remove(GC_DAEMON_STATE_FILE, err, sizeof(err));
@@ -366,10 +372,11 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
             LinuxHardwareSnapshot before = {};
             char stateErr[256] = {};
             GraphicsScalarOperation graphicsOperation(ctl.gpu.graphicsRecovery);
-            LinuxDaemonStateRecord uncertainRecord = {};
-            bool capturedUncertain = false;
-            if (!capture_uncertain_record(ctl, wasUncertain, &uncertainRecord,
-                                          &capturedUncertain, stateErr, sizeof(stateErr)) ||
+            LinuxDaemonStateRecord priorRecord = {};
+            bool capturedPrior = false;
+            const LinuxFanOwnershipHold fanHold = daemon_fan_ownership_hold(ctl);
+            if (!capture_prior_record(ctl, wasUncertain, &priorRecord,
+                                          &capturedPrior, stateErr, sizeof(stateErr)) ||
                 !daemon_fan_ownership_allows_selected_write(ctl, stateErr, sizeof(stateErr)) ||
                 !linux_backend_capture_apply_snapshot(&ctl.gpu, &d, &before, stateErr, sizeof(stateErr),
                                                       hadPrevious ? &previousDesired : nullptr, &committedDesired) ||
@@ -378,6 +385,7 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                 !store_daemon_record(ctl, LINUX_DAEMON_RECORD_PREPARED, &ctl.gpu.selectedGpu,
                                      &committedDesired, stateErr, sizeof(stateErr),
                                      req->operationId, SERVICE_OPERATION_IN_PROGRESS, committedRole)) {
+                daemon_fan_ownership_undo(ctl, fanHold, "Apply did not start");
                 resp->status = SERVICE_STATUS_ERROR;
                 gc_snprintf(resp->message, sizeof(resp->message),
                             "Apply aborted before hardware write: %s", stateErr);
@@ -400,9 +408,10 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                     char rollbackErr[256] = {};
                     bool rollbackOk = linux_backend_restore_snapshot(&ctl.gpu, ceiling, &before,
                         mutation.attemptedPhases, rollbackErr, sizeof(rollbackErr));
+                    if (rollbackOk) daemon_fan_ownership_undo(ctl, fanHold, "Apply rolled back");
                     bool recordOk = restore_committed_record(ctl, wasUncertain, hadPrevious,
                                                               &previousTarget, &previousDesired,
-                                                         capturedUncertain ? &uncertainRecord : nullptr);
+                                                         capturedPrior ? &priorRecord : nullptr);
                     if (!rollbackOk || !recordOk)
                         store_daemon_record(ctl, LINUX_DAEMON_RECORD_UNCERTAIN, &ctl.gpu.selectedGpu,
                                             &committedDesired, stateErr, sizeof(stateErr));
@@ -413,9 +422,10 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                         rollbackOk ? "succeeded" : "is uncertain");
                 }
             } else if (mutation.rollbackSucceeded || !mutation.anyWrite) {
+                daemon_fan_ownership_undo(ctl, fanHold, "Apply changed nothing");
                 bool recordOk = restore_committed_record(ctl, wasUncertain, hadPrevious,
                                                          &previousTarget, &previousDesired,
-                                                         capturedUncertain ? &uncertainRecord : nullptr);
+                                                         capturedPrior ? &priorRecord : nullptr);
                 if (!recordOk) {
                     store_daemon_record(ctl, LINUX_DAEMON_RECORD_UNCERTAIN, &ctl.gpu.selectedGpu,
                                         &committedDesired, stateErr, sizeof(stateErr));
@@ -489,10 +499,10 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
             char stateErr[256] = {};
             DesiredSettings empty = {};
             GraphicsScalarOperation graphicsOperation(ctl.gpu.graphicsRecovery);
-            LinuxDaemonStateRecord uncertainRecord = {};
-            bool capturedUncertain = false;
-            if (!capture_uncertain_record(ctl, wasUncertain, &uncertainRecord,
-                                          &capturedUncertain, stateErr, sizeof(stateErr), true) ||
+            LinuxDaemonStateRecord priorRecord = {};
+            bool capturedPrior = false;
+            if (!capture_prior_record(ctl, wasUncertain, &priorRecord,
+                                          &capturedPrior, stateErr, sizeof(stateErr), true) ||
                 !daemon_fan_ownership_allows_selected_write(ctl, stateErr, sizeof(stateErr), true) ||
                 !linux_backend_capture_reset_snapshot(&ctl.gpu, previous, &before, stateErr, sizeof(stateErr)) ||
                 !store_daemon_record(ctl, LINUX_DAEMON_RECORD_PREPARED, &ctl.gpu.selectedGpu,
@@ -514,7 +524,7 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                     mutation.attemptedPhases, rollbackErr, sizeof(rollbackErr));
                 bool recordOk = restore_committed_record(ctl, wasUncertain, hadPrevious,
                                                          &previousTarget, &previousDesired,
-                                                         capturedUncertain ? &uncertainRecord : nullptr);
+                                                         capturedPrior ? &priorRecord : nullptr);
                 // The rollback put back the pre-Reset fan, possibly a manual duty.
                 if (linux_failed_operation_leaves_uncertain(wasUncertain, rollbackOk, recordOk))
                     daemon_enter_uncertain_state(ctl, "reset persistence failed");
@@ -528,7 +538,7 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
             } else if (!mutation.success) {
                 bool recordOk = restore_committed_record(ctl, wasUncertain, hadPrevious,
                                                          &previousTarget, &previousDesired,
-                                                         capturedUncertain ? &uncertainRecord : nullptr);
+                                                         capturedPrior ? &priorRecord : nullptr);
                 if (!recordOk) {
                     store_daemon_record(ctl, LINUX_DAEMON_RECORD_UNCERTAIN, &ctl.gpu.selectedGpu,
                                         &empty, stateErr, sizeof(stateErr));

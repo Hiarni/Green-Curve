@@ -8,6 +8,7 @@
 #include "fan_runtime_policy.h"
 #include "fan_fixed_maintenance_policy.h"
 #include "fan_stall_policy.h"
+#include "linux_gpu_generation.h"
 #include "service_scoped_apply_policy.h"
 #include <cerrno>
 #include <cstdio>
@@ -29,7 +30,8 @@ struct LinuxGpuController {
     DesiredSettings activeDesired;
     GpuAdapterInfo activeTarget;
     bool gpuReady, hasActiveDesired, stateUncertain;
-    unsigned long long gpuGeneration = 1;
+    gc_u64 gpuGeneration = 1;
+    LinuxGpuGenerations gpuGenerations = {};
     unsigned int fanFailureCount;
     unsigned long long fanWakeGeneration;
     bool fanOwnershipHandbackDeferred;
@@ -156,7 +158,6 @@ static bool linux_backend_fan_stall_sample(LinuxGpuState*, FanStallFanSample* sa
     *fanCount = 2;
     return true;
 }
-static bool linux_gpu_identity_matches(const GpuAdapterInfo*, const GpuAdapterInfo*) { return true; }
 static FanFixedMaintenanceDecision linux_backend_fixed_fan_check(LinuxGpuState*, int) {
     return {false, false, "holding"};
 }
@@ -239,7 +240,9 @@ static void initialize(Schedule next) {
     fixture.gpu = {};
     fixture.gpu.nvml.getTemperature = temperature;
     fixture.activeDesired = {};
-    fixture.activeTarget = {};
+    fixture.gpu.selectedGpu.valid = fixture.gpu.selectedGpu.pciInfoValid = true;
+    fixture.gpu.selectedGpu.pciBus = 1;
+    fixture.activeTarget = fixture.gpu.selectedGpu;
     fixture.gpuReady = true;
     fixture.hasActiveDesired = fixture.stateUncertain = false;
     g_running = 1;

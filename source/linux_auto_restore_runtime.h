@@ -481,9 +481,13 @@ static LinuxAutoRestoreOutcome daemon_automatic_restore_write(LinuxGpuController
         return outcome;
     }
     char ownershipErr[256] = {};
-    if (!daemon_fan_ownership_ensure_before_write(ctl, &committed, ownershipErr, sizeof(ownershipErr)) ||
+    LinuxDurablePriorRecord prior = {};
+    const LinuxFanOwnershipHold fanHold = daemon_fan_ownership_hold(ctl);
+    if (!daemon_prior_record_load(&prior, ownershipErr, sizeof(ownershipErr)) ||
+        !daemon_fan_ownership_ensure_before_write(ctl, &committed, ownershipErr, sizeof(ownershipErr)) ||
         !store_daemon_record(ctl, LINUX_DAEMON_RECORD_PREPARED, &ctl.gpu.selectedGpu, &committed,
             ownershipErr, sizeof(ownershipErr), 0, SERVICE_OPERATION_NONE, role, &binding)) {
+        daemon_fan_ownership_undo(ctl, fanHold, "automatic restore did not start");
         gc_snprintf(outcome.message, sizeof(outcome.message),
                     "recovery ownership could not be recorded before automatic "
                     "restore: %s",
@@ -504,10 +508,23 @@ static LinuxAutoRestoreOutcome daemon_automatic_restore_write(LinuxGpuController
          request.hasFan ? (int)request.fanMode : -1,
          request.hasFan ? request.fanPercent : 0);
 
-    outcome.attempted = true;
     LinuxApplyCeilingTransaction ceiling = {};
     LinuxMutationResult mutation = linux_backend_apply(&ctl.gpu, ceiling, &request,
         previous, &committed, outcome.message, sizeof(outcome.message));
+    outcome.attempted = mutation.anyWrite;
+    if (!mutation.success && !mutation.anyWrite) {
+        // Refused by its own checks: a missing prerequisite, like a GPU that
+        // was not ready above. No lockout, no uncertainty, and the record that
+        // was on disk stands again; the next start or resume may try again.
+        daemon_fan_ownership_undo(ctl, fanHold, "automatic restore changed nothing");
+        char recordErr[256] = {};
+        const bool recordOk = daemon_prior_record_put_back(prior, recordErr, sizeof(recordErr));
+        dlog("daemon auto-restore: %s refused before any write: %s; earlier record present=%d put back=%d%s%s\n",
+             linux_auto_restore_trigger_name(trigger), outcome.message, prior.present ? 1 : 0,
+             recordOk ? 1 : 0, recordErr[0] ? ": " : "", recordErr);
+        if (!recordOk) daemon_enter_uncertain_state(ctl, "automatic restore record restore failed");
+        return outcome;
+    }
     if (!mutation.success) {
         outcome.success = false;
         char stateErr[256] = {};
