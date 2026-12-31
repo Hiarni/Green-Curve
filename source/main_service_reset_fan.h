@@ -10,23 +10,27 @@ static bool service_owned_fan_is_non_auto() {
             g_serviceActiveDesired.fanAuto != 0) != FAN_MODE_AUTO;
 }
 
+// Only a GPU that is gone can own the settings while a fanless one is selected,
+// and its fan went with it.  This one has none to hand back or to force.
+static bool service_drop_fan_of_gone_gpu() {
+    if (!app_fan_control_known_absent() || !g_serviceActiveDesiredGpu.valid || !g_app.selectedGpu.valid ||
+        gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount))
+        return false;
+    debug_log("reset fan: the owned fan was on a GPU that is gone, nothing to hand back here\n");
+    stop_fan_curve_runtime();
+    g_app.activeFanMode = FAN_MODE_AUTO;
+    g_app.activeFanFixedPercent = 0;
+    g_app.fanUnreturned = FAN_UNRETURNED_NONE;
+    return true;
+}
+
 // Reset holds the service runtime lock, so the worker cannot reassert its
 // duty during handoff. Keep it available if the handoff fails partway.
 static bool service_reset_fan_to_driver(char* detail, size_t detailSize) {
     if (fan_unreturned_forget_gone(g_app)) debug_log("reset fan: the GPU with the open fan is gone\n");
     const bool running = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
     const bool ownedNonAuto = service_owned_fan_is_non_auto();
-    if (app_fan_control_known_absent() && g_serviceActiveDesiredGpu.valid && g_app.selectedGpu.valid &&
-        !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount)) {
-        // Only a GPU that is gone can still own the settings here, and the fan
-        // went with it.  This one has none to hand back or to force.
-        debug_log("reset fan: the owned fan was on a GPU that is gone, nothing to hand back here\n");
-        stop_fan_curve_runtime();
-        g_app.activeFanMode = FAN_MODE_AUTO;
-        g_app.activeFanFixedPercent = 0;
-        g_app.fanUnreturned = FAN_UNRETURNED_NONE;
-        return true;
-    }
+    if (service_drop_fan_of_gone_gpu()) return true;
     if (!running && !ownedNonAuto && app_fan_control_known_absent()) {
         debug_log("reset fan: GPU has no controllable fan; no driver handoff needed\n");
         return true;
