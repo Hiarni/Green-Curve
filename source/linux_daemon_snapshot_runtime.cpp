@@ -40,6 +40,7 @@ static void populate_snapshot(LinuxGpuController& ctl, ServiceSnapshot* s, Contr
     s->initialized = true;
     s->loaded = ctl.gpu.vfSnapshotFresh && ctl.gpu.numPopulated > 0;
     s->gpuFamily = ctl.gpu.family;
+    s->gpuArchitecture = ctl.gpu.architecture;
     s->numPopulated = s->loaded ? ctl.gpu.numPopulated : 0;
     s->vfReadSupported = s->loaded && ctl.gpu.gpuHandle && ctl.gpu.backend &&
         ctl.gpu.backend->readSupported;

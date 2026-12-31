@@ -37,6 +37,9 @@
 // silently.
 #define GC_UPDATE_CACHE_MANIFEST_NAME "update-manifest.cache"
 #define GC_UPDATE_CACHE_SIGNATURE_NAME "update-manifest.cache.sig"
+// The signed card list (main_service_card_list.cpp).
+#define GC_CARD_LIST_CACHE_NAME "card-list.cache"
+#define GC_CARD_LIST_CACHE_SIGNATURE_NAME "card-list.cache.sig"
 
 // Case-insensitive ASCII compare. Windows filenames are case-insensitive, and
 // a sweeper that only matched the exact case would delete `Update-Manifest.Cache`
@@ -89,6 +92,8 @@ static inline bool gc_machine_dir_file_is_current(const char* name,
     if (gc_machine_dir_is_set_aside_bank(name, configFileName)) return true;
     if (gc_machine_dir_name_equals(name, GC_UPDATE_CACHE_MANIFEST_NAME)) return true;
     if (gc_machine_dir_name_equals(name, GC_UPDATE_CACHE_SIGNATURE_NAME)) return true;
+    if (gc_machine_dir_name_equals(name, GC_CARD_LIST_CACHE_NAME)) return true;
+    if (gc_machine_dir_name_equals(name, GC_CARD_LIST_CACHE_SIGNATURE_NAME)) return true;
     return false;
 }
 

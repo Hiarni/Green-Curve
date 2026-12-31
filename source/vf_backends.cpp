@@ -114,6 +114,12 @@ static_assert(0x48u + (VF_NUM_POINTS - 1u) * 0x1Cu + 4u <= 0x1C28u, "VF status b
 static_assert(0x04u + 32u <= 0x182Cu, "VF info buffer overflow for shared backend layout");
 static_assert(0x44u + (VF_NUM_POINTS - 1u) * 0x24u + 4u <= 0x2420u, "VF control buffer overflow for shared backend layout");
 
+static GpuCardList s_cardList = {};
+
+void vf_backend_adopt_card_list(const GpuCardList* list) {
+    s_cardList = list ? *list : GpuCardList{};
+}
+
 const VfBackendSpec* vf_backend_for_architecture(unsigned int architecture,
                                                  GpuFamily* familyOut) {
     GpuFamily fam = GPU_FAMILY_UNKNOWN;
@@ -124,7 +130,7 @@ const VfBackendSpec* vf_backend_for_architecture(unsigned int architecture,
         case NV_GPU_ARCHITECTURE_GA100: fam = GPU_FAMILY_AMPERE;    spec = &g_vfBackendAmpere;    break;
         case NV_GPU_ARCHITECTURE_AD100: fam = GPU_FAMILY_LOVELACE;  spec = &g_vfBackendLovelace;  break;
         case NV_GPU_ARCHITECTURE_GB200: fam = GPU_FAMILY_BLACKWELL; spec = &g_vfBackendBlackwell; break;
-        default:                        fam = GPU_FAMILY_UNKNOWN;   spec = &g_vfBackendFuture;    break;
+        default:                        fam = gpu_card_list_find(&s_cardList, architecture); spec = vf_backend_for_family(fam); break;
     }
     if (familyOut) *familyOut = fam;
     return spec;

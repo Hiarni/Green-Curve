@@ -12,6 +12,7 @@
 
 #include "gpu_core.h"
 #include "gpu_capability_policy.h"
+#include "gpu_card_list_policy.h"
 
 extern const VfBackendSpec g_vfBackendBlackwell;
 extern const VfBackendSpec g_vfBackendLovelace;
@@ -36,5 +37,8 @@ bool gpu_requires_limited_control_warning(GpuFamily family,
 const VfBackendSpec* vf_backend_for_architecture(unsigned int architecture,
                                                   GpuFamily* familyOut);
 const VfBackendSpec* vf_backend_for_family(GpuFamily family);
+// The signed card list for architectures this build does not know.  Called once
+// at service start, before the first card is opened; null forgets the list.
+void vf_backend_adopt_card_list(const GpuCardList* list);
 
 #endif // GREEN_CURVE_VF_BACKENDS_H

@@ -23,6 +23,7 @@
 // sequence over the documents the last check stored, and re-adopts a staged
 // package through the worker's re-verification helper.
 #include "main_service_update_cache.cpp"
+#include "main_service_card_list.cpp"
 #include "main_service_update_worker_thread.cpp"
 #include "main_service_update_commands.cpp"
 #include "main_service_pipe.cpp"

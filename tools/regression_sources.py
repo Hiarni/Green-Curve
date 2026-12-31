@@ -112,6 +112,7 @@ REGRESSION_SOURCES = (
     'ui_text_tests.cpp',
     'tui_translation_tests.cpp',
     'graph_interaction_tests.cpp',
+    'card_list_tests.cpp',
     'tui_sensor_strip_tests.cpp',
     'profile_lock_tail_ownership_tests.cpp',
     'vf_live_offset_tests.cpp',

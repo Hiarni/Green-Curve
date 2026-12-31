@@ -993,6 +993,26 @@ otherwise swallow it. Asserted at 4420-4449 and gated in
 - **No certificate pinning.** Deliberate -- TLS interception can deny but not
   substitute, because the detached signature is the gate.
 
+## Signed card list (2026-12-31)
+
+- `greencurve-cards.txt` + `.sig` on every release, signed with the update key.
+  Source of truth: `cards/greencurve-cards.txt`; checked and signed by
+  `tools/card_list.py`, uploaded by `tools/release_post.py`.
+- One line maps one new architecture number to one of the five built-in layouts
+  (`gpu_card_list_policy.h`). A list cannot carry an address, a function or a
+  write path, cannot change a tested architecture, and one wrong line refuses
+  all of it. A layout name only a newer version has is skipped.
+- `main_service_card_list.cpp`: fetched after a successful update check, never
+  counted as a failed check. Signature before parser, network and cache alike.
+  A lower or equal serial never replaces the stored list.
+- Used from the next start of the service, before the hardware is opened, so a
+  layout never changes under a card in use.
+- The header line keeps list and manifest apart although one key signs both.
+- The Windows service only; the Linux daemon has no in-app updater and learns
+  new cards with a new version.
+- Adding a card: a report from the new-card window names the architecture
+  (protocol v42 carries it); add the line, raise the serial, sign, upload.
+
 ## Consent
 
 | Action | Automatic? |

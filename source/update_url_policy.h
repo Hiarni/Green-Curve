@@ -23,7 +23,8 @@
 //     the URL rather than by client-side filtering that could be wrong.
 //
 // So the manifest is uploaded to every release under a **version-independent**
-// name, and the updater fetches exactly two fixed URLs.  The manifest declares
+// name, and the updater fetches fixed URLs only (manifest and card list, each
+// with its signature).  The manifest declares
 // the version; the asset URL is then built from a value that has already been
 // signature-checked.
 //

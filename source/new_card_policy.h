@@ -116,7 +116,7 @@ static inline std::string new_card_key(unsigned deviceId, unsigned subSystemId) 
 struct NewCardReport {
     const char* appVersion;
     const char* cardName;
-    unsigned deviceId, revisionId;
+    unsigned deviceId, revisionId, architecture;
     std::string driver, windows;
     NewCardFacts facts;
     NewCardWriteTest test;
@@ -137,10 +137,10 @@ static inline std::string new_card_report_text(const NewCardReport& r) {
     const auto yes = [](bool ok) { return ok ? "ok" : "MISSING"; };
     char text[1024];
     snprintf(text, sizeof(text),
-        "Card: %s, %04X:%04X rev %02X\r\nGreen Curve: %s\r\nDriver: %s, %s\r\n"
+        "Card: %s, %04X:%04X rev %02X, architecture 0x%08X\r\nGreen Curve: %s\r\nDriver: %s, %s\r\n"
         "Curve: %d points, %d to %d mV, up to %d MHz, %s\r\n"
         "Reading: clocks %s, power and temperature %s\r\nWrite test: %s\r\nFans: %d, range %d to %d%%\r\n",
-        r.cardName, r.deviceId & 0xFFFFu, r.deviceId >> 16, r.revisionId, r.appVersion, r.driver.c_str(), r.windows.c_str(),
+        r.cardName, r.deviceId & 0xFFFFu, r.deviceId >> 16, r.revisionId, r.architecture, r.appVersion, r.driver.c_str(), r.windows.c_str(),
         r.facts.points, r.facts.firstMv, r.facts.lastMv, r.facts.maxMhz, r.facts.curvePlausible ? "plausible" : "NOT plausible",
         yes(r.facts.clocks), yes(r.facts.powerAndTemperature), new_card_test_report_text(r.test),
         r.facts.fanCount, r.facts.fanMinPct, r.facts.fanMaxPct);

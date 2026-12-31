@@ -10,7 +10,8 @@ Implements sections 5.4, 5.5, and 5.6 of update-procedure.md:
 4. Generates the floorless manifest and ECDSA signature via tools/update_signing.py prepare.
 5. Verifies the signature against the signing slot's key in source/update_verify_keys.h
    (ACTIVE, or NEXT with --signing-slot next during a key change).
-6. Uploads greencurve-update-manifest.txt and greencurve-update-manifest.sig.
+6. Uploads greencurve-update-manifest.txt and greencurve-update-manifest.sig,
+   and the signed card list (cards/greencurve-cards.txt).
 7. Performs anonymous post-publication checks:
    - Fetches manifest and signature from anonymous releases/latest/download URLs.
    - Verifies signature over network bytes against the same key.
@@ -23,6 +24,7 @@ the full reviewed SHA. GitHub's release tag must resolve to that same commit.
 """
 
 import argparse
+import card_list
 import update_freshness
 import update_manifest_tools
 import update_public_keys
@@ -266,6 +268,14 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
         run_command([sys.executable, str(root / "tools" / "update_signing.py"),
                      "verify", str(fresh_manifest), "--sig", str(fresh_sig),
                      "--pubkey", signing_pubkey_hex])
+        # The card list goes with every release: clients read it from the latest.
+        run_command([sys.executable, str(root / "tools" / "card_list.py"), "sign",
+                     "--list", str(root / "cards" / card_list.ASSET),
+                     "--key", str(key_file), "--out", str(relbits)])
+        cards, cards_sig = relbits / card_list.ASSET, relbits / card_list.SIGNATURE_ASSET
+        card_list.parse(cards.read_bytes())
+        run_command([sys.executable, str(root / "tools" / "update_signing.py"),
+                     "verify", str(cards), "--sig", str(cards_sig), "--pubkey", signing_pubkey_hex])
         if dry_run:
             print("\n[DRY-RUN] Both installers' provenance and the local signature verified. "
                   "Skipping upload and anonymous delivery verification.")
@@ -277,12 +287,15 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
         import release_renew  # imports this module
         release_renew.publish_metadata(repo, version, relbits, rel_info,
                                        (manifest_file, sig_file), (fresh_manifest, fresh_sig))
+        run_command(["gh", "release", "upload", version, "--repo", repo, "--clobber",
+                     str(cards), str(cards_sig)])
 
         # Confirm updater assets
         view_assets = json.loads(run_command(["gh", "release", "view", version, "--repo", repo, "--json", "assets"]))
         asset_names = [a["name"] for a in view_assets.get("assets", [])]
         if any(name not in asset_names for name in ("greencurve-update-manifest.txt",
-            "greencurve-update-manifest.sig", update_freshness.MANIFEST_ASSET, update_freshness.SIGNATURE_ASSET)):
+            "greencurve-update-manifest.sig", update_freshness.MANIFEST_ASSET, update_freshness.SIGNATURE_ASSET,
+            card_list.ASSET, card_list.SIGNATURE_ASSET)):
             raise RuntimeError("uploaded updater assets not visible in release asset list")
         print(f"  Release now has {len(asset_names)} assets (updater assets present).")
 
@@ -310,10 +323,10 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
         ])
         print("  Anonymous manifest signature verified over network bytes.")
 
-        for local in (fresh_manifest, fresh_sig):
+        for local in (fresh_manifest, fresh_sig, cards, cards_sig):
             network, _ = fetch_url(f"{fixed_base}/{local.name}", verify_dir / local.name)
             if network != local.read_bytes():
-                raise ValueError("published freshness bytes differ from local signed metadata")
+                raise ValueError(f"published {local.name} differs from the local signed file")
         entries = update_manifest_tools.parse_manifest(net_manifest)
 
         # Fetch and verify each setup installer from manifest URLs

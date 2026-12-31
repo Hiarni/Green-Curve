@@ -425,6 +425,8 @@ def run_self_tests():
     update_freshness.run_self_tests()
     import update_manifest_tools_tests
     update_manifest_tools_tests.run_tests()
+    import card_list_tests
+    card_list_tests.run_tests()
 
     # Force the normally astronomically unlikely r=0 retry. The second nonce
     # must differ and the resulting signature must still verify.

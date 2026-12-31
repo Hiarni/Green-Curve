@@ -63,6 +63,7 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
         }
         bool checked = service_update_run_check(err, sizeof(err));
         service_update_record_check_result(checked);
+        if (checked) service_card_list_refresh();
         if (!checked) {
             // A transport failure must not erase proof that an already staged
             // package matched the trusted manifest.  The install gate re-verifies

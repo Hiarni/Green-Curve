@@ -19,6 +19,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - An unknown card opens a window with what was read, a write test on request and
   a report for an issue (`gpu-backend.md`, 15416). Only seen with a simulated
   unknown card.
+- A signed card list can map a new architecture to a built-in layout
+  (`updates.md`, 15417-15418); protocol v42 carries the architecture number for
+  the report. The download from a real release is not tried yet.
 
 ## 2026-12-31: German and English interface
 

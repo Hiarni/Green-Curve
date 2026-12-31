@@ -1154,6 +1154,7 @@ int run_ui_text_tests();
 int run_tui_translation_tests();
 // Mouse on the VF graph undo steps and sensor history (tests/graph_interaction_tests.cpp, 15411-15416).
 int run_graph_interaction_tests();
+int run_card_list_tests();  // 15417-15418
 // Measured flatten-tail depth, the planner's clock window, its offers and the
 // v41 record (tests/vf_tail_floor_tests.cpp, 14630-14689).
 int run_vf_tail_floor_tests();
@@ -3043,6 +3044,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int graphFailure = run_graph_interaction_tests()) {
         fprintf(stderr, "Graph interaction regression failed: %d\n", graphFailure);
         return graphFailure;
+    }
+    if (int cardListFailure = run_card_list_tests()) {
+        fprintf(stderr, "Card list regression failed: %d\n", cardListFailure);
+        return cardListFailure;
     }
     if (int tuiTextFailure = run_tui_translation_tests()) {
         fprintf(stderr, "Terminal translation regression failed: %d\n", tuiTextFailure);
@@ -5122,7 +5127,7 @@ static int run_all_tests(int argc, char** argv) {
     // Protocol-v13 request validation, mutation preconditions, and field layout.
     {
         if (SERVICE_PROTOCOL_MAGIC != 0x47535643u) return 80;
-        if (SERVICE_PROTOCOL_VERSION != 41) return 81;
+        if (SERVICE_PROTOCOL_VERSION != 42) return 81;
         // These are release gates, not incidental layout observations. A field
         // addition that changes a fixed-size IPC structure must bump the wire
         // version; otherwise mixed old/new peers pass the header handshake and
@@ -5130,8 +5135,8 @@ static int run_all_tests(int argc, char** argv) {
         if (sizeof(ServiceRequest) != 5096 ||
             sizeof(ControlState) != 188 ||
             sizeof(DesiredSettings) != 4488 ||
-            sizeof(ServiceSnapshot) != 4616 ||
-            sizeof(ServiceResponse) != 19744) return 4521;
+            sizeof(ServiceSnapshot) != 4624 ||
+            sizeof(ServiceResponse) != 19752) return 4521;
         if (offsetof(ServiceRequest, expectedServiceInstanceId) <=
             offsetof(ServiceRequest, operationId) ||
             offsetof(ServiceResponse, state) <=

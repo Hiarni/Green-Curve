@@ -126,7 +126,7 @@ static void populate_service_snapshot_locked(ServiceSnapshot* snapshot,
     snapshot->selectedAdapterIndex = g_app.selectedGpuIndex;
     snapshot->selectedAdapterOrdinalFallback = g_app.selectedGpuOrdinalFallback;
     memcpy(snapshot->adapters, g_app.adapters, sizeof(snapshot->adapters));
-    snapshot->gpuFamily = g_app.gpuFamily;
+    snapshot->gpuFamily = g_app.gpuFamily; snapshot->gpuArchitecture = g_app.gpuArchitecture;
     snapshot->numPopulated = g_app.numPopulated;
     snapshot->gpuClockOffsetkHz = g_app.gpuClockOffsetkHz;
     snapshot->memClockOffsetkHz = g_app.memClockOffsetkHz;
@@ -399,7 +399,7 @@ static void apply_service_snapshot_to_app(const ServiceSnapshot* snapshot,
         previousSelectedGpu.pciDevice != g_app.selectedGpu.pciDevice ||
         previousSelectedGpu.pciFunction != g_app.selectedGpu.pciFunction;
 #endif
-    g_app.gpuFamily = snapshot->gpuFamily;
+    g_app.gpuFamily = snapshot->gpuFamily; g_app.gpuArchitecture = snapshot->gpuArchitecture;
     g_app.xbarProbeValid = snapshot->xbarSupported;
     g_app.xbarFreqReadbackValid = snapshot->xbarOffsetReadbackValid;
     g_app.xbarMsvddReadbackValid = snapshot->xbarMsvddOffsetReadbackValid;

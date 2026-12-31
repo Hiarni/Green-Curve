@@ -259,6 +259,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // surface goes quiet in the meantime -- for an update that may already be
     // downloaded, verified and sitting in the staging directory.
     service_update_restore_from_cache();
+    service_card_list_adopt();
     // F-REL-2: bound the on-disk crash artifacts so a restart loop cannot fill
     // the disk (runs once per fresh process = once per restart cycle).  Sweeps
     // the terminal crash dumps and the append-only breadcrumb as well as the VEH

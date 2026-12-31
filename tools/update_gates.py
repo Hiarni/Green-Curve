@@ -675,6 +675,17 @@ def check_machine_state_is_machine_scoped(ctx, require_text, forbid_text):
     failing test, and a log line nobody had reason to read.  The scope argument
     is one token, so a future edit can drop it without anything else changing.
     """
+    # The card list: signature before parser, and a layout only ever comes from
+    # the built-in table, read before the first card is opened.
+    ctx.require_order_in_operation(
+        _p(ctx, "main_service_card_list.cpp"), "static GpuCardList service_card_list_open(",
+        "gc_update_verify_manifest_signature(text, length", "gpu_card_list_parse(text, length)",
+        "the card list is parsed only after its signature verified")
+    require_text(_p(ctx, "vf_backends.cpp"),
+                 "fam = gpu_card_list_find(&s_cardList, architecture); spec = vf_backend_for_family(fam); break;",
+                 "a listed architecture picks one of the built-in layouts")
+    require_text(_p(ctx, "main_service_host.cpp"), "    service_card_list_adopt();",
+                 "the stored card list is read at service start")
     cache = _p(ctx, "main_service_update_cache.cpp")
     require_text(cache, "GC_SERVICE_WRITE_MACHINE_CONFIG",
                  "the manifest cache is written with the machine-scope root")

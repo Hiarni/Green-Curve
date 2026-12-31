@@ -63,9 +63,9 @@ int run_new_card_tests() {
     if (new_card_driver_text((32u << 16) | 0u, (15u << 16) | 9186u) != "591.86" || new_card_driver_text(0, 0) != "unknown" ||
         new_card_driver_text((32u << 16) | 0u, (16u << 16) | 1240u) != "612.40") return 15416;
     if (new_card_key(0x2F0410DEu, 0x123u) != "2F0410DE_00000123") return 15416;
-    NewCardReport report = { "1.0", "NVIDIA GeForce RTX 6070", 0x2F0410DEu, 0xA1u, "612.40", "Windows 11 (26200)", facts, NEW_CARD_TEST_PASSED };
+    NewCardReport report = { "1.0", "NVIDIA GeForce RTX 6070", 0x2F0410DEu, 0xA1u, 0x1C0u, "612.40", "Windows 11 (26200)", facts, NEW_CARD_TEST_PASSED };
     const std::string text = new_card_report_text(report);
-    if (text.find("10DE:2F04 rev A1") == std::string::npos || text.find("32 points, 470 to 780 mV") == std::string::npos ||
+    if (text.find("10DE:2F04 rev A1, architecture 0x000001C0") == std::string::npos || text.find("32 points, 470 to 780 mV") == std::string::npos ||
         text.find("-15 MHz arrived, everything restored") == std::string::npos || text.find("clocks MISSING") == std::string::npos) return 15416;
     return 0;
 }

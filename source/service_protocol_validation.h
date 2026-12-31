@@ -432,7 +432,7 @@ static inline bool validate_service_state_envelope_for_ipc(
         !service_auto_apply_failure_wire_valid(&snapshot->autoApplyFailure) ||
         !service_fan_fault_wire_valid(&snapshot->fanFault)) return false;
     if (!service_live_sensors_wire_valid(&snapshot->liveSensors)) return false;  // v40
-    if (!service_vf_tail_floor_wire_valid(&snapshot->vfTailFloor)) return false;  // v41
+    if (!service_vf_tail_floor_wire_valid(&snapshot->vfTailFloor) || snapshot->gpuArchitectureReserved) return false;  // v41, v42
     for (unsigned int i = 0; i < snapshot->adapterCount; ++i) {
         if (!service_wire_string_is_terminated(snapshot->adapters[i].name,
                 (unsigned int)sizeof(snapshot->adapters[i].name)) ||
@@ -679,6 +679,8 @@ static inline bool service_snapshot_is_zero(const ServiceSnapshot& snapshot) {
     if (!service_fan_fault_is_zero(snapshot.fanFault)) return false;
     if (!service_live_sensors_is_zero(snapshot.liveSensors)) return false;
     if (!service_vf_tail_floor_is_zero(snapshot.vfTailFloor)) return false;
+    GC_SERVICE_PROTOCOL_REQUIRE_ZERO(snapshot.gpuArchitecture);
+    GC_SERVICE_PROTOCOL_REQUIRE_ZERO(snapshot.gpuArchitectureReserved);
     return service_gpu_health_is_zero(snapshot.health);
 }
 

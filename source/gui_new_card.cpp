@@ -184,6 +184,7 @@ static std::string gui_new_card_report() {
     report.cardName = g_app.selectedGpu.name[0] ? g_app.selectedGpu.name : g_app.gpuName;
     report.deviceId = g_app.selectedGpu.deviceId;
     report.revisionId = g_app.selectedGpu.pciRevisionId;
+    report.architecture = g_app.gpuArchitecture;
     DWORD ms = 0, ls = 0;
     WCHAR path[MAX_PATH] = {};
     const UINT length = GetSystemDirectoryW(path, ARRAY_COUNT(path));

@@ -123,6 +123,11 @@ class ReleasePublicationTests(unittest.TestCase):
                 release_post.update_freshness.build_envelope((directory / "greencurve-update-manifest.txt").read_bytes()))
             (directory / "greencurve-update-v2.sig").write_bytes(b"mock signature\n")
             return ""
+        if cmd[0] != "gh" and cmd[2] == "sign":
+            directory = Path(cmd[cmd.index("--out") + 1])
+            (directory / "greencurve-cards.txt").write_bytes(b"greencurve-card-list 1\nserial 1\n")
+            (directory / "greencurve-cards.sig").write_bytes(b"mock signature\n")
+            return ""
         if cmd[0] != "gh" and cmd[2] == "verify":
             if self.signature_failure:
                 raise RuntimeError("fixture signature rejected")
@@ -356,7 +361,13 @@ class ReleasePublicationTests(unittest.TestCase):
 
     def test_anonymous_freshness_corruption_is_rejected(self):
         self.network_corrupt = "greencurve-update-v2.txt"
-        with self.assertRaisesRegex(ValueError, "published freshness"):
+        with self.assertRaisesRegex(ValueError, "published greencurve-update-v2.txt differs"):
+            self.run_release()
+        self.assertNotIn("SUCCESS:", self.output.getvalue())
+
+    def test_anonymous_card_list_corruption_is_rejected(self):
+        self.network_corrupt = "greencurve-cards.txt"
+        with self.assertRaisesRegex(ValueError, "published greencurve-cards.txt differs"):
             self.run_release()
         self.assertNotIn("SUCCESS:", self.output.getvalue())
 
