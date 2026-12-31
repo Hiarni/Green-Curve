@@ -1069,6 +1069,8 @@ covers. The real dialog flow has not been exercised on a window.
 - **Enter in a message box** presses the focused button
   (`message_box_enter_index()`, 15331). Owner-drawn buttons never report
   themselves as the default, so `DM_GETDEFID` has to answer with the focus.
+  `WM_ACTIVATE` gives that button the focus back after another window was used;
+  the default handling would focus the box, and Enter would confirm again.
 - **Removing a lock** removes the lock only (`unlock_by_user()`): typed points
   stay, also those behind the anchor; the anchor stays when it was typed before
   the lock (`lock_removal_keeps_point()`). `unlock_all()` forgets every point

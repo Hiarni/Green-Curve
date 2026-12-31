@@ -349,6 +349,11 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "Apply and Save read the excluded points from the field, not from an earlier number")
     require_text(_p(ctx, "ui_message_box.cpp"), "message_box_enter_index(state->buttons, focused)",
                  "Enter presses the focused button of a message")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_message_box.cpp"), "static LRESULT CALLBACK GcMessageBoxProc(",
+        "state->focusedBeforeSwitch = gc_message_box_focused_button(state) + 1",
+        "SetFocus(state->button[state->focusedBeforeSwitch - 1])",
+        "a message keeps its focused button while another window is used")
     require_text(_p(ctx, "ui_message_box.cpp"), "adjusted_window_size_for_client(state.plan.clientWidth",
                  "a message box frame grows with its monitor")
     require_text(_p(ctx, "single_instance_ready.h"), "g_taskbarCreatedMessage, MSGFLT_ALLOW",

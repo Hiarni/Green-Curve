@@ -39,7 +39,17 @@ struct GcMessageBoxState {
     HFONT font;
     int result;
     bool done;
+    // Button that had the focus when another window took over, one-based so
+    // that zero means none.
+    int focusedBeforeSwitch;
 };
+
+static int gc_message_box_focused_button(const GcMessageBoxState* state) {
+    HWND focus = GetFocus();
+    for (int i = 0; focus && i < state->buttons.count; ++i)
+        if (state->button[i] == focus) return i;
+    return -1;
+}
 
 static std::wstring gc_message_box_utf8_to_wide(const char* text) {
     if (!text || !text[0]) return std::wstring();
@@ -236,14 +246,21 @@ static LRESULT CALLBACK GcMessageBoxProc(HWND hwnd, UINT msg, WPARAM wParam,
                 return 0;
             }
             break;
+        case WM_ACTIVATE:
+            // The default handling focuses the box itself, so Enter would mean
+            // the default button after a look at another window.
+            if (state && LOWORD(wParam) == WA_INACTIVE) {
+                state->focusedBeforeSwitch = gc_message_box_focused_button(state) + 1;
+            } else if (state && state->focusedBeforeSwitch > 0) {
+                SetFocus(state->button[state->focusedBeforeSwitch - 1]);
+                return 0;
+            }
+            break;
         case DM_GETDEFID:
             // IsDialogMessage asks for this to route Enter; without it Enter
             // would do nothing.
             if (state && state->buttons.count > 0) {
-                int focused = -1;
-                HWND focus = GetFocus();
-                for (int i = 0; focus && i < state->buttons.count; ++i)
-                    if (state->button[i] == focus) focused = i;
+                const int focused = gc_message_box_focused_button(state);
                 return MAKELRESULT(GC_MESSAGE_BOX_FIRST_BUTTON_ID +
                     message_box_enter_index(state->buttons, focused), DC_HASDEFID);
             }
