@@ -14024,7 +14024,7 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         // The same path as Windows hands it over when it is not quoted.
         const char* splitDir[] = {"/S", "/D=C:\\Program", "Files", "-", "x\\Green", "Curve", "--no-launch"};
         gc_installer_parse_options(7, splitDir, &options);
-        if (!options.valid || strcmp(options.directory, "C:\\Program Files - x\\Green Curve") ||
+        if (!options.valid || strcmp(options.directory, "C:\\Program Files - x\\Green Curve") != 0 ||
             options.launchAfterInstall != GC_TOGGLE_OFF) return 15160;
         // A wrong switch stays an error, and stays quiet, on either side of /S.
         const char* wrongAfter[] = {"/S", "--nolaunch"};
@@ -14151,7 +14151,7 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
             GcInstallPlan kept = {};
             gc_install_build_plan(&same, &dotted, "C:\\Program Files\\Green Curve", &kept);
             if (!kept.valid || kept.directoryChanged ||
-                strcmp(kept.targetDirectory, "D:\\Tools\\Green Curve")) return 15174;
+                strcmp(kept.targetDirectory, "D:\\Tools\\Green Curve") != 0) return 15174;
         }
         GcPriorInstall prior = {};
         GcInstallPlan plan = {};
