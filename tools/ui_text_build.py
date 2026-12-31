@@ -103,7 +103,7 @@ def build():
     return files, problems
 
 
-DIALOG_TEXT = re.compile(r"gui_profile_dialog_(?:label|button|combo_add|set_text)\([^;]*;")
+DIALOG_TEXT = re.compile(r"gui_profile_dialog_(?:create|label|button|combo_add|set_text)\([^;]*;")
 
 
 def untranslated_dialog_texts():
@@ -114,7 +114,8 @@ def untranslated_dialog_texts():
         name = os.path.basename(path)
         for call in DIALOG_TEXT.finditer(read("source/" + name)):
             for literal in re.findall(r'"((?:[^"\\\n]|\\.)*)"', call.group()):
-                if re.search(r"[A-Za-z]{3}", literal) and literal.strip() not in known:
+                if (re.search(r"[A-Za-z]{3}", literal) and literal.strip() not in known and
+                        not re.fullmatch(r"GreenCurve\w+", literal)):  # window class
                     problems.append(f"{name}: no German text for {literal!r}")
     return problems
 

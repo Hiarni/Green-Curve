@@ -490,7 +490,7 @@ No: pin %u MHz instead (Pin holds a fixed clock through NVML).
 Cancel: change nothing.
 = Abbrechen: nichts ändern.
 Set %s in the editor? Review it, then press Apply.
-= %s eintragen? Danach prüfen und „Übernehmen“ drücken.
+= Soll Green Curve %s einstellen? Danach prüfen und „Übernehmen“ drücken.
 Switch this lock to Pin (hard lock) at %u MHz in the editor? Review it, then press Apply.
 = Diese Sperre auf Pin (fester Takt) bei %u MHz umstellen? Danach prüfen und „Übernehmen“ drücken.
 Yes: set %s in the editor.

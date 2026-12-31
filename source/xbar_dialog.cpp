@@ -433,6 +433,7 @@ static void open_xbar_dialog() {
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = XbarDialogProc;
         wc.hInstance = g_app.hInst;
+        wc.hIcon = g_app.hMainWnd ? (HICON)SendMessageA(g_app.hMainWnd, WM_GETICON, ICON_SMALL, 0) : nullptr;
         wc.lpszClassName = XBAR_DIALOG_CLASS;
         wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);

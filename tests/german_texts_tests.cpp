@@ -52,6 +52,23 @@ int run_german_texts_tests() {
     if (summary.find("Flat at 2700 MHz, core ") != 0 || !german_as_a_whole(summary) ||
         !german_as_a_whole("Quiet: " + summary)) return 15419;
 
+    // No part gets lost: "%d curve point%s" must not take the rest of the list.
+    d.topologyCount = 2;
+    d.points[0].kind = d.points[1].kind = PROFILE_POINT_ABSOLUTE_FREQUENCY;
+    const std::string points = profile_document_summary(d);
+    ui_text::Translator list(ui_text::kGerman, ui_text::kGermanCount);
+    list.set(ui_text::GERMAN);
+    if (points.find("curve points, core ") == std::string::npos) return 15419;
+    const std::string shown = list(points);
+    if (shown.find("Kurvenpunkte, GPU ") == std::string::npos || shown.find("Speicher ") == std::string::npos) return 15419;
+
+    // A pattern never reaches into the next line.
+    if (list("Yes: set the flat tail to 2762 MHz.\nCancel: change nothing.") !=
+        "Ja: das flache Ende auf 2762 MHz setzen.\nAbbrechen: nichts ändern.") {
+        printf("%s\n", list("Yes: set the flat tail to 2762 MHz.\nCancel: change nothing.").c_str());
+        return 15419;
+    }
+
     // The most exact pattern wins over a shorter one that would fit too.
     ui_text::Translator tr(ui_text::kGerman, ui_text::kGermanCount);
     tr.set(ui_text::GERMAN);

@@ -148,6 +148,21 @@ private:
         return true;
     }
 
+    // "%.0s" in the German line leaves out an English plural ending.  Anything
+    // else there means the pattern took more text than it should.
+    static bool drops_only_endings(const char* german, const std::vector<std::string>& values) {
+        size_t used = 0;
+        char kind = 0;
+        for (const char* p = german; *p;) {
+            const size_t code = code_length(p, &kind);
+            if (code && used < values.size() && p[1] == '.' && p[2] == '0' && (values[used].size() > 3 ||
+                    values[used].find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string::npos)) return false;
+            used += code != 0;
+            p += code ? code : *p == '%' && p[1] == '%' ? 2 : 1;
+        }
+        return true;
+    }
+
     // A value that holds a whole sentence more is a pattern stretched too far.
     bool whole(const std::string& text, std::string* out, int depth, bool oneSentence = false) const {
         for (size_t i = 0; i < count_; ++i)
@@ -159,11 +174,14 @@ private:
         for (size_t i = 0; i < count_; ++i) {
             if (!strchr(entries_[i].en, '%') || !match(entries_[i].en, text, &found)) continue;
             size_t carried = 0;
-            bool sentences = false;
+            bool sentences = false, lines = false;
             for (const std::string& value : found) {
                 carried += value.size();
                 sentences = sentences || value.find(". ") != std::string::npos;
+                lines = lines || value.find('\n') != std::string::npos;
             }
+            if (lines) continue;  // each line is matched on its own
+            if (!drops_only_endings(entries_[i].de, found)) continue;
             if ((oneSentence && sentences) || (best != count_ && text.size() - carried <= words)) continue;
             best = i;
             words = text.size() - carried;

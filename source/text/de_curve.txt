@@ -155,10 +155,14 @@ This is an estimate from a curve that still carries programmed offsets; full val
 # Offers
 the %s to %u MHz
 = %s auf %u MHz
-the point%s at %s mV to %s MHz
-= Punkt%.0s bei %s mV auf %s MHz
-the %s to %u MHz and the point%s at %s mV to %s MHz
-= %s auf %u MHz und Punkt%.0s bei %s mV auf %s MHz
+the point at %s mV to %s MHz
+= den Punkt bei %s mV auf %s MHz
+the points at %s mV to %s MHz
+= die Punkte bei %s mV auf %s MHz
+the %s to %u MHz and the point at %s mV to %s MHz
+= %s auf %u MHz und den Punkt bei %s mV auf %s MHz
+the %s to %u MHz and the points at %s mV to %s MHz
+= %s auf %u MHz und die Punkte bei %s mV auf %s MHz
 %u and %u
 = %u und %u
 %u, %u and %u
@@ -174,7 +178,7 @@ Yes: set %s in the editor%s.
 Cancel: keep the current draft.
 = Abbrechen: den Entwurf so lassen.
 Set %s in the editor%s? Review it, then press Apply.
-= Einstellen: %s%s? Danach prüfen und „Übernehmen“ drücken.
+= Soll Green Curve %s einstellen%s? Danach prüfen und „Übernehmen“ drücken.
 %u MHz at %u mV is at the edge of what this lock can reach there (%u MHz).
 = %u MHz bei %u mV liegen knapp an der oberen Grenze dieser Sperre (%u MHz).
 %u MHz at %u mV is at the edge of how low this lock can go there (%u MHz).
@@ -448,3 +452,5 @@ Fan curve temperatures must be between 0°C and 100°C
 = Die Temperaturen der Lüfterkurve müssen zwischen 0°C und 100°C liegen
 Reading...
 = Wird gelesen...
+Import current GPU settings
+= Einstellungen der Karte übernehmen

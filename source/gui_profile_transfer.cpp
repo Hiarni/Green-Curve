@@ -66,7 +66,7 @@ static std::vector<int> gui_transfer_checked_rows() {
 static void gui_transfer_layout() {
     auto& d = g_transferDialog;
     if (!d.hwnd) return;
-    const int w = 640, checkW = 150, slotW = d.importing ? 220 : 0, textX = 16 + checkW + 8;
+    const int w = 780, checkW = 150, slotW = d.importing ? 220 : 0, textX = 16 + checkW + 8;
     const int textW = w - textX - 16 - (d.importing ? slotW + 10 : 0);
     int y = 14;
     gui_profile_dialog_place(d.intro, 16, y, w - 32, 36); y += 42;
@@ -419,7 +419,7 @@ static GC_NOINLINE void gui_profile_transfer_open(bool importing) {
     SendMessageW(d.curve, CB_SETCURSEL, 0, 0);
     for (int i = 0; i < TRANSFER_ROWS; ++i) {
         d.rowCheck[i] = gui_profile_dialog_button(d.hwnd, profile_name_label(i + 1, profile_name(i + 1)).c_str(), TRANSFER_DLG_ROW_CHECK + i);
-        d.rowText[i] = gui_profile_dialog_label(d.hwnd, "", TRANSFER_DLG_ROW_TEXT + i, SS_ENDELLIPSIS);
+        d.rowText[i] = gui_profile_dialog_label(d.hwnd, "", TRANSFER_DLG_ROW_TEXT + i, SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS);
         d.rowSlot[i] = gui_profile_dialog_combo(d.hwnd, TRANSFER_DLG_ROW_SLOT + i);
     }
     d.note = gui_profile_dialog_label(d.hwnd, "", TRANSFER_DLG_NOTE);

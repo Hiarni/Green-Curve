@@ -237,7 +237,7 @@
 { "Yes: set %s.", "Ja: %s einstellen." },
 { "No: pin %u MHz instead (Pin holds a fixed clock through NVML).", "Nein: stattdessen %u MHz mit Pin festhalten (fester Takt über NVML)." },
 { "Cancel: change nothing.", "Abbrechen: nichts ändern." },
-{ "Set %s in the editor? Review it, then press Apply.", "%s eintragen? Danach prüfen und „Übernehmen“ drücken." },
+{ "Set %s in the editor? Review it, then press Apply.", "Soll Green Curve %s einstellen? Danach prüfen und „Übernehmen“ drücken." },
 { "Switch this lock to Pin (hard lock) at %u MHz in the editor? Review it, then press Apply.", "Diese Sperre auf Pin (fester Takt) bei %u MHz umstellen? Danach prüfen und „Übernehmen“ drücken." },
 { "Yes: set %s in the editor.", "Ja: %s eintragen." },
 { "No: apply as asked. Apply checks it exactly after resetting the curve; if it cannot work, the GPU is left at default settings.", "Nein: so übernehmen. Nach dem Zurücksetzen der Kurve wird genau geprüft; geht es nicht, bleibt die Karte bei den Standardwerten." },

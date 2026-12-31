@@ -2267,6 +2267,11 @@ def check_import_transfer_slots_and_runtime_check(ctx, require_text, forbid_text
     policy so a multi-profile import never steals another record's empty slot
     (swapping Profile 1 and Profile 5), and both pre-check indexed records with
     profile_slot_document_runtime() before committing."""
+    require_text(_p(ctx, "gui_profile_transfer.cpp"), "SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS",
+                 "a profile summary that does not fit ends in an ellipsis, not after a wrapped word")
+    for name in ("xbar_dialog.cpp", "fan_curve_dialog.cpp", "auto_profile_dialog.cpp", "gui_update_dialog.cpp",
+                 "main_shell.cpp", "gui_profile_dialog_kit.h"):
+        require_text(_p(ctx, name), "WM_GETICON", "every window shows the program icon")
     for filename in ("gui_profile_transfer.cpp", "linux_tui_transfer.h"):
         path = _p(ctx, filename)
         require_text(path, "profile_transfer_default_slots(",
