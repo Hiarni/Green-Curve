@@ -727,6 +727,17 @@ as "nothing happened".
   from an apply that is going badly. Refresh stays unconditionally enabled.
   Covered by regression 1605/1633-1639 and by source gates in
   `tools/ui_gates.py`.
+- **A confirmed operation is never lost silently.** A new GPU epoch (service
+  restart, GPU change) drops what waits behind the running write;
+  `gui_present_dropped_operation()` then names the Reset or Apply that did not
+  run, once no other completion has a window open and before a deferred close.
+- **An answer without state is not a lost service.** `gui_mutation_answer()`
+  separates refused, still busy and lost; only lost disconnects the model. A
+  request whose result nobody knows reads "result unknown", never "not applied"
+  (15354-15356).
+- **A lock edit is an edit.** `guiLockEditedSinceLoad` keeps a loaded shared
+  profile with a changed lock from being sent as the stored record; a finished
+  Reset forgets the loaded shared slot.
 - No legend is drawn inside the graph. Dashed-vs-solid plus the orange fields
   carry the meaning, and an always-visible caption was already rejected once as
   clutter (see the range-caption note above).

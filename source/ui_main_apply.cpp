@@ -180,11 +180,21 @@ GC_NOINLINE static void reset_curve() {
         return;
     }
 
+    const GpuAdapterInfo askedGpu = g_app.selectedGpu;
     int confirm = gc_message_box(g_app.hMainWnd,
         "Reset will restore all GPU settings to their default values.\n\nContinue?",
         "Confirm Reset",
         MB_YESNO | MB_ICONWARNING);
     if (confirm != IDYES) return;
+    // The question was about the GPU shown when it appeared; the card can go
+    // away and another one take its place while it is open.
+    if (!gui_gpu_identity_equal(&askedGpu, &g_app.selectedGpu)) {
+        debug_log("GUI reset: not sent, another GPU is selected since the question appeared\n");
+        gc_message_box(g_app.hMainWnd,
+            "The selected GPU changed while the question was open, so nothing was reset. Check the selected GPU and press Reset again.",
+            "Green Curve", MB_OK | MB_ICONWARNING);
+        return;
+    }
 
     if (g_app.usingBackgroundService && !app_is_service_process()) {
         char queueStatus[512] = {};

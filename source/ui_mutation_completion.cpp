@@ -4,6 +4,9 @@
 // Closing waits for GPU operations that were already confirmed: ending now would
 // drop a queued Reset and leave the overclock it was meant to remove.
 static bool g_guiCloseWhenIdle = false;
+// A confirmed operation that lost its turn and still has to be reported.
+static GuiMutationUiContext g_guiDroppedOperation = GUI_MUTATION_CONTEXT_NONE;
+static int g_guiCompletionDepth = 0;
 
 static bool gui_mutation_queue_busy() {
     if (!g_guiMutationLockReady) return false;
@@ -32,9 +35,29 @@ static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const 
 }
 
 static void gui_finish_deferred_close() {
-    if (!g_guiCloseWhenIdle || gui_mutation_queue_busy()) return;
+    if (!g_guiCloseWhenIdle || gui_mutation_queue_busy() ||
+        g_guiDroppedOperation != GUI_MUTATION_CONTEXT_NONE) return;
     g_guiCloseWhenIdle = false;
     PostMessageW(g_app.hMainWnd, WM_CLOSE, 0, 0);
+}
+
+// Says that a confirmed operation did not run.  Waits until no completion is on
+// the stack: that one may have its own window open.
+static void gui_present_dropped_operation() {
+    const char* text = gui_dropped_operation_text(g_guiDroppedOperation);
+    if (!text || g_guiCompletionDepth > 0) return;
+    g_guiDroppedOperation = GUI_MUTATION_CONTEXT_NONE;
+    set_profile_status_text("%s", text);
+    gc_message_box(g_app.hMainWnd, text, "Green Curve", MB_OK | MB_ICONWARNING);
+    gui_finish_deferred_close();
+}
+
+static void gui_mutation_pending_was_dropped(GuiMutationUiContext context, GuiMutationKind kind) {
+    if (!gui_dropped_operation_text(context)) return;
+    // A lost Reset is the one the user has to know about.
+    if (g_guiDroppedOperation != GUI_MUTATION_CONTEXT_MANUAL_RESET) g_guiDroppedOperation = context;
+    debug_log("GUI service I/O: confirmed operation kind=%d lost its turn, telling the user\n", (int)kind);
+    if (g_app.hMainWnd) PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
 }
 
 // Write the outcome of a finished mutation onto the profile status line, and
@@ -52,7 +75,7 @@ static gc_u32 set_mutation_result_status_line(const GuiMutationWork* work,
         (unsigned int)work->profileSource, work->profileSlot, CONFIG_NUM_SLOTS);
     char status[512] = {};
     gui_mutation_result_status_text(status, sizeof(status), work->kind,
-        severity, label, completion->result);
+        severity, label, completion->result, completion->outcomeUnknown);
     set_profile_status_text("%s", status);
     debug_log("mutation result: kind=%d context=%d origin=%u source=%u slot=%d "
         "successForUi=%d envelopeSeverity=%s presentedSeverity=%s prompt=%d\n",
@@ -110,7 +133,7 @@ static void present_manual_mutation_result(const GuiMutationWork* work,
         debug_log("mutation result: no window, Green Curve is closing: %s\n", completion->result);
         return;
     }
-    if (!successForUi && !completion->success &&
+    if (!successForUi && !completion->success && !completion->outcomeUnknown &&
         work->kind == GUI_MUTATION_APPLY &&
         work->context == GUI_MUTATION_CONTEXT_MANUAL_APPLY &&
         completion->response.status == SERVICE_STATUS_ERROR &&
@@ -124,6 +147,7 @@ static void present_manual_mutation_result(const GuiMutationWork* work,
 
 static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     if (!completion) return;
+    ++g_guiCompletionDepth;
     const GuiMutationWork work = completion->work;
 
     bool contextCurrent = gui_service_completion_context_current(
@@ -175,6 +199,10 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             g_app.lockedFreq = 0;
             g_app.lockMode = LOCK_MODE_NONE;
             applied_clear_curve_point_origins();
+            // The editor holds stock values now, not the profile loaded before.
+            g_app.loadedSharedSlot = 0;
+            g_app.guiHasUserModifiedValues = false;
+            g_app.guiLockEditedSinceLoad = false;
         }
     }
 
@@ -194,9 +222,20 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             (unsigned long long)completion->response.state.stateRevision,
             (unsigned long long)completion->response.state.gpuGeneration);
     } else if (completion->transportAttempted && contextCurrent) {
-        gui_service_handle_transport_failure(completion->connectionEpoch,
-            completion->result, "mutation transport",
-            completion->serviceInstalled, completion->serviceRunning);
+        const GuiMutationAnswer answer = gui_mutation_answer(
+            completion->response.magic == SERVICE_PROTOCOL_MAGIC &&
+                completion->response.version == SERVICE_PROTOCOL_VERSION, false,
+            service_client_read_miss_preserves_presentation(completion->sendOutcome));
+        if (answer == GUI_MUTATION_ANSWER_LOST) {
+            gui_service_handle_transport_failure(completion->connectionEpoch,
+                completion->result, "mutation transport",
+                completion->serviceInstalled, completion->serviceRunning);
+        } else {
+            // The full read queued after every operation brings the state up to date.
+            debug_log("GUI service state: operation=%llu answered without state (%s), the live presentation is kept: %s\n",
+                (unsigned long long)work.request.operationId,
+                answer == GUI_MUTATION_ANSWER_REFUSED ? "refused" : "still busy", completion->result);
+        }
     }
 
     bool successForUi = canCommitSuccess && envelopeAccepted &&
@@ -253,6 +292,8 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
 
     HeapFree(GetProcessHeap(), 0, completion);
     if (!manual) gui_mutation_acknowledge_and_dispatch_next();
+    --g_guiCompletionDepth;
+    gui_present_dropped_operation();
     gui_finish_deferred_close();
 }
 

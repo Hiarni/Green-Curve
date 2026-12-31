@@ -222,7 +222,7 @@ static void gui_draft_mark_clean() {
 static void gui_draft_discard() {
     gui_editor_base_reset("draft discarded");
     set_gui_state_dirty(false);
-    g_app.guiHasUserModifiedValues = false;
+    g_app.guiHasUserModifiedValues = g_app.guiLockEditedSinceLoad = false;
     g_app.loadedSharedSlot = 0;
     g_app.guiDraft.attached = false;
     g_app.guiDraft.detached = false;

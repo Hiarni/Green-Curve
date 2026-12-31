@@ -214,7 +214,8 @@ static bool service_client_build_apply_request(const DesiredSettings* desired,
     request->profileSource = (gc_u32)profileSource;
     request->profileSlot = (profileSlot >= 1 && profileSlot <= CONFIG_NUM_SLOTS)
         ? (gc_u32)profileSlot : 0u;
-    if (service_client_uses_loaded_shared_reference(profileSource, g_app.loadedSharedSlot, g_app.guiHasUserModifiedValues)) {
+    if (service_client_uses_loaded_shared_reference(profileSource, g_app.loadedSharedSlot,
+            g_app.guiHasUserModifiedValues || g_app.guiLockEditedSinceLoad)) {
         request->flags |= SERVICE_REQUEST_FLAG_SHARED_SLOT |
             (((DWORD)g_app.loadedSharedSlot & SERVICE_REQUEST_SHARED_SLOT_MASK)
                 << SERVICE_REQUEST_SHARED_SLOT_SHIFT);
@@ -254,7 +255,9 @@ static bool service_client_build_reset_request(ServiceRequest* request,
 // Transport-only mutation execution. This function never reads or writes
 // AppData and is therefore safe for the GUI mutation worker.
 static bool service_client_execute_mutation_request(const ServiceRequest* request,
-    ServiceResponse* response, char* result, size_t resultSize) {
+    ServiceResponse* response, char* result, size_t resultSize,
+    ServiceClientSendOutcome* sendOutcome = nullptr, bool* outcomeUnknown = nullptr) {
+    if (outcomeUnknown) *outcomeUnknown = false;
     if (!request || !response ||
         (request->command != SERVICE_CMD_APPLY &&
          request->command != SERVICE_CMD_RESET)) {
@@ -291,13 +294,17 @@ static bool service_client_execute_mutation_request(const ServiceRequest* reques
             (unsigned long)request->command,
             outcome.requestSubmitted ? 1 : 0, outcome.incompatible ? 1 : 0,
             err[0] ? err : "unknown");
+        if (sendOutcome) *sendOutcome = outcome;
         if (!service_client_mutation_may_have_run(outcome)) {
             set_message(result, resultSize, "Nothing was changed: %s",
                 err[0] ? err : "the background service could not be reached");
             return false;
         }
         if (!service_client_recover_operation_result(request->operationId,
-                response, result, resultSize)) return false;
+                response, result, resultSize)) {
+            if (outcomeUnknown) *outcomeUnknown = true;
+            return false;
+        }
     }
     set_message(result, resultSize, "%s",
         response->message[0] ? response->message :

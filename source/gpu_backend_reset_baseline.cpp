@@ -153,8 +153,9 @@ static bool reset_oc_before_gui_apply(const DesiredSettings* desired,
     // Reset both owned XBAR fields through the same validated ClkDomains V2
     // transaction used by Apply.  A fresh GET preserves all unrelated fields.
     if ((ownsXbar || ownsMsvdd) && g_app.xbarProbeValid &&
-        ((ownsXbar && g_app.xbarFreqOffsetKhz != 0) ||
-         (ownsMsvdd && g_app.xbarMsvddOffsetUv != 0))) {
+        ((ownsXbar && reset_advanced_domain_needs_write(g_app.xbarFreqOffsetKhz, previouslyOwnedXbar)) ||
+         (ownsMsvdd && reset_advanced_domain_needs_write(g_app.xbarMsvddOffsetUv,
+             g_app.appliedAdvancedOwnedMsvdd)))) {
         auto xbarGetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto xbarSetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         auto xbarMeasure = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_MEASURE);
@@ -181,7 +182,7 @@ static bool reset_oc_before_gui_apply(const DesiredSettings* desired,
     }
     // SYS clock entry rides the same validated block.
     if (requestOwnsSysClk &&
-        g_app.sysClkProbeValid && g_app.sysClkFreqOffsetKhz != 0) {
+        g_app.sysClkProbeValid && reset_advanced_domain_needs_write(g_app.sysClkFreqOffsetKhz, previouslyOwnedSysClk)) {
         auto sysGetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto sysSetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         if (sysGetFunc && sysSetFunc) {
@@ -202,7 +203,7 @@ static bool reset_oc_before_gui_apply(const DesiredSettings* desired,
     }
     // VIDEO clock entry rides the same validated block.
     if (requestOwnsVideoClk &&
-        g_app.videoClkProbeValid && g_app.videoClkFreqOffsetKhz != 0) {
+        g_app.videoClkProbeValid && reset_advanced_domain_needs_write(g_app.videoClkFreqOffsetKhz, previouslyOwnedVideoClk)) {
         auto vidGetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto vidSetFunc = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         if (vidGetFunc && vidSetFunc) {

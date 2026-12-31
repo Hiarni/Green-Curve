@@ -251,6 +251,8 @@ void init_dpi();
 // The settings restore after an update ended; wParam is its exit code
 // (gui_update_settings_handoff.cpp).
 #define APP_WM_UPDATE_RESTORE_COMPLETE (WM_APP + 12)
+// A confirmed Apply or Reset was dropped before its turn (ui_mutation_completion.cpp).
+#define APP_WM_OPERATION_DROPPED (WM_APP + 13)
 #define APP_SINGLE_INSTANCE_READY_NAME "Local\\GreenCurveMainWindowReady"
 #define APPLY_BTN_ID        2000
 #define REFRESH_BTN_ID      2001
@@ -484,6 +486,10 @@ struct AppData {
     bool restrictPolicyActive;
     bool currentUserIsLocalAdmin;
     int loadedSharedSlot;
+    // The user set, changed or removed the lock since the last load.  Typed
+    // fields have guiHasUserModifiedValues; either one makes a loaded shared
+    // profile an edited one.
+    bool guiLockEditedSinceLoad;
     HWND hServiceStatusLabel;
     HWND hGpuSelectCombo;
 

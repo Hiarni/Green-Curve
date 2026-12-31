@@ -415,6 +415,7 @@ static void apply_lock(int vi, LockMode mode) {
     g_app.guiLockTracksAnchor = true;
     if (!programmatic_edit_update_active()) {
         set_gui_state_dirty(true);
+        g_app.guiLockEditedSinceLoad = true;
         record_ui_action("lock point %d @ %u MHz (%s)", g_app.lockedCi, g_app.lockedFreq, lock_mode_name(mode));
     }
     EnableWindow(g_app.hLocks[vi], TRUE);
@@ -456,6 +457,7 @@ static void sync_locked_tail_preview_from_anchor() {
 // point, which is right only when a whole record replaces the editor).
 static void unlock_by_user() {
     set_gui_state_dirty(true);  // the draft starts from the state before
+    g_app.guiLockEditedSinceLoad = true;
     const int anchorVi = g_app.lockedVi;
     const bool anchorTypedWhileLocked = !g_app.guiLockTracksAnchor;
     g_app.lockedVi = -1;

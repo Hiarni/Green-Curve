@@ -21,6 +21,13 @@ static inline bool reset_scalar_domain_needs_write(bool writeUncertain,
     return liveReadOk ? !liveAtStock : !cachedAtStock;
 }
 
+// XBAR, MSVDD, SYS and VIDEO offsets.  A write whose check failed leaves the
+// remembered offset at its old value but keeps the ownership mark, so an owned
+// domain is written back even when the remembered offset says stock.
+static inline bool reset_advanced_domain_needs_write(int rememberedOffset, bool owned) {
+    return owned || rememberedOffset != 0;
+}
+
 static inline bool reset_power_target_differs(int currentMw, int defaultMw) {
     return currentMw > 0 && defaultMw > 0 && currentMw != defaultMw;
 }

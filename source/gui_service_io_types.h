@@ -35,6 +35,9 @@ struct GuiMutationCompletion {
     gc_u64 connectionEpoch;
     ULONGLONG durationMs;
     char result[512];
+    ServiceClientSendOutcome sendOutcome;
+    // The request reached the service, but nobody can say what became of it.
+    bool outcomeUnknown;
 };
 
 struct GuiServiceIoCompletion {

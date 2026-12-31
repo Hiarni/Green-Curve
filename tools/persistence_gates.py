@@ -393,6 +393,30 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "the tray start only ends on a setting that was really read")
     require_text(_p(ctx, "main_runtime_capture.cpp"), "gui_apply_curve_point_released(pointVisible[i],",
                  "a loaded slot without its own points still releases the active curve")
+    ctx.require_order_in_operation(
+        _p(ctx, "gui_mutation_worker.cpp"), "static void gui_mutation_advance_gpu_epoch(",
+        "gui_mutation_pending_was_superseded(superseded.context,",
+        "gui_mutation_pending_was_dropped(superseded.context, superseded.kind);",
+        "a waiting operation dropped by a new GPU epoch reaches the user")
+    completion = "static void handle_gui_mutation_completion("
+    for first, second, label in (
+            ("if (answer == GUI_MUTATION_ANSWER_LOST)", "gui_service_handle_transport_failure(",
+             "only a lost connection tears the live view down"),
+            ("--g_guiCompletionDepth;", "gui_present_dropped_operation();",
+             "a dropped operation is reported once no other completion is open"),
+            ("gui_present_dropped_operation();", "gui_finish_deferred_close();",
+             "a dropped operation is reported before a deferred close"),
+            ("g_app.loadedSharedSlot = 0;", "g_app.guiLockEditedSinceLoad = false;",
+             "a finished Reset forgets the shared profile that was loaded")):
+        ctx.require_order_in_operation(_p(ctx, "ui_mutation_completion.cpp"), completion, first, second, label)
+    for name, start in (("ui_main.cpp", "static void unlock_by_user("), ("ui_main.cpp", "static void apply_lock("),
+                        ("ui_curve_prepare.cpp", "static bool gui_curve_window_use_pin(")):
+        ctx.require_text_in_operation(_p(ctx, name), start, "g_app.guiLockEditedSinceLoad = true;",
+                                      "a lock edit makes a loaded shared profile an edited one")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_main_apply.cpp"), "GC_NOINLINE static void reset_curve(",
+        "if (confirm != IDYES) return;", "gui_gpu_identity_equal(&askedGpu, &g_app.selectedGpu)",
+        "a Reset goes to the GPU the question was about")
     require_text(_p(ctx, "ui_mutation_completion.cpp"), "if (g_guiCloseWhenIdle && (successForUi || gui_mutation_queue_busy()))",
                  "a failed operation is shown before a deferred close")
     for user in ("auto_profile_win32.cpp", "main_startup_profiles.cpp"):

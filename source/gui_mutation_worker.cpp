@@ -119,6 +119,7 @@ static void gui_mutation_advance_gpu_epoch(const char* reason, bool queueFullSyn
         gui_mutation_pending_was_superseded(superseded.context,
             superseded.profileSlot, superseded.origin,
             superseded.request.operationId);
+        gui_mutation_pending_was_dropped(superseded.context, superseded.kind);
     }
 }
 
@@ -314,7 +315,8 @@ static DWORD WINAPI gui_mutation_worker_proc(void*) {
                 completion->transportAttempted = true;
                 completion->success = service_client_execute_mutation_request(
                     &mutation.request, &completion->response,
-                    completion->result, sizeof(completion->result));
+                    completion->result, sizeof(completion->result),
+                    &completion->sendOutcome, &completion->outcomeUnknown);
             }
             bool attemptedTransport = completion->transportAttempted;
             bool haveEnvelope = completion->response.state.serviceInstanceId != 0;

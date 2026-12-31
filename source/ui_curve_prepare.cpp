@@ -88,6 +88,7 @@ static bool gui_curve_window_use_pin(int expectedLockCi) {
         return false;
     }
     g_app.lockMode = LOCK_MODE_HARD;
+    g_app.guiLockEditedSinceLoad = true;
     if (g_app.hLocks[vi]) InvalidateRect(g_app.hLocks[vi], nullptr, FALSE);
     set_gui_state_dirty(true);
     // Same as the lock menu: the dirty transition re-snapshots the draft.

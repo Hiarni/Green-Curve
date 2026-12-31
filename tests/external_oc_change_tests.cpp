@@ -5,6 +5,8 @@
 #include "gui_activation_resync_policy.h"
 #include "control_readback_policy.h"
 #include "reset_live_readback_policy.h"
+#include "gui_mutation_result_policy.h"
+#include "service_profile_identity_policy.h"
 
 namespace {
 
@@ -83,9 +85,48 @@ int activation_resync_cases() {
     return 0;
 }
 
+// A write whose check failed keeps the ownership mark over an old offset.
+int reset_advanced_cases() {
+    if (!reset_advanced_domain_needs_write(0, true)) return 15353;
+    if (!reset_advanced_domain_needs_write(100000, false)) return 15353;
+    if (reset_advanced_domain_needs_write(0, false)) return 15353;
+    return 0;
+}
+
+// What the window concludes from an answer to Apply or Reset.
+int mutation_answer_cases() {
+    if (gui_mutation_answer(true, true, false) != GUI_MUTATION_ANSWER_STATE) return 15354;
+    // A refusal carries no state and is still an answer.
+    if (gui_mutation_answer(true, false, false) != GUI_MUTATION_ANSWER_REFUSED) return 15354;
+    if (gui_mutation_answer(false, false, true) != GUI_MUTATION_ANSWER_SLOW) return 15354;
+    if (gui_mutation_answer(false, false, false) != GUI_MUTATION_ANSWER_LOST) return 15354;
+
+    // An unknown result is not reported as a failure.
+    char text[256] = {};
+    gui_mutation_result_status_text(text, sizeof(text), GUI_MUTATION_APPLY,
+        SERVICE_OUTCOME_SEVERITY_ERROR, "Profile 3", "detail", true);
+    if (__builtin_strcmp(text, "Profile 3: result unknown, the GPU is being read again. detail") != 0) return 15355;
+    gui_mutation_result_status_text(text, sizeof(text), GUI_MUTATION_RESET,
+        SERVICE_OUTCOME_SEVERITY_ERROR, "", "", true);
+    if (__builtin_strcmp(text, "GPU reset: result unknown, the GPU is being read again.") != 0) return 15355;
+
+    // A confirmed operation that lost its turn is named; the others are not.
+    if (!gui_dropped_operation_text(GUI_MUTATION_CONTEXT_MANUAL_RESET)) return 15356;
+    if (!gui_dropped_operation_text(GUI_MUTATION_CONTEXT_MANUAL_APPLY)) return 15356;
+    if (gui_dropped_operation_text(GUI_MUTATION_CONTEXT_AUTO_PROFILE)) return 15356;
+    if (gui_dropped_operation_text(GUI_MUTATION_CONTEXT_NONE)) return 15356;
+
+    // Lock edits make a loaded shared profile an edited one.
+    if (service_client_uses_loaded_shared_reference(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, true)) return 15357;
+    if (!service_client_uses_loaded_shared_reference(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, false)) return 15357;
+    return 0;
+}
+
 }  // namespace
 
 int run_external_oc_change_tests() {
     if (int failure = reset_live_readback_cases()) return failure;
+    if (int failure = reset_advanced_cases()) return failure;
+    if (int failure = mutation_answer_cases()) return failure;
     return activation_resync_cases();
 }

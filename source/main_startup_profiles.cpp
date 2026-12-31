@@ -20,6 +20,7 @@ static void show_live_gpu_state_for_disabled_app_launch() {
     // notifications before asking the service for the authoritative live state.
     set_gui_state_dirty(false);
     g_app.guiHasUserModifiedValues = false;
+    g_app.guiLockEditedSinceLoad = false;
     g_app.loadedSharedSlot = 0;
 
     ControlState control = {};

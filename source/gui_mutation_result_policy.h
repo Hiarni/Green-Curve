@@ -94,12 +94,19 @@ static inline void gui_mutation_result_profile_label(char* out, size_t outSize,
 // anything but a clean success the modal box carries it in full anyway.
 static inline void gui_mutation_result_status_text(char* out, size_t outSize,
     GuiMutationKind kind, gc_u32 severity, const char* profileLabel,
-    const char* message) {
+    const char* message, bool outcomeUnknown = false) {
     if (!out || outSize == 0) return;
     out[0] = '\0';
     const char* label = profileLabel && profileLabel[0] ? profileLabel
         : "Settings";
     size_t pos = 0;
+    // Neither "failed" nor "was not applied" is known to be true here.
+    if (outcomeUnknown) {
+        pos = gc_appendf(out, outSize, 0, "%s: result unknown, the GPU is being read again.",
+            kind == GUI_MUTATION_RESET ? "GPU reset" : label);
+        if (message && message[0]) gc_appendf(out, outSize, pos, " %s", message);
+        return;
+    }
     if (kind == GUI_MUTATION_RESET) {
         if (severity == (gc_u32)SERVICE_OUTCOME_SEVERITY_SUCCESS) {
             gc_appendf(out, outSize, 0, "GPU settings reset to defaults.");
@@ -139,6 +146,35 @@ static inline void gui_mutation_queued_status_text(char* out, size_t outSize,
     const char* label = profileLabel && profileLabel[0] ? profileLabel
         : "Settings";
     gc_appendf(out, outSize, 0, "Applying %s to the GPU...", label);
+}
+
+// What came back for an Apply or Reset.  Only LOST says anything about the
+// connection: a refusal without state is an answer, and a service that is busy
+// is still there.  Both keep the live presentation, like a read does.
+enum GuiMutationAnswer {
+    GUI_MUTATION_ANSWER_STATE = 0,
+    GUI_MUTATION_ANSWER_REFUSED = 1,
+    GUI_MUTATION_ANSWER_SLOW = 2,
+    GUI_MUTATION_ANSWER_LOST = 3,
+};
+
+static inline GuiMutationAnswer gui_mutation_answer(bool validResponse,
+    bool carriesState, bool serviceStillReachable) {
+    if (validResponse) return carriesState ? GUI_MUTATION_ANSWER_STATE : GUI_MUTATION_ANSWER_REFUSED;
+    return serviceStillReachable ? GUI_MUTATION_ANSWER_SLOW : GUI_MUTATION_ANSWER_LOST;
+}
+
+// A confirmed operation that waited behind another one and lost its turn: the
+// service restarted or the GPU changed.  Nothing for operations the user did
+// not confirm in the window; those have their own handling.
+static inline const char* gui_dropped_operation_text(GuiMutationUiContext context) {
+    if (context == GUI_MUTATION_CONTEXT_MANUAL_RESET)
+        return "Reset was not carried out: the background service or the GPU changed before its turn. "
+               "The previous settings may still be active. Press Reset again.";
+    if (context == GUI_MUTATION_CONTEXT_MANUAL_APPLY)
+        return "Your settings were not applied: the background service or the GPU changed before their turn. "
+               "Check the values and press Apply again.";
+    return nullptr;
 }
 
 #endif  // GREEN_CURVE_GUI_MUTATION_RESULT_POLICY_H

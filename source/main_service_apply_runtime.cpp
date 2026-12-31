@@ -438,7 +438,8 @@ static bool service_reset_all(char* result, size_t resultSize,
     // Explicit Reset owns the XBAR domain too.  Without this, a successful
     // "reset to stock" left the private Blackwell clock/voltage offsets active.
     if (g_app.xbarProbeValid &&
-        (g_app.xbarFreqOffsetKhz != 0 || g_app.xbarMsvddOffsetUv != 0)) {
+        (reset_advanced_domain_needs_write(g_app.xbarFreqOffsetKhz, g_app.appliedAdvancedOwnedXbar) ||
+         reset_advanced_domain_needs_write(g_app.xbarMsvddOffsetUv, g_app.appliedAdvancedOwnedMsvdd))) {
         auto xbarGet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto xbarSet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         auto xbarMeasure = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_MEASURE);
@@ -469,7 +470,8 @@ static bool service_reset_all(char* result, size_t resultSize,
         }
     }
     // Explicit Reset owns the SYS clock domain too.
-    if (g_app.sysClkProbeValid && g_app.sysClkFreqOffsetKhz != 0) {
+    if (g_app.sysClkProbeValid && reset_advanced_domain_needs_write(
+            g_app.sysClkFreqOffsetKhz, g_app.appliedAdvancedOwnedSysClk)) {
         auto sysGet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto sysSet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         if (sysGet && sysSet) {
@@ -492,7 +494,8 @@ static bool service_reset_all(char* result, size_t resultSize,
         }
     }
     // Explicit Reset also zeroes the VIDEO clock knob.
-    if (g_app.videoClkProbeValid && g_app.videoClkFreqOffsetKhz != 0) {
+    if (g_app.videoClkProbeValid && reset_advanced_domain_needs_write(
+            g_app.videoClkFreqOffsetKhz, g_app.appliedAdvancedOwnedVideoClk)) {
         auto vidGet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
         auto vidSet = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_SET_CONTROL);
         if (vidGet && vidSet) {

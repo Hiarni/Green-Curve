@@ -5,6 +5,14 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Whole flows from start to end
+
+- **Window:** a confirmed Reset or Apply that loses its turn is reported, a
+  refusal no longer reads as a lost service, an unknown result is called unknown
+  (`windows-ui-layout.md`, 15354-15356).
+- **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership
+  mark says they may be set (`reset_advanced_domain_needs_write()`, 15353).
+
 ## 2026-12-31: Tools, packages and gates
 
 - **Release tools:** files go up as a draft before the tag exists, a stopped

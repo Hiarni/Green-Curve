@@ -701,6 +701,9 @@ static GC_NOINLINE void handle_main_window_app_message(HWND hwnd, UINT msg, WPAR
         case APP_WM_MUTATION_COMPLETE:
             handle_gui_mutation_completion((GuiMutationCompletion*)lParam);
             return;
+        case APP_WM_OPERATION_DROPPED:
+            gui_present_dropped_operation();
+            return;
         case APP_WM_PROFILE_TRANSFER_COMPLETE:
             gui_profile_transfer_drain();
             return;
@@ -911,6 +914,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
 
         case APP_WM_MUTATION_COMPLETE:
+        case APP_WM_OPERATION_DROPPED:
         case APP_WM_PROFILE_TRANSFER_COMPLETE:
         case APP_WM_SERVICE_IO_COMPLETE:
         // Addressed here rather than to the Updates dialog on purpose: this

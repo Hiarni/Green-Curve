@@ -34,6 +34,7 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
     begin_programmatic_edit_update();
     set_gui_state_dirty(false);
     g_app.guiHasUserModifiedValues = false;
+    g_app.guiLockEditedSinceLoad = false;
     // Any populate clears the "loaded shared slot" marker; show_shared_profiles_menu
     // re-sets it AFTER calling this for a shared load.
     g_app.loadedSharedSlot = 0;

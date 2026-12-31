@@ -16,6 +16,8 @@ static void app_launch_on_mutation_completed(int slot, bool success,
 static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const char* source);
 static void gui_mutation_pending_was_superseded(GuiMutationUiContext context,
     int profileSlot, ServiceApplyOrigin origin, gc_u64 operationId);
+// The waiting operation is gone and nothing takes its place.
+static void gui_mutation_pending_was_dropped(GuiMutationUiContext context, GuiMutationKind kind);
 static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     bool interactive, ServiceApplyOrigin origin,
     ServiceProfileSource profileSource, int profileSlot,
