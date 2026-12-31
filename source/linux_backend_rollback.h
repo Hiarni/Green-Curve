@@ -42,8 +42,8 @@ bool linux_backend_restore_snapshot(LinuxGpuState* g, LinuxApplyCeilingTransacti
             bound = t.plan.ceilingMHz;
         // A rejected first arm must leave the old restriction alone. Failed
         // writes may have side effects, so require protection before restoring
-        // whenever this GPU has a locked-clock control. Pascal cannot install
-        // one; restore and verify its prior snapshot without inventing a pin.
+        // whenever this GPU has a locked-clock control. A GPU without one
+        // (Pascal, or a driver that answered so) cannot install any; restore and verify its prior snapshot without inventing a pin.
         bool protectedRestore = !noClockControl && bound > 0 &&
             g->nvml.setGpuLockedClocks &&
             g->nvml.setGpuLockedClocks(g->nvmlDevice, 0, bound) == NVML_SUCCESS;
@@ -61,7 +61,7 @@ bool linux_backend_restore_snapshot(LinuxGpuState* g, LinuxApplyCeilingTransacti
             g->retainedTransitionCeilingMHz = bound;
             lb_log("rollback: clock protection established at %u MHz before restore\n", bound);
         } else {
-            lb_log("rollback: Pascal exposes no NVML clock clamp; restoring"
+            lb_log("rollback: this GPU exposes no NVML clock clamp; restoring"
                    " the previous snapshot without a transition pin\n");
         }
     }

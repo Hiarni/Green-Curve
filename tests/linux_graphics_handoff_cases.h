@@ -8,6 +8,7 @@ struct LinuxApplyTransactionContext {
     ScalarCurveSubmissionReview scalarReview{};
     bool composedGpuOffset = false;
     LinuxApplyCeilingTransaction* ceiling = nullptr;
+    const LinuxHardwareSnapshot* snapshot = nullptr;
 };
 static int handoffUnlocks;
 static bool linux_apply_reset_baseline(LinuxGpuState* g, const LinuxApplyCeilingTransaction&, const DesiredSettings* d) {
@@ -131,5 +132,31 @@ static int linux_graphics_handoff_cases() {
     if (linux_apply_graphics_baseline(&noCeiling) ||
         linux_apply_graphics_submission(&noCeiling) ||
         linux_apply_graphics_finish(&noCeiling)) return 9152;
+    // 15298: from an owned zero to an offset without a named control. The change
+    // succeeds, and a later failure takes the new offset back - on the control
+    // it was really written to.
+    const gc_u32 ownedControls[] = {CLOCK_OFFSET_SURFACE_P0, CLOCK_OFFSET_SURFACE_GLOBAL};
+    for (gc_u32 owned : ownedControls) {
+        initialize(&state, &g); snapshot = {}; review = {};
+        state.p0Value = owned == CLOCK_OFFSET_SURFACE_P0 ? 0 : 42;
+        g.graphicsRecovery.ownedSurface = owned;
+        g.graphicsRecovery.covered = graphics_scalar_recovery_bit(owned);
+        DesiredSettings previous{}; previous.hasGpuOffset = 1; previous.authoring.graphicsPrecise = 1;
+        previous.authoring.graphicsSurface = owned == CLOCK_OFFSET_SURFACE_P0
+            ? DESIRED_GRAPHICS_P0 : DESIRED_GRAPHICS_GLOBAL;
+        DesiredSettings plain{}; plain.hasGpuOffset = 1; plain.gpuOffsetMHz = 100;
+        linux_capture_graphics_recovery_snapshot(&g, &snapshot);
+        if (!linux_bind_previous_graphics_snapshot(&g, &plain, &previous, &plain, &snapshot, why, sizeof(why)) ||
+            !linux_authoring_scalar_transition_precheck(&g, &plain, snapshot, review, why, sizeof(why)) ||
+            review.outgoingSurface != owned) return 15298;
+        LinuxApplyTransactionContext handover{&g, &plain, &plain, review};
+        LinuxApplyCeilingTransaction own = {};
+        handover.ceiling = &own; handover.snapshot = &snapshot;
+        if (!linux_apply_graphics_submission(&handover) || !linux_apply_graphics_finish(&handover) ||
+            state.p0Value != 100 || state.globalValue) return 15298;
+        g.graphicsRecovery.covered |= g.graphicsRecovery.attempted;
+        if (!restore() || state.p0Value != (owned == CLOCK_OFFSET_SURFACE_P0 ? 0 : 42) || state.globalValue ||
+            g.graphicsRecovery.ownedSurface != owned || g.graphicsRecovery.uncertain) return 15298;
+    }
     return 0;
 }

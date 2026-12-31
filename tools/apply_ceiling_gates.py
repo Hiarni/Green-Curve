@@ -412,7 +412,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "outgoing named controls require the actual installed protection")
     require_text(linux_mutation_cpp, "return linux_apply_graphics_finish(context);",
                  "final clock handover verifies both named controls")
-    require_text(submission_h, "linux_verify_graphics_handoff(context->gpu, context->desired, context->scalarReview)",
+    require_text(submission_h, "linux_verify_graphics_handoff(context->gpu, context->desired, context->scalarReview",
                  "a later VF write cannot revive an outgoing named control before unlock")
     # CT-01 on Linux: the phase body used to `return true` on every path,
     # including the one where both clamp forms were refused.
@@ -823,8 +823,10 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     # same transaction, and targets are rebuilt after any such clear.
     require_text(linux_mutation_cpp, "|| clearStaleGpuOffset || scalarReview.outgoingSurface)",
                  "a no-reset composed Linux apply schedules the stale NVML offset clear")
-    require_text(submission_h, "context->composedGpuOffset ? 0 : d->gpuOffsetMHz);",
+    require_text(submission_h, "return context->composedGpuOffset || !d->hasGpuOffset || desired_named_graphics_surface(*d) ? 0 : d->gpuOffsetMHz;",
                  "the Linux GPU_OFFSET phase writes 0 for a composed offset")
+    require_text(submission_h, "nvml_set_clock_offset(g, NVML_CLOCK_GRAPHICS, linux_unnamed_graphics_target(context));",
+                 "the Linux GPU_OFFSET phase writes the offset its verification expects")
     require_text(linux_mutation_cpp, "return linux_apply_graphics_submission(context);",
                  "the real scalar phase uses the tested named submission helper")
     require_text(submission_h, "if (desired_named_graphics_surface(*d)) return linux_apply_named_graphics_offset(g, d,",

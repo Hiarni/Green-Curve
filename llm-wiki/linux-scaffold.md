@@ -1920,6 +1920,13 @@ completely unsymbolizable.
   numbers are never shared between adapters. Apply and Reset select the GPU they
   name before their preconditions are compared, except a reviewed request with a
   control fingerprint, whose session must be unchanged.
+  An automatic restore that leads back to another card rebinds the generation
+  too, and a status read never replaces the stored UUID of the bound card
+  (`linux_gpu_uuid_retain()`).
+- **A legacy profile owns the whole control set.** XBAR, MSVDD, SYS and video
+  offsets of the previous profile that the new one does not name are released
+  with 0, where the board offers them
+  (`service_release_dropped_tuning_offsets()`, 15300, 15301).
 - Fixtures: `tests/linux_fan_ownership_tests.cpp` 15287-15290 (every platform),
   `tests/linux_daemon_commit_rollback_tests.cpp` 15291-15294 (Linux only).
 

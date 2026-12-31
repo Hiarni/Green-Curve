@@ -34,6 +34,10 @@ struct LinuxApplyCeilingTransaction {
     // Rollback cannot derive it -- a HARD profile's VF tail is deliberately raw
     // and high because the pin, not the curve, makes it safe.
     bool outgoingHadHardPin = false;
+    // The driver answered NOT_SUPPORTED to releasing locked clocks while this
+    // transaction held no clamp and left no pin: there is nothing to release or
+    // to protect with. Apply, Reset and rollback then treat the domain alike.
+    bool clockControlAbsent = false;
     // Rollback bound captured before the first clock-affecting write.
     unsigned int outgoingCeilingMHz = 0;
 };

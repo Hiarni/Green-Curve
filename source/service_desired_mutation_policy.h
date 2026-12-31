@@ -84,6 +84,33 @@ static inline void service_project_desired_to_available_domains(
 // daemon's durable intent. Otherwise a safe degraded power-only Apply would
 // accidentally discard an existing fan/VF intent even though it never touched
 // that hardware domain.
+// A profile that omits XBAR, MSVDD, SYS or video releases the previous one's
+// offset. The reset baseline only writes controls the request names, so name
+// the released ones with 0. Memory, power and fan stay as they are for requests
+// of this form. Returns the domains added; a released control that cannot be
+// written now lands in *unavailableOut.
+static inline gc_u32 service_release_dropped_tuning_offsets(const DesiredSettings* previous,
+    const DesiredSettings& owned, gc_u32 availableDomains, DesiredSettings* request,
+    gc_u32* unavailableOut = nullptr) {
+    if (unavailableOut) *unavailableOut = 0;
+    if (!previous || !request || !request->resetOcBeforeApply) return 0;
+    const bool xbar = previous->hasXbarOffsetKhz && !owned.hasXbarOffsetKhz;
+    const bool msvdd = previous->hasXbarMsvddOffsetUv && !owned.hasXbarMsvddOffsetUv;
+    const bool sys = previous->hasSysClkOffsetKhz && !owned.hasSysClkOffsetKhz;
+    const bool video = previous->hasVideoClkOffsetKhz && !owned.hasVideoClkOffsetKhz;
+    const gc_u32 dropped = (xbar || msvdd ? SERVICE_MUTATION_DOMAIN_XBAR : 0u) |
+        (sys ? SERVICE_MUTATION_DOMAIN_SYS_CLK : 0u) | (video ? SERVICE_MUTATION_DOMAIN_VIDEO_CLK : 0u);
+    const gc_u32 released = dropped & availableDomains;
+    if (unavailableOut) *unavailableOut = dropped & ~availableDomains;
+    if (released & SERVICE_MUTATION_DOMAIN_XBAR) {
+        if (xbar) { request->hasXbarOffsetKhz = true; request->xbarOffsetKhz = 0; }
+        if (msvdd) { request->hasXbarMsvddOffsetUv = true; request->xbarMsvddOffsetUv = 0; }
+    }
+    if (released & SERVICE_MUTATION_DOMAIN_SYS_CLK) { request->hasSysClkOffsetKhz = true; request->sysClkOffsetKhz = 0; }
+    if (released & SERVICE_MUTATION_DOMAIN_VIDEO_CLK) { request->hasVideoClkOffsetKhz = true; request->videoClkOffsetKhz = 0; }
+    return released;
+}
+
 static inline DesiredSettings service_merge_desired_after_mutation(
     const DesiredSettings* previous, const DesiredSettings* requested) {
     DesiredSettings merged = {};

@@ -329,11 +329,26 @@ static inline bool linux_graphics_previous_touched(const DesiredSettings* d,
     return committed->authoring.graphicsSurface != previous->authoring.graphicsSurface;
 }
 
+// The control an offset without a named one is written to: the P-state API
+// first, as in nvml_set_clock_offset_legacy().
+static inline gc_u32 linux_unnamed_graphics_surface(const LinuxGpuState* g) {
+    return nvml_exact_clock_surface_available(g->nvml, NVML_CLOCK_GRAPHICS, CLOCK_OFFSET_SURFACE_P0)
+        ? CLOCK_OFFSET_SURFACE_P0 : CLOCK_OFFSET_SURFACE_GLOBAL;
+}
+
 static inline bool linux_bind_previous_graphics_snapshot(LinuxGpuState* g, const DesiredSettings* d,
     const DesiredSettings* previous, const DesiredSettings* committed,
     LinuxHardwareSnapshot* snapshot, char* why, size_t whySize) {
-    return !linux_graphics_previous_touched(d, previous, committed) ||
-        linux_bind_graphics_snapshot(g, previous, snapshot, why, whySize);
+    if (!linux_graphics_previous_touched(d, previous, committed)) return true;
+    if (!linux_bind_graphics_snapshot(g, previous, snapshot, why, whySize)) return false;
+    // Leaving a named control for an unnamed offset writes the preferred one:
+    // rollback needs its value too, also when it is not the one being left.
+    if (d && !desired_named_graphics_surface(*d)) {
+        const gc_u32 bit = graphics_scalar_recovery_bit(linux_unnamed_graphics_surface(g));
+        if (!(snapshot->graphicsPreimage.validMask & bit) && !linux_capture_named_graphics(g, snapshot, bit))
+            lb_log("graphics-handoff: unnamed control mask=%u has no readable previous value\n", bit);
+    }
+    return true;
 }
 
 static inline bool linux_bind_graphics_snapshots(LinuxGpuState* g, const DesiredSettings* d,
@@ -401,11 +416,13 @@ static inline bool linux_release_graphics_handoff(LinuxGpuState* g, const Desire
 }
 
 static inline bool linux_verify_graphics_handoff(LinuxGpuState* g, const DesiredSettings* d,
-    const ScalarCurveSubmissionReview& review) {
+    const ScalarCurveSubmissionReview& review, int unnamedMHz = 0) {
     if (!review.outgoingSurface) return true;
     const gc_u32 incoming = desired_named_graphics_surface(*d);
-    bool ok = review.outgoingReleased && linux_named_graphics_matches(g, review.outgoingSurface,
-        incoming == review.outgoingSurface ? (int)(desired_graphics_hz(*d) / 1000000) : 0);
+    // An offset without a named control may have landed on the released one.
+    const int expected = incoming == review.outgoingSurface ? (int)(desired_graphics_hz(*d) / 1000000) :
+        !incoming && linux_unnamed_graphics_surface(g) == review.outgoingSurface ? unnamedMHz : 0;
+    bool ok = review.outgoingReleased && linux_named_graphics_matches(g, review.outgoingSurface, expected);
     if (incoming && incoming != review.outgoingSurface)
         ok &= linux_named_graphics_matches(g, incoming, (int)(desired_graphics_hz(*d) / 1000000));
     if (!ok) {

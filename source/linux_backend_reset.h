@@ -18,11 +18,10 @@ static bool linux_reset_transaction_step(void* opaque, unsigned int phase) {
                 return false;
             bool noControl = linux_clock_control_proven_absent(g, *context->ceiling);
             bool ok = linux_finalize_named_graphics_reset(g, [&] {
-                return noControl || (g->nvml.resetGpuLockedClocks &&
-                    g->nvml.resetGpuLockedClocks(g->nvmlDevice) == NVML_SUCCESS);
+                return noControl || linux_release_locked_clocks(g, *context->ceiling);
             });
             if (noControl)
-                lb_log("reset: NVML locked-clock domain absent on Pascal;"
+                lb_log("reset: NVML locked-clock domain absent on this GPU;"
                        " continuing with mutable domains\n");
             if (ok) g->retainedTransitionCeilingMHz = 0;
             return ok;

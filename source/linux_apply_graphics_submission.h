@@ -28,6 +28,12 @@ static bool linux_apply_graphics_baseline(LinuxApplyTransactionContext* context)
     }
     return true;
 }
+// What an offset without a named control asks for: nothing when the curve
+// carries it or the request leaves the offset alone.
+static int linux_unnamed_graphics_target(const LinuxApplyTransactionContext* context) {
+    const auto* d = context->desired;
+    return context->composedGpuOffset || !d->hasGpuOffset || desired_named_graphics_surface(*d) ? 0 : d->gpuOffsetMHz;
+}
 static bool linux_apply_graphics_submission(LinuxApplyTransactionContext* context) {
     if (!context || !context->gpu || !context->desired || !context->ceiling) {
         lb_log("linux_apply: graphics submission refused without a ceiling transaction\n");
@@ -42,14 +48,24 @@ static bool linux_apply_graphics_submission(LinuxApplyTransactionContext* contex
     // not also zero an unrelated preferred scalar through legacy routing.
     if (review.outgoingSurface && context->composedGpuOffset) return true;
     scalar_curve_note_write(&review, true);
-    return nvml_set_clock_offset(g, NVML_CLOCK_GRAPHICS, context->composedGpuOffset ? 0 : d->gpuOffsetMHz);
+    if (review.outgoingSurface) {
+        // The rollback of a handover restores exactly the attempted controls;
+        // this write belongs to them although the request names none.
+        const gc_u32 bit = graphics_scalar_recovery_bit(linux_unnamed_graphics_surface(g));
+        if (context->snapshot && (context->snapshot->graphicsPreimage.validMask & bit))
+            g->graphicsRecovery.attempted |= bit;
+        lb_log("graphics-handoff: unnamed offset %d MHz mask=%u attempted=%u\n",
+            linux_unnamed_graphics_target(context), bit, g->graphicsRecovery.attempted);
+    }
+    return nvml_set_clock_offset(g, NVML_CLOCK_GRAPHICS, linux_unnamed_graphics_target(context));
 }
 static bool linux_apply_graphics_finish(LinuxApplyTransactionContext* context) {
     if (!context || !context->gpu || !context->desired || !context->ceiling) {
         lb_log("linux_apply: graphics finish refused without a ceiling transaction\n");
         return false;
     }
-    if (!linux_verify_graphics_handoff(context->gpu, context->desired, context->scalarReview)) return false;
+    if (!linux_verify_graphics_handoff(context->gpu, context->desired, context->scalarReview,
+            linux_unnamed_graphics_target(context))) return false;
     // A verification-only phase preserves an unrelated external pin.
     if (!context->desired->hasLock && !context->ceiling->armed) return true;
     return linux_apply_write_final_lock(context->gpu, *context->ceiling,

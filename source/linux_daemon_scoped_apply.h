@@ -36,6 +36,20 @@ static bool daemon_prepare_apply_ownership(LinuxGpuController& ctl, const Desire
     *owned = service_merge_desired_after_mutation(previous, requested);
     if (requested->applicationScope != DESIRED_SCOPE_LEGACY &&
         !daemon_resolve_scoped_ownership(ctl, previous, requested, owned, why, whySize)) return false;
+    if (requested->applicationScope == DESIRED_SCOPE_LEGACY) {
+        // Probe without domains first: only a real release needs a fresh read.
+        gc_u32 dropped = 0;
+        (void)service_release_dropped_tuning_offsets(previous, *owned, 0, requested, &dropped);
+        if (dropped) {
+            LinuxHardwareSnapshot live{};
+            linux_backend_refresh(&ctl.gpu);
+            if (!linux_backend_capture_snapshot(&ctl.gpu, &live, why, whySize)) return false;
+            const gc_u32 released = service_release_dropped_tuning_offsets(previous, *owned,
+                live.availableMutationDomains, requested, &dropped);
+            dlog("daemon apply: profile omits offsets of the previous one; released=0x%x unavailable=0x%x\n",
+                 (unsigned)released, (unsigned)dropped);
+        }
+    }
     if (requested->resetOcBeforeApply)
         dlog("daemon apply: reset baseline intent merge previousCurvePoints=%d requestedCurvePoints=%d "
              "committedCurvePoints=%d preservedPower=%d preservedFan=%d\n",

@@ -56,5 +56,35 @@ static int linux_ceiling_transaction_cases() {
     linux_apply_ceiling_begin(ta, nullptr);
     if (ta.outgoingHadHardPin || linux_snapshot_curve_needs_a_pin(ta, &snapshot)) return 14227;
     resetCap(0);
+
+    // 15299: a card that is not known to lack locked clocks but answers
+    // NOT_SUPPORTED to every form. FLATTEN goes through, and a later failure
+    // restores the snapshot instead of leaving the new curve in place.
+    LinuxGpuState c{};
+    c.nvml = a.nvml; c.curve[0].freq_kHz = 3600000; c.freqOffsets[0] = -200000;
+    DesiredSettings flat{}; flat.hasLock = true; flat.lockMode = LOCK_MODE_FLATTEN; flat.lockMHz = 1000;
+    flat.resetOcBeforeApply = true;
+    refuseArm = refuseReset = true; armRefusalCode = resetRefusalCode = NVML_ERROR_NOT_SUPPORTED;
+    LinuxApplyCeilingTransaction tc = {};
+    linux_apply_ceiling_begin(tc, nullptr);
+    if (!linux_apply_arm_transition_ceiling(&c, tc, &flat, nullptr) ||
+        !linux_apply_reset_baseline(&c, tc, &flat) || !tc.clockControlAbsent) return 15299;
+    snapshot.gpuOffsetValid = true;
+    int offsets = clockOffsetWrites, curves = curveOffsetWrites;
+    if (!linux_backend_restore_snapshot(&c, tc, &snapshot,
+            LINUX_MUTATION_GPU_OFFSET | LINUX_MUTATION_CURVE, err, sizeof(err)) ||
+        clockOffsetWrites != offsets + 1 || curveOffsetWrites != curves + 1) return 15299;
+    // Learned from the release alone, as for a request that names no lock.
+    linux_apply_ceiling_begin(tc, nullptr);
+    if (tc.clockControlAbsent || !linux_apply_write_final_lock(&c, tc, &flat) || !tc.clockControlAbsent) return 15299;
+    // Anything of ours that may be installed, or another answer, stays a failure.
+    linux_apply_ceiling_begin(tc, &old);
+    if (linux_apply_write_final_lock(&c, tc, &flat) || tc.clockControlAbsent) return 15299;
+    linux_apply_ceiling_begin(tc, nullptr); c.retainedTransitionCeilingMHz = 2300;
+    if (linux_apply_write_final_lock(&c, tc, &flat)) return 15299;
+    c.retainedTransitionCeilingMHz = 0; resetRefusalCode = 1;
+    if (linux_apply_write_final_lock(&c, tc, &flat) || tc.clockControlAbsent) return 15299;
+    refuseArm = refuseReset = false; armRefusalCode = resetRefusalCode = NVML_ERROR_NOT_SUPPORTED;
+    resetCap(0);
     return 0;
 }

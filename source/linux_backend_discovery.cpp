@@ -609,7 +609,8 @@ bool linux_backend_select_target(LinuxGpuState* g,
         if (linux_gpu_uuid_compatible(uuid, &observed)) {
             // A fresh query proves a match. If the optional query fails, keep
             // the old fast path rather than requiring a new NVML init to work.
-            g->adapterUuids[current] = observed;
+            // Nor may a failed query forget the learned one: recovery compares it.
+            g->adapterUuids[current] = linux_gpu_uuid_retain(&observed, &g->adapterUuids[current]);
             if (uuidVerdict && linux_gpu_uuid_valid(uuid) && linux_gpu_uuid_valid(&observed))
                 *uuidVerdict = LINUX_GPU_UUID_MATCHED;
             linux_backend_log_same_adapter_reselect(&g->reselectLog,

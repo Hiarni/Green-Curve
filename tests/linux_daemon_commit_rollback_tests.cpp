@@ -41,7 +41,8 @@ struct DaemonFixture {
     LinuxApplyCeilingTransaction restoredValues;
     int restoreCalls;
     int applyCalls;
-    DesiredSettings lastApplied;
+    DesiredSettings lastRequested, lastApplied;
+    gc_u32 available;
     // Persistence: which commit fails.
     bool failActiveStore;
     bool failStateRemove;
@@ -73,9 +74,10 @@ static bool fixture_restored_matches(unsigned int planMHz, unsigned int outgoing
 
 // --- backend -------------------------------------------------------------
 LinuxMutationResult linux_backend_apply(LinuxGpuState*, LinuxApplyCeilingTransaction& ceiling,
-                                        const DesiredSettings*, const DesiredSettings*,
+                                        const DesiredSettings* requested, const DesiredSettings*,
                                         const DesiredSettings* committed, char* result, size_t resultSize) {
     ++fixture.applyCalls;
+    fixture.lastRequested = requested ? *requested : DesiredSettings{};
     fixture.lastApplied = committed ? *committed : DesiredSettings{};
     fixture.mutated = &ceiling;
     fixture_record(ceiling, 1777, 1888, true);
@@ -117,6 +119,7 @@ bool linux_backend_capture_reset_snapshot(LinuxGpuState*, const DesiredSettings*
 }
 bool linux_backend_capture_snapshot(LinuxGpuState*, LinuxHardwareSnapshot* snapshot, char*, size_t) {
     *snapshot = LinuxHardwareSnapshot{};
+    snapshot->availableMutationDomains = fixture.available;
     return true;
 }
 bool linux_backend_capture_current(const LinuxGpuState*, gc_u64, gc_u32, const DesiredSettings*,
@@ -624,6 +627,26 @@ int run_linux_daemon_commit_rollback_tests() {
     handle_request(ctl, &onOther, &resp);
     if (resp.status != SERVICE_STATUS_ERROR || fixture.applyCalls != 0 || !ctl.stateUncertain ||
         !std::strstr(resp.message, "Apply or Reset that GPU first")) return 15294;
+
+    // 15301: the daemon's Apply names the previous profile's dropped XBAR
+    // offset with 0 for the backend and stops owning it.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    ctl.hasActiveDesired = true;
+    ctl.activeDesired = DesiredSettings{};
+    ctl.activeDesired.hasXbarOffsetKhz = true;
+    ctl.activeDesired.xbarOffsetKhz = 100000;
+    ctl.activeTarget = ctl.gpu.selectedGpu;
+    req = fixture_curve_apply_req(ctl, 20, fixture_observe(ctl));
+    req.desired.resetOcBeforeApply = 1;
+    fixture.available = SERVICE_MUTATION_DOMAIN_XBAR;
+    resp = ServiceResponse{};
+    handle_request(ctl, &req, &resp);
+    if (resp.status != SERVICE_STATUS_OK || !fixture.lastRequested.hasXbarOffsetKhz ||
+        fixture.lastRequested.xbarOffsetKhz || fixture.lastApplied.hasXbarOffsetKhz) {
+        std::fprintf(stderr, "daemon fixture dropped offset: %s\n", resp.message);
+        return 15301;
+    }
     return 0;
 }
 #else

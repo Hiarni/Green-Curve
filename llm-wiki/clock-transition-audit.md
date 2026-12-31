@@ -304,6 +304,22 @@ Verified 2026-11-14: focused Windows ASan/UBSan, full native regressions,
 native Linux UBSan and all-target compile checks. Static analysis retained
 34 baseline findings and added none. Omitting the handoff fails case 9124.
 
+### Leaving a named control for an unnamed offset (2026-12-31)
+
+An offset without a named control is written to the P-state API first. That
+control's previous value joins the preimage, its write counts as attempted, and
+the final verification expects the new offset there, not 0, when it is the one
+just released (15298). Before, such an Apply was judged failed and its rollback
+missed the control it had written.
+
+## Locked clocks the GPU does not have (Linux, 2026-12-31)
+
+`linux_release_locked_clocks()` treats NOT_SUPPORTED as released only when
+nothing was armed, no clamp is retained and no outgoing hard pin exists. The
+answer is remembered for the transaction (`clockControlAbsent`), so Reset,
+baseline, final lock and rollback agree on a board without clock control
+(15299). A failure before any natural release still refuses the rollback.
+
 ## Final named-control recovery verification (2026-11-14)
 
 Source anchors: `source/clock_reset_policy.h`, `source/graphics_scalar_recovery.h`,

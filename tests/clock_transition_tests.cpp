@@ -72,7 +72,8 @@ static bool refuseArm=false;
 // no locked-clock control at all, which the two cases must not be confused.
 static int armRefusalCode=1;
 static int setCap(int,unsigned int,unsigned int hi){++armCalls;if(refuseArm)return armRefusalCode;cap=hi;return 0;}
-static int resetCap(int){++resets;if(refuseReset)return NVML_ERROR_NOT_SUPPORTED;cap=0;return 0;}
+static int resetRefusalCode=NVML_ERROR_NOT_SUPPORTED;
+static int resetCap(int){++resets;if(refuseReset)return resetRefusalCode;cap=0;return 0;}
 enum ServiceMutationDomain : gc_u32 {
     SERVICE_MUTATION_DOMAIN_RESET_BASELINE = 1u << 0,
     SERVICE_MUTATION_DOMAIN_GPU_OFFSET = 1u << 1,
@@ -617,10 +618,11 @@ static int run(){
    g.retainedTransitionCeilingMHz=2300;
    CHECK(!linux_apply_reset_baseline_locked_clocks(&g,tx,&flat));
    CHECK(resets==1);
-   g.retainedTransitionCeilingMHz=0;g.family=GPU_FAMILY_TURING;
+   g.retainedTransitionCeilingMHz=0;g.family=GPU_FAMILY_TURING;resetRefusalCode=1;
    CHECK(!linux_apply_reset_baseline_locked_clocks(&g,tx,&flat));
    CHECK(resets==2);
    g.family=GPU_FAMILY_UNKNOWN;refuseReset=false;
+   resetRefusalCode=NVML_ERROR_NOT_SUPPORTED;
    // A generic refusal on capable hardware keeps refusing even without a lock.
    armRefusalCode=1;
    tx = {};linux_apply_ceiling_note_outgoing(tx,&undervolt);

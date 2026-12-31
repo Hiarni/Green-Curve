@@ -128,6 +128,34 @@ static void linux_reset_capture_rollback_ceiling(const LinuxGpuState* g,
     t.outgoingCeilingMHz = linux_outgoing_ceiling_mhz(g, previous);
 }
 
+static bool linux_clock_control_proven_absent(const LinuxGpuState* g,
+                                              const LinuxApplyCeilingTransaction& t) {
+    return g && apply_clock_control_proven_absent(
+        g->family == GPU_FAMILY_PASCAL || t.clockControlAbsent,
+        t.armed || g->retainedTransitionCeilingMHz != 0,
+        t.outgoingHadHardPin);
+}
+
+// Release locked clocks. NOT_SUPPORTED counts as released only while nothing of
+// ours can be installed; any other answer, and any clamp or outgoing pin, stays
+// a failure.
+static bool linux_release_locked_clocks(LinuxGpuState* g, LinuxApplyCeilingTransaction& t) {
+    if (!g || !g->nvml.resetGpuLockedClocks) return false;
+    const auto rc = g->nvml.resetGpuLockedClocks(g->nvmlDevice);
+    if (rc == NVML_SUCCESS) return true;
+    if (rc == NVML_ERROR_NOT_SUPPORTED && !t.armed && !g->retainedTransitionCeilingMHz &&
+        !t.outgoingHadHardPin) {
+        if (!t.clockControlAbsent)
+            lb_log("clock control: driver supports no locked-clock release and none is held;"
+                   " treating the domain as absent\n");
+        t.clockControlAbsent = true;
+        return true;
+    }
+    lb_log("clock control: release failed nvml=%d armed=%d retained=%u outgoing hard=%d\n",
+           (int)rc, t.armed ? 1 : 0, g->retainedTransitionCeilingMHz, t.outgoingHadHardPin ? 1 : 0);
+    return false;
+}
+
 // Whether a curve this rollback is about to restore is one that needs a pin to
 // be safe.
 static bool linux_snapshot_curve_needs_a_pin(const LinuxApplyCeilingTransaction& t,
@@ -387,16 +415,8 @@ static void linux_apply_log_clock_witness(LinuxGpuState* g,
 // state (a hard pin, or the release that also hands over any F-APPLY-CEILING
 // transition clamp), then witness the result.  The witness runs either way --
 // a failed lock write is exactly when knowing the live clock matters most.
-static bool linux_clock_control_proven_absent(const LinuxGpuState* g,
-                                              const LinuxApplyCeilingTransaction& t) {
-    return g && apply_clock_control_proven_absent(
-        g->family == GPU_FAMILY_PASCAL,
-        t.armed || g->retainedTransitionCeilingMHz != 0,
-        t.outgoingHadHardPin);
-}
-
 static bool linux_apply_write_final_lock(LinuxGpuState* g,
-                                         const LinuxApplyCeilingTransaction& t,
+                                         LinuxApplyCeilingTransaction& t,
                                          const DesiredSettings* d) {
     bool lockOk;
     if (d->lockMode == LOCK_MODE_HARD && d->lockMHz > 0)
@@ -404,12 +424,11 @@ static bool linux_apply_write_final_lock(LinuxGpuState* g,
                  g->nvml.setGpuLockedClocks(g->nvmlDevice, d->lockMHz,
                                             d->lockMHz) == NVML_SUCCESS;
     else if (linux_clock_control_proven_absent(g, t)) {
-        lb_log("apply: final NVML locked-clock reset is inapplicable on Pascal;"
+        lb_log("apply: final NVML locked-clock reset is inapplicable on this GPU;"
                " no hard pin or retained cap exists\n");
         lockOk = true;
     } else
-        lockOk = g->nvml.resetGpuLockedClocks &&
-                 g->nvml.resetGpuLockedClocks(g->nvmlDevice) == NVML_SUCCESS;
+        lockOk = linux_release_locked_clocks(g, t);
     if (lockOk) {
         g->retainedTransitionCeilingMHz = 0;
         // Post-handoff clocks obey the final state, not the old lower cap.
@@ -426,7 +445,7 @@ static bool linux_apply_write_final_lock(LinuxGpuState* g,
 // the pre-fix code did, unconditionally, immediately before writing the new
 // curve.  With no ceiling armed this still clears any stale pin, as before.
 static bool linux_apply_reset_baseline_locked_clocks(LinuxGpuState* g,
-                                                     const LinuxApplyCeilingTransaction& t,
+                                                     LinuxApplyCeilingTransaction& t,
                                                      const DesiredSettings* d) {
     (void)d;
     // Keyed off the clamp that is ACTUALLY installed, not off a freshly
@@ -439,11 +458,10 @@ static bool linux_apply_reset_baseline_locked_clocks(LinuxGpuState* g,
         return true;
     }
     if (linux_clock_control_proven_absent(g, t)) {
-        lb_log("apply: baseline NVML locked-clock reset is inapplicable on Pascal\n");
+        lb_log("apply: baseline NVML locked-clock reset is inapplicable on this GPU\n");
         return true;
     }
-    return g->nvml.resetGpuLockedClocks &&
-           g->nvml.resetGpuLockedClocks(g->nvmlDevice) == NVML_SUCCESS;
+    return linux_release_locked_clocks(g, t);
 }
 
 #endif

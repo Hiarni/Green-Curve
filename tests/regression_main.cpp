@@ -19185,3 +19185,38 @@ static int run_all_tests_final() {
 
     return 0;
 }
+    // 15300: a profile that omits the XBAR, MSVDD, SYS or video offset of the
+    // previous one puts it back to 0, and only it: memory, power and fan of a
+    // request in this form stay, and so does a control that cannot be written.
+    {
+        DesiredSettings previous{}, request{};
+        previous.hasXbarOffsetKhz = previous.hasXbarMsvddOffsetUv = true;
+        previous.hasSysClkOffsetKhz = previous.hasVideoClkOffsetKhz = true;
+        previous.hasMemOffset = previous.hasPowerLimit = previous.hasFan = true;
+        previous.xbarOffsetKhz = 100000; previous.sysClkOffsetKhz = 15000;
+        request.resetOcBeforeApply = true; request.hasGpuOffset = true;
+        const DesiredSettings owned = service_merge_desired_after_mutation(&previous, &request);
+        const gc_u32 all = SERVICE_MUTATION_DOMAIN_XBAR | SERVICE_MUTATION_DOMAIN_SYS_CLK |
+            SERVICE_MUTATION_DOMAIN_VIDEO_CLK;
+        gc_u32 unavailable = 0;
+        DesiredSettings write = request;
+        if (service_release_dropped_tuning_offsets(&previous, owned, all, &write, &unavailable) != all ||
+            unavailable || !write.hasXbarOffsetKhz || write.xbarOffsetKhz || !write.hasXbarMsvddOffsetUv ||
+            !write.hasSysClkOffsetKhz || write.sysClkOffsetKhz || !write.hasVideoClkOffsetKhz ||
+            write.hasMemOffset || write.hasPowerLimit || write.hasFan) return 15300;
+        write = request;
+        if (service_release_dropped_tuning_offsets(&previous, owned, SERVICE_MUTATION_DOMAIN_XBAR,
+                &write, &unavailable) != SERVICE_MUTATION_DOMAIN_XBAR ||
+            unavailable != (all & ~SERVICE_MUTATION_DOMAIN_XBAR) || write.hasSysClkOffsetKhz) return 15300;
+        // The new profile's own value, and a change without a reset, stay.
+        request.hasXbarOffsetKhz = true; request.xbarOffsetKhz = 50000;
+        previous.hasXbarMsvddOffsetUv = previous.hasSysClkOffsetKhz = previous.hasVideoClkOffsetKhz = false;
+        write = request;
+        if (service_release_dropped_tuning_offsets(&previous,
+                service_merge_desired_after_mutation(&previous, &request), all, &write) ||
+            write.xbarOffsetKhz != 50000) return 15300;
+        request = {}; request.hasGpuOffset = true;
+        if (service_release_dropped_tuning_offsets(&previous,
+                service_merge_desired_after_mutation(&previous, &request), all, &request)) return 15300;
+    }
+

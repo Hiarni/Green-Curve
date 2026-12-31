@@ -6,7 +6,7 @@
 
 // Baseline preparation affects graphics/VF and explicitly included auxiliary
 // controls. Memory moves directly to its requested value in its own phase.
-static bool linux_apply_reset_baseline(LinuxGpuState* g, const LinuxApplyCeilingTransaction& t,
+static bool linux_apply_reset_baseline(LinuxGpuState* g, LinuxApplyCeilingTransaction& t,
                                        const DesiredSettings* d) {
     const gc_u32 namedSurface = desired_named_graphics_surface(*d);
     const bool scalarOk = namedSurface ? linux_write_named_graphics(g, namedSurface, 0) :
