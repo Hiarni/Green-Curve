@@ -311,7 +311,9 @@ static void refresh_profile_controls_selecting(int selectedOverride) {
             !is_machine_profile_slot_saved(logonSharedSlot)) {
             char label[72] = {};
             StringCchPrintfA(label, ARRAY_COUNT(label),
-                "Shared profile %d (temporarily unavailable)",
+                machine_profile_slot_is_absent(logonSharedSlot)
+                    ? "Shared profile %d (no longer shared)"
+                    : "Shared profile %d (temporarily unavailable)",
                 logonSharedSlot);
             SendMessageA(g_app.hLogonCombo, CB_ADDSTRING, 0,
                 (LPARAM)label);

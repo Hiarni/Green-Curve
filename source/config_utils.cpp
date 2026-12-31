@@ -169,6 +169,20 @@ int get_config_int(const char* path, const char* section, const char* key, int d
     return value;
 }
 
+ConfigSectionCommitFn g_configSectionCommit = nullptr;
+
+// Caller holds the config lock.  The profile API changes the file in place, so
+// a crash in the middle could cost every profile in it, and the value stored
+// most often is written right after a new overclock went live.  With a
+// committer the whole file is replaced in one step instead.
+static bool write_config_value_locked(const char* path, const char* section, const char* key, const char* value) {
+    if (!g_configSectionCommit) return gc_WritePrivateProfileStringUtf8(section, key, value, path) != FALSE;
+    std::string text;
+    if (!config_profile_text::read(path, text, nullptr, 0)) return false;
+    return g_configSectionCommit(path, section,
+        config_profile_text::section_with_value(text, section, key, value).c_str());
+}
+
 bool set_config_int(const char* path, const char* section, const char* key, int value) {
     if (!path || !section || !key) return false;
 
@@ -176,7 +190,7 @@ bool set_config_int(const char* path, const char* section, const char* key, int 
     StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", value);
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) return false;
-    bool ok = gc_WritePrivateProfileStringUtf8(section, key, buf, path) != FALSE;
+    bool ok = write_config_value_locked(path, section, key, buf);
     if (ok) {
         // Force the Win32 profile cache to the backing file before claiming the
         // preference was saved, then verify the exact value while the
@@ -410,7 +424,7 @@ bool set_config_string(const char* path, const char* section, const char* key, c
     // A null/empty value deletes the key (WritePrivateProfileString with a null
     // value string removes the entry) so cleared patterns do not linger.
     const char* persistedValue = (value && value[0]) ? value : nullptr;
-    bool ok = gc_WritePrivateProfileStringUtf8(section, key, persistedValue, path) != FALSE;
+    bool ok = write_config_value_locked(path, section, key, persistedValue);
     if (ok) {
         (void)gc_WritePrivateProfileStringUtf8(nullptr, nullptr, nullptr, path);
         char readback[512] = {};

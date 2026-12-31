@@ -89,6 +89,60 @@ static inline std::string section_lines(View text, View section) {
     return lines;
 }
 
+static inline bool has_section(View text, View section) {
+    if (text.substr(0, 3) == "\xef\xbb\xbf") text.remove_prefix(3);
+    View line;
+    while (profile_slot::next_line(text, line)) {
+        const size_t end = !line.empty() && line.front() == '[' ? line.find(']') : View::npos;
+        if (end != View::npos &&
+            profile_slot::ascii_equal(profile_codec::trim(line.substr(1, end - 1)), section)) return true;
+    }
+    return false;
+}
+
+// The file was read and holds nothing of this slot, not even an unfinished
+// publication.  Anything else may still become readable.
+static inline bool slot_absent(View text, int slot) {
+    const std::string name = "profile" + std::to_string(slot);
+    for (const char* suffix : {"", "_curve", "_fan_curve", "_publish"})
+        if (has_section(text, name + suffix)) return false;
+    if (slot != 1) return true;
+    for (const char* older : {"controls", "curve", "fan_curve"})
+        if (has_section(text, older)) return false;
+    return true;
+}
+
+// The section as it should be written with `key` set, every other line kept.
+// Without a value the key goes, and an empty section with it.
+static inline std::string section_with_value(View text, View section, View key, const char* value) {
+    if (text.substr(0, 3) == "\xef\xbb\xbf") text.remove_prefix(3);
+    std::string lines;
+    bool inside = false, placed = false;
+    const std::string wanted = value ? std::string(key) + "=" + value + "\r\n" : std::string();
+    View line;
+    while (profile_slot::next_line(text, line)) {
+        if (!line.empty() && line.front() == '[') {
+            if (inside) break;
+            const size_t end = line.find(']');
+            inside = end != View::npos &&
+                profile_slot::ascii_equal(profile_codec::trim(line.substr(1, end - 1)), section);
+            continue;
+        }
+        if (!inside || line.empty()) continue;
+        const size_t equals = line.front() == ';' ? View::npos : line.find('=');
+        if (equals != View::npos &&
+            profile_slot::ascii_equal(profile_codec::trim(line.substr(0, equals)), key)) {
+            if (!placed) lines += wanted;
+            placed = true;
+            continue;
+        }
+        lines.append(line.data(), line.size());
+        lines += "\r\n";
+    }
+    if (!placed) lines += wanted;
+    return lines.empty() ? lines : "[" + std::string(section) + "]\r\n" + lines + "\r\n";
+}
+
 // The stored sections of one slot under their slot names, values untouched.
 // Slot 1 falls back to the unnumbered sections of older files, as loading does.
 // Only key=value lines are taken over: a line the profile API could read as

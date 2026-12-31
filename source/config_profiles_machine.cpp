@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "log_redaction_policy.h"
+#include "profile_shared_copy_policy.h"
 
 // Machine-wide profile bank. A published slot contains both its settings and
 // the stable GPU identity selected by the administrator at publication time.
@@ -17,7 +18,7 @@ static bool machine_profile_section_names(int slot, char* controls,
 }
 
 static bool replace_machine_profile_slot_sections(const char* machinePath,
-    int slot, const char* replacement, char* err, size_t errSize) {
+    int slot, const char* replacement, const char* alsoReplaced, char* err, size_t errSize) {
     char controls[32] = {}, curve[32] = {}, fan[32] = {}, gpu[32] = {};
     char publish[32] = {};
     if (!machine_profile_section_names(slot, controls, ARRAY_COUNT(controls),
@@ -28,8 +29,9 @@ static bool replace_machine_profile_slot_sections(const char* machinePath,
         set_message(err, errSize, "Invalid machine profile slot %d", slot);
         return false;
     }
-    const char* replaced[8] = { controls, curve, fan, gpu, publish };
+    const char* replaced[9] = { controls, curve, fan, gpu, publish };
     int replaceCount = 5;
+    if (alsoReplaced) replaced[replaceCount++] = alsoReplaced;
     // Slot 1 is also mirrored into legacy sections by the profile writer.
     // Coupled invalidation/clear must remove those aliases or the fallback
     // reader would still see a partially published slot after cleanup.
@@ -219,92 +221,47 @@ bool copy_profile_slot_to_machine_config(const char* srcPath, int slot,
         return false;
     }
 
-    // Atomically invalidate the slot and leave a durable in-progress marker
-    // before the multi-step staging writes. If this process crashes, readers
-    // reject the slot instead of pairing new settings with an old GPU binding.
-    char publishingSection[128] = {};
-    if (FAILED(StringCchPrintfA(publishingSection,
-            ARRAY_COUNT(publishingSection),
-            "[profile%d_publish]\r\nstate=publishing\r\n\r\n", slot)) ||
-        !replace_machine_profile_slot_sections(machinePath, slot,
-            publishingSection,
-            err, errSize)) return false;
-    WCHAR machinePathW[MAX_PATH] = {};
-    if (!utf8_to_wide(machinePath, machinePathW, ARRAY_COUNT(machinePathW)) ||
-        !harden_machine_config_file_required(machinePathW, machinePath,
-            err, errSize)) {
-        // The durable publishing marker already makes the slot unavailable.
-        // Best-effort cleanup may remove it, but failure cannot expose data.
-        char cleanupErr[256] = {};
-        bool cleaned = replace_machine_profile_slot_sections(machinePath, slot,
-            "", cleanupErr, sizeof(cleanupErr));
-        debug_log("machine profile bank: slot %d file hardening failed before publication; cleanup=%d detail=%s\n",
-            slot, cleaned ? 1 : 0,
-            cleanupErr[0] ? cleanupErr : "none");
-        return false;
-    }
-
-    // The marker write above already removed every older section of this slot.
-    slotSections.insert(0, "[meta]\r\nformat_version=2\r\n\r\n");
-    char gpuSectionName[32] = {}, controls[32] = {}, curve[32] = {}, fan[32] = {};
-    const char* metaSection[] = { "meta" };
-    bool ok = write_config_sections_atomic(machinePath, slotSections.c_str(),
-        metaSection, ARRAY_COUNT(metaSection), detail, sizeof(detail));
-    char gpuSection[1024] = {};
-    if (ok) {
-        ok = machine_profile_section_names(slot, controls, ARRAY_COUNT(controls),
+    // Values, GPU and the marker go into the file in one replacement.  Whatever
+    // fails before it leaves the copy the other accounts use now, and nobody
+    // ever reads new values beside an older GPU.  The writer protects the new
+    // file before it takes the old one's place.
+    char controls[32] = {}, curve[32] = {}, fan[32] = {}, gpuSectionName[32] = {};
+    char gpuSection[1024] = {}, publishSection[64] = {};
+    bool ok = machine_profile_section_names(slot, controls, ARRAY_COUNT(controls),
             curve, ARRAY_COUNT(curve), fan, ARRAY_COUNT(fan), gpuSectionName,
             ARRAY_COUNT(gpuSectionName)) &&
-            format_configured_gpu_selection_section(gpuSectionName,
-                &configuredGpu, gpuSection, ARRAY_COUNT(gpuSection),
-                detail, sizeof(detail));
-    }
+        format_configured_gpu_selection_section(gpuSectionName, &configuredGpu,
+            gpuSection, ARRAY_COUNT(gpuSection), detail, sizeof(detail)) &&
+        SUCCEEDED(StringCchPrintfA(publishSection, ARRAY_COUNT(publishSection),
+            "[profile%d_publish]\r\nstate=committed\r\n\r\n", slot));
     if (ok) {
-        const char* replaced[] = { gpuSectionName };
-        ok = write_config_sections_atomic(machinePath, gpuSection, replaced,
-            ARRAY_COUNT(replaced), detail, sizeof(detail));
-    }
-    ConfiguredGpuSelection readback = {};
-    if (ok) {
-        ok = load_configured_gpu_selection_from_section(machinePath,
-                gpuSectionName, &readback, detail, sizeof(detail)) &&
-            configured_gpu_selections_equal(&configuredGpu, &readback);
-        if (!ok && !detail[0]) {
-            StringCchCopyA(detail, ARRAY_COUNT(detail),
-                "published GPU identity readback mismatch");
-        }
-    }
-    if (ok) {
-        char publishSectionName[32] = {}, committedSection[128] = {};
-        ok = SUCCEEDED(StringCchPrintfA(publishSectionName,
-                ARRAY_COUNT(publishSectionName), "profile%d_publish", slot)) &&
-            SUCCEEDED(StringCchPrintfA(committedSection,
-                ARRAY_COUNT(committedSection),
-                "[%s]\r\nstate=committed\r\n\r\n",
-                publishSectionName));
-        if (ok) {
-            const char* replaced[] = { publishSectionName };
-            ok = write_config_sections_atomic(machinePath, committedSection,
-                replaced, ARRAY_COUNT(replaced), detail, sizeof(detail));
-        }
-        if (ok) {
-            ok = machine_profile_publish_state(machinePath, slot) ==
-                MACHINE_PROFILE_PUBLISH_COMMITTED;
-            if (!ok) {
-                StringCchCopyA(detail, ARRAY_COUNT(detail),
-                    "published slot commit marker readback mismatch");
-            }
-        }
+        slotSections.insert(0, "[meta]\r\nformat_version=2\r\n\r\n");
+        slotSections += gpuSection;
+        slotSections += publishSection;
+        ok = replace_machine_profile_slot_sections(machinePath, slot,
+            slotSections.c_str(), "meta", detail, sizeof(detail));
     }
     if (!ok) {
-        char cleanupErr[256] = {};
-        bool cleaned = replace_machine_profile_slot_sections(machinePath,
-            slot, "", cleanupErr, sizeof(cleanupErr));
-        debug_log("machine profile bank: publication slot %d failed (%s); fail-closed cleanup=%d detail=%s\n",
-            slot, detail[0] ? detail : "unknown", cleaned ? 1 : 0,
-            cleanupErr[0] ? cleanupErr : "none");
+        debug_log("machine profile bank: publication of slot %d failed, previous copy kept: %s\n",
+            slot, detail[0] ? detail : "unknown");
         set_message(err, errSize, "Failed publishing machine profile: %s",
             detail[0] ? detail : "unknown");
+        return false;
+    }
+    ConfiguredGpuSelection readback = {};
+    if (!load_configured_gpu_selection_from_section(machinePath, gpuSectionName,
+            &readback, detail, sizeof(detail)) ||
+        !configured_gpu_selections_equal(&configuredGpu, &readback) ||
+        machine_profile_publish_state(machinePath, slot) != MACHINE_PROFILE_PUBLISH_COMMITTED) {
+        // Stored, but not as it was meant: nobody may use it.
+        char cleanupErr[256] = {};
+        const bool cleaned = replace_machine_profile_slot_sections(machinePath,
+            slot, "", nullptr, cleanupErr, sizeof(cleanupErr));
+        debug_log("machine profile bank: slot %d reads back differently (%s); cleanup=%d detail=%s\n",
+            slot, detail[0] ? detail : "GPU or marker differs", cleaned ? 1 : 0,
+            cleanupErr[0] ? cleanupErr : "none");
+        set_message(err, errSize, "Failed publishing machine profile: %s",
+            detail[0] ? detail : "the stored copy reads back differently");
         return false;
     }
 
@@ -316,7 +273,43 @@ bool copy_profile_slot_to_machine_config(const char* srcPath, int slot,
     return true;
 }
 
-bool clear_machine_profile_slot(int slot, char* err, size_t errSize) {
+// Every single value goes into its file through the same one-step replacement.
+static bool commit_config_section(const char* path, const char* section, const char* sectionText) {
+    const char* replaced[] = { section };
+    char err[256] = {};
+    if (write_config_sections_atomic(path, sectionText, replaced, 1, err, sizeof(err))) return true;
+    debug_log("config write: section %s not stored: %s\n", section, err[0] ? err : "unknown");
+    return false;
+}
+[[maybe_unused]] static const bool g_configSectionCommitInstalled =
+    (g_configSectionCommit = commit_config_section) != nullptr;
+
+// Whether the shared copy of a slot holds something else than the own one.  False
+// when either cannot be read: a hint is only given when it is certain.
+bool machine_profile_copy_differs(const char* srcPath, int slot) {
+    char machinePath[MAX_PATH] = {};
+    std::string own, bank, ownSections, bankSections;
+    return is_machine_profile_slot_saved(slot) &&
+        resolve_machine_config_path(machinePath, sizeof(machinePath)) &&
+        config_profile_text::read(srcPath, own, nullptr, 0) &&
+        config_profile_text::read(machinePath, bank, nullptr, 0) &&
+        config_profile_text::slot_sections(own, slot, ownSections, nullptr, 0) &&
+        config_profile_text::slot_sections(bank, slot, bankSections, nullptr, 0) &&
+        ownSections != bankSections;
+}
+
+// The bank was read and does not have the slot, as opposed to being busy.
+bool machine_profile_slot_is_absent(int slot) {
+    char machinePath[MAX_PATH] = {};
+    std::string bank;
+    return resolve_machine_config_path(machinePath, sizeof(machinePath)) &&
+        config_profile_text::read(machinePath, bank, nullptr, 0) &&
+        config_profile_text::slot_absent(bank, slot);
+}
+
+// `clearDefaultToo`: the all-users logon choice goes with the slot it names, in
+// the same replacement, so neither is ever left without the other.
+static bool remove_machine_profile_slot(int slot, bool clearDefaultToo, char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     if (slot < 1 || slot > CONFIG_NUM_SLOTS) {
         set_message(err, errSize, "Invalid machine profile slot %d", slot);
@@ -334,20 +327,27 @@ bool clear_machine_profile_slot(int slot, char* err, size_t errSize) {
         return false;
     }
     ConfigStorageLockGuard transactionLock;
-    if (!transactionLock.locked() ||
-        !replace_machine_profile_slot_sections(machinePath, slot, "",
-            err, errSize)) return false;
-    WCHAR machinePathW[MAX_PATH] = {};
-    if (!utf8_to_wide(machinePath, machinePathW, ARRAY_COUNT(machinePathW))) {
-        set_message(err, errSize, "Machine config path conversion failed");
+    if (!transactionLock.locked()) {
+        set_message(err, errSize, "Failed to acquire the shared-profile publication lock");
         return false;
     }
-    if (!harden_machine_config_file_required(machinePathW, machinePath,
-            err, errSize)) return false;
+    std::string text, profiles;
+    if (!config_profile_text::read(machinePath, text, err, errSize)) return false;
+    const bool clearDefault = clearDefaultToo &&
+        config_profile_text::integer(text, "profiles", "logon_slot", 0) == slot;
+    if (clearDefault)
+        profiles = config_profile_text::section_with_value(text, "profiles", "logon_slot", "0");
+    if (!replace_machine_profile_slot_sections(machinePath, slot, profiles.c_str(),
+            clearDefault ? "profiles" : nullptr, err, errSize)) return false;
+    if (clearDefault) g_app.machineLogonSlotCache = 0;
     invalidate_tray_profile_cache();
-    debug_log("machine profile bank: atomically cleared slot %d settings and GPU binding from %s\n",
-        slot, gc_log_path(machinePath));
+    debug_log("machine profile bank: atomically cleared slot %d settings and GPU binding (default cleared=%d) from %s\n",
+        slot, clearDefault ? 1 : 0, gc_log_path(machinePath));
     return true;
+}
+
+bool clear_machine_profile_slot(int slot, char* err, size_t errSize) {
+    return remove_machine_profile_slot(slot, false, err, errSize);
 }
 
 bool share_profile_slot_for_all_users(const char* srcPath, int slot,
@@ -385,21 +385,5 @@ bool share_profile_slot_for_all_users(const char* srcPath, int slot,
 }
 
 bool unshare_profile_slot_for_all_users(int slot, char* err, size_t errSize) {
-    if (err && errSize) err[0] = 0;
-    if (slot < 1 || slot > CONFIG_NUM_SLOTS) {
-        set_message(err, errSize, "Invalid unshare slot %d", slot);
-        return false;
-    }
-    if (!is_elevated()) {
-        set_message(err, errSize,
-            "Unsharing a profile requires administrator rights");
-        return false;
-    }
-    int machineSlot = 0;
-    if (get_machine_logon_slot(&machineSlot) && machineSlot == slot &&
-        !clear_machine_logon_slot(err, errSize)) return false;
-    if (!clear_machine_profile_slot(slot, err, errSize)) return false;
-    debug_log("unshare: slot %d removed from the shared bank (default cleared if it pointed here)\n",
-        slot);
-    return true;
+    return remove_machine_profile_slot(slot, true, err, errSize);
 }

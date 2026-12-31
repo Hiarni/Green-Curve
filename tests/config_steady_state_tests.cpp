@@ -354,8 +354,25 @@ int run_config_steady_state_native_tests(const char* scratchConfigPath) {
         DeleteFileA(iniPath);
         return 15272;
     }
+    // 15366: a single value goes through the one-step replacement, and a file
+    // that cannot be read is left alone instead of starting over.
+    static int replaced; static bool whole;
+    replaced = 0; whole = false;
+    const ConfigSectionCommitFn before = g_configSectionCommit;
+    g_configSectionCommit = [](const char* path, const char* section, const char* text) {
+        ++replaced;
+        whole = strcmp(section, "profiles") == 0 && strstr(text, "app_launch_slot=2") != nullptr &&
+            strstr(text, "applied_slot=3") != nullptr;
+        return WritePrivateProfileStringA(section, "applied_slot", "3", path) != 0;
+    };
+    const bool single = set_config_int(iniPath, "profiles", "applied_slot", 3);
+    held = CreateFileA(iniPath, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    const bool heldStored = set_config_int(iniPath, "profiles", "applied_slot", 4);
+    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+    g_configSectionCommit = before;
+    const bool ok = single && whole && replaced == 1 && !heldStored;
     DeleteFileA(iniPath);
-    return 0;
+    return ok ? 0 : 15366;
 }
 #else
 int run_config_steady_state_native_tests(const char*) { return 0; }

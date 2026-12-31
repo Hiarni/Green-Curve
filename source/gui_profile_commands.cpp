@@ -123,14 +123,15 @@ GC_NOINLINE static void gui_profile_save_command() {
         gui_editor_base_attach(&desired, slot, "save");
         sync_applied_profile_from_service_metadata();
         refresh_profile_controls_from_config();
+        const char* note = profile_saved_shared_copy_note(machine_profile_copy_differs(g_app.configPath, slot));
         if (saveNotice == PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE)
-            set_profile_status_text("Saved slot %d without the GPU's current VF curve (not set by Green Curve).", slot);
+            set_profile_status_text("Saved slot %d without the GPU's current VF curve (not set by Green Curve).%s", slot, note);
         else if (saveNotice == PROFILE_SAVE_NOTICE_OBSERVED_FLATTEN)
-            set_profile_status_text("Saved slot %d with the flatten another tool set.", slot);
+            set_profile_status_text("Saved slot %d with the flatten another tool set.%s", slot, note);
         else if (saveNotice == PROFILE_SAVE_NOTICE_DETECTED_APPROXIMATION)
-            set_profile_status_text("Saved slot %d with a flatten detected from the GPU's curve.", slot);
+            set_profile_status_text("Saved slot %d with a flatten detected from the GPU's curve.%s", slot, note);
         else
-            set_profile_status_text("Saved the current GUI values to slot %d.", slot);
+            set_profile_status_text("Saved the current GUI values to slot %d.%s", slot, note);
         invalidate_main_window();
         if (captureRequested) {
             gui_profile_capture_begin(slot);

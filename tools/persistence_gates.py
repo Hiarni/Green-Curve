@@ -274,6 +274,17 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
     machine_cpp = _p(ctx, "config_profiles_machine.cpp")
     forbid_text(machine_cpp, "save_profile_to_config(",
                 "sharing publishes the stored record, never this process's editor values")
+    require_text(machine_cpp, "slotSections += publishSection;",
+                 "values, GPU and marker of a shared profile are stored in one replacement")
+    forbid_text(machine_cpp, "state=publishing", "sharing again never removes the working copy first")
+    require_text(machine_cpp, "(g_configSectionCommit = commit_config_section) != nullptr;",
+                 "a single value never changes the configuration in place")
+    sessions_cpp = _p(ctx, "main_service_sessions.cpp")
+    forbid_text(sessions_cpp, "get_config_int(context->", "a held file is not an unset logon profile")
+    require_text(sessions_cpp, "== SERVICE_LOGON_PROFILE_TRANSIENT) service_logon_read_retry_arm();",
+                 "a logon whose file was held is tried again without waiting for a change")
+    require_text(sessions_cpp, "return SERVICE_LOGON_PROFILE_NONE;\n            }",
+                 "a logon profile that no longer exists ends the pending logon")
     require_text(_p(ctx, "main_cli_options.cpp"), "gc_GetFullPathNameUtf8(given, MAX_PATH, opts->configPath",
                  "--config names one file for the profile API and the file writer")
     utils_cpp = _p(ctx, "config_utils.cpp")

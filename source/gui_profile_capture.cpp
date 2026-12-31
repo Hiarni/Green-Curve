@@ -324,7 +324,8 @@ static void gui_capture_save() {
     refresh_profile_controls_from_config();
     if (g_app.hProfileCombo && !gui_state_dirty()) SendMessageA(g_app.hProfileCombo, CB_SETCURSEL, (WPARAM)(slot - 1), 0);
     DestroyWindow(d.hwnd);
-    set_profile_status_text("Saved the GPU's current settings to slot %d. Apply it to let Green Curve manage them.", slot);
+    set_profile_status_text("Saved the GPU's current settings to slot %d. Apply it to let Green Curve manage them.%s", slot,
+        profile_saved_shared_copy_note(machine_profile_copy_differs(g_app.configPath, slot)));
 }
 
 // ---- window ---------------------------------------------------------------

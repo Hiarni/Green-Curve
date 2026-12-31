@@ -64,9 +64,10 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
             machineConfigWait = waitCount;
             waits[waitCount++] = g_serviceMachineConfigChange;
         }
-        DWORD wait = WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE);
+        DWORD wait = WaitForMultipleObjects(waitCount, waits, FALSE, service_logon_read_retry_wait_ms());
         if (wait == WAIT_OBJECT_0) break;
-        bool lifecycleWake = wait == WAIT_OBJECT_0 + 1;
+        service_logon_read_retry_consume(wait == WAIT_TIMEOUT);
+        bool lifecycleWake = wait == WAIT_OBJECT_0 + 1 || wait == WAIT_TIMEOUT;
         bool configReadinessSignal = false;
         bool dxgiAdapterReadinessSignal = dxgiAdapterWait != MAXDWORD &&
             wait == WAIT_OBJECT_0 + dxgiAdapterWait;
@@ -76,7 +77,7 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
              wait == WAIT_OBJECT_0 + machineConfigWait)) {
             configReadinessSignal =
                 service_lifecycle_consume_config_change_if_signaled();
-        } else if (!dxgiAdapterReadinessSignal && wait != WAIT_OBJECT_0 + 1) {
+        } else if (!dxgiAdapterReadinessSignal && !lifecycleWake) {
             debug_log("lifecycle worker: wait failed (result=%lu error=%lu)\n",
                 wait, GetLastError());
             break;

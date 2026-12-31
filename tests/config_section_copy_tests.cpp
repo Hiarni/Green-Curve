@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 //
-// Sections carried through a profile update (15067, 15100-15104, 15226-15228).
+// Sections carried through a profile update (15067, 15100-15104, 15226-15228, 15362-15365).
 #include <stdio.h>
+#include <string.h>
 #include "app_shared.h"
 #include "profile_lock_index_policy.h"
 #include "config_section_replace.h"
 #include "config_profile_text.h"
+#include "logon_read_retry_policy.h"
+#include "profile_shared_copy_policy.h"
 #include "startup_task_scheduler_policy.h"
 #ifdef _WIN32
 #include <objbase.h>
@@ -54,7 +57,55 @@ int run_task_choice() {
         startup_task_change_for_choice(true, false) == STARTUP_TASK_TAKE_AWAY &&
         startup_task_change_for_choice(true, true) == STARTUP_TASK_SET_UP ? 0 : 15333;
 }
+// 15362: one value changes, every other line of its section stays.
+int run_section_value() {
+    using config_profile_text::section_with_value;
+    const char* text = "\xef\xbb\xbf[Profiles]\r\n; note=1\r\nlogon_slot=1\r\n Applied_Slot = 2\r\napplied_slot=4\r\n\r\n[gpu]\r\napplied_slot=9\r\n";
+    return section_with_value(text, "profiles", "applied_slot", "3") ==
+            "[profiles]\r\n; note=1\r\nlogon_slot=1\r\napplied_slot=3\r\n\r\n" &&
+        section_with_value(text, "profiles", "new", "7") ==
+            "[profiles]\r\n; note=1\r\nlogon_slot=1\r\n Applied_Slot = 2\r\napplied_slot=4\r\nnew=7\r\n\r\n" &&
+        section_with_value(text, "gpu", "applied_slot", nullptr).empty() &&
+        section_with_value("", "ui", "x", "1") == "[ui]\r\nx=1\r\n\r\n" ? 0 : 15362;
+}
+// 15363: a slot is gone only when nothing of it is left, a started
+// publication and the oldest layout of slot 1 included.
+int run_slot_absent() {
+    using config_profile_text::slot_absent;
+    return slot_absent("", 2) && slot_absent("[profile1]\r\na=1\r\n[profile2_gpu]\r\n", 2) &&
+        !slot_absent("[Profile2]\r\n", 2) && !slot_absent("[profile2_curve]\r\n", 2) &&
+        !slot_absent("[profile2_publish]\r\nstate=publishing\r\n", 2) &&
+        !slot_absent("[controls]\r\n", 1) && slot_absent("[controls]\r\n", 2) ? 0 : 15363;
+}
+// 15364: a held file is asked again a few times, then only a real event counts.
+int run_logon_retry() {
+    unsigned int total = 0, previous = 0;
+    for (unsigned int i = 0; i < LOGON_READ_RETRY_LIMIT; ++i) {
+        const unsigned int delay = logon_read_retry_delay_ms(i);
+        if (delay <= previous) return 15364;
+        previous = delay;
+        total += delay;
+    }
+    return total <= 60000u && !logon_read_retry_delay_ms(LOGON_READ_RETRY_LIMIT) &&
+        !logon_read_retry_delay_ms(~0u) ? 0 : 15364;
+}
+// 15365: clearing or saving a shared slot says what happens to the shared copy.
+int run_shared_copy_words() {
+    char own[384], shared[384], logon[384], done[160];
+    profile_clear_question(own, sizeof(own), 2, false, true);
+    profile_clear_question(shared, sizeof(shared), 2, true, false);
+    profile_clear_question(logon, sizeof(logon), 2, true, true);
+    profile_cleared_status(done, sizeof(done), 2, true, true);
+    return !strstr(own, "shared") && strstr(shared, "until you stop sharing") && !strstr(shared, "at logon") &&
+        strstr(logon, "still applied at logon") && strstr(logon, "until you stop sharing the slot.") &&
+        strstr(done, "still applied at logon") && !strstr(done, "disabled") &&
+        !profile_saved_shared_copy_note(false)[0] && profile_saved_shared_copy_note(true)[0] ? 0 : 15365;
+}
 int run_profile_text() {
+    if (int failed = run_section_value()) return failed;
+    if (int failed = run_slot_absent()) return failed;
+    if (int failed = run_logon_retry()) return failed;
+    if (int failed = run_shared_copy_words()) return failed;
     if (int failed = run_task_choice()) return failed;
     using config_profile_text::integer;
     const char* prefs = "\xef\xbb\xbf[Profiles]\r\nlogon_slot = \"2\"\r\nLOGON_SLOT=3\r\nbad=2x\r\nneg=-4\n"

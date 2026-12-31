@@ -2083,14 +2083,26 @@ exercised on a live service with a deliberately squatted folder.
   (`service_load_logon_profile_from_context`) still requires
   `is_profile_slot_saved(machinePath, slot)`, which the coupled action
   guarantees.
-- **Settings/GPU coupling fails closed:** publication holds the cross-session
-  lock across source reads and target writes, invalidates all four slot
-  data sections first while writing `[profileN_publish] state=publishing`, then
-  writes settings plus `[profileN_gpu]`, verifies the identity by locked
-  readback, and exposes the slot by committing `state=committed` last. A crash
-  or partial failure therefore leaves the slot unavailable rather than pairing
-  settings with a stale target. Clear removes data, binding, marker, and slot-1
-  legacy aliases atomically.
+- **Settings/GPU coupling is one replacement (2026-12-31):** publication holds
+  the cross-session lock across source reads and the target write, and puts
+  settings, `[profileN_gpu]` and `[profileN_publish] state=committed` into the
+  bank in a single file replacement. A failure before it leaves the copy the
+  other accounts use; a readback that differs afterwards removes the slot. The
+  earlier two-step form (invalidate, write, commit) lost a working copy when
+  the second step failed. A `state=publishing` marker left by an older version
+  still hides its slot. Clear removes data, binding, marker, and slot-1 legacy
+  aliases atomically; unsharing takes the all-users default with it.
+- **The shared copy is a second record:** clearing the own slot says that it
+  stays (and is still applied at logon), saving says when it is now older
+  (`profile_shared_copy_policy.h`, 15365).
+- **A held file is not an empty one:** the service reads the logon choice
+  through `config_profile_text::read()`. A file that cannot be read keeps the
+  logon pending and is asked again up to five times over about half a minute
+  (`logon_read_retry_policy.h`, 15364), because the end of a sharing lock
+  changes no timestamp. A chosen slot that is provably gone ends the pending
+  logon (`slot_absent()`, 15363), so sharing it hours later applies nothing.
+- **Single values** (`set_config_int()`, `set_config_string()`) go through the
+  same whole-file replacement (`g_configSectionCommit`, 15362, 15366).
 - **GUI:** a labeled **"Share slot N with all users"** checkbox (bound to the
   *selected profile slot*) replaces the old "All users" button. Checking it
   shares (publish + default); unchecking unshares. Unelevated GUIs trigger a UAC

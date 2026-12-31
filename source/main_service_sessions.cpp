@@ -192,6 +192,33 @@ static bool service_enter_config_storage_lock_interruptible(
         g_serviceStopEvent, acquiredMutex);
 }
 
+#include "logon_read_retry_policy.h"
+
+// Lifecycle worker only.
+static ULONGLONG g_logonReadRetryDue = 0;
+static unsigned int g_logonReadRetries = 0;
+
+static DWORD service_logon_read_retry_wait_ms() {
+    if (!g_logonReadRetryDue) return INFINITE;
+    const ULONGLONG now = GetTickCount64();
+    return now >= g_logonReadRetryDue ? 0 : (DWORD)(g_logonReadRetryDue - now);
+}
+
+// `timedOut`: this wake is the retry itself.  Any real event starts over.
+static void service_logon_read_retry_consume(bool timedOut) {
+    g_logonReadRetryDue = 0;
+    if (!timedOut) g_logonReadRetries = 0;
+}
+
+static void service_logon_read_retry_arm() {
+    const unsigned int delay = logon_read_retry_delay_ms(g_logonReadRetries);
+    debug_log("logon profile context: not readable or not usable just now; own attempt %u in %u ms (0 = wait for an event)\n",
+        g_logonReadRetries + 1, delay);
+    if (!delay) return;
+    ++g_logonReadRetries;
+    g_logonReadRetryDue = GetTickCount64() + delay;
+}
+
 static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(
     ServiceSessionConfigContext* context,
     DesiredSettings* desired,
@@ -227,26 +254,36 @@ static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(
     bool userConfigPresent = attrs != INVALID_FILE_ATTRIBUTES &&
         (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 
-    int userSlot = get_config_int(context->userConfigPath,
-        "profiles", "logon_slot", 0);
+    // Read through the file, not the profile API: that one answers "no profile
+    // chosen" for a file another program holds open.
+    std::string userText, machineText;
+    char readErr[256] = {};
+    if (!config_profile_text::read(context->userConfigPath, userText, readErr, sizeof(readErr)) ||
+        (context->machineConfigPath[0] &&
+         !config_profile_text::read(context->machineConfigPath, machineText, readErr, sizeof(readErr)))) {
+        debug_log("logon profile context: keeping intent pending: %s\n", readErr);
+        return SERVICE_LOGON_PROFILE_TRANSIENT;
+    }
+
+    int userSlot = config_profile_text::integer(userText, "profiles", "logon_slot", 0);
     if (userSlot < 0 || userSlot > CONFIG_NUM_SLOTS) userSlot = 0;
     bool hasPerUser = userSlot > 0 &&
         is_profile_slot_saved(context->userConfigPath, userSlot);
     bool perUserPending = userSlot > 0 && !hasPerUser;
 
-    int sharedSlot = get_config_int(context->userConfigPath,
-        "profiles", "logon_shared_slot", 0);
+    int sharedSlot = config_profile_text::integer(userText, "profiles", "logon_shared_slot", 0);
     if (sharedSlot < 0 || sharedSlot > CONFIG_NUM_SLOTS) sharedSlot = 0;
     bool haveMachinePath = context->machineConfigPath[0] != 0;
     bool hasShared = haveMachinePath && sharedSlot > 0 &&
         is_machine_profile_slot_saved(sharedSlot);
     bool sharedPending = sharedSlot > 0 && !hasShared;
 
-    int machineSlot = 0;
-    bool hasMachineDefault = get_machine_logon_slot(&machineSlot) &&
-        machineSlot > 0 && haveMachinePath &&
+    int machineSlot = config_profile_text::integer(machineText, "profiles", "logon_slot", 0);
+    if (machineSlot < 0 || machineSlot > CONFIG_NUM_SLOTS) machineSlot = 0;
+    bool hasMachineDefault = machineSlot > 0 && haveMachinePath &&
         is_machine_profile_slot_saved(machineSlot);
-    bool machineDefaultPending = machineSlot > 0 && !hasMachineDefault;
+    bool machineDefaultPending = machineSlot > 0 && !hasMachineDefault &&
+        !config_profile_text::slot_absent(machineText, machineSlot);
 
     bool policyActive = false;
     if (!get_machine_restrict_policy(&policyActive)) {
@@ -318,6 +355,15 @@ static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(
 
     switch (selected) {
         case LOGON_PROFILE_SOURCE_PENDING:
+            // Nothing to wait for when the chosen slot is gone.  Whatever is
+            // stored there later was not chosen for this logon and must not
+            // reach the GPU in the middle of the session.
+            if (sharedSlot > 0 ? config_profile_text::slot_absent(machineText, sharedSlot)
+                               : config_profile_text::slot_absent(userText, userSlot)) {
+                debug_log("logon profile context: the chosen slot (shared=%d user=%d) no longer exists; nothing is applied for this logon\n",
+                    sharedSlot, userSlot);
+                return SERVICE_LOGON_PROFILE_NONE;
+            }
             debug_log("logon profile context: explicit selection is not coherently materialized; keeping intent pending\n");
             return SERVICE_LOGON_PROFILE_TRANSIENT;
 
@@ -379,6 +425,7 @@ static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(
     return SERVICE_LOGON_PROFILE_TRANSIENT;
     }();
     leave_config_storage_lock(configMutex);
+    if (transactionResult == SERVICE_LOGON_PROFILE_TRANSIENT) service_logon_read_retry_arm();
     return transactionResult;
 }
 

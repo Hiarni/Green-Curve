@@ -1068,6 +1068,9 @@ ConfigSectionPresence config_section_presence(const char* path, const char* sect
 bool config_section_has_keys(const char* path, const char* section);
 int get_config_int(const char* path, const char* section, const char* key, int defaultVal);
 bool set_config_int(const char* path, const char* section, const char* key, int value);
+// Replaces one section of the file in a single step (main_secure_write.cpp).
+typedef bool (*ConfigSectionCommitFn)(const char* path, const char* section, const char* sectionText);
+extern ConfigSectionCommitFn g_configSectionCommit;
 bool config_section_header_matches_ascii(const char* line, const char* section);
 
 // Which containment root a service-side file write must stay inside.
@@ -1124,6 +1127,8 @@ bool clear_machine_logon_slot(char* err, size_t errSize);
 bool is_machine_profile_slot_saved(int slot);
 bool copy_profile_slot_to_machine_config(const char* srcPath, int slot, char* err, size_t errSize);
 bool clear_machine_profile_slot(int slot, char* err, size_t errSize);
+bool machine_profile_copy_differs(const char* srcPath, int slot);
+bool machine_profile_slot_is_absent(int slot);
 bool load_machine_profile_gpu_selection(int slot,
     ConfiguredGpuSelection* selectionOut, char* err, size_t errSize);
 

@@ -2788,16 +2788,14 @@ def run_source_regression_checks():
         "published shared slots carry a per-slot GPU binding")
     require_text(config_profiles_machine_cpp, "replace_machine_profile_slot_sections",
         "profile settings and GPU binding fail closed as one slot")
-    require_text(config_profiles_machine_cpp, 'state=publishing',
-        "interrupted shared-slot publication remains durably unavailable")
     require_text(config_profiles_machine_cpp, 'state=committed',
-        "shared-slot publication becomes visible only after a final commit marker")
+        "a shared slot is visible only with its commit marker")
     require_text(config_profiles_machine_cpp,
         "a present but\n        // malformed binding is never downgraded",
         "legacy compatibility cannot hide a malformed GPU binding")
     require_text(config_profiles_machine_cpp, 'replaced[replaceCount++] = "controls"',
         "slot-1 fail-closed cleanup also removes legacy profile aliases")
-    require_text(config_profiles_machine_cpp, "published GPU identity readback mismatch",
+    require_text(config_profiles_machine_cpp, "!configured_gpu_selections_equal(&configuredGpu, &readback)",
         "published GPU bindings receive locked identity readback verification")
     require_text(os.path.join(SOURCE_DIR, "main_cli_help.cpp"), "--publish-slot-to-machine", "CLI supports publishing a slot to the shared bank")
     require_text(os.path.join(SOURCE_DIR, "main_cli_help.cpp"), "--clear-machine-slot", "CLI supports clearing a shared bank slot")
@@ -3058,7 +3056,7 @@ def run_source_regression_checks():
     forbid_text(lifecycle_dxgi_cpp, "hardware_initialize(",
                 "DXGI event registration does not poll or touch GPU hardware")
     require_text(lifecycle_worker_cpp,
-                 "WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE)",
+                 "WaitForMultipleObjects(waitCount, waits, FALSE, service_logon_read_retry_wait_ms())",
                  "GPU readiness remains observable for the service lifetime without a deadline")
     require_text(main_service_runtime_identity_cpp,
                  "WTSEnumerateSessions failed",

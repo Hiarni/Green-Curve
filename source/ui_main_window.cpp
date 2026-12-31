@@ -278,9 +278,11 @@ static GC_NOINLINE bool handle_main_window_profile_clear() {
         set_profile_status_text("Slot %d is already empty.", slot);
         return false;
     }
-    char confirm[192];
-    StringCchPrintfA(confirm, ARRAY_COUNT(confirm),
-        "Clear profile %d? Any app start or logon assignment for this slot will also be disabled.", slot);
+    int machineSlot = 0;
+    const bool shared = is_machine_profile_slot_saved(slot);
+    const bool sharedAtLogon = shared && get_machine_logon_slot(&machineSlot) && machineSlot == slot;
+    char confirm[384];
+    profile_clear_question(confirm, sizeof(confirm), slot, shared, sharedAtLogon);
     if (gc_message_box(g_app.hMainWnd, confirm, "Green Curve", MB_YESNO | MB_ICONQUESTION) != IDYES) return false;
     char err[256] = {};
     invalidate_startup_sync_generation();
@@ -296,7 +298,9 @@ static GC_NOINLINE bool handle_main_window_profile_clear() {
     }
     refresh_profile_controls_from_config();
     update_background_service_controls();
-    set_profile_status_text("Cleared slot %d and disabled any auto-use for it.", slot);
+    char cleared[160];
+    profile_cleared_status(cleared, sizeof(cleared), slot, shared, sharedAtLogon);
+    set_profile_status_text("%s", cleared);
     invalidate_main_window();
     return true;
 }

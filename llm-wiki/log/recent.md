@@ -13,6 +13,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Update:** setup checks itself before a window closes, a start that fails no
   longer confirms the install, setup's own reason reaches the window
   (`updates.md`, "The install record"; `installer.md`, "Self-check").
+- **Profiles:** a logon profile survives a configuration file that is held for a
+  moment, sharing again never loses the working copy, clear and save name the
+  shared copy (`config-profiles.md`, 15362-15366).
 - **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership
   mark says they may be set (`reset_advanced_domain_needs_write()`, 15353).
 
