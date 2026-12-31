@@ -326,9 +326,9 @@ static void gui_project_attached_draft_to_controls() {
 // because it needs everything below. It owns the question this file used
 // to answer implicitly: whether a read that did not come back means the
 // service is GONE, or only that it was too busy to answer this one.
-static void gui_service_handle_read_miss(
-    const GuiServiceIoCompletion* completion);
+static void gui_service_handle_read_miss(const GuiServiceIoCompletion* completion);
 static void gui_service_note_read_answered();
+static bool gui_service_handle_refused_read(const GuiServiceIoCompletion* completion);
 
 static void gui_invalidate_live_authority(const char* reason) {
     g_app.serviceSnapshotAuthoritative = false;
@@ -816,7 +816,7 @@ static void handle_gui_service_io_completion(
         // request and then missed its deadline is busy, not gone
         // (gui_service_stale_read.cpp).
         gui_service_handle_read_miss(completion);
-    } else {
+    } else if (!gui_service_handle_refused_read(completion)) {
         gui_service_note_read_answered();
         gui_gpu_selection_after_read(completion,
             gui_service_accept_response_on_main_thread(&completion->response,

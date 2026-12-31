@@ -4666,6 +4666,15 @@ static int run_all_tests(int argc, char** argv) {
             missed.requestSubmitted = true;
             if (!service_client_read_miss_preserves_presentation(missed))
                 return 5162;
+            // Another protocol version is not "busy": waiting never fixes it.
+            missed.incompatible = true;
+            if (service_client_read_miss_preserves_presentation(missed)) return 15144;
+            if (!service_response_header_incompatible(7, 1, 7, 2) ||
+                service_response_header_incompatible(7, 2, 7, 2) ||
+                service_response_header_incompatible(0, 0, 7, 2)) return 15145;
+            if (!service_state_read_refused(false, false) ||
+                service_state_read_refused(true, true) ||
+                service_state_read_refused(false, true)) return 15146;
             ServiceClientSendOutcome absent = { };
             absent.reachability = SERVICE_CLIENT_REACHABILITY_UNREACHABLE;
             absent.deadlineExpired = true;

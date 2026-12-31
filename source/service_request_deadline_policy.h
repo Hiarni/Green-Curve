@@ -258,11 +258,14 @@ struct ServiceClientSendOutcome {
     ServiceClientReachability reachability;
     bool deadlineExpired;
     bool requestSubmitted;
+    // The service answered in another protocol version.  Unlike a missed
+    // deadline this never improves by asking again.
+    bool incompatible;
 };
 
 static constexpr ServiceClientSendOutcome service_client_send_outcome_initial() {
     return ServiceClientSendOutcome{
-        SERVICE_CLIENT_REACHABILITY_UNKNOWN, false, false };
+        SERVICE_CLIENT_REACHABILITY_UNKNOWN, false, false, false };
 }
 
 // Whether a failed state read should keep the GUI's live presentation.
@@ -274,7 +277,21 @@ static constexpr ServiceClientSendOutcome service_client_send_outcome_initial() 
 // destructive, and wrong, for a service that is merely busy.
 static constexpr bool service_client_read_miss_preserves_presentation(
     const ServiceClientSendOutcome& outcome) {
-    return !service_client_failure_means_offline(outcome.reachability);
+    return !outcome.incompatible &&
+        !service_client_failure_means_offline(outcome.reachability);
+}
+
+// A response that answers a state read with a refusal and no state envelope.
+static constexpr bool service_state_read_refused(bool statusOk, bool hasEnvelope) {
+    return !statusOk && !hasEnvelope;
+}
+
+// A service of another version may answer with a shorter or longer message, so
+// the version is judged from the header even when the read itself failed.
+static constexpr bool service_response_header_incompatible(
+    unsigned int magic, unsigned int version,
+    unsigned int expectedMagic, unsigned int expectedVersion) {
+    return magic == expectedMagic && version != expectedVersion;
 }
 
 // --- Contract enforcement ----------------------------------------------------

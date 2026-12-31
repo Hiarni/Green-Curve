@@ -1739,6 +1739,10 @@ def check_read_miss_is_not_a_disconnect(ctx, require_text, forbid_text):
             ctx, stale_read_cpp, "static void gui_service_handle_stale_read(",
             forbidden,
             "a stale read must not %s" % forbidden)
+    require_text(state_cpp, "} else if (!gui_service_handle_refused_read(completion)) {",
+                 "a refusal does not count as fresh values")
+    require_text(connection_cpp, "sendOutcome.incompatible = true;",
+                 "a service of another version is not taken for a busy one")
     require_text(state_cpp, "gui_service_note_read_answered();",
                  "a successful read clears the stale label where the values land")
     require_text(profiles_gui_cpp, "g_app.serviceReadStale &&",

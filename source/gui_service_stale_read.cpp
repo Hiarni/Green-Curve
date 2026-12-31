@@ -104,6 +104,27 @@ static void gui_service_handle_stale_read(
     if (!alreadyStale) update_background_service_controls();
 }
 
+// An answer that carries a refusal instead of state, for example while another
+// user's session is active.  It proves the service is there, not that the
+// values on screen are current, and its reason is what the user needs to see.
+static bool gui_service_handle_refused_read(
+    const GuiServiceIoCompletion* completion) {
+    const ServiceResponse& response = completion->response;
+    static char s_shown[ARRAY_COUNT(response.message)] = {};
+    if (!service_state_read_refused(response.status == SERVICE_STATUS_OK,
+            response.state.serviceInstanceId != 0)) {
+        s_shown[0] = 0;
+        return false;
+    }
+    gui_service_handle_stale_read(completion);
+    if (response.message[0] && strcmp(s_shown, response.message) != 0) {
+        StringCchCopyA(s_shown, ARRAY_COUNT(s_shown), response.message);
+        debug_log("GUI service state: read refused: %s\n", response.message);
+        set_profile_status_text("%s", response.message);
+    }
+    return true;
+}
+
 // The single entry point for a read that did not answer. Which of the two
 // answers applies is decided by the transport's reachability evidence, never by
 // the error text or by how long the read took.

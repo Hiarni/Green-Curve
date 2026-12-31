@@ -457,6 +457,13 @@ static void describe_service_connect_error(DWORD err, char* out, size_t outSize)
     set_message(out, outSize, "Failed connecting to service pipe (error %lu)", err);
 }
 
+static void describe_service_version_mismatch(DWORD serviceVersion, char* out, size_t outSize) {
+    set_message(out, outSize,
+        "The background service and this window are different versions "
+        "(protocol %lu, expected %lu). Update both together with setup.",
+        (unsigned long)serviceVersion, (unsigned long)SERVICE_PROTOCOL_VERSION);
+}
+
 // The two questions a request actually asks, budgeted separately.
 //
 // `connectMs` bounds only the search for a pipe to talk to -- "is the service
@@ -599,8 +606,16 @@ static bool service_send_request_deadlines(const ServiceRequest* request,
             if (response) {
                 remainingMs = service_phase_remaining_ticks_ms(exchangeStartTickMs,
                     deadlines.responseMs, startTickMs, deadlines.totalMs);
+                response->magic = 0;
+                response->version = 0;
                 if (!service_pipe_read_exact(pipe, response, sizeof(*response), remainingMs, "reading service response", err, errSize)) {
                     CloseHandle(pipe);
+                    if (service_response_header_incompatible(response->magic, response->version,
+                            SERVICE_PROTOCOL_MAGIC, SERVICE_PROTOCOL_VERSION)) {
+                        sendOutcome.incompatible = true;
+                        describe_service_version_mismatch(response->version, err, errSize);
+                        return false;
+                    }
                     // The service accepted and read the request; it simply did
                     // not answer inside its contract. That is a missed read,
                     // never evidence of an absent service.
@@ -609,10 +624,10 @@ static bool service_send_request_deadlines(const ServiceRequest* request,
                 }
                 if (response->magic != SERVICE_PROTOCOL_MAGIC || response->version != SERVICE_PROTOCOL_VERSION) {
                     CloseHandle(pipe);
-                    set_message(err, errSize,
-                        "Service response protocol mismatch (magic=0x%08lX version=%lu)",
-                        (unsigned long)response->magic,
-                        (unsigned long)response->version);
+                    sendOutcome.incompatible = true;
+                    debug_log("service client: response header mismatch magic=0x%08lX version=%lu\n",
+                        (unsigned long)response->magic, (unsigned long)response->version);
+                    describe_service_version_mismatch(response->version, err, errSize);
                     return false;
                 }
                 if (!validate_service_response_for_ipc(response)) {
