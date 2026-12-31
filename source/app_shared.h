@@ -535,6 +535,8 @@ struct AppData {
     // "nothing probed", which by construction reports every domain available —
     // see the core invariant in gpu_capability_policy.h.
     GpuCapabilityProbe gpuCapability;
+    // How far that probe got for the selected adapter (HardwareProbeState).
+    gc_u8 hardwareProbeState;
     bool xbarProbeValid;
     bool xbarFreqReadbackValid;
     bool xbarMsvddReadbackValid;

@@ -43,6 +43,37 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
     require_text(os.path.join(src, "gpu_cmp_policy.h"), "0x1F0Bu",
                  "the confirmed CMP 40HX device id stays recognized")
 
+    # A card is judged by its own answers (gpu_detection_fallback.h, executed by
+    # tests/gpu_detection_tests.cpp), never by the previous card's or a default.
+    backend = os.path.join(src, "gpu_backend.cpp")
+    state_sync = os.path.join(src, "main_state_sync.cpp")
+    require_text(backend, "reset_selected_gpu_fan_evidence(&g_app);",
+                 "a card switch forgets the previous card's fans")
+    ctx.require_order_in_operation(
+        backend, "static bool nvapi_get_name()", "g_app.gpuName[0] = 0;",
+        "getName(g_app.gpuHandle, g_app.gpuName)",
+        "a failed name query cannot keep the previous card's name")
+    ctx.require_order_in_operation(
+        state_sync, "static bool hardware_initialize(char* detail, size_t detailSize)",
+        "hardware_complete_pending_probe();", "return true;",
+        "an initialization that failed half way still gets its probe")
+    ctx.require_order_in_operation(
+        state_sync, "static bool hardware_initialize(char* detail, size_t detailSize)",
+        "gpu_family_resolve_via_nvml();", "read_live_curve_snapshot_settled(",
+        "the family is settled before the curve is read with its scale")
+    probe_cpp = os.path.join(src, "gpu_capability_probe.cpp")
+    ctx.require_order_in_operation(
+        probe_cpp, "void gpu_probe_control_surface()",
+        "probe_xbar_control_surface(&probe);",
+        "g_app.hardwareProbeState = HARDWARE_PROBE_WITHOUT_NVML;",
+        "the NvAPI-only domains are probed without NVML too")
+    forbid_text(probe_cpp, "g_app.vfMask[i]",
+                "a default point mask is no evidence of a read curve")
+    ctx.require_order_in_operation(
+        os.path.join(src, "main_runtime_nvml.cpp"), "static bool nvml_set_fan_manual(",
+        "if (fan < MAX_GPU_FANS) changedFan[fan] = true;", "g_nvml_api.setFanSpeed(",
+        "a fan switched to manual is handed back when its speed is refused")
+
     # The GUI never resolves a VF backend (it reads the service snapshot), so a
     # warning tier keyed on g_app.vfBackend can never fire there.
     front = os.path.join(src, "main_gpu_front.cpp")

@@ -30,7 +30,8 @@ static bool nvml_select_device_for_selected_gpu(char* detail, size_t detailSize)
             if (!gpu_pci_nvidia_device_ids_match(selected.deviceId, pci.pciDeviceId) ||
                 (selected.subSystemId && pci.pciSubSystemId &&
                  selected.subSystemId != pci.pciSubSystemId) ||
-                (haveLocation && (selected.pciDomain != pci.domain ||
+                // NvAPI reports no segment, so 0 means unknown here, not segment 0.
+                (haveLocation && ((selected.pciDomain && selected.pciDomain != pci.domain) ||
                  selected.pciBus != pci.bus || selected.pciDevice != pci.device ||
                  (haveFunction ? selected.pciFunction != function : selected.pciFunction != 0)))) {
                 debug_log("nvml_select_device: PCI identity mismatch at NVML index %u\n", i);
@@ -42,7 +43,11 @@ static bool nvml_select_device_for_selected_gpu(char* detail, size_t detailSize)
             }
             matchedDevice = candidate;
             matchedIndex = i;
-            matchedIdentity.pciDomain = pci.domain;
+            // The identity stays the one enumeration gives, also when compared
+            // again later; without a location NVML supplies all of it.
+            matchedIdentity.pciDomain = haveLocation ? selected.pciDomain : pci.domain;
+            if (pci.domain != matchedIdentity.pciDomain)
+                debug_log("nvml_select_device: NVML index %u is in PCI segment %04X\n", i, pci.domain);
             matchedIdentity.pciBus = pci.bus;
             matchedIdentity.pciDevice = pci.device;
             matchedIdentity.pciFunction = function;

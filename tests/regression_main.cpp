@@ -980,6 +980,7 @@ int run_advanced_apply_tests();
 int run_fan_runtime_followup_tests();
 int run_linux_fan_ownership_tests();
 int run_memory_recovery_tests();
+int run_gpu_detection_tests();
 int run_power_recovery_tests();
 int run_fan_request_apply_tests();
 // Profile switches never leave a released fan curve reported as active
@@ -2177,6 +2178,7 @@ int main(int argc, char** argv) {
     if (int fanFailure = run_fan_runtime_followup_tests()) return fanFailure;
     if (int ownershipFailure = run_linux_fan_ownership_tests()) return ownershipFailure;
     if (int memoryFailure = run_memory_recovery_tests()) return memoryFailure;
+    if (int detectionFailure = run_gpu_detection_tests()) return detectionFailure;
     if (int powerFailure = run_power_recovery_tests()) return powerFailure;
     if (int fanRequestFailure = run_fan_request_apply_tests()) return fanRequestFailure;
     if (int fanIntentFailure = run_fan_intent_tests()) return fanIntentFailure;
@@ -2896,6 +2898,19 @@ static int run_all_tests(int argc, char** argv) {
         if (driver_self_test_verdict(&facts) != DRIVER_SELF_TEST_MONITOR_ONLY ||
             driver_self_test_exit_code(DRIVER_SELF_TEST_MONITOR_ONLY) != 2)
             return 2205;
+        // 15302: a healthy Turing or Pascal board, missing only XBAR, SYS and
+        // video, passes; the same board without a power target does not.
+        GpuCapabilityProbe probe = {};
+        for (int i = 0; i < GPU_CAP_DOMAIN_COUNT; ++i)
+            gpu_capability_set(&probe, gpu_capability_mask_for_index(i),
+                               i >= 7 ? GPU_DOMAIN_CAP_REFUSED : GPU_DOMAIN_CAP_AVAILABLE);
+        facts = {true, true, true, true, true, true, true, gpu_capability_surface_class(&probe),
+                 gpu_capability_missing_board_domains(&probe) == 0};
+        if (facts.surface == GPU_CONTROL_SURFACE_FULL ||
+            driver_self_test_verdict(&facts) != DRIVER_SELF_TEST_FULL) return 15302;
+        gpu_capability_set(&probe, SERVICE_MUTATION_DOMAIN_POWER, GPU_DOMAIN_CAP_REFUSED);
+        facts.boardDomainsComplete = gpu_capability_missing_board_domains(&probe) == 0;
+        if (driver_self_test_verdict(&facts) != DRIVER_SELF_TEST_PARTIAL) return 15302;
     }
 
     FanCurveConfig cfg = {};

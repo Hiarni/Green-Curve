@@ -12,6 +12,7 @@ REGRESSION_SOURCES = (
     'fan_runtime_followup_tests.cpp',
     'linux_fan_ownership_tests.cpp',
     'memory_recovery_tests.cpp',
+    'gpu_detection_tests.cpp',
     'power_recovery_tests.cpp',
     'fan_request_apply_tests.cpp',
     'fan_intent_tests.cpp',

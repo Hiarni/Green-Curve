@@ -1,7 +1,11 @@
 #include "gpu_selection_write_evidence.h"
 #include "control_state_clock_domains.h"
+#include "gpu_detection_fallback.h"
 static bool hardware_initialize(char* detail, size_t detailSize) {
-    if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) return true;
+    if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) {
+        hardware_complete_pending_probe();
+        return true;
+    }
     ServiceHardwareWorkScope hardwareWork("hardware initialize");  // seen by the watchdog when it hangs
     set_last_apply_phase("hardware initialize: begin");
     g_app.lastApplyUsedGpuOffset = true;
@@ -18,6 +22,7 @@ static bool hardware_initialize(char* detail, size_t detailSize) {
     }
     nvapi_get_name();
     nvapi_read_gpu_metadata();
+    gpu_family_resolve_via_nvml();
     bool offsetsOk = false;
     set_last_apply_phase("hardware initialize: VF curve readback");
     if (!read_live_curve_snapshot_settled(4, 40, &offsetsOk)) {

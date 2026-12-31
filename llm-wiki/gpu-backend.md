@@ -193,6 +193,31 @@ Architecture IDs from `NvGpuArchitectureId` are mapped to `GpuFamily` enum:
 - `NV_GPU_ARCHITECTURE_AD100` (0x190) → `GPU_FAMILY_LOVELACE`
 - `NV_GPU_ARCHITECTURE_GB200` (0x1B0) → `GPU_FAMILY_BLACKWELL`
 
+When NvAPI names no architecture at all, Windows asks NVML before the curve is
+read, with the mapping Linux uses (`gpu_family_resolve_via_nvml()`,
+`gpu_detection_fallback.h`, 15304). Without it the unknown family's default
+frequency scale would apply, which is wrong for Pascal. An architecture NvAPI
+did name is never overruled, and a family both leave open stays unknown with
+writing available.
+
+### What is known belongs to the selected card (2026-12-31)
+
+- A card switch clears the fan evidence too (`reset_selected_gpu_fan_evidence()`,
+  15303): a card without a fan would otherwise fail every Apply and Reset on the
+  previous card's fans. A failed name query leaves no name.
+- `hardwareProbeState` says how far the capability probe got. An initialization
+  that failed after loading the curve, or one without NVML, is completed by the
+  next `hardware_initialize()` (`hardware_complete_pending_probe()`, 15305).
+  Without NVML the XBAR, SYS and video domains are still probed: they answer
+  through NvAPI alone.
+- The points of a completed status read prove a readable curve; the editability
+  mask does not, because it has a default value when the driver refused it.
+- NvAPI reports no PCI segment. `pciDomain` 0 therefore means unknown when NVML
+  devices are matched: one match in any segment is taken, two are refused, and
+  the stored identity keeps the value enumeration gave (15306).
+- A fan switched to manual whose speed is then refused is handed back with the
+  others (`changedFan[]` in `nvml_set_fan_manual()`).
+
 ## VF backend dispatch
 
 `VfBackendSpec` (defined in `source/gpu_core.h`, with tables in `source/vf_backends.cpp`) describes per-family:
@@ -657,7 +682,8 @@ export listing can establish it. Reports the loaded NVAPI module path (decisive
 on arm64), elevation (an unelevated run yields `INCONCLUSIVE`, never a verdict
 about the hardware), and the full per-domain surface. `FULL` requires NVML,
 the VF curve read, the private control read, a writable VF domain, and a full
-surface. Exit status is 0 only for `FULL`, 1 for unusable initialization or
+surface, where XBAR, SYS and video offsets may be absent: Pascal and Turing
+boards never offer them (`boardDomainsComplete`, 15302). Exit status is 0 only for `FULL`, 1 for unusable initialization or
 enumeration, and 2 for partial, monitor-only, or inconclusive results.
 
 The Linux self-test likewise captures the rollback hardware snapshot before it

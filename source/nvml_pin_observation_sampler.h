@@ -76,9 +76,11 @@ static inline bool nvml_pin_observation_sample_burst(
                 nvmlDevice_t dev = nullptr;
                 nvmlPciInfo_t pci{};
                 if (getByIndex(idx, &dev) == NVML_SUCCESS && dev && getPci(dev, &pci) == NVML_SUCCESS) {
-                    if (pci.domain == binding.pciDomain && pci.bus == binding.pciBus && pci.device == binding.pciDevice) {
+                    // Segment 0 means unknown: NvAPI does not report one.
+                    if ((!binding.pciDomain || pci.domain == binding.pciDomain) &&
+                        pci.bus == binding.pciBus && pci.device == binding.pciDevice) {
+                        if (target) { target = nullptr; break; }  // two segments: ambiguous
                         target = dev;
-                        break;
                     }
                 }
             }

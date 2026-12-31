@@ -27,6 +27,9 @@ struct DriverSelfTestFacts {
     bool nvmlReady;
     bool vfWritable;
     gc_u32 surface;
+    // Every domain a supported board has answered. XBAR, SYS and video may be
+    // missing by design (Pascal, Turing) and do not make the result partial.
+    bool boardDomainsComplete;
 };
 
 constexpr DriverSelfTestVerdict driver_self_test_verdict(
@@ -39,7 +42,8 @@ constexpr DriverSelfTestVerdict driver_self_test_verdict(
         facts->surface == GPU_CONTROL_SURFACE_MONITOR_ONLY)
         return DRIVER_SELF_TEST_MONITOR_ONLY;
     if (!facts->nvmlReady || !facts->curveRead || !facts->controlRead ||
-        !facts->vfWritable || facts->surface != GPU_CONTROL_SURFACE_FULL)
+        !facts->vfWritable ||
+        (facts->surface != GPU_CONTROL_SURFACE_FULL && !facts->boardDomainsComplete))
         return DRIVER_SELF_TEST_PARTIAL;
     return DRIVER_SELF_TEST_FULL;
 }

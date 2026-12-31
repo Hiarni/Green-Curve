@@ -117,8 +117,12 @@ void gpu_probe_control_surface() {
         // explicit no-evidence state -- b544f7d dropped this assignment on
         // BOTH exits and every snapshot then carried a zeroed (never-probed)
         // capability projection while the real probe results were discarded.
+        // XBAR, SYS and video answer through NvAPI alone: probe them anyway, so
+        // the previous card's values never stand in for this one's.
+        probe_xbar_control_surface(&probe);
         g_app.gpuCapability = probe;
-        debug_log("gpu capability probe: NVML not ready, leaving all domains unprobed"
+        g_app.hardwareProbeState = HARDWARE_PROBE_WITHOUT_NVML;
+        debug_log("gpu capability probe: NVML not ready, leaving its domains unprobed"
                   " (reports full surface by design)\n");
         return;
     }
@@ -238,13 +242,9 @@ void gpu_probe_control_surface() {
     {
         GpuDomainObservation obs = {};
         obs.entryPointPresent = g_app.vfBackend && g_app.vfBackend->readSupported;
-        // A non-empty editability mask is the evidence that the private
-        // pstates20 read actually returned a curve for this adapter.
-        bool anyPoint = false;
-        for (size_t i = 0; i < ARRAY_COUNT(g_app.vfMask); ++i) {
-            if (g_app.vfMask[i]) { anyPoint = true; break; }
-        }
-        obs.readSucceeded = obs.entryPointPresent && anyPoint;
+        // Points of a completed status read are the evidence. The editability
+        // mask is not: it has a default value when the driver refused.
+        obs.readSucceeded = obs.entryPointPresent && g_app.loaded && g_app.numPopulated > 0;
         gc_u32 cap = gpu_capability_classify(&obs);
         gpu_capability_set(&probe, SERVICE_MUTATION_DOMAIN_VF_CURVE, cap);
         probe_log_domain(SERVICE_MUTATION_DOMAIN_VF_CURVE, cap,
@@ -281,6 +281,7 @@ void gpu_probe_control_surface() {
     // log can never disagree with what snapshots will carry. The source gate
     // pins both publication sites in this file.
     g_app.gpuCapability = probe;
+    g_app.hardwareProbeState = HARDWARE_PROBE_COMPLETE;
 
     gc_u32 missing = gpu_capability_missing_domains(&g_app.gpuCapability);
     gc_u32 surface = gpu_capability_surface_class(&g_app.gpuCapability);

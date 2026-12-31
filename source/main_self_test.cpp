@@ -50,6 +50,7 @@ static bool self_test_prepare_direct_nvapi(FILE* out) {
     }
     fprintf(out, "NvAPI enumerate        : ok\n");
     nvapi_read_gpu_metadata();
+    gpu_family_resolve_via_nvml();
     fprintf(out, "GPU                    : %s\n",
             g_app.gpuName[0] ? g_app.gpuName : "?");
     if (g_app.gpuPciInfoValid) {
@@ -390,7 +391,7 @@ static int self_test_report(FILE* out) {
     gc_u32 surface = gpu_capability_surface_class(probe);
     DriverSelfTestFacts facts = {
         elevated, true, true, curveOk, offsetsOk, g_app.nvmlReady,
-        vfWritable, surface
+        vfWritable, surface, gpu_capability_missing_board_domains(probe) == 0
     };
     DriverSelfTestVerdict verdict = driver_self_test_verdict(&facts);
     fprintf(out, "\n");
@@ -410,6 +411,8 @@ static int self_test_report(FILE* out) {
         case DRIVER_SELF_TEST_FULL:
             fprintf(out, "Verdict: FULL — every required read and control domain answered;\n"
                          "the apply path should work on this driver and GPU.\n");
+            if (surface != GPU_CONTROL_SURFACE_FULL)
+                fprintf(out, "XBAR, SYS or video clock offsets are not offered by this GPU.\n");
             break;
         default:
             fprintf(out, "Verdict: UNUSABLE — driver initialization did not complete.\n");

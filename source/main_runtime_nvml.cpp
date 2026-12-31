@@ -332,6 +332,8 @@ static bool nvml_set_fan_manual(int pct, bool* exactApplied, char* detail, size_
             nvmlReturn_t pr = g_nvml_api.setFanControlPolicy(g_app.nvmlDevice, fan, NVML_FAN_POLICY_MANUAL);
             if (pr == NVML_SUCCESS) {
                 g_app.fanPolicy[fan] = NVML_FAN_POLICY_MANUAL;
+                // Already changed: a refused speed must hand this fan back too.
+                if (fan < MAX_GPU_FANS) changedFan[fan] = true;
             } else {
                 debug_log("nvml_set_fan_manual: setFanControlPolicy fan=%u failed: %s\n", fan, nvml_err_name(pr));
             }
@@ -442,6 +444,7 @@ static bool nvml_ensure_ready() {
         nvml_resolve((void**)&g_nvml_api.getMemClkMinMaxVfOffset, "nvmlDeviceGetMemClkMinMaxVfOffset");
         nvml_resolve((void**)&g_nvml_api.setGpcClkVfOffset, "nvmlDeviceSetGpcClkVfOffset");
         nvml_resolve((void**)&g_nvml_api.setMemClkVfOffset, "nvmlDeviceSetMemClkVfOffset");
+        nvml_resolve((void**)&g_nvml_api.getArchitecture, "nvmlDeviceGetArchitecture");
         nvml_resolve((void**)&g_nvml_api.getNumFans, "nvmlDeviceGetNumFans");
         nvml_resolve((void**)&g_nvml_api.getMinMaxFanSpeed, "nvmlDeviceGetMinMaxFanSpeed");
         nvml_resolve((void**)&g_nvml_api.getFanControlPolicy, "nvmlDeviceGetFanControlPolicy_v2");

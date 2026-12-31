@@ -35,6 +35,17 @@ static inline void reset_selected_gpu_write_evidence(AppData* app) {
     app->powerLimitRecoveryMaxmW = 0;
 }
 
+// Whether a card has a controllable fan is its own fact: kept from the previous
+// one, a card without fans would fail every Apply and Reset on a fan request.
+static inline void reset_selected_gpu_fan_evidence(AppData* app) {
+    if (!app) return;
+    app->fanSupported = false;
+    app->fanCount = 0;
+    app->fanRangeKnown = false;
+    app->fanIsAuto = false;
+    app->readback.fan = {};
+}
+
 // The card the offset limits were last read from.
 static inline GpuAdapterInfo& offset_range_gpu() {
     static GpuAdapterInfo gpu = {};

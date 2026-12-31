@@ -99,7 +99,7 @@ static void close_nvapi() {
     // hardware_initialize() fully re-enumerates GPUs instead of returning
     // early with stale handles from the previous driver session.
     g_app.gpuHandle = nullptr;
-
+    g_app.hardwareProbeState = HARDWARE_PROBE_PENDING;
     g_app.loaded = false;
     g_app.vfBackend = nullptr;
     g_app.vfFrequenciesHzValid = g_app.vfOffsetsHzValid = false;
@@ -144,6 +144,8 @@ static void reset_gpu_runtime_selection() {
     g_app.transitionClockCapMHz = 0;
     g_app.gpuHandle = nullptr;
     g_app.loaded = false;
+    g_app.hardwareProbeState = HARDWARE_PROBE_PENDING;
+    g_app.gpuCapability = {};
     g_app.nvmlReady = false;
     g_app.nvmlDevice = nullptr;
     g_app.vfBackend = nullptr;
@@ -159,6 +161,7 @@ static void reset_gpu_runtime_selection() {
     g_app.observedLockCi = -1;
     g_app.observedLockMHz = 0;
     reset_selected_gpu_write_evidence(&g_app);
+    reset_selected_gpu_fan_evidence(&g_app);
 }
 
 static bool nvapi_enum_gpu() {
@@ -267,9 +270,12 @@ static bool nvapi_enum_gpu() {
 }
 static bool nvapi_get_name() {
     typedef int (*name_t)(GPU_HANDLE, char*);
+    // A failed query must not leave the previous card's name standing.
+    g_app.gpuName[0] = 0;
     auto getName = (name_t)nvapi_qi(NVAPI_GET_NAME_ID);
-    if (!getName) return false;
-    return getName(g_app.gpuHandle, g_app.gpuName) == 0;
+    if (getName && getName(g_app.gpuHandle, g_app.gpuName) == 0) return true;
+    g_app.gpuName[0] = 0;
+    return false;
 }
 static bool nvapi_read_curve() {
     g_app.vfFrequenciesHzValid = false;

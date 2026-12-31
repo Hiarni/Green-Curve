@@ -68,6 +68,15 @@ enum GpuControlSurfaceClass : gc_u32 {
     GPU_CONTROL_SURFACE_MONITOR_ONLY = 2,
 };
 
+// How far the probe got for the selected adapter. PENDING is also the state of
+// an initialization that failed before reaching it; without NVML only the
+// NvAPI domains are known, so it is repeated once NVML answers.
+enum HardwareProbeState {
+    HARDWARE_PROBE_PENDING = 0,
+    HARDWARE_PROBE_WITHOUT_NVML = 1,
+    HARDWARE_PROBE_COMPLETE = 2,
+};
+
 struct GpuCapabilityProbe {
     // Indexed by mutation-domain bit position (0..GPU_CAP_DOMAIN_COUNT-1).
     gc_u32 domain[GPU_CAP_DOMAIN_COUNT];
