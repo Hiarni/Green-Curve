@@ -1196,9 +1196,15 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
         'ServiceHardwareWorkScope hardwareWork("ownership handback");',
         "fanOk = nvml_set_fan_auto(",
         "the handback runs inside a watched hardware-work scope")
-    for shard in ("main_service_apply_runtime.cpp",):
+    for shard in ("main_service_apply_runtime.cpp", "main_service_snapshot_request.cpp",
+                  "main_service_capture.cpp", "main_service_fan_worker.cpp",
+                  "main_service_pipe_file_commands.cpp"):
         require_text(_p(ctx, shard), "ServiceHardwareWorkScope hardwareWork(",
-                     "apply and Reset run inside watched hardware-work scopes")
+                     "every request that enters the driver runs inside a watched scope")
+    require_text(_p(ctx, "gpu_backend.cpp"), "g_app.liveSensors = {};",
+                 "a GPU switch drops the previous card's sensor values")
+    require_text(_p(ctx, "main_service_pipe_file_commands.cpp"), "service_refresh_live_sensors();",
+                 "a snapshot file carries sensor values read for it")
     require_text(service_host_cpp, "service_hardware_work_is_wedged(",
                  "the wedge watchdog watches every hardware-work scope, not only "
                  "a queued fan pulse")

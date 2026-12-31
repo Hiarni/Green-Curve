@@ -121,10 +121,12 @@ static void service_handle_snapshot_request(const ServiceRequest* request,
         return;
     }
 
+    ServiceHardwareWorkScope hardwareWork("snapshot");
     char selectionRefusal[256] = {};
     const bool selectionHonoured = service_snapshot_select_requested_gpu(
         request, callerIsAdmin, selectionRefusal, sizeof(selectionRefusal));
     bool initialized = hardware_initialize(detail, sizeof(detail));
+    service_note_hardware_progress();
     bool authoritativeRefresh = initialized;
     if (!initialized) {
         debug_log("service snapshot: hardware initialize unavailable: %s\n",

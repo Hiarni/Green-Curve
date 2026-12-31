@@ -36,7 +36,8 @@ static bool clk_read_public_video_clock(void* gpuHandle,
 }
 
 static bool xbar_refresh_live_state() {
-    if (!g_app.xbarProbeValid || !g_app.gpuHandle) return false;
+    // A removed adapter leaves its handle behind; the driver must not see it.
+    if (!g_app.xbarProbeValid || !g_app.gpuHandle || g_app.deviceRemoved) return false;
     auto getControl = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_DOMAINS_GET_CONTROL);
     auto measure = (NvApiFunc)nvapi_qi(XBAR_NVAPI_CLK_MEASURE);
     auto getVoltage = (NvApiFunc)nvapi_qi(NVAPI_GPU_CLIENT_VOLT_RAILS_GET_STATUS);

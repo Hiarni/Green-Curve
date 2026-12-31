@@ -18,7 +18,9 @@ static void service_handle_file_write_command(const ServiceRequest& request,
     ServiceResponse& response, HANDLE callerToken, DWORD callerPid) {
     char detail[256] = {};
     lock_service_runtime();
+    ServiceHardwareWorkScope hardwareWork("file command");
     bool ok = hardware_initialize(detail, sizeof(detail));
+    service_note_hardware_progress();
     // A probe report is the diagnostic for a machine where hardware init is
     // exactly what fails, so it is the one command still written without it.
     if (!ok && request.command != SERVICE_CMD_WRITE_PROBE_REPORT) {
@@ -33,6 +35,9 @@ static void service_handle_file_write_command(const ServiceRequest& request,
     }
     if (ok) {
         refresh_global_state(detail, sizeof(detail));
+        // The window's telemetry normally keeps these current; without an open
+        // window nothing has read them since the service started.
+        if (!nvml_crash_recovery_active()) service_refresh_live_sensors();
     }
     char fileErr[256] = {};
     bool writeOk = false;

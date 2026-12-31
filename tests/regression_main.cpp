@@ -4700,8 +4700,14 @@ static int run_all_tests(int argc, char** argv) {
             missed.requestSubmitted = true;
             if (!service_client_read_miss_preserves_presentation(missed))
                 return 5162;
+            // Only a request the service got whole can have changed anything.
+            if (!service_client_mutation_may_have_run(missed)) return 15193;
+            missed.requestSubmitted = false;
+            if (service_client_mutation_may_have_run(missed)) return 15194;
+            missed.requestSubmitted = true;
             // Another protocol version is not "busy": waiting never fixes it.
             missed.incompatible = true;
+            if (service_client_mutation_may_have_run(missed)) return 15195;
             if (service_client_read_miss_preserves_presentation(missed)) return 15144;
             if (!service_response_header_incompatible(7, 1, 7, 2) ||
                 service_response_header_incompatible(7, 2, 7, 2) ||

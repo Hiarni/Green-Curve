@@ -281,12 +281,21 @@ static bool service_client_execute_mutation_request(const ServiceRequest* reques
         return false;
     }
     char err[256] = {};
-    if (!service_send_request(request, response, SERVICE_APPLY_CLIENT_TIMEOUT_MS,
-            err, sizeof(err))) {
-        debug_log("service client mutation: operation=%llu command=%lu initial transport failed: %s\n",
+    const ServiceRequestDeadlines deadlines = { SERVICE_APPLY_CLIENT_TIMEOUT_MS,
+        SERVICE_APPLY_CLIENT_TIMEOUT_MS, SERVICE_APPLY_CLIENT_TIMEOUT_MS };
+    ServiceClientSendOutcome outcome = service_client_send_outcome_initial();
+    if (!service_send_request_deadlines(request, response, deadlines,
+            err, sizeof(err), &outcome)) {
+        debug_log("service client mutation: operation=%llu command=%lu initial transport failed (submitted=%d incompatible=%d): %s\n",
             (unsigned long long)request->operationId,
             (unsigned long)request->command,
+            outcome.requestSubmitted ? 1 : 0, outcome.incompatible ? 1 : 0,
             err[0] ? err : "unknown");
+        if (!service_client_mutation_may_have_run(outcome)) {
+            set_message(result, resultSize, "Nothing was changed: %s",
+                err[0] ? err : "the background service could not be reached");
+            return false;
+        }
         if (!service_client_recover_operation_result(request->operationId,
                 response, result, resultSize)) return false;
     }
@@ -477,7 +486,10 @@ static bool service_client_logon_handoff(char* result, size_t resultSize) {
     StringCchCopyA(request.source, ARRAY_COUNT(request.source), "scheduled task logon handoff");
     ServiceResponse response = {};
     char sendErr[256] = {};
-    if (!service_send_request(&request, &response, 5000, sendErr, sizeof(sendErr))) {
+    // Requests are served one after another, so the answer may have to wait
+    // for a running Apply.
+    if (!service_send_request_split(&request, &response,
+            (DWORD)service_operation_recovery_response_timeout_ms(), sendErr, sizeof(sendErr))) {
         set_message(result, resultSize, "%s", sendErr[0] ? sendErr : "Could not notify the background service");
         debug_log("logon handoff: IPC failed: %s\n", result && result[0] ? result : "unknown");
         return false;
@@ -612,7 +624,10 @@ static bool service_client_write_file_command(DWORD command, const char* path, c
     StringCchCopyA(request.source, ARRAY_COUNT(request.source), source && source[0] ? source : "client file command");
     ServiceResponse response = {};
     char err[256] = {};
-    if (!service_send_request(&request, &response, 10000, err, sizeof(err))) {
+    // The file is written only after an Apply that is already running.
+    if (!service_send_request_split(&request, &response,
+            (DWORD)service_operation_recovery_response_timeout_ms(), err, sizeof(err))) {
+        debug_log("service client file command: command=%lu failed: %s\n", (unsigned long)command, err);
         set_message(result, resultSize, "%s", err);
         return false;
     }

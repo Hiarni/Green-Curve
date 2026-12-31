@@ -83,6 +83,8 @@ static bool service_refresh_telemetry_for_request(char* detail, size_t detailSiz
         return true;
     }
 
+    ServiceHardwareWorkScope hardwareWork("telemetry");
+
     // A visible GUI asks for telemetry once per second. Re-running the full
     // adapter/NVAPI initialization probe for every request creates substantial
     // device I/O even though the fan worker already owns a fresh telemetry

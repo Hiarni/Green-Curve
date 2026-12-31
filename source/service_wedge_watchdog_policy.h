@@ -11,7 +11,8 @@
 //
 // It used to watch only a queued fan pulse, so an Apply, a Reset or the
 // crash handback that hung while no fan curve was running was never detected
-// and the service stayed unresponsive until someone restarted it.  Every such
+// and the service stayed unresponsive until someone restarted it.  Reads hang
+// the same way.  Every such
 // section now runs inside a ServiceHardwareWorkScope (service_gate_progress.h)
 // and stamps progress as it goes; the watchdog restarts the process through
 // the existing controlled-recovery path when a scope stops making progress.

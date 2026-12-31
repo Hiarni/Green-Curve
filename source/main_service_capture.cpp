@@ -83,6 +83,7 @@ static void service_handle_capture_request(const ServiceRequest* request, Servic
         StringCchCopyA(response->message, ARRAY_COUNT(response->message), "capture: GPU runtime is busy");
         return;
     }
+    ServiceHardwareWorkScope hardwareWork("capture");
     const bool ok = service_collect_capture_locked(request->targetGpu, request->captureDomains,
         response->capture, response->message, sizeof(response->message));
     if (ok) {

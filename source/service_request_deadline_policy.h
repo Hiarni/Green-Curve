@@ -281,6 +281,14 @@ static constexpr bool service_client_read_miss_preserves_presentation(
         !service_client_failure_means_offline(outcome.reachability);
 }
 
+// Whether an Apply or Reset that got no answer may have been carried out.  A
+// request that never reached the service whole was not, and a service of
+// another protocol version refuses it before looking at the settings.
+static constexpr bool service_client_mutation_may_have_run(
+    const ServiceClientSendOutcome& outcome) {
+    return outcome.requestSubmitted && !outcome.incompatible;
+}
+
 // The state and the update envelope are stamped together, for authorized
 // callers only.
 static inline bool service_response_carries_update_state(unsigned long long serviceInstanceId) {

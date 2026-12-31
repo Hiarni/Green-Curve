@@ -149,6 +149,8 @@ static void reset_gpu_runtime_selection() {
     g_app.vfBackend = nullptr;
     g_app.vfFrequenciesHzValid = g_app.vfOffsetsHzValid = false;
     g_app.gpuName[0] = 0;
+    // Clock, power and load belong to the card they were read from.
+    g_app.liveSensors = {};
     g_app.adapterCount = 0;
     memset(g_app.adapters, 0, sizeof(g_app.adapters));
     memset(&g_app.selectedGpu, 0, sizeof(g_app.selectedGpu));
