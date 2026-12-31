@@ -32,6 +32,7 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, die Update-Funk
 ### Sicherheit
 
 - **Verbindung zum Dienst:** Programme, die mit dem Hintergrunddienst sprechen, bekommen nur die nötigen Rechte.
+- **Dateien in Benutzerordnern:** Der Hintergrunddienst ändert sie nur noch mit den Rechten des jeweiligen Benutzers.
 - **Mehrere angemeldete Benutzer:** Eine Anmeldung im Hintergrund ersetzt nicht mehr das wartende Profil des aktiven Benutzers.
 
 ### Hinweise zur Kompatibilität

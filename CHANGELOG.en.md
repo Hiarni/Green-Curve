@@ -57,6 +57,7 @@ Reliability and security fixes for the background service, the updater and the L
 ### Security
 
 - **Service connection:** programs that talk to the background service get only the pipe rights they need.
+- **Files in user folders:** the background service changes them only with that user's rights.
 - **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
 
 ### Compatibility notes
