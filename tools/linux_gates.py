@@ -1530,7 +1530,7 @@ _DAEMON_PROCESS_STATICS = frozenset((
     "g_fanWakeMutex", "g_fanWakeCondition", "g_shutdownPipe", "g_daemonServiceInstanceId",
     "g_daemonStateRevision", "g_daemonFanFaultSerial", "g_notifyAddress",
     "g_notifyAddressLength", "g_notifyResolved", "g_watchdogIntervalMs",
-    "g_daemonAdmissionTable"))
+    "g_daemonAdmissionTable", "g_daemonRefusals"))
 
 
 _NOT_A_VARIABLE = re.compile(
