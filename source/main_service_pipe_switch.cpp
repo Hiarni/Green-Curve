@@ -253,7 +253,6 @@ switch (request->command) {
                 unlock_service_runtime();
                 break;
             }
-            service_withhold_stalled_fan(&request->desired, "automatic Apply");
         }
         bool ok = true;
         if (enforcePublishedGpuBinding && !request->expectedControlFingerprint) {
@@ -277,6 +276,9 @@ switch (request->command) {
             service_profile_identity_replaces_active_intent(
                 service_validate_requested_profile_metadata(
                     request, &profileSource, &profileSlot));
+        // After the comparison with the stored profile: without its fan the
+        // request would no longer count as that profile and replace nothing.
+        if (!explicitUserApply) service_withhold_stalled_fan(&request->desired, "automatic Apply");
         DesiredSettings hardwareRequest = request->desired;
         if (replaceActiveIntent) {
             service_build_profile_transition_request(
