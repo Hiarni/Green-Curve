@@ -7,6 +7,7 @@
 #include "linux_output_directory.h"
 #include "linux_debug_log.h"
 #include "linux_config_lock.h"
+#include "profile_config_encoding.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -235,6 +236,13 @@ bool write_text_file_atomic(const char* path, const std::string& data, char* err
             set_message(err, errSize, "Cannot create %s (%s)", temporary, strerror(errno));
             break;
         }
+        uid_t ownerUid = 0;
+        gid_t ownerGid = 0;
+        // A file root rewrites in a user's folder stays that user's.  Best
+        // effort: a file system without owners has none to keep.
+        if (linux_root_write_owner(dirfd, name.c_str(), &ownerUid, &ownerGid) &&
+            fchown(fd, ownerUid, ownerGid) != 0)
+            linux_debug_logf("write_text_file_atomic: owner of %s not kept (%s)", path, strerror(errno));
         const char* step = "write";
         bool ok = write_all_fd(fd, data.data(), data.size());
         if (ok) { step = "sync"; ok = fsync(fd) == 0; }
@@ -336,6 +344,16 @@ bool load_ini_document(const char* path, IniDocument* doc, char* err, size_t err
     std::string text;
     if (!read_text_file(path, &text, err, errSize)) return false;
     if (text.empty()) return true;
+    // Windows may have written UTF-16.  Read as bytes it holds no section at
+    // all, and the next save would replace every profile with an empty file.
+    ProfileCodecError encoding;
+    std::string decoded;
+    if (!profile_config::decode(text, decoded, &encoding)) {
+        set_message(err, errSize, "%s cannot be read as text: %s", path, encoding.message);
+        linux_debug_logf("config: %s refused: %s", path, encoding.message);
+        return false;
+    }
+    text.swap(decoded);
     if (text.size() >= 3 && (unsigned char)text[0] == 0xEF &&
         (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) {
         text = text.substr(3);

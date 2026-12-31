@@ -28,6 +28,7 @@
 // pure, header-only, and covered by the regression harness.
 #include "desired_settings_ui_policy.h"
 #include "linux_cli_fan_override_policy.h"
+#include "linux_cli_request_policy.h"
 // LinuxGpuSelectionRecord and LinuxConfiguredGpu: config.ini's GPU selection.
 #include "linux_gpu_selection.h"
 
@@ -82,6 +83,8 @@ struct LinuxCliOptions {
     char error[256];
     DesiredSettings desired;
     LinuxFanCliOverrideMask fanOverrides;
+    bool gpuOffsetNamed;     // --gpu-offset
+    bool gpuExclusionNamed;  // one of the --gpu-offset-*-low-* switches
 };
 
 struct ProbeSummary {
@@ -119,6 +122,7 @@ bool merge_linux_cli_desired_settings(DesiredSettings* base,
                                       const LinuxCliOptions* opts,
                                       char* err, size_t errSize);
 bool parse_linux_cli_options(int argc, char** argv, LinuxCliOptions* opts);
+LinuxCliRequestShape linux_cli_request_shape(const LinuxCliOptions& opts);
 void print_linux_help();
 struct ProfileDestinationTopology;
 int load_selected_profile_slot(const char* path);

@@ -1987,6 +1987,41 @@ daemon reaches `READY=1` and publishes `healthy` with the full directive set
 applied. `systemctl status` reports active/running with a fresh VF snapshot, so
 none of the retained directives block the driver.
 
+## Command line requests and profile files
+
+`linux_cli_request_policy.h` judges a command line as a whole; the parser and
+`linux_main.cpp` ask it (15319-15321, `tests/linux_operation_tests.cpp`):
+
+- Single values and `--reset` need `--apply-config`, `--save-config`, `--dump`
+  or `--json`. Without one they are refused; the TUI does not take them over.
+- `--apply-config` on an empty slot or a missing file is an error. Only a call
+  whose named values are the whole request starts from the defaults, as does
+  `--save-config` on an empty slot.
+- `--reset --apply-config` resets through the daemon; with single values it is a
+  full apply of defaults plus those values; with `--profile` alone it is refused.
+- `--gpu-offset` and the `--gpu-offset-*-low-*` switches each replace only their
+  own half of the stored offset (`desired_merge_named_values()`, 15317, 15318).
+  Windows uses the same function for `--apply-config --gpu-offset`.
+
+`desired_value_edit.h` holds what an edit of one control has to clear: exact Hz,
+captured points, point-by-point exclusions, lock precision (15314-15316). The TUI
+takes back an edit that would make the draft inconsistent, and
+`save_profile_to_config_path()` checks the record with
+`desired_ini_validate_for_save()` before anything is written.
+
+- **Unnumbered sections** (`[controls]`, `[curve]`, `[fan_curve]`) mean slot 1
+  only, in every loader.
+- **UTF-16 files** are decoded in `load_ini_document()`; one that cannot be
+  decoded is an error and is never saved over. A save writes UTF-8.
+- **Startup profile:** only a write to the standard configuration is reported to
+  the daemon (`linux_config_is_startup_source()`, resolved paths); any other file
+  prints how to use it with `--startup-profile N`.
+- **Root in a user's folder:** a new or replaced file and a new lock file belong
+  to the folder's owner (`linux_atomic_write_keeps_owner()`, 15324), except when
+  the replaced file was somebody else's.
+- **Terminal input:** only `ESC [` and `ESC O` start a longer sequence; Alt+key is
+  consumed as a pair (`linux_tui_input_parse.h`, 15322).
+
 ## Usage
 
 ```bash
@@ -2496,6 +2531,9 @@ ConditionPathExists=<cfg>            <- not escaped at all
   representation at all and must be refused. The generated unit is meant to be
   installed with `sudo install -Dm644 ... /etc/systemd/system/`, so its
   contents are trusted input to a privileged step.
+
+A relative `--config` is made absolute first (`linux_asset_absolute_path()`,
+15323): launchers and units start in another folder.
 
 `--config` is copied straight from `argv` with `snprintf`, so the escaping and
 refusal must happen at generation time rather than upstream.

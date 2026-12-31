@@ -3,6 +3,7 @@
 
 #include "linux_port_internal.h"
 #include "clk_domain_dump_cli_policy.h"
+#include "desired_value_edit.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -46,7 +47,7 @@ void print_linux_help() {
     puts("                                      (run automatically by greencurve-resume.service)");
     puts("  Non-root clients need group access: sudo usermod -aG greencurve \"$USER\"");
     puts("  Then sign out/in, or run: newgrp greencurve");
-    puts("Overrides:");
+    puts("Overrides (with --apply-config, --save-config, --dump or --json):");
     puts("  --gpu-offset MHZ --mem-offset MHZ --power-limit PCT");
     puts("  --fan auto|PCT --fan-mode auto|fixed|curve --fan-fixed PCT");
     puts("  --fan-poll-ms MS --fan-hysteresis C (curve downshift, 0-10C)");
@@ -217,6 +218,7 @@ bool parse_linux_cli_options(int argc, char** argv, LinuxCliOptions* opts) {
             }
             opts->desired.hasGpuOffset = true;
             opts->desired.gpuOffsetMHz = value;
+            opts->gpuOffsetNamed = true;
             if (value == 0) opts->desired.gpuOffsetExcludeLowCount = 0;
         } else if (strcmp(arg, "--gpu-offset-exclude-low-count") == 0) {
             opts->recognized = true;
@@ -232,14 +234,17 @@ bool parse_linux_cli_options(int argc, char** argv, LinuxCliOptions* opts) {
             }
             opts->desired.hasGpuOffset = true;
             opts->desired.gpuOffsetExcludeLowCount = countValue;
+            opts->gpuExclusionNamed = true;
         } else if (strcmp(arg, "--gpu-offset-exclude-low-70") == 0) {
             opts->recognized = true;
             opts->desired.hasGpuOffset = true;
             opts->desired.gpuOffsetExcludeLowCount = 70;
+            opts->gpuExclusionNamed = true;
         } else if (strcmp(arg, "--gpu-offset-include-low-70") == 0) {
             opts->recognized = true;
             opts->desired.hasGpuOffset = true;
             opts->desired.gpuOffsetExcludeLowCount = 0;
+            opts->gpuExclusionNamed = true;
         } else if (strcmp(arg, "--mem-offset") == 0) {
             opts->recognized = true;
             int value = 0;
@@ -491,7 +496,17 @@ bool parse_linux_cli_options(int argc, char** argv, LinuxCliOptions* opts) {
             "Use --clk-domain-dump alone, optionally with --config and --gpu.");
         return false;
     }
+    if (const char* refusal = linux_cli_request_refusal(linux_cli_request_shape(*opts))) {
+        set_message(opts->error, sizeof(opts->error), "%s", refusal);
+        return false;
+    }
     return true;
+}
+
+LinuxCliRequestShape linux_cli_request_shape(const LinuxCliOptions& opts) {
+    return LinuxCliRequestShape{desired_has_any_action(&opts.desired), opts.reset,
+        opts.applyConfig, opts.saveConfig, opts.dump || opts.json,
+        opts.hasProfileSlot, opts.hasConfigPath};
 }
 
 bool merge_linux_cli_desired_settings(DesiredSettings* base,
@@ -500,7 +515,8 @@ bool merge_linux_cli_desired_settings(DesiredSettings* base,
     if (!base || !opts) return false;
     DesiredSettings nonFanOverrides = opts->desired;
     nonFanOverrides.hasFan = false;
-    merge_desired_settings(base, &nonFanOverrides);
+    desired_merge_named_values(base, nonFanOverrides, opts->gpuOffsetNamed,
+                               opts->gpuExclusionNamed, merge_desired_settings);
     return apply_linux_cli_fan_overrides(base, &opts->desired,
                                          &opts->fanOverrides, err, errSize);
 }

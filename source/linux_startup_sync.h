@@ -34,6 +34,11 @@ LinuxStartupSyncResult linux_startup_sync_after_profile_write(
     const char* configPath, int slot, bool slotStillHasContent,
     bool daemonReachable, unsigned int policyMode, unsigned int policySlot);
 
+// Whether `configPath` is the standard configuration.  The daemon only knows a
+// slot number, so a slot written into some other file must neither replace nor
+// switch off what the standard configuration's slot applies at startup.
+bool linux_config_is_startup_source(const char* configPath);
+
 // The command line's half: after writing `slots`, tell the daemon and print the
 // outcome. False when the bound slot was written but the daemon refused it.
 bool linux_startup_sync_report_written_slots(const char* configPath, const int* slots, int count);

@@ -277,7 +277,7 @@ static bool handle_cli(LPWSTR wCmdLine) {
             cfg.hasFan ? cfg.fanMode : -1);
 
         CLI_LOG("Applying profile %d...\n", logonSlot);
-        merge_desired_settings(&cfg, &opts.desired);
+        desired_merge_named_values(&cfg, opts.desired, opts.desired.hasGpuOffset != 0, false, merge_desired_settings);
         // --save-config stores this record, before it becomes a full replacement.
         if (opts.saveConfig) appliedProfile = cfg;
         char result[512] = {};

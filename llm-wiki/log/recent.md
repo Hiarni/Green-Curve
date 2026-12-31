@@ -80,6 +80,11 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   with identifiers a test checks against the system; one change at a time;
   a loaded slot without points releases the active curve; a second start passes
   its foreground right on (`config-profiles.md`, `build.md`, 15308-15313).
+- **Operating Linux:** edits of an exactly stored profile stay consistent and a
+  save checks its record first; command lines that would drop part of a request
+  are refused; UTF-16 files, other configuration files, relative paths and saves
+  through sudo no longer do damage (`linux-scaffold.md`, "Command line requests
+  and profile files", 15314-15324; the file-system half runs on Linux only).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 

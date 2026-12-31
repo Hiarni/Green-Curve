@@ -244,7 +244,7 @@ sudo greencurve --service-remove    # remove the service
 - `--apply-config` applies the logon profile, `--reset` resets without a further switch.
 - `--share-slot N`, `--unshare-slot N` and `--set-machine-logon-slot N` manage shared profiles (as administrator).
 
-Single values work directly on both systems, e.g. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` or a curve point with `--point76 2850`; `--save-config` saves to the selected profile. `--help` lists every switch.
+Single values work on both systems, e.g. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` or a curve point with `--point76 2850`: directly on Windows, together with `--apply-config` on Linux. `--save-config` saves to the selected profile. `--help` lists every switch.
 
 Transfer and check profiles, also without a graphics card:
 

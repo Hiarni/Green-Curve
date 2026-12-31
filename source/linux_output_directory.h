@@ -29,6 +29,20 @@ static inline bool linux_read_trusted_directory_link(int directory,
     return true;
 }
 
+// The user a file root is about to write as `name` should belong to
+// (linux_atomic_write_keeps_owner).
+static inline bool linux_root_write_owner(int directory, const char* name, uid_t* uid, gid_t* gid) {
+    if (geteuid() != 0) return false;
+    struct stat folder = {}, file = {};
+    if (fstat(directory, &folder) != 0) return false;
+    const bool replaces = fstatat(directory, name, &file, AT_SYMLINK_NOFOLLOW) == 0;
+    if (!linux_atomic_write_keeps_owner(0, replaces, (unsigned int)file.st_uid, (unsigned int)folder.st_uid))
+        return false;
+    *uid = folder.st_uid;
+    *gid = replaces ? file.st_gid : folder.st_gid;
+    return true;
+}
+
 // Each component is opened relative to the directory already held. Directory
 // creation uses that same handle; no privileged path lookup follows a link
 // anyone but root could have placed. Ordinary users retain their redirected

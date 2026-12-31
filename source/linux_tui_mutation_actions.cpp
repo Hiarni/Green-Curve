@@ -31,8 +31,15 @@ void apply_to_gpu(TuiState* state) {
         return;
     }
     DesiredSettings normalized = state->desired;
-    if (normalized.hasFan && normalized.fanMode == FAN_MODE_CURVE)
+    char fanError[160] = {};
+    if (normalized.hasFan && normalized.fanMode == FAN_MODE_CURVE) {
+        // Judged as drafted: normalizing first would turn it into another curve.
+        if (!fan_curve_validate(&normalized.fanCurve, fanError, sizeof(fanError))) {
+            set_daemon_failure(state, "Fan curve is invalid", fanError);
+            return;
+        }
         fan_curve_normalize(&normalized.fanCurve);
+    }
     if (linux_tui_prepare_apply_request(state->loadedProfile, &state->acceptedDesired, &normalized)) {
         linux_debug_logf("tui-apply: prepared replacement loadedProfile=%d scope=%u reset=%d",
             state->loadedProfile ? 1 : 0, (unsigned)normalized.applicationScope,
@@ -60,12 +67,6 @@ void apply_to_gpu(TuiState* state) {
             requestedDomains,
             state->service.snapshot.health.availableMutationDomains,
             missingDomains);
-        return;
-    }
-    char fanError[160] = {};
-    if (normalized.hasFan && normalized.fanMode == FAN_MODE_CURVE &&
-        !fan_curve_validate(&normalized.fanCurve, fanError, sizeof(fanError))) {
-        set_daemon_failure(state, "Fan curve is invalid", fanError);
         return;
     }
     snprintf(state->status, sizeof(state->status), "Applying staged settings...");
@@ -170,6 +171,15 @@ void reset_gpu(TuiState* state) {
 void sync_startup_snapshot_after_profile_write(TuiState* state, int slot,
                                                bool slotStillHasContent) {
     if (!state) return;
+    if (!linux_config_is_startup_source(state->configPath)) {
+        linux_debug_logf("startup sync: slot %d written to a separate configuration not reported", slot);
+        const size_t length = strlen(state->status);
+        if (state->service.state.startupPolicyMode == SERVICE_STARTUP_POLICY_PROFILE &&
+            state->service.state.startupPolicySlot == (gc_u32)slot && !strstr(state->status, "startup unchanged"))
+            snprintf(state->status + length, sizeof(state->status) - length,
+                     " • separate config file: startup unchanged (--startup-profile N with this --config uses it)");
+        return;
+    }
     // Offline, the policy the daemon last published still says what boots.
     LinuxStartupSyncResult sync = linux_startup_sync_after_profile_write(
         state->configPath, slot, slotStillHasContent, state->serviceOnline,

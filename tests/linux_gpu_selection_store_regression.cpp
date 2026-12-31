@@ -710,9 +710,88 @@ void test_voltage_bound_profile_load_and_output() {
     unlink((flatTailPath + ".lock").c_str());
 }
 
+std::string file_bytes(const std::string& path) {
+    std::string bytes;
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        char buf[4096];
+        size_t n = 0;
+        while ((n = fread(buf, 1, sizeof(buf), f)) > 0) bytes.append(buf, n);
+        fclose(f);
+    }
+    return bytes;
+}
+
+void write_bytes(const std::string& path, const std::string& bytes) {
+    if (FILE* f = fopen(path.c_str(), "wb")) {
+        fwrite(bytes.data(), 1, bytes.size(), f);
+        fclose(f);
+    }
+}
+
+// What a command must not do to a configuration (linux_operation_tests.cpp has
+// the host-independent half).
+void test_profile_file_safety() {
+    char err[256] = {};
+    // A UTF-16 file from Windows keeps its profiles through a save.
+    const std::string widePath = path_in_root("utf16.ini");
+    const std::string narrow = "[meta]\r\nlinux_mem_migrated=1\r\n[profile1]\r\ngpu_offset_mhz=110\r\n"
+                               "[profile2]\r\ngpu_offset_mhz=120\r\n";
+    std::string wide("\xff\xfe", 2);
+    for (char c : narrow) { wide += c; wide += '\0'; }
+    write_bytes(widePath, wide);
+    DesiredSettings first{}, second{};
+    expect(save_linux_ui_int(widePath.c_str(), "live_sensors", 1, err, sizeof(err)) &&
+               load_profile_from_config_path(widePath.c_str(), 1, &first, err, sizeof(err)) &&
+               load_profile_from_config_path(widePath.c_str(), 2, &second, err, sizeof(err)) &&
+               first.gpuOffsetMHz == 110 && second.gpuOffsetMHz == 120,
+           "a UTF-16 configuration keeps every profile when a preference is saved");
+    const std::string broken = wide.substr(0, wide.size() - 1);
+    write_bytes(widePath, broken);
+    expect(!save_linux_ui_int(widePath.c_str(), "live_sensors", 1, err, sizeof(err)) &&
+               file_bytes(widePath) == broken,
+           "a configuration that cannot be decoded is left alone");
+
+    // An empty slot is empty, not a copy of slot 1.
+    const std::string slotPath = path_in_root("slots.ini");
+    DesiredSettings one{};
+    initialize_desired_settings_defaults(&one);
+    one.hasGpuOffset = 1; one.gpuOffsetMHz = 130;
+    int slot = 3;
+    DesiredSettings empty{};
+    expect(save_profile_to_config_path(slotPath.c_str(), 1, &one, err, sizeof(err)) &&
+               load_default_or_selected_profile(slotPath.c_str(), &slot, &empty, err, sizeof(err)) &&
+               slot == 3 && empty.gpuOffsetMHz == 0 &&
+               !load_profile_from_config_path(slotPath.c_str(), 3, &empty, err, sizeof(err)),
+           "an empty slot starts from the defaults and cannot be applied as a profile");
+
+    // A record that contradicts itself does not replace a good profile.
+    const std::string before = file_bytes(slotPath);
+    DesiredSettings torn = one;
+    torn.authoring.lockPrecise = 1; torn.authoring.lockFrequencyHz = 2500000000LL;
+    expect(!save_profile_to_config_path(slotPath.c_str(), 1, &torn, err, sizeof(err)) &&
+               file_bytes(slotPath) == before,
+           "an inconsistent record is refused and the file stays as it was");
+
+    // Only the standard configuration decides what applies at startup.
+    setenv("XDG_CONFIG_HOME", g_root, 1);
+    char standard[LINUX_PATH_MAX] = {};
+    expect(default_linux_config_path(standard, sizeof(standard)) &&
+               linux_config_is_startup_source(standard) && !linux_config_is_startup_source(slotPath.c_str()),
+           "the standard configuration is told apart from another file");
+    g_startupPolicy.mode = SERVICE_STARTUP_POLICY_PROFILE;
+    g_startupPolicy.slot = 1;
+    const int writes = g_startupPolicy.writes;
+    const int written = 1;
+    expect(linux_startup_sync_report_written_slots(slotPath.c_str(), &written, 1) &&
+               g_startupPolicy.writes == writes,
+           "a slot written into another file leaves the startup profile alone");
+    unsetenv("XDG_CONFIG_HOME");
+    rmdir(path_dirname(standard).c_str());
+}
+
 void remove_root() {
     const char* names[] = {"missing.ini", "profiles.ini", "oversized.ini",
-                           "locked.ini", "bring-up.ini", "voltage-bound.ini"};
+                           "locked.ini", "bring-up.ini", "voltage-bound.ini", "utf16.ini", "slots.ini"};
     for (const char* name : names) {
         unlink(path_in_root(name).c_str());
         unlink((path_in_root(name) + ".lock").c_str());
@@ -735,6 +814,7 @@ int main() {
     test_output_directory_walk();
     test_config_storage_lock();
     test_voltage_bound_profile_load_and_output();
+    test_profile_file_safety();
     remove_root();
     if (g_failures != 0) {
         fprintf(stderr, "Linux GPU selection store regression FAILED (%d)\n",

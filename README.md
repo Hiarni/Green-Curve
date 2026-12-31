@@ -244,7 +244,7 @@ sudo greencurve --service-remove    # Dienst entfernen
 - `--apply-config` wendet das Anmelde-Profil an, `--reset` setzt ohne weiteren Schalter zurück.
 - `--share-slot N`, `--unshare-slot N` und `--set-machine-logon-slot N` verwalten freigegebene Profile (als Administrator).
 
-Einzelne Werte gehen auf beiden Systemen direkt, z. B. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` oder ein Kurvenpunkt mit `--point76 2850`; `--save-config` speichert in das gewählte Profil. Alle Schalter zeigt `--help`.
+Einzelne Werte gehen auf beiden Systemen, z. B. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` oder ein Kurvenpunkt mit `--point76 2850`: unter Windows direkt, unter Linux zusammen mit `--apply-config`. `--save-config` speichert in das gewählte Profil. Alle Schalter zeigt `--help`.
 
 Profile übertragen und prüfen, auch ohne Grafikkarte:
 

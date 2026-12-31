@@ -58,16 +58,8 @@ static inline void desired_merge_authoring_override(Base* base, const Over* over
     if (!base || !over) return;
     if (over->applicationScope != DESIRED_SCOPE_LEGACY)
         base->applicationScope = over->applicationScope;
-    if (over->hasGpuOffset) {
-        base->authoring.graphicsPrecise = over->authoring.graphicsPrecise;
-        base->authoring.graphicsOffsetHz = over->authoring.graphicsOffsetHz;
-        base->authoring.graphicsSurface = over->authoring.graphicsSurface;
-        base->authoring.identityExclusions = over->authoring.identityExclusions;
-        for (int i = 0; i < VF_NUM_POINTS; ++i) {
-            if (over->authoring.graphicsExcluded[i])
-                base->authoring.graphicsExcluded[i] = over->authoring.graphicsExcluded[i];
-        }
-    }
+    // Replaced as a whole: a marker left behind contradicts the new offset.
+    if (over->hasGpuOffset) desired_graphics_precision_copy(base, *over);
     if (over->hasLock) desired_lock_precision_copy(base, *over);
     if (over->authoring.topologyBound) desired_topology_copy(base, *over);
     for (int i = 0; i < VF_NUM_POINTS; ++i) {
@@ -263,6 +255,19 @@ static inline bool desired_ini_validate_loaded(const DesiredSettings* d,
         return false;
     }
     return true;
+}
+
+// Before a save replaces a slot, and before anything is normalized: an unusable
+// curve would be stored as the default one, and a record that contradicts itself
+// would replace a good profile with one that no longer loads.
+static inline bool desired_ini_validate_for_save(const DesiredSettings* d, char* err, size_t errSize) {
+    if (!d) return false;
+    char reason[160] = {};
+    if (d->hasFan && d->fanMode == FAN_MODE_CURVE && !fan_curve_validate(&d->fanCurve, reason, sizeof(reason))) {
+        if (err && errSize) snprintf(err, errSize, "Nothing was saved, the fan curve is invalid: %s", reason);
+        return false;
+    }
+    return desired_ini_validate_loaded(d, err, errSize);
 }
 
 template <class WriteFn>

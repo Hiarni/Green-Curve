@@ -9,6 +9,7 @@
 #include "linux_cli_profile_load.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Settings and topology must come from the same boot-policy response.
@@ -95,7 +96,27 @@ LinuxStartupSyncResult linux_startup_sync_after_profile_write(
     return result;
 }
 
+bool linux_config_is_startup_source(const char* configPath) {
+    char standard[LINUX_PATH_MAX] = {};
+    if (!configPath || !default_linux_config_path(standard, sizeof(standard))) return false;
+    // `./config.ini` and a link name the same file as the full path does.
+    char* writtenReal = realpath(configPath, nullptr);
+    char* standardReal = realpath(standard, nullptr);
+    const bool same = startup_snapshot_import_is_for_startup(
+        writtenReal ? writtenReal : configPath, standardReal ? standardReal : standard);
+    free(writtenReal);
+    free(standardReal);
+    return same;
+}
+
 bool linux_startup_sync_report_written_slots(const char* configPath, const int* slots, int count) {
+    if (!linux_config_is_startup_source(configPath)) {
+        printf("Note: %s is not the standard configuration, so what applies at startup is unchanged. "
+               "To use a profile from it, run --startup-profile N with the same --config.\n",
+               configPath ? configPath : "this file");
+        linux_debug_logf("startup sync: %d slot(s) written to a separate configuration not reported", count);
+        return true;
+    }
     // The daemon holds its own snapshot of a boot-applied profile and cannot
     // read the config, so writing the slot is only half the update.
     ServiceResponse policy = {};

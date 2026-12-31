@@ -1143,6 +1143,7 @@ int run_tui_graph_row_hit_tests();
 // footer controls (tests/profile_slot_switch_tests.cpp, 14550-14569).
 int run_profile_slot_switch_tests();
 int run_tui_profile_save_tests();
+int run_linux_operation_tests();
 int run_tui_mini_view_tests();
 // Live sensors: estimated active voltage and the protocol v40 record
 // (tests/live_sensor_tests.cpp, 14570-14599).
@@ -3081,6 +3082,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int profileSaveFailure = run_tui_profile_save_tests()) {
         fprintf(stderr, "TUI profile save regression failed: %d\n", profileSaveFailure);
         return profileSaveFailure;
+    }
+    if (int operationFailure = run_linux_operation_tests()) {
+        fprintf(stderr, "Linux operation regression failed: %d\n", operationFailure);
+        return operationFailure;
     }
     if (int miniViewFailure = run_tui_mini_view_tests()) {
         fprintf(stderr, "TUI mini view regression failed: %d\n", miniViewFailure);

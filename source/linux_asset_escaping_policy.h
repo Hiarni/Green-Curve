@@ -43,6 +43,7 @@
 #define GREEN_CURVE_LINUX_ASSET_ESCAPING_POLICY_H
 
 #include <stddef.h>
+#include <string>
 
 // Why a path cannot appear in a generated asset file, or nullptr when it can.
 //
@@ -65,6 +66,22 @@ static inline const char* linux_asset_path_reject_reason(const char* path) {
         }
     }
     return nullptr;
+}
+
+// `path` as seen from `cwd`.  False when the folder is unknown.
+static inline bool linux_asset_absolute_path(const char* path, const char* cwd, std::string* out) {
+    if (!path || !path[0] || !out) return false;
+    if (path[0] == '/') { *out = path; return true; }
+    if (!cwd || cwd[0] != '/') return false;
+    while (path[0] == '.' && path[1] == '/') {
+        path += 2;
+        while (*path == '/') ++path;
+    }
+    if (!path[0]) return false;
+    *out = cwd;
+    if ((*out)[out->size() - 1] != '/') *out += '/';
+    *out += path;
+    return true;
 }
 
 static inline bool linux_asset_path_is_representable(const char* path) {

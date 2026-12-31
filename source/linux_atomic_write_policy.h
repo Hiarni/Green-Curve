@@ -43,6 +43,14 @@ static inline bool linux_output_directory_may_follow_link(
     return linkUid == 0 && parentUid == 0 && (parentMode & 0022u) == 0;
 }
 
+// Whether a file root writes belongs to the folder's owner instead: in a user's
+// own folder, unless the file it replaces was somebody else's.  A folder's owner
+// controls everything in it anyway; in a shared folder nobody gains a file.
+static inline bool linux_atomic_write_keeps_owner(unsigned int euid, bool replacesFile,
+    unsigned int fileUid, unsigned int directoryUid) {
+    return euid == 0 && directoryUid != 0 && (!replacesFile || fileUid == directoryUid);
+}
+
 // Hidden temporary beside the leaf.  The leaf may be up to NAME_MAX (255)
 // bytes, so only a bounded prefix of it is reused: ".", 200 bytes, ".tmp." and
 // 16 hex digits stay inside NAME_MAX for every valid leaf.

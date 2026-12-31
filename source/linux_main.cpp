@@ -329,6 +329,14 @@ bool write_linux_assets(const char* outputDir, const char* execPath, const char*
     // grammars: the inner sh that .desktop Exec= and systemd ExecStart= both
     // hand the command to, and the file format itself, which used to get no
     // escaping at all. See linux_asset_escaping_policy.h.
+    // Launchers and units start in another folder, so --config must be absolute.
+    char cwd[LINUX_PATH_MAX] = {};
+    std::string absoluteConfig;
+    if (!linux_asset_absolute_path(configPath, getcwd(cwd, sizeof(cwd)), &absoluteConfig)) {
+        set_message(err, errSize, "Cannot resolve %s to an absolute path", configPath);
+        return false;
+    }
+    configPath = absoluteConfig.c_str();
     std::string execShell = shell_quote_single(execPath);
     std::string configShell = shell_quote_single(configPath);
     LinuxAssetEscapedPaths escaped = {};
@@ -593,8 +601,14 @@ static int linux_main_impl(int argc, char** argv) {
     int slot = opts.hasProfileSlot ? opts.profileSlot : load_selected_profile_slot(configPath);
     DesiredSettings desired = {};
     char err[256] = {};
+    const LinuxCliRequestShape shape = linux_cli_request_shape(opts);
     const bool needsLoadedProfile = opts.dump || opts.json || opts.saveConfig || (opts.applyConfig && !opts.reset);
-    if (needsLoadedProfile) {
+    if (linux_cli_apply_needs_saved_profile(shape)) {
+        if (!linux_load_profile_with_daemon_fallback(configPath, slot, &gpuSelection, true, &desired, err, sizeof(err))) {
+            fprintf(stderr, "Nothing was applied: %s (%s)\n", err[0] ? err : "Failed to load config", configPath);
+            return 1;
+        }
+    } else if (needsLoadedProfile) {
         if (!linux_load_default_or_selected_profile_with_daemon_fallback(configPath, &slot,
                 &gpuSelection, opts.applyConfig && !opts.reset, &desired, err, sizeof(err))) {
             fprintf(stderr, "%s\n", err[0] ? err : "Failed to load config");
@@ -735,7 +749,7 @@ static int linux_main_impl(int argc, char** argv) {
         bool ok = linux_gpu_target_for_write(configPath, &gpuSelection,
                                              &writeTarget, result,
                                              sizeof(result));
-        if (ok && opts.reset && !opts.hasProfileSlot) {
+        if (ok && linux_cli_is_plain_reset(shape)) {
             // `--reset --apply-config` releases OC/UV to driver defaults.
             ok = linux_daemon_reset(writeTarget, result, sizeof(result));
         } else if (ok) {

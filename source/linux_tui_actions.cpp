@@ -22,6 +22,7 @@
 #include "platform.h"
 #include "nvml_pin_observation_sampler.h"
 #include "desired_scalar_editor.h"
+#include "desired_value_edit.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -126,20 +127,29 @@ int next_enabled_fan_point(const DesiredSettings& desired, int index) {
     return -1;
 }
 
+// Takes an edit back when it left the draft in a state no Apply or Save could
+// use, for example a curve point the profile's voltage binding does not hold.
+bool keep_consistent_edit(TuiState* state, const DesiredSettings& before, const char* what) {
+    if (desired_edit_consistent(&state->desired) || !desired_edit_consistent(&before)) return true;
+    state->desired = before;
+    snprintf(state->status, sizeof(state->status),
+             "This %s does not fit the loaded profile; nothing was changed", what);
+    linux_debug_logf("tui-edit: %s refused, the draft would have become inconsistent", what);
+    return false;
+}
+
 void set_field_value(TuiState* state, TuiField field, int index, int value) {
     if (!field_edit_available(state, field)) return;
     DesiredSettings& desired = state->desired;
     DesiredSettings previousSettings = desired;
     switch (field) {
         case TUI_FIELD_GPU_OFFSET:
-            desired.hasGpuOffset = true;
-            desired.gpuOffsetMHz = clamp_int(value, -1000, 1000);
+            desired_edit_gpu_offset_mhz(&desired, clamp_int(value, -1000, 1000));
             break;
         case TUI_FIELD_EXCLUDED_POINTS:
-            desired.hasGpuOffset = true;
-            desired.gpuOffsetExcludeLowCount = clamp_int(value, 0,
+            desired_edit_gpu_excluded_low(&desired, clamp_int(value, 0,
                 state->serviceOnline ? state->service.snapshot.numPopulated
-                                     : VF_NUM_POINTS);
+                                     : VF_NUM_POINTS));
             break;
         case TUI_FIELD_MEMORY_OFFSET:
             if (!desired_memory_edit_physical_mhz(&desired, clamp_int(value, -3000, 3000))) {
@@ -188,14 +198,9 @@ void set_field_value(TuiState* state, TuiField field, int index, int value) {
                 break;
             }
             if (desired.hasLock && index >= desired.lockCi) {
-                desired.lockMHz = (unsigned int)target;
+                desired_edit_lock_mhz(&desired, (unsigned int)target);
             } else {
-                desired.hasCurvePoint[index] = true;
-                desired.curvePointMHz[index] = (unsigned int)target;
-                // Typed by hand: an absolute target from here on, whatever the
-                // point may have been projected from before (Windows does the
-                // same in ui_main_window.cpp).
-                desired.curvePointFromGpuOffset[index] = 0;
+                desired_edit_curve_point_mhz(&desired, index, (unsigned int)target);
             }
             state->selectedPoint = index;
             break;
@@ -260,6 +265,7 @@ void set_field_value(TuiState* state, TuiField field, int index, int value) {
         default:
             return;
     }
+    if (!keep_consistent_edit(state, previousSettings, "value")) return;
     if (state->serviceOnline) {
         gc_u32 missing = service_snapshot_missing_mutation_domains(
             &desired, &state->service.snapshot);
@@ -312,19 +318,14 @@ void apply_lock_action(TuiState* state, int index, int requestedMode) {
         else
             mode = LOCK_MODE_NONE;
     }
+    const DesiredSettings before = state->desired;
     if (mode == LOCK_MODE_NONE) {
-        state->desired.hasLock = false;
-        state->desired.lockCi = -1;
-        state->desired.lockMHz = 0;
-        state->desired.lockMode = LOCK_MODE_NONE;
+        desired_edit_lock_release(&state->desired);
     } else {
-        state->desired.hasLock = true;
-        state->desired.lockCi = index;
-        state->desired.lockMHz = (unsigned int)values.targetMHz;
-        state->desired.lockMode = (LockMode)mode;
-        state->desired.lockTracksAnchor = true;
+        desired_edit_lock_set(&state->desired, index, (unsigned int)values.targetMHz, mode);
         state->selectedPoint = index;
     }
+    if (!keep_consistent_edit(state, before, "lock")) return;
     tui_recompute_dirty(state);
     bind_current_draft(state);
     snprintf(state->status, sizeof(state->status), "VF point #%d tail mode: %s",

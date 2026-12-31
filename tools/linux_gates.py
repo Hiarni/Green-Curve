@@ -658,6 +658,27 @@ def check_startup_policy(ctx, require_text, forbid_text):
                  "the TUI pushes the new content after writing a bound profile slot")
     require_text(main_cpp, "linux_startup_sync_report_written_slots(configPath, &targetSlot, 1)",
                  "--save-config refreshes a boot-apply snapshot of the same slot")
+    require_text(sync_cpp, "if (!linux_config_is_startup_source(configPath)) {",
+                 "a slot written into another file leaves the startup copy alone")
+    require_text(_p(ctx, "linux_tui_mutation_actions.cpp"), "if (!linux_config_is_startup_source(state->configPath)) {",
+                 "the TUI follows the same rule when it saves, imports or clears a slot")
+    # An edit replaces everything a profile stored exactly for that control.
+    for call in ("desired_edit_gpu_offset_mhz(&desired,", "desired_edit_gpu_excluded_low(&desired,",
+                 "desired_edit_curve_point_mhz(&desired,", "desired_edit_lock_mhz(&desired,",
+                 "desired_edit_lock_set(&state->desired,", "desired_edit_lock_release(&state->desired)"):
+        require_text(tui_actions, call, "TUI edits keep the draft consistent (desired_value_edit.h)")
+    ctx.require_order_in_operation(
+        _p(ctx, "linux_port_profiles.cpp"), "bool save_profile_to_config_path(",
+        "desired_ini_validate_for_save(", "save_ini_document(",
+        "a record that would not load again never replaces a slot")
+    ctx.require_order_in_operation(
+        _p(ctx, "linux_port.cpp"), "bool load_ini_document(",
+        "profile_config::decode(", "text.find('\\n', offset)",
+        "UTF-16 text is decoded before it is split into lines")
+    require_text(main_cpp, "linux_cli_apply_needs_saved_profile(shape)",
+                 "applying an empty slot or a missing file is an error")
+    require_text(_p(ctx, "entry.cpp"), "desired_merge_named_values(&cfg, opts.desired,",
+                 "Windows keeps the points a profile leaves out when only the offset is named")
     require_text(main_cpp, "print_startup_snapshot_report(stdout,",
                  "--show-startup reports a snapshot that drifted from its profile")
     # The store must succeed before the in-memory policy adopts the refresh, or

@@ -28,6 +28,7 @@
 
 #include <stdio.h>
 #include "gpu_core.h"
+#include "desired_value_edit.h"
 #include "fan_curve_api.h"
 
 enum GuiEditorBaseMode : int {
@@ -196,7 +197,10 @@ static inline bool gui_editor_overlay(const DesiredSettings& base, const Desired
         out->hasGpuOffset = editor.hasGpuOffset;
         out->gpuOffsetMHz = editor.gpuOffsetMHz;
         out->gpuOffsetExcludeLowCount = editor.gpuOffsetExcludeLowCount;
-        desired_graphics_precision_clear(out);
+        if (editor.hasGpuOffset && editor.gpuOffsetExcludeLowCount == base.gpuOffsetExcludeLowCount)
+            desired_edit_gpu_offset_mhz(out, editor.gpuOffsetMHz);
+        else
+            desired_graphics_precision_clear(out);
     }
     if (e.memOffset) desired_memory_intent_copy(out, &editor);
     if (e.power) desired_power_intent_copy(out, &editor);

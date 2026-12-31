@@ -592,7 +592,9 @@ bool load_default_or_selected_profile_for_destination(const char* path, int* slo
         if (slot) *slot = selectedSlot;
         return true;
     }
-    if (section_has_keys(&doc, "controls") || section_has_keys(&doc, "curve") || section_has_keys(&doc, "fan_curve")) {
+    // The unnumbered sections are slot 1 (find_saved_slot_sections), never another one.
+    if (selectedSlot == CONFIG_DEFAULT_SLOT &&
+        (section_has_keys(&doc, "controls") || section_has_keys(&doc, "curve") || section_has_keys(&doc, "fan_curve"))) {
         if (!load_sections_normalized(path, &doc, "controls", "curve", "fan_curve", destination, desired, path, err, errSize, needsLiveOut)) return false;
         if (slot) *slot = CONFIG_DEFAULT_SLOT;
         return true;
@@ -600,7 +602,7 @@ bool load_default_or_selected_profile_for_destination(const char* path, int* slo
     initialize_desired_settings_defaults(desired);
     desired->hasPowerLimit = true;  // no profile at all: every default is meant
     normalize_desired_settings_for_ui(desired);
-    if (slot) *slot = CONFIG_DEFAULT_SLOT;
+    if (slot) *slot = selectedSlot;
     return true;
 }
 
@@ -679,6 +681,10 @@ static void write_profile_sections(IniDocument* doc, const char* controlsSection
 bool save_profile_to_config_path(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize) {
     if (!path || !desired || slot < 1 || slot > CONFIG_NUM_SLOTS) {
         set_message(err, errSize, "Invalid profile save arguments");
+        return false;
+    }
+    if (!desired_ini_validate_for_save(desired, err, errSize)) {
+        linux_debug_logf("profile save: slot %d refused: %s", slot, err ? err : "");
         return false;
     }
 

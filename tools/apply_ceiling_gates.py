@@ -935,8 +935,8 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     require_text(_p(ctx, "desired_settings_ui_policy.h"),
                  "left->curvePointFromGpuOffset[i] !=",
                  "struct equality treats provenance as state, not metadata")
-    require_text(_p(ctx, "linux_tui_actions.cpp"),
-                 "desired.curvePointFromGpuOffset[index] = 0;",
+    require_text(_p(ctx, "desired_value_edit.h"),
+                 "desired_curve_point_clear(d, ci);\n    d->hasCurvePoint[ci] = 1;",
                  "a Linux TUI hand edit makes that point an absolute target")
     forbid_text(_p(ctx, "ui_main.cpp"),
                 "g_app.guiCurvePointExplicit[g_app.lockedCi] = true;",
