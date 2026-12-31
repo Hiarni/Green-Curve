@@ -47,14 +47,17 @@ Every release section, without exception:
 
 <optional: a short "Updating is recommended" paragraph when it is warranted>
 
-### New                   <- new features / capabilities
-### Improved              <- enhancements to existing features / performance / UX
-### Fixed                 <- bugfixes and reliability corrections
-### Removed               <- deleted features or deprecated components
-(Allowed category subheads: New, Improved, Fixed, Removed, Changed, Security)
-
-- **Topic lead:** description of what is different for the user. Alternatively,
+- **Topic lead:** the main points: what is different for the user. Alternatively,
   a bold sentence followed by regular-font detail. Avoid all-bold bullets.
+
+<details>                 <- every single fix, folded away
+<summary>...button image...</summary>
+
+| Area | What is better now |
+|:--|:--|
+| <picture>...badge...</picture> | one sentence |
+
+</details>
 
 ### Compatibility notes
 
@@ -62,6 +65,12 @@ Every release section, without exception:
 
 **Full changelog:** [<prev>...<VERSION>](https://github.com/Hiarni/Green-Curve/compare/<prev>...<VERSION>)
 ```
+
+Sections up to 0.34.0 use category subheads (`### New`, `### Improved`,
+`### Fixed`, `### Removed`, `### Changed`, `### Security`) instead of the table;
+the check still accepts them. Every image sits in `<picture>`, otherwise GitHub
+turns it into a link and a click opens the image instead of the list. The button
+images are `docs/badges/fix-<de|en>-<count>.svg`.
 
 `Compatibility notes` and `Downloads and verification` are boilerplate; copy
 them from the previous release and adjust. The compare link is not optional --
@@ -135,6 +144,8 @@ wrong audience**. Each of these was in the 0.26.0 draft:
 - `validate_release_note_size()` in `tools/release_prep.py` refuses the latest
   versioned section (never `## Unreleased`) above 500 words, with a nested
   bullet, with a bullet line over 240 characters, or citing an `F-XXX` code.
+  The folded fix list is not counted. `validate_translation()` requires the
+  same number of bullets and fix rows in `CHANGELOG.md`.
   It runs from `python build.py --test` (via `tools/release_manifest.py`) and
   in `release.yml`. 500 is a ceiling, not the target: write to ~400.
 - Detail that is genuinely worth keeping goes to the commit message and to the
@@ -160,6 +171,8 @@ wrong audience**. Each of these was in the 0.26.0 draft:
 
 ## Last verified
 
+- 2026-12-31: main points plus one folded fix table from 0.35.0 on; checks and
+  self-tests for the table and for matching German and English sections.
 - 2026-11-27: condensed the 0.32.0 notes from 905 words / 66 bullets to 462
   words by merging entries per user-visible area; added the size backstop and
   its boundary self-tests (exact limits pass, one over fails with its reason).

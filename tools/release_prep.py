@@ -19,13 +19,18 @@ ALLOWED_CATEGORIES = frozenset(
 MAX_RELEASE_NOTE_WORDS = 500
 MAX_BULLET_CHARS = 240
 _NESTED_BULLET = re.compile(r"^[ \t]+[-*+] ", re.MULTILINE)
+# The fix list folds away on GitHub, so its rows do not count as text to scan.
+_FIX_LIST = re.compile(r"^<details>\n(.*?)^</details>$", re.MULTILINE | re.DOTALL)
+_FIX_ROW = re.compile(r"^\| <picture>", re.MULTILINE)
 _INTERNAL_DEFECT_CODE = re.compile(r"\bF-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b")
 
 
 def validate_release_note_size(current):
     """Enforce the scannable shape: bounded length, flat one-or-two-line bullets
     and no internal defect codes."""
-    words = len(current.split())
+    if current.count("<details>") != len(_FIX_LIST.findall(current)):
+        raise ValueError("the folded fix list is not closed")
+    words = len(_FIX_LIST.sub("", current).split())
     if words > MAX_RELEASE_NOTE_WORDS:
         raise ValueError(f"current release notes have {words} words; the target is ~400 "
                          f"and the limit {MAX_RELEASE_NOTE_WORDS} (llm-wiki/changelog-style.md)")
@@ -54,7 +59,8 @@ def validate_release_notes(version, changelog):
     current = changelog[sections[0].end():sections[1].start()]
     previous = sections[1].group(1)
     subheads = re.findall(r"^### (.+)$", current, re.MULTILINE)
-    if len(subheads) < 3:
+    has_fix_list = bool(_FIX_LIST.search(current))
+    if len(subheads) < (2 if has_fix_list else 3):
         raise ValueError("current release notes need at least one category subheading plus Compatibility notes and Downloads and verification")
     categories = subheads[:-2]
     tail = subheads[-2:]
@@ -68,6 +74,23 @@ def validate_release_notes(version, changelog):
     if compare not in current:
         raise ValueError("current release notes need the previous-to-current compare link")
     validate_release_note_size(current)
+
+
+def _outline(version, changelog):
+    """Top-level bullets and fix rows of one section, or None without it."""
+    match = re.search(r"^## " + re.escape(version) + r"\n(.*?)(?=^## |\Z)", changelog,
+                      re.MULTILINE | re.DOTALL)
+    if not match:
+        return None
+    return (len(re.findall(r"^- ", match.group(1), re.MULTILINE)),
+            len(_FIX_ROW.findall(match.group(1))))
+
+
+def validate_translation(version, english, german):
+    ours, theirs = _outline(version, english), _outline(version, german)
+    if ours != theirs:
+        raise ValueError(f"CHANGELOG.md and CHANGELOG.en.md differ for {version} "
+                         f"(bullets, fixes): {theirs} and {ours}")
 
 
 def check_ssh_key_passphrase(key_path):
@@ -139,6 +162,7 @@ def check_repo(root):
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     changelog = (root / "CHANGELOG.en.md").read_text(encoding="utf-8")
     validate_release_notes(version, changelog)
+    validate_translation(version, changelog, (root / "CHANGELOG.md").read_text(encoding="utf-8"))
     print(f"Release notes for {version} match the current version and previous tag")
 
 
@@ -189,7 +213,22 @@ def self_test():
     validate_release_notes("0.35.0", own)
     validate_release_notes("0.27.0", good.replace("### New\n- **Feature.** Detail.\n", ""))
     validate_release_notes("0.27.0", good.replace("### New", "### Highlights"))
+    # Main points on top, every fix in a folded table whose rows are not counted.
+    row = "| <picture><img></picture> | " + "word " * 12 + "|\n"
+    folded = ("## 0.27.0\n- **Feature.** Detail.\n<details>\n" + row * 60 + "</details>\n"
+              + good[good.index("### Compatibility notes"):])
+    validate_release_notes("0.27.0", folded)
+    validate_translation("0.27.0", folded, folded)
+    for english, german in ((folded, folded.replace(row, "", 1)),
+                            (folded, folded.replace("- **Feature.** Detail.\n", "")),
+                            (folded, good.split("## 0.26.0")[1])):
+        try:
+            validate_translation("0.27.0", english, german)
+        except ValueError:
+            continue
+        raise AssertionError("a changelog translation gap was accepted")
     for version, notes in (("0.28.0", good),
+                           ("0.27.0", folded.replace("</details>\n", "")),
                            ("0.27.0", good.replace("### Compatibility notes", "")),
                            ("0.27.0", good.replace("### Compatibility notes",
                                                     "### Extra\n### Compatibility notes")),

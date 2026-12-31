@@ -910,11 +910,11 @@ gate; retaining ASan separately is meaningful because it selects a different
 runtime and catches a different class of defect.
 
 The release metadata check in `tools/release_prep.py` validates that the newest
-numbered `CHANGELOG.en.md` section matches `VERSION`, has the standard section
-headings, and links from the immediately preceding release. It runs in the
+numbered `CHANGELOG.en.md` section matches `VERSION`, has the standard shape,
+as many points and fixes as `CHANGELOG.md`, and links from the immediately preceding release. It runs in the
 build regression gates through `tools/release_manifest.py` and early in the
-manual release workflow. It deliberately does not count words or contact the
-remote; the workflow's separate tag check prevents republishing a version.
+manual release workflow. It bounds the length (changelog-style.md) but does not
+contact the remote; the workflow's separate tag check prevents republishing a version.
 
 `.github/workflows/freshness.yml` (2026-10-22) is the third workflow: a daily
 scheduled, read-only, secret-free run of `tools/freshness_watch.py`, which

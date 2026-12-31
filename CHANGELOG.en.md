@@ -9,9 +9,9 @@
   - Use topic-lead bolding: "- **Topic:** description.", or a bold sentence
     followed by regular-font detail. Avoid all-bold bullets where nothing stands out.
   - Under ~400 words per release.  No nested bullets, no paragraphs of prose.
-  - Group user-visible changes under category subheadings: "### New",
-    "### Improved", "### Fixed", "### Removed" (and "### Changed" / "### Security"
-    when needed).
+  - From 0.35.0 on: the main points as bullets right below the intro, then every
+    single fix as one row of the folded "<details>" table (area badge, what is
+    better now).  The table does not count towards the words.
   - Every release ends with: "### Compatibility notes",
     "### Downloads and verification", then the "**Full changelog:**" compare
     link.  Do not invent arbitrary subheads.
@@ -33,33 +33,66 @@
 
 Reliability and security fixes for the background service, setup, the updater and the Linux daemon.
 
-### Changed
-
 - **Updates:** the update check now uses this repository, with its own signing key. Installed copies up to 0.34.0 still ask the original project: run this version's setup once to switch.
-
-### Fixed
-
-- **After a driver fault:** Apply and Reset work again when the automatic recovery failed.
-- **Fan after a failed Apply:** if the driver refuses to take the fan back, it runs at 100% instead of its last manual speed, and the message says so.
-- **Fan after a refused Apply:** a running fan curve keeps regulating.
-- **Several GPUs:** after switching, the curve points and limits of the chosen GPU are used, and a waiting Reset is no longer dropped.
-- **Apply:** no failure is reported when the driver accepted the curve only point by point.
-- **Shared profiles:** publishing a profile no longer costs all shared profiles at the next service start.
-- **Profiles:** saving keeps very large sections of other profiles complete, and a lock point outside the curve is refused instead of moved.
-- **Window:** it shows the current GPU state when opened from the tray and names a mismatching service instead of waiting.
-- **Setup:** it waits for a busy program or stops cleanly, and a double-click no longer starts it unseen.
-- **Updating in the app:** settings kept for a failed update no longer come back later, a failed restore is reported, and Install no longer freezes the window.
-- **Update check:** it works without TLS 1.3, retries failed downloads soon, and a portable copy no longer updates a separate installation.
-- **Backups:** backup tools no longer skip configuration and exported profiles.
+- **More reliable service:** after a driver fault, a refused Apply or a failed update, the card and fans stay in a clean state.
+- **Sturdier setup:** it waits for a busy program or stops cleanly instead of installing halfway.
+- **More security:** programs get only the rights they need from the background service, and it changes files in user folders only with that user's rights.
 - **Linux startup profile:** captured and imported profiles also apply at startup.
-- **Linux service:** a client that keeps connecting no longer floods the log or causes 100% CPU, and an unreadable state file is kept aside instead of deleted.
-- **Linux removal:** it reports what is left behind, and a reinstall starts even after repeated crashes.
 
-### Security
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-45.svg" alt="45 bug fixes – Show list"></picture></summary>
 
-- **Service connection:** programs that talk to the background service get only the rights they need, and it no longer waits endlessly for them.
-- **Files in user folders:** the background service changes them only with that user's rights.
-- **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | If the driver refuses to take the fan back after a failed Apply, it runs at 100% instead of its last manual speed |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | A running fan curve keeps regulating when an Apply stops before changing anything; during an update the fan runs at 100% if the driver does not take it |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | The fan warning is no longer cut off by long error messages |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | A refused fan handover during an update forces 100% even without a reported fan mode; no cooling alarm without a controllable fan |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | After a driver fault the fan no longer stays at its last manual speed when the service cannot restart cleanly |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Locked fan fields are no longer briefly enabled |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | After switching, the curve points and limits of the chosen GPU are used |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | A waiting Reset is no longer dropped when switching GPUs |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | A waiting Apply survives the automatic GPU selection |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | Limits of another GPU no longer apply after a driver fault |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | No failure is reported when the driver accepted the curve only point by point |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Apply and Reset work again after a failed driver recovery |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Very large sections of other profiles are kept completely when saving |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A lock point outside the curve is refused instead of moved |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Publishing a profile no longer costs all shared profiles at the next service start |
+| <picture><img src="https://img.shields.io/badge/Window-EC4899?style=flat-square" alt="Window"></picture> | Opening from the tray shows the current GPU state |
+| <picture><img src="https://img.shields.io/badge/Window-EC4899?style=flat-square" alt="Window"></picture> | A mismatching or refusing service is named instead of waiting forever |
+| <picture><img src="https://img.shields.io/badge/Window-EC4899?style=flat-square" alt="Window"></picture> | Refreshes missed behind a dialog are caught up |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A client that connects and leaves at once no longer costs a connection slot |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A failed registration releases its folder, and a manual start type stays manual |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service no longer waits endlessly while another program locks the configuration |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Programs only get the rights they need on the service connection |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | A logon in the background no longer replaces the pending profile of the active user |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The service changes files in a user's folder only with that user's rights |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Update settings are saved in one step and failures are reported |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A month without a successful check is reported, portable copies no longer update a separate installation |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Updates work without TLS 1.3, failed downloads are retried soon |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A saved update setting is no longer reported as failed |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Settings kept for a failed update no longer come back later |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | After an update only the restore writes, and its failure is reported |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Install no longer freezes the window and warns about unapplied changes; the checkbox shows the real state |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A completed update is no longer reported as failed |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Windows opened during an update no longer break it, and a downloaded package is kept |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Setup messages stay readable for any folder name |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Wrong arguments in silent mode answer without a window |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Setup waits for a busy program or stops cleanly and keeps the old version intact |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | A double-click no longer starts setup unseen, and signing out waits for setup |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Refused connections no longer flood the log; a full system no longer drives the service to 100% CPU |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Unreadable state files are kept instead of deleted, leftovers of interrupted writes are removed |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Service removal reports leftovers, a reinstall starts even after crashes of the old version |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Removing the service no longer reports success when systemd does not answer |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | An interrupted save of the update settings no longer costs the shared profiles |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Backup tools no longer skip configuration and exported profiles |
+| <picture><img src="https://img.shields.io/badge/Log-64748B?style=flat-square" alt="Log"></picture> | The log file can be deleted once logging is off |
+| <picture><img src="https://img.shields.io/badge/Docs-64748B?style=flat-square" alt="Docs"></picture> | Readme and changelog come in German and English in archives and packages |
+
+</details>
 
 ### Compatibility notes
 

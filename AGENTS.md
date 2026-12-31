@@ -77,11 +77,11 @@ Keep always-on rules here (commit gates, tool and platform precedence, stop cond
 - One bullet per user-visible change, ONE LINE where possible, never more than
   two. Use topic-lead bolding (`- **Topic:** description`) or a bold sentence
   with regular-font detail; avoid all-bold bullets where nothing stands out!
-- Keep a release section under ~400 words. 0.26.0 was first written at 2824!
+- Keep a release section under ~400 words, not counting the folded table. 0.26.0 was first written at 2824!
 - No nested bullets, no wall-of-text paragraphs, no multi-paragraph entries!
 - Every release section uses the SAME structure: one-or-two-sentence intro,
-  category subheadings (`### New`, `### Improved`, `### Fixed`, `### Removed`,
-  `### Changed`, `### Security`), `### Compatibility notes`,
+  the main points as top-level bullets, all fixes as rows of one folded
+  `<details>` table (area badge, what is better now), `### Compatibility notes`,
   `### Downloads and verification`, then the `**Full changelog:**` compare link.
   Never invent arbitrary per-release subheads!
 - Say what changed FOR THE USER, never how the code changed: no internal
