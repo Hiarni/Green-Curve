@@ -547,7 +547,7 @@ compatible with v4 records.
 
 ## Security
 
-- Service pipe SDDL remains `D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;AU)`: SYSTEM + Administrators full, Authenticated Users read+write, plus `PIPE_REJECT_REMOTE_CLIENTS` (no network).
+- Service pipe SDDL (`source/service_pipe_access_policy.h`) is `D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;AU)`: SYSTEM + Administrators full, Authenticated Users read+write without the right to add pipe instances; the client opens with exactly that mask (`SERVICE_PIPE_CLIENT_ACCESS`), because `GENERIC_WRITE` would ask for more, plus `PIPE_REJECT_REMOTE_CLIENTS` (no network).
 - **F-SEC-3 ("only the active interactive session may drive GPU OC/RESET") is enforced SERVER-SIDE**, not by the pipe ACL: `get_pipe_client_identity()` impersonates the exact connected client, opens and duplicates its thread token, immediately reverts, and derives SID, session, authentication LUID, groups/admin membership, and integrity level from that stable token. `GetNamedPipeClientProcessId` provides the pre-read availability hint and diagnostic correlation, never command authorization; a payload PID mismatch is rejected. Control and file-output requests require medium-or-higher integrity in addition to the active-session/admin policy. Impersonation is RAII-guarded and every path reverts.
 - `source/service_client_impersonation.h` owns file-command impersonation.
   Failed identity restoration terminates the process with

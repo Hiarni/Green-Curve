@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
+#include "service_pipe_access_policy.h"
 
 // Service discovery, authenticated pipe transport, and request framing.
 
@@ -557,7 +558,7 @@ static bool service_send_request_deadlines(const ServiceRequest* request,
 
         HANDLE pipe = CreateFileW(
             pipeName,
-            GENERIC_READ | GENERIC_WRITE,
+            SERVICE_PIPE_CLIENT_ACCESS,
             0,
             nullptr,
             OPEN_EXISTING,

@@ -13,6 +13,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   new `fan` / `fanForcedToMaximum` part of `ApplyRecoveryResult`, and the Apply
   failure text always names it. Fixture: `tests/power_recovery_tests.cpp`
   15000-15004.
+- **Pipe rights:** clients of the service pipe are granted, and request, only the
+  rights they use (`service_pipe_access_policy.h`, tests 15010-15019). A client
+  binary older than the service it talks to asks for more and is refused; the
+  installer always replaces both.
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

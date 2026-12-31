@@ -1104,6 +1104,7 @@ int run_profile_conversion_tests();
 int run_hardware_capture_tests();
 int run_hardware_capture_service_tests();
 int run_service_control_review_tests();
+int run_service_pipe_access_tests();
 int run_profile_control_feasibility_tests();
 int run_scalar_curve_submission_tests();
 int run_modeled_curve_transition_tests();
@@ -3017,6 +3018,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int reviewFailure = run_service_control_review_tests()) {
         fprintf(stderr, "service control review regression failed: %d\n", reviewFailure);
         return reviewFailure;
+    }
+    if (int pipeAccessFailure = run_service_pipe_access_tests()) {
+        fprintf(stderr, "service pipe access regression failed: %d\n", pipeAccessFailure);
+        return pipeAccessFailure;
     }
     if (int controlPlanFailure = run_profile_control_feasibility_tests()) {
         fprintf(stderr, "profile control feasibility regression failed: %d\n", controlPlanFailure);
@@ -18371,7 +18376,7 @@ static int run_all_tests_final() {
 
         // A READ now needs MEDIUM INTEGRITY.  It used to need nothing, on the
         // reasoning that "the pipe ACL is the gate" -- but the pipe ACL is
-        // GRGW for Authenticated Users, which is a strictly wider set than
+        // open to Authenticated Users, which is a strictly wider set than
         // medium integrity, and READ is the command that delivers the
         // authoritative state envelope (GPU model, PCI IDs, fan RPM, the
         // applied OC/UV/power state, the update posture).  A low-integrity

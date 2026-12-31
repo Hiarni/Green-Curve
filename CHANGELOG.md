@@ -35,6 +35,10 @@ Reliability and security fixes for the background service, the updater and the L
 
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.
 
+### Security
+
+- **Service connection:** programs that talk to the background service get only the pipe rights they need.
+
 ## 0.34.0
 
 Flat-tail locks now say which clocks work instead of leaving you to guess, and Linux TUI profile switching is explicit: select, load, apply, down to very small terminals.

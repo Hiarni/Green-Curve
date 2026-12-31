@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
+#include "service_pipe_access_policy.h"
 
 static ServiceOperationTracker g_serviceOperationTracker = {};
 static bool g_serviceOperationTrackerLoaded = false;
@@ -107,8 +108,8 @@ static bool create_restricted_pipe_security_descriptor(PSECURITY_DESCRIPTOR* out
     // scoped or rate-limited listener must not depend on resolving an SID
     // before this point; the 2026-08-22 live regression showed that turning
     // availability into a prerequisite makes every GUI request unreliable.
-    const WCHAR* sddl = L"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;AU)";
-    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, outSd, nullptr) == FALSE) {
+    // Clients get no right to add pipe instances: service_pipe_access_policy.h.
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(SERVICE_PIPE_SDDL, SDDL_REVISION_1, outSd, nullptr) == FALSE) {
         debug_log("pipe_server: failed building pipe security descriptor (error %lu)\n", GetLastError());
         *outSd = nullptr;
         return false;

@@ -2745,7 +2745,11 @@ def run_source_regression_checks():
     forbid_text(main_service_persist_cpp, "service_mark_first_service_start_this_boot", "obsolete first-start authorization API must stay removed")
     require_text(service_server_cpp, "service_lifecycle_post_session_event", "SESSIONCHANGE handler routes through the lifecycle worker")
     # Retired per-session ACL recycling (removed 2026-08-22); pin the broad ACL.
-    require_text(service_server_cpp, "(A;;GRGW;;;AU)", "broad transition-safe pipe ACL is preserved")
+    require_text(os.path.join(SOURCE_DIR, "service_pipe_access_policy.h"),
+                 "(A;;0x12019b;;;AU)", "broad transition-safe pipe ACL is preserved, without instance creation")
+    require_text(service_server_cpp, "(SERVICE_PIPE_SDDL,", "the listener uses the shared pipe ACL")
+    require_text(service_connection_cpp, "SERVICE_PIPE_CLIENT_ACCESS,",
+                 "the client asks for exactly the rights the pipe ACL grants")
     require_text_count(service_server_cpp, "FILE_FLAG_FIRST_PIPE_INSTANCE", 1,
                        "only one listener creation claims first-pipe-instance")
     # Per-user logon task is registered for the REQUESTING user, not the
