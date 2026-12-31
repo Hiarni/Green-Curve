@@ -1006,8 +1006,11 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "Linux baseline and final lock use the absent-control rule")
     require_text(linux_rollback_h, "bool noClockControl = linux_clock_control_proven_absent(g, t);",
                  "Pascal rollback restores prior settings when no cap can exist")
-    require_text(linux_rollback_h, "armRc == NVML_ERROR_NOT_SUPPORTED && linux_release_locked_clocks(g, t)",
-                 "a rollback asks for a release only after the clamp itself was refused as unsupported")
+    require_text(linux_rollback_h, "armRc == NVML_ERROR_NOT_SUPPORTED && !mayBeRestricted && linux_release_locked_clocks(g, t)",
+                 "a rollback asks for a release only after the clamp itself was refused as unsupported and none is held")
+    require_text(linux_rollback_h,
+                 "mayBeRestricted = t.armed || g->retainedTransitionCeilingMHz || t.outgoingHadHardPin;",
+                 "our own clamp, a retained one and an earlier pin all count as held")
     require_text(_p(ctx, "linux_backend_reset.h"), "bool noControl = linux_clock_control_proven_absent(g, *context->ceiling);",
                  "explicit Linux Reset skips an absent locked-clock domain")
     require_text(ceiling_policy_h,

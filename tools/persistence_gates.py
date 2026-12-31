@@ -292,7 +292,7 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
     require_text(_p(ctx, "main_cli_options.cpp"), "gc_GetFullPathNameUtf8(given, MAX_PATH, opts->configPath",
                  "--config names one file for the profile API and the file writer")
     utils_cpp = _p(ctx, "config_utils.cpp")
-    require_text(utils_cpp, "const bool readable = config_profile_text::read(path, text, err, errSize);",
+    require_text(utils_cpp, "const bool readable = config_profile_text::read_for_rewrite(path, text, err, errSize);",
                  "a logon choice is never stored over a section that could not be read")
     require_text(utils_cpp, "presence = CONFIG_SECTION_PRESENCE_LOCK_FAILED;",
                  "an unreadable file is not a missing section")

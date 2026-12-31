@@ -843,10 +843,10 @@ def check_all(ctx, require_text, forbid_text, require_order, backend_surface):
     check_linux_standby_fan_stash(ctx, require_text, forbid_text, require_order)
     check_fan_stall_detection(ctx, require_text, forbid_text, require_order)
     reset_fan_h = _p(ctx, "main_service_reset_fan.h")
-    require_order(reset_fan_h,
-                  "if (!nvml_set_fan_auto(detail, detailSize)",
-                  "stop_fan_curve_runtime();",
-                  "Reset verifies the driver handoff before stopping cooling")
+    ctx.require_order_in_operation(
+        reset_fan_h, "static bool service_reset_fan_to_driver(",
+        "if (!nvml_set_fan_auto(detail, detailSize)", "stop_fan_curve_runtime();",
+        "Reset verifies the driver handoff before stopping cooling")
     require_text(reset_fan_h, "app_fan_control_known_absent()",
                  "Reset explicitly skips fan handback on fanless GPUs")
     require_text(reset_fan_h, "service_owned_fan_is_non_auto()",
