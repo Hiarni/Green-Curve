@@ -6,6 +6,8 @@
 
 #include "linux_tui_layout.h"
 
+#include <string>
+
 class TuiCanvas {
 public:
     TuiCanvas(const TuiViewModel& vm, TuiLayout* layout);
@@ -32,6 +34,29 @@ private:
     const TuiViewModel& vm_;
     TuiLayout* layout_;
 };
+
+// Word-wraps `value` into `area`; text that does not fit ends in an ellipsis.
+inline void tui_draw_wrapped(TuiCanvas* c, const TuiRect& area, const char* value, TuiStyle style) {
+    std::string rest = value ? value : "";
+    for (int row = 0; row < area.height && !rest.empty(); ++row) {
+        std::string line = rest;
+        if (tui_display_columns(rest) > area.width) {
+            const int limit = tui_column_to_byte_offset(rest, area.width + 1);
+            const size_t space = rest.rfind(' ', (size_t)limit);
+            const size_t cut = space != std::string::npos && space > 0 ? space : (size_t)limit;
+            line = rest.substr(0, cut);
+            rest.erase(0, cut + (cut < rest.size() && rest[cut] == ' ' ? 1 : 0));
+            if (row + 1 == area.height) {
+                if (tui_display_columns(line) >= area.width)
+                    line.resize((size_t)tui_column_to_byte_offset(line, area.width));
+                line += "…";
+            }
+        } else {
+            rest.clear();
+        }
+        c->text(area.x, area.y + row, area.width, line.c_str(), style);
+    }
+}
 
 void tui_draw_vf_tab(TuiCanvas* canvas, const TuiRect& content);
 void tui_draw_fan_tab(TuiCanvas* canvas, const TuiRect& content);

@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <sys/fsuid.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string>
@@ -41,6 +42,21 @@ static inline bool linux_root_write_owner(int directory, const char* name, uid_t
     *uid = folder.st_uid;
     *gid = replaces ? file.st_gid : folder.st_gid;
     return true;
+}
+
+// A folder root creates inside a user's folder belongs to that user, or the user
+// could not open it. The kernel creates it in their name, so there is nothing to
+// hand over that could be exchanged in between.
+static inline int linux_make_owned_directory(int parent, const char* name, bool privileged) {
+    struct stat owner{};
+    if (!privileged || fstat(parent, &owner) != 0 || owner.st_uid == 0) return mkdirat(parent, name, 0700);
+    const int group = setfsgid(owner.st_gid), user = setfsuid(owner.st_uid);
+    const int result = mkdirat(parent, name, 0700);
+    const int error = errno;
+    setfsuid((uid_t)user);
+    setfsgid((gid_t)group);
+    errno = error;
+    return result;
 }
 
 // Each component is opened relative to the directory already held. Directory
@@ -94,7 +110,7 @@ static inline int linux_open_output_directory(const char* path, bool privileged)
                 errno = refused;
             }
             if (next < 0 && errno == ENOENT) {
-                if (mkdirat(directory, part.c_str(), 0700) == 0 || errno == EEXIST)
+                if (linux_make_owned_directory(directory, part.c_str(), privileged) == 0 || errno == EEXIST)
                     next = openat(directory, part.c_str(), flags);
             }
             if (next < 0) {

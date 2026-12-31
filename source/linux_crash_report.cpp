@@ -73,7 +73,7 @@ bool linux_crash_report_configure(const char* configPath, bool daemonRole) {
     if (!gc_linux_crash_dir(configPath, daemonRole, GC_DAEMON_STATE_DIR,
                             directory, sizeof(directory))) {
         linux_debug_logf("crash report: no artifact directory resolved "
-                         "(configPath=%s daemonRole=%d); stderr and the debug log "
+                         "(configPath='%s' daemonRole=%d); stderr and the debug log "
                          "remain the only crash sinks",
                          configPath && configPath[0] ? configPath : "<unset>",
                          daemonRole ? 1 : 0);
@@ -113,7 +113,7 @@ bool linux_crash_report_configure(const char* configPath, bool daemonRole) {
     // ACLs, so a false negative must not disarm a report that would in fact be
     // written, and by crash time the answer may have changed either way.
     bool writable = access(directory, W_OK) == 0;
-    linux_debug_logf("crash report: armed for %s (created only on a crash, "
+    linux_debug_logf("crash report: armed for '%s' (created only on a crash, "
                      "directory %swritable, keeping %d per directory)",
                      g_reportPath, writable ? "" : "NOT ",
                      GC_CRASH_ARTIFACT_MAX_KEEP);

@@ -333,6 +333,9 @@ void test_real_crash_writes_report() {
         if (!linux_crash_report_configure(g_configPath, false)) _exit(3);
         linux_set_crash_report_path(linux_crash_report_path());
         linux_set_crash_phase("regression-crash");
+        char logPath[1100] = {};
+        snprintf(logPath, sizeof(logPath), "%s/crash-log.txt", g_root);
+        linux_set_crash_log_fd(open(logPath, O_WRONLY | O_CREAT | O_TRUNC, 0600));
         raise(SIGSEGV);
         _exit(4); // the handler re-raises, so this must be unreachable
     }
@@ -376,6 +379,24 @@ void test_real_crash_writes_report() {
         closedir(dir);
     }
     expect(checked, "the crash report was readable");
+
+    // The debug log goes into bug reports, so it names modules without folders.
+    char logPath[1100] = {};
+    snprintf(logPath, sizeof(logPath), "%s/crash-log.txt", g_root);
+    FILE* log = fopen(logPath, "rb");
+    char body[65536] = {};
+    const size_t got = log ? fread(body, 1, sizeof(body) - 1, log) : 0;
+    if (log) fclose(log);
+    body[got] = 0;
+    unlink(logPath);
+    const char* maps = strstr(body, "--- /proc/self/maps ---\n");
+    char program[1024] = {};
+    const ssize_t length = readlink("/proc/self/exe", program, sizeof(program) - 1);
+    const char* name = length > 0 ? strrchr(program, '/') : nullptr;
+    expect(maps && name && strstr(maps, name + 1) != nullptr, "the debug log names the loaded modules");
+    const char* end = maps ? strstr(maps, "--- end maps ---") : nullptr;
+    const char* folder = maps ? strchr(maps + strlen("--- /proc/self/maps ---\n"), '/') : nullptr;
+    expect(end && (!folder || folder > end), "the module list in the debug log has no folders");
 }
 
 // --- A clean exit leaves nothing, even through execve -----------------------

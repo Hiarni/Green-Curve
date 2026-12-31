@@ -250,7 +250,6 @@ int linux_run_tui(const char* configPath, int initialSlot,
         sigemptyset(&defaultAction.sa_mask);
         sigaction(SIGINT, &defaultAction, nullptr);
         sigaction(SIGTERM, &defaultAction, nullptr);
-        sigaction(SIGSEGV, &defaultAction, nullptr);
         int status = run_tui_child(configPath, initialSlot,
                                    initialDesired, configured);
         _exit(status);

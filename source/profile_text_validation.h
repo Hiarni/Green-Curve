@@ -25,7 +25,8 @@ static inline bool profile_utf8_valid(const char* text, size_t size, bool docume
             if ((next & 0xc0u) != 0x80u) return false;
             cp = (cp << 6) | (next & 0x3fu);
         }
-        if (cp < minimum || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return false;
+        // U+0080 to U+009F are control characters too; a terminal may obey them.
+        if (cp < minimum || cp < 0xa0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return false;
     }
     return true;
 }

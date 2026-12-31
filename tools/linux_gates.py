@@ -432,6 +432,18 @@ def check_crash_report(ctx, require_text, forbid_text, require_order):
                  "the handler takes siginfo without losing the default-disposition reset")
     require_text(breadcrumb_h, "gc_fault_registers",
                  "the report records the PC/SP at the fault")
+    require_text(breadcrumb_h, "gc_signal_safe_write_map_names((int)g_crashLogFd,",
+                 "the module map reaches the debug log without folders")
+    forbid_text(_p(ctx, "linux_live_output.cpp"), "desired.hasCurvePoint",
+                "the live output takes a point's target from the comparison's rule")
+    forbid_text(_p(ctx, "linux_tui.cpp"), "sigaction(SIGSEGV",
+                "the terminal program keeps the crash handler")
+    ctx.forbid_text_in_operation(_p(ctx, "linux_debug_log.cpp"), "void linux_debug_logf(const char* fmt, ...)",
+                             "close(g_fd)", "a failed write keeps the log's published descriptor")
+    require_text(_p(ctx, "linux_crash_report.cpp"), "armed for '%s' (created",
+                 "a quoted path keeps the rest of the line through the redaction")
+    require_text(_p(ctx, "linux_output_directory.h"), "linux_make_owned_directory(directory, part.c_str(), privileged)",
+                 "a folder root creates inside a user's folder belongs to the user")
     require_text(breadcrumb_h, "gc_signal_safe_write_maps",
                  "the report records /proc/self/maps so a PIE address is attributable")
     require_text(breadcrumb_h, "si_addr",
@@ -665,7 +677,8 @@ def check_startup_policy(ctx, require_text, forbid_text):
     # An edit replaces everything a profile stored exactly for that control.
     for call in ("desired_edit_gpu_offset_mhz(&desired,", "desired_edit_gpu_excluded_low(&desired,",
                  "desired_edit_curve_point_mhz(&desired,", "desired_edit_lock_mhz(&desired,",
-                 "desired_edit_lock_set(&state->desired,", "desired_edit_lock_release(&state->desired)",
+                 "desired_edit_lock_set(&state->desired,", "desired_edit_lock_release(&state->desired, &state->lockedPoints)",
+                 "state->lockedPoints = *lockedBefore;",
                  'keep_consistent_edit(state, previousSettings, "value")', 'keep_consistent_edit(state, before, "lock")'):
         require_text(tui_actions, call, "TUI edits keep the draft consistent (desired_value_edit.h)")
     ctx.require_order_in_operation(

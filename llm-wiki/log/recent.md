@@ -91,6 +91,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Window:** Enter follows the focus in message boxes, removing a lock keeps
   typed points, and scaling, placement and tray rules
   (`windows-ui-layout.md`, "Keyboard, scaling and placement rules", 15331-15337).
+- **Linux terminal and traces:** hidden points behind a lock, Alt+arrow, folder
+  ownership, crash log content and small windows (`linux-scaffold.md`, "Terminal
+  editor, folders and crash traces", 15338-15346).
 - **Intent comparison:** one shared target rule for points, and the offset is
   compared where it was written (`linux-scaffold.md`, "Intent and hardware are
   separate", 15347-15350).

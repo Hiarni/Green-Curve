@@ -42,19 +42,46 @@ template <class D> static inline void desired_edit_lock_mhz(D* d, unsigned int m
     desired_lock_precision_clear(d);
 }
 
+// Captured points a lock took out of the draft.  Removing or moving the lock
+// brings them back; replacing the draft forgets them.
+template <class D> struct DesiredLockedPoints {
+    D points{};
+    bool held = false;
+};
+
+// Gives back what was held for the points before `end`.  A target the user set
+// there meanwhile stays.
+template <class D> static inline void desired_edit_locked_points_return(D* d, DesiredLockedPoints<D>* locked, int end) {
+    if (!locked || !locked->held) return;
+    for (int i = 0; i < end && i < VF_NUM_POINTS; ++i) {
+        if (!locked->points.curvePointCaptured[i]) continue;
+        if (desired_curve_point_kind(d, i) == DESIRED_CURVE_ABSENT) desired_curve_point_copy(d, &locked->points, i);
+        desired_curve_point_clear(&locked->points, i);
+    }
+}
+
 // The lock owns every point from its anchor on, so captured ones end there.
-template <class D> static inline void desired_edit_lock_set(D* d, int ci, unsigned int mhz, int mode) {
+template <class D> static inline void desired_edit_lock_set(D* d, int ci, unsigned int mhz, int mode,
+                                                            DesiredLockedPoints<D>* locked = nullptr) {
     if (ci < 0 || ci >= VF_NUM_POINTS) return;
+    desired_edit_locked_points_return(d, locked, ci);
     d->hasLock = 1;
     d->lockCi = ci;
     d->lockMode = (decltype(d->lockMode))mode;
     d->lockTracksAnchor = 1;
     desired_edit_lock_mhz(d, mhz);
     for (int i = ci; i < VF_NUM_POINTS; ++i)
-        if (d->curvePointCaptured[i]) desired_curve_point_clear(d, i);
+        if (d->curvePointCaptured[i]) {
+            if (locked) {
+                desired_curve_point_copy(&locked->points, d, i);
+                locked->held = true;
+            }
+            desired_curve_point_clear(d, i);
+        }
 }
 
-template <class D> static inline void desired_edit_lock_release(D* d) {
+template <class D> static inline void desired_edit_lock_release(D* d, DesiredLockedPoints<D>* locked = nullptr) {
+    desired_edit_locked_points_return(d, locked, VF_NUM_POINTS);
     d->hasLock = 0;
     d->lockCi = -1;
     d->lockMode = (decltype(d->lockMode))LOCK_MODE_NONE;

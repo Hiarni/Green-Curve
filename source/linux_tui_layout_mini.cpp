@@ -6,29 +6,6 @@
 // it.  Keys that act in this view are the ones it shows; Save is refused
 // (linux_tui_small_terminal.h) because the draft it would write is not shown.
 
-// Word-wraps `value` into `area`; text that does not fit ends in an ellipsis.
-void draw_wrapped(TuiCanvas* c, const TuiRect& area, const char* value, TuiStyle style) {
-    std::string rest = value ? value : "";
-    for (int row = 0; row < area.height && !rest.empty(); ++row) {
-        std::string line = rest;
-        if (tui_display_columns(rest) > area.width) {
-            const int limit = tui_column_to_byte_offset(rest, area.width + 1);
-            const size_t space = rest.rfind(' ', (size_t)limit);
-            const size_t cut = space != std::string::npos && space > 0 ? space : (size_t)limit;
-            line = rest.substr(0, cut);
-            rest.erase(0, cut + (cut < rest.size() && rest[cut] == ' ' ? 1 : 0));
-            if (row + 1 == area.height) {
-                if (tui_display_columns(line) >= area.width)
-                    line.resize((size_t)tui_column_to_byte_offset(line, area.width));
-                line += "…";
-            }
-        } else {
-            rest.clear();
-        }
-        c->text(area.x, area.y + row, area.width, line.c_str(), style);
-    }
-}
-
 void draw_mini_state(TuiCanvas* c, int y) {
     const TuiViewModel& vm = c->view();
     const char* label = intent_state_label(vm);
@@ -53,7 +30,7 @@ void draw_mini_view(TuiCanvas* c) {
     c->text(2, 1, inner, "Green Curve", TUI_STYLE_TITLE);
     c->text(14, 1, out->width - 14, "full view: 72x24", TUI_STYLE_MUTED, true);
     if (vm.capture.active || vm.transfer.active || vm.startupPicker.open) {
-        draw_wrapped(c, {2, 3, inner, out->height - 3},
+        tui_draw_wrapped(c, {2, 3, inner, out->height - 3},
             "A dialog is open that needs more room. Enlarge the terminal to 72x24, or press Esc to close it.",
             TUI_STYLE_ORANGE);
         return;
@@ -80,9 +57,9 @@ void draw_mini_view(TuiCanvas* c) {
         char editing[96] = {};
         snprintf(editing, sizeof(editing), "Editing a value: %s (Enter commits, Esc cancels)",
                  vm.editText ? vm.editText : "");
-        draw_wrapped(c, status, editing, TUI_STYLE_CYAN);
+        tui_draw_wrapped(c, status, editing, TUI_STYLE_CYAN);
     } else {
-        draw_wrapped(c, status, vm.status && vm.status[0] ? vm.status : "Ready",
+        tui_draw_wrapped(c, status, vm.status && vm.status[0] ? vm.status : "Ready",
                      vm.serviceOnline ? TUI_STYLE_MUTED : TUI_STYLE_RED);
     }
 }

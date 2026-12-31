@@ -444,7 +444,7 @@ TuiPointValues tui_point_values(const TuiViewModel& vm, int pointIndex) {
         out.targetMHz = (int)desired.curvePointMHz[pointIndex];
         out.rule = TUI_POINT_ABSOLUTE;
     } else if (desired.hasGpuOffset) {
-        if (out.ordinal >= desired.gpuOffsetExcludeLowCount) {
+        if (intent_gpu_offset_covers_point(&desired, pointIndex, out.ordinal)) {
             out.targetMHz = out.baseMHz + desired.gpuOffsetMHz;
             out.rule = TUI_POINT_GPU_OFFSET;
         } else {
@@ -512,6 +512,9 @@ void TuiCanvas::clear(TuiStyle style) {
 void TuiCanvas::cell(int x, int y, const char* glyph, TuiStyle style) {
     if (x < 1 || y < 1 || x > layout_->width || y > layout_->height) return;
     TuiCell& target = layout_->cells[(size_t)(y - 1) * layout_->width + (x - 1)];
+    // A control character in a name or message must never reach the terminal.
+    const unsigned char* bytes = (const unsigned char*)glyph;
+    if (bytes && bytes[0] && (bytes[0] < 0x20 || bytes[0] == 0x7f || (bytes[0] == 0xc2 && bytes[1] < 0xa0))) glyph = "?";
     snprintf(target.glyph, sizeof(target.glyph), "%s", glyph && glyph[0] ? glyph : " ");
     target.style = (uint8_t)style;
 }
@@ -562,9 +565,13 @@ void TuiCanvas::box(const TuiRect& rect, const char* title, const char* meta) {
     cell(rect.x + rect.width - 1, rect.y + rect.height - 1, "┘", TUI_STYLE_BORDER);
     if (title && rect.width > 6)
         text(rect.x + 2, rect.y, rect.width - 4, title, TUI_STYLE_TITLE);
-    if (meta && rect.width > 24)
-        text(rect.x + rect.width / 2, rect.y, rect.width / 2 - 2,
-             meta, TUI_STYLE_MUTED, true);
+    if (meta && rect.width > 24) {
+        // From the middle on; a longer one starts earlier, never on the title.
+        const int end = rect.x + rect.width - 2;
+        const int free = rect.x + 2 + (title ? tui_display_columns(title) + 2 : 0);
+        const int start = std::max(free, std::min(rect.x + rect.width / 2, end - tui_display_columns(meta)));
+        text(start, rect.y, end - start, meta, TUI_STYLE_MUTED, true);
+    }
 }
 
 void TuiCanvas::register_action(const TuiRect& rect, ActionType type,

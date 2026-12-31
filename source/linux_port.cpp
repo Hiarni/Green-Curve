@@ -579,11 +579,9 @@ bool default_linux_config_path(char* dst, size_t dstSize) {
 
     std::string dir = path_dirname(dst);
     if (!dir.empty() && dir != "." && dir != "/") {
-        std::string parent = path_dirname(dir);
-        if (!parent.empty() && parent != "." && parent != "/") {
-            mkdir(parent.c_str(), 0755);
-        }
-        mkdir(dir.c_str(), 0700);
+        char why[256] = {};
+        if (!ensure_directory_recursive(dir.c_str(), why, sizeof(why)))
+            linux_debug_logf("config folder: not created (error %d)", errno);
     }
 
     return true;

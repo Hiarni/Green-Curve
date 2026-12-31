@@ -115,6 +115,73 @@ static int import_shows_every_profile() {
     return 0;
 }
 
+static std::string row_text(const TuiLayout& layout, int y) {
+    std::string row;
+    for (int x = 0; x < layout.width; ++x) row += layout.cells[(size_t)(y - 1) * layout.width + x].glyph;
+    return row;
+}
+static std::string all_text(const TuiLayout& layout) {
+    std::string text;
+    for (int y = 1; y <= layout.height; ++y) text += row_text(layout, y) + "\n";
+    return text;
+}
+
+static int small_window_texts() {
+    DesiredSettings desired{};
+    desired.fanCurve.zeroRpmHysteresisC = 30;
+    auto service = std::make_unique<ServiceResponse>();
+    for (int i = 0; i < 100; ++i) {
+        service->snapshot.curve[i].freq_kHz = i < 45 ? 210000 : 210000 + (i - 44) * 15000;
+        service->snapshot.curve[i].volt_uV = 450000 + i * 6250;
+    }
+    service->snapshot.health.availableMutationDomains = SERVICE_MUTATION_DOMAIN_VF_CURVE;
+    TuiViewModel vm{};
+    vm.desired = &desired;
+    vm.service = service.get();
+    vm.serviceOnline = true;
+    TuiLayout layout{};
+    // 15342: a wide, low window still lists points and has a field to type in.
+    vm.tab = TUI_TAB_VF;
+    for (const auto size : {TuiRect{0, 0, 100, 24}, TuiRect{0, 0, 120, 25}, TuiRect{0, 0, 139, 27}, TuiRect{0, 0, 160, 24}}) {
+        build_tui_layout(vm, size.width, size.height, &layout);
+        const bool target = std::any_of(layout.actions.begin(), layout.actions.end(), [](const ClickAction& action) {
+            return action.type == ACTION_FIELD_EDIT && action.index == (int)TUI_FIELD_VF_TARGET;
+        });
+        if (!tui_layout_actions_valid(layout) || layout.vfVisibleRows < 1 || !target) return 15342;
+    }
+    // 15343: a hint in a frame never runs into the title.
+    build_tui_layout(vm, 80, 24, &layout);
+    if (all_text(layout).find("TARGET AND READBACK") == std::string::npos) return 15343;
+    // 15344: a two-digit gap is shown whole.
+    vm.tab = TUI_TAB_FAN;
+    for (const auto size : {TuiRect{0, 0, 80, 24}, TuiRect{0, 0, 160, 48}}) {
+        build_tui_layout(vm, size.width, size.height, &layout);
+        if (!tui_layout_actions_valid(layout) || all_text(layout).find("[30]") == std::string::npos) return 15344;
+    }
+    // 15345: the profile box keeps its texts inside the frame.
+    vm.tab = TUI_TAB_PROFILES;
+    vm.configPath = "/tmp/config.ini";
+    for (const int height : {24, 35}) {
+        build_tui_layout(vm, 100, height, &layout);
+        for (int y = 1; y <= height; ++y) {
+            const std::string row = row_text(layout, y);
+            if (row.find("└") != std::string::npos && row.find("└") < 8 &&
+                (row.find("Config") != std::string::npos || row.find("●") != std::string::npos)) return 15345;
+        }
+    }
+    // 15346: a long note is wrapped, and control characters stay out of the terminal.
+    const std::vector<std::string> report{"", "", "", "", "",
+        "This older file does not say how some values were saved; answer the question above.\xC2\x9B"};
+    vm.transfer.active = vm.transfer.importing = true;
+    vm.transfer.report = &report;
+    for (const int width : {72, 80}) {
+        build_tui_layout(vm, width, 24, &layout);
+        const std::string text = all_text(layout);
+        if (text.find("above.?") == std::string::npos || text.find("\xC2\x9B") != std::string::npos) return 15346;
+    }
+    return 0;
+}
+
 static int run() {
     auto state = std::make_unique<TuiState>(); auto& s = *state;
     std::strcpy(s.configPath, "bank.ini"); s.currentSlot = 2; s.dirty = true;
@@ -279,5 +346,6 @@ static int run() {
 int run_tui_profile_tools_tests() {
     if (int result = tui_profile_tools_fixture::startup_picker_layout()) return result;
     if (int result = tui_profile_tools_fixture::import_shows_every_profile()) return result;
+    if (int result = tui_profile_tools_fixture::small_window_texts()) return result;
     return tui_profile_tools_fixture::run();
 }

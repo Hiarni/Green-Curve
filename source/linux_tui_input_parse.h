@@ -71,9 +71,16 @@ inline bool tui_parse_next_event(std::string* buffer, TuiInputEvent* event) {
     // key, and two ESC are two presses; waiting for more would swallow the
     // start of the next key or click and read its rest as typed digits.
     if ((*buffer)[1] == 27) {
+        // Some terminals send Alt+arrow as ESC and the arrow's own sequence.
+        // The key counts, not an Esc nobody pressed. A click after ESC does not
+        // come from Alt, so there the Esc was real.
+        const bool key = buffer->size() >= 3 && ((*buffer)[2] == '[' || (*buffer)[2] == 'O');
+        if (key && buffer->size() == 3) return false;
         buffer->erase(0, 1);
-        event->type = TUI_INPUT_ESCAPE;
-        return true;
+        if (!key || (*buffer)[2] == '<') {
+            event->type = TUI_INPUT_ESCAPE;
+            return true;
+        }
     }
     if ((*buffer)[1] != '[' && (*buffer)[1] != 'O') {
         buffer->erase(0, 2);

@@ -58,7 +58,7 @@ static inline void tui_draw_transfer_dialog(TuiCanvas* canvas) {
         if (lines && i < (int)v.report->size())
             canvas->text(x + 16, y, textWidth, (*v.report)[(size_t)i].c_str(), v.rowAvailable[i] ? TUI_STYLE_TEXT : TUI_STYLE_MUTED);
     }
-    if (lines && !v.report->back().empty()) canvas->text(x, buttons - 2, width, v.report->back().c_str(), TUI_STYLE_CYAN);
+    if (lines && !v.report->back().empty()) tui_draw_wrapped(canvas, {x, buttons - 2, width, 2}, v.report->back().c_str(), TUI_STYLE_CYAN);
     if (v.importing && !v.probed && !v.pathEditing) canvas->button({x, buttons, 14, 1}, "READ FILE", ACTION_TRANSFER_PREVIEW);
     if (v.pathEditing) canvas->text(x, buttons, width - 16, "Type the path; Enter finishes; Esc closes", TUI_STYLE_MUTED);
     else if (v.canRun) canvas->button({x + (v.importing && !v.probed ? 16 : 0), buttons, 12, 1}, v.importing ? "IMPORT" : "EXPORT", ACTION_TRANSFER_COMMIT);

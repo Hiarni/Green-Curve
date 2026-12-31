@@ -319,13 +319,17 @@ void apply_lock_action(TuiState* state, int index, int requestedMode) {
             mode = LOCK_MODE_NONE;
     }
     const DesiredSettings before = state->desired;
+    const auto lockedBefore = std::make_unique<DesiredLockedPoints<DesiredSettings>>(state->lockedPoints);
     if (mode == LOCK_MODE_NONE) {
-        desired_edit_lock_release(&state->desired);
+        desired_edit_lock_release(&state->desired, &state->lockedPoints);
     } else {
-        desired_edit_lock_set(&state->desired, index, (unsigned int)values.targetMHz, mode);
+        desired_edit_lock_set(&state->desired, index, (unsigned int)values.targetMHz, mode, &state->lockedPoints);
         state->selectedPoint = index;
     }
-    if (!keep_consistent_edit(state, before, "lock")) return;
+    if (!keep_consistent_edit(state, before, "lock")) {
+        state->lockedPoints = *lockedBefore;
+        return;
+    }
     tui_recompute_dirty(state);
     bind_current_draft(state);
     snprintf(state->status, sizeof(state->status), "VF point #%d tail mode: %s",
@@ -700,6 +704,7 @@ void tui_apply_action(TuiState* state, const ClickAction& action) {
         }
         case ACTION_RESET_DRAFT:
             state->desired = state->acceptedDesired;
+            state->lockedPoints = {};
             state->dirty = false;
             state->loadedProfile = false;
             tui_slot_record_detach(&state->slotRecord);

@@ -19029,11 +19029,14 @@ static int run_all_tests_final() {
             return 5304;
         if (strcmp(out, "/opt/gc/greencurve") != 0) return 5305;
 
-        // systemd: % -> %%, $ -> $$. Both are expansions, not quoting.
+        // systemd: % -> %% everywhere, $ -> $$ only where variables exist.
         if (!linux_systemd_value_escape("/opt/a%hb", out, sizeof(out))) return 5306;
         if (strcmp(out, "/opt/a%%hb") != 0) return 5307;
         if (!linux_systemd_value_escape("/opt/a$HOME", out, sizeof(out))) return 5308;
-        if (strcmp(out, "/opt/a$$HOME") != 0) return 5309;
+        if (strcmp(out, "/opt/a$HOME") != 0) return 5309;
+        // 15338: a quote or a backslash must not end the Exec argument early.
+        if (!linux_systemd_exec_escape("'/h/Anna'\"'\"'s $1 50%\\x'", out, sizeof(out)) ||
+            strcmp(out, "'/h/Anna'\\\"'\\\"'s $$1 50%%\\\\x'") != 0) return 15338;
         if (!linux_systemd_value_escape("/etc/greencurve/config.ini", out, sizeof(out)))
             return 5310;
         if (strcmp(out, "/etc/greencurve/config.ini") != 0) return 5311;

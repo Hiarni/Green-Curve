@@ -24,6 +24,7 @@
 #include "linux_asset_escaping_policy.h"
 #include "linux_atomic_write_policy.h"
 #include "linux_tui_input_parse.h"
+#include "profile_text_validation.h"
 #include "profile_desired_ini_ext.h"
 
 #include <cstdio>
@@ -108,6 +109,30 @@ int edits() {
     if (!savable(d) || d.lockCi != 22 || !d.curvePointCaptured[20] || d.curvePointCaptured[25]) return 15314;
     desired_edit_lock_release(&d);
     if (!savable(d) || d.hasLock || d.lockCi != -1) return 15314;
+
+    // 15339: a lock only hides captured points; removing or moving it shows them.
+    DesiredSettings open = exact;
+    desired_edit_lock_release(&open);
+    DesiredLockedPoints<DesiredSettings> locked{};
+    const auto samePoints = [&](const DesiredSettings& other) {
+        for (int i = 0; i < VF_NUM_POINTS; ++i)
+            if (other.curvePointCaptured[i] != open.curvePointCaptured[i] ||
+                other.curvePointCapturedOffsetHz[i] != open.curvePointCapturedOffsetHz[i] ||
+                other.hasCurvePoint[i] != open.hasCurvePoint[i]) return false;
+        return true;
+    };
+    d = open;
+    desired_edit_lock_set(&d, 15, 2500, LOCK_MODE_FLATTEN, &locked);
+    if (!savable(d) || d.curvePointCaptured[20] || d.curvePointCaptured[25] || !locked.held) return 15339;
+    desired_edit_lock_set(&d, 15, 2500, LOCK_MODE_HARD, &locked);
+    desired_edit_lock_set(&d, 22, 2500, LOCK_MODE_HARD, &locked);
+    if (!savable(d) || !d.curvePointCaptured[20] || d.curvePointCaptured[25]) return 15339;
+    desired_edit_lock_release(&d, &locked);
+    if (!savable(d) || !samePoints(d)) return 15339;
+    desired_edit_lock_set(&d, 15, 2500, LOCK_MODE_FLATTEN, &locked);
+    desired_edit_curve_point_mhz(&d, 25, 2300);  // the user's newer target wins
+    desired_edit_lock_release(&d, &locked);
+    if (!savable(d) || !d.curvePointCaptured[20] || d.curvePointCaptured[25] || d.curvePointMHz[25] != 2300) return 15339;
 
     // The offset alone keeps the points a profile leaves out one by one.
     d = point_excluding_profile();
@@ -219,6 +244,19 @@ int terminal_input() {
         event.type != TUI_INPUT_MOUSE || event.mouseX != 10 || event.mouseY != 5 || !buffer.empty()) return 15322;
     buffer = "\x1b\x1b";
     if (!next(buffer, event) || event.type != TUI_INPUT_ESCAPE || buffer.size() != 1 || next(buffer, event)) return 15322;
+    // 15340: Alt+arrow is an arrow, not an Esc that ends the program.
+    for (const char* arrow : {"\x1b\x1b[A", "\x1b\x1bOA"}) {
+        buffer = std::string(arrow).substr(0, 3);
+        if (next(buffer, event) || buffer.size() != 3) return 15340;
+        buffer = arrow;
+        if (!next(buffer, event) || event.type != TUI_INPUT_UP || !buffer.empty()) return 15340;
+    }
+    buffer = "\x1b\x1b[<0;10;5M";
+    if (!next(buffer, event) || event.type != TUI_INPUT_ESCAPE || !next(buffer, event) ||
+        event.type != TUI_INPUT_MOUSE || !buffer.empty()) return 15340;
+    // 15341: a profile name cannot carry a terminal's control characters.
+    if (profile_utf8_valid("a\xC2\x9B" "2J", 5) || profile_utf8_valid("a\x1b[2J", 5) ||
+        !profile_utf8_valid("a\xC2\xA0\xC3\xBC", 5)) return 15341;
     buffer = "\x1b[";  // the rest is still on its way
     if (next(buffer, event) || buffer.size() != 2) return 15322;
     buffer += "A";

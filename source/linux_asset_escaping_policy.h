@@ -129,8 +129,8 @@ static inline bool linux_desktop_exec_escape(const char* value, char* out,
 
 // Escape a value for a systemd unit-file directive.
 //
-// systemd expands %-specifiers (%h, %i, ...) and $-variables in unit values;
-// the literals are %% and $$.  Callers must have already refused a newline via
+// systemd expands %-specifiers (%h, %i, ...) in unit values; the literal is %%.
+// $-variables exist only in Exec lines (linux_systemd_exec_escape).  Callers must have already refused a newline via
 // linux_asset_path_reject_reason() -- there is no escape for one.
 static inline bool linux_systemd_value_escape(const char* value, char* out,
                                               size_t outSize) {
@@ -140,9 +140,23 @@ static inline bool linux_systemd_value_escape(const char* value, char* out,
     size_t at = 0;
     for (const char* p = value; *p; ++p) {
         char c = *p;
-        if (c == '%' || c == '$') {
-            if (!gc_asset_put(out, outSize, &at, c)) return false;
-        }
+        if (c == '%' && !gc_asset_put(out, outSize, &at, c)) return false;
+        if (!gc_asset_put(out, outSize, &at, c)) return false;
+    }
+    return true;
+}
+
+// Escape a value for the INSIDE of a double-quoted argument of an Exec line:
+// % and $ are doubled, a quote and a backslash get a backslash.
+static inline bool linux_systemd_exec_escape(const char* value, char* out, size_t outSize) {
+    if (!out || outSize == 0) return false;
+    out[0] = '\0';
+    if (!value) return true;
+    size_t at = 0;
+    for (const char* p = value; *p; ++p) {
+        const char c = *p;
+        if ((c == '%' || c == '$') && !gc_asset_put(out, outSize, &at, c)) return false;
+        if ((c == '"' || c == '\\') && !gc_asset_put(out, outSize, &at, '\\')) return false;
         if (!gc_asset_put(out, outSize, &at, c)) return false;
     }
     return true;
@@ -173,9 +187,9 @@ static inline bool linux_asset_escape_all(const char* shellQuotedExec,
                                      sizeof(out->desktopExec)) &&
         linux_desktop_exec_escape(shellQuotedConfig, out->desktopConfig,
                                   sizeof(out->desktopConfig)) &&
-        linux_systemd_value_escape(shellQuotedExec, out->systemdExec,
+        linux_systemd_exec_escape(shellQuotedExec, out->systemdExec,
                                    sizeof(out->systemdExec)) &&
-        linux_systemd_value_escape(shellQuotedConfig, out->systemdConfig,
+        linux_systemd_exec_escape(shellQuotedConfig, out->systemdConfig,
                                    sizeof(out->systemdConfig)) &&
         linux_systemd_value_escape(rawConfig, out->systemdConditionPath,
                                    sizeof(out->systemdConditionPath));

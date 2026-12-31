@@ -185,12 +185,9 @@ void linux_debug_logf(const char* fmt, ...) {
     pl_mutex_lock(&g_logLock);
     open_locked();
     if (g_fd >= 0) {
-        if (!write_all(g_fd, line, length)) {
-            close(g_fd);
-            g_fd = -1;
-        } else {
-            rotate_if_oversized_locked();
-        }
+        // A failed write loses this entry only. The file stays open: the crash
+        // handler knows its number, and appending works again once there is room.
+        if (write_all(g_fd, line, length)) rotate_if_oversized_locked();
     }
     pl_mutex_unlock(&g_logLock);
 }

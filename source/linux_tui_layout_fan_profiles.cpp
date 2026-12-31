@@ -131,13 +131,13 @@ void draw_fan_settings(TuiCanvas* c, const TuiRect& panel) {
             char gap[8] = {};
             snprintf(gap, sizeof(gap), "%u",
                 (unsigned)desired.fanCurve.zeroRpmHysteresisC);
-            c->field(TuiRect{zeroX + 12, y + 4, 3, 1}, gap,
+            c->field(TuiRect{zeroX + 12, y + 4, 4, 1}, gap,
                 TUI_FIELD_FAN_ZERO_RPM_HYSTERESIS, 0);
-            int plus = c->button(TuiRect{zeroX + 16, y + 4, 3, 1}, "+",
+            int plus = c->button(TuiRect{zeroX + 17, y + 4, 3, 1}, "+",
                 ACTION_FIELD_STEP,
                 (int)TUI_FIELD_FAN_ZERO_RPM_HYSTERESIS, 1);
             c->layout()->actions[plus].context = 0;
-            c->text(zeroX + 20, y + 4, 3, "°C", TUI_STYLE_MUTED);
+            c->text(zeroX + 21, y + 4, 2, "°C", TUI_STYLE_MUTED);
         }
     }
 }
@@ -225,7 +225,8 @@ void draw_profile_panel(TuiCanvas* c, const TuiRect& panel) {
     c->button(TuiRect{x + 24, y + 2, 11, 1}, "CLEAR", ACTION_CLEAR_PROFILE);
     c->button(TuiRect{x + 36, y + 2, 15, 1}, "RESET DRAFT",
               ACTION_RESET_DRAFT);
-    c->text(x, y + 4, panel.width - 6,
+    const int bottom = panel.y + panel.height - 1;  // the frame
+    c->text(x, y + 4 < bottom ? y + 4 : y + 3, panel.width - 6,
             vm.dirty ? "● staged values differ from accepted intent"
                      : vm.intentReadback.divergedDomains
                         ? "● accepted intent differs from hardware readback"
@@ -234,8 +235,9 @@ void draw_profile_panel(TuiCanvas* c, const TuiRect& panel) {
                      : vm.intentReadback.divergedDomains
                         ? TUI_STYLE_RED : TUI_STYLE_GREEN);
     if (panel.height >= 9) {
-        c->text(x, y + 6, panel.width - 6, "Config", TUI_STYLE_MUTED);
-        c->text(x + 8, y + 6, panel.width - 14,
+        const int row = y + 6 < bottom ? y + 6 : y + 5;
+        c->text(x, row, panel.width - 6, "Config", TUI_STYLE_MUTED);
+        c->text(x + 8, row, panel.width - 14,
                 vm.configPath ? vm.configPath : "", TUI_STYLE_TEXT);
     }
 }
@@ -535,7 +537,7 @@ void tui_draw_capture_dialog(TuiCanvas* canvas) {
     canvas->box(panel, "IMPORT CURRENT GPU SETTINGS");
     const int x = panel.x + 2, width = panel.width - 4, buttons = panel.y + panel.height - 3;
     int y = panel.y + 2;
-    canvas->text(x, y, width, "Copies the settings now on the GPU (for example from another tool) into a slot.", TUI_STYLE_TEXT);
+    canvas->text(x, y, width, "Copies the GPU's current settings into a profile slot.", TUI_STYLE_TEXT);
     canvas->text(x, y + 1, width, "Nothing on the GPU is changed.", TUI_STYLE_MUTED);
     y += 3;
     const bool rows = view.report && !view.report->empty();
@@ -565,7 +567,7 @@ void tui_draw_capture_dialog(TuiCanvas* canvas) {
         ++y;
         if (view.pinObservable) {
             canvas->button({x, y, 30, 1}, "DETECT CLOCK LOCK UNDER LOAD", ACTION_CAPTURE_OBSERVE_PIN);
-            canvas->text(x + 32, y, width - 32, "Driver cannot report locks; only if a tool pins clocks, run a game first",
+            canvas->text(x + 32, y, width - 32, "Use it while a game is running",
                 TUI_STYLE_MUTED);
             ++y;
         }
@@ -573,7 +575,7 @@ void tui_draw_capture_dialog(TuiCanvas* canvas) {
     }
     const std::string destination = "Save to: " + view.destination;
     canvas->button({x, y, std::min(width, (int)destination.size() + 2), 1}, destination.c_str(), ACTION_CAPTURE_SLOT);
-    canvas->text(x, y + 1, width, "Saving does not change the GPU; apply the slot to let Green Curve manage it.", TUI_STYLE_MUTED);
+    canvas->text(x, y + 1, width, "Saving changes nothing on the GPU; apply the slot to use it.", TUI_STYLE_MUTED);
     if (view.included) canvas->button({x, buttons, 16, 1}, "SAVE PROFILE", ACTION_CAPTURE_ACCEPT);
     else canvas->text(x, buttons, 24, "Include at least one setting", TUI_STYLE_MUTED);
     canvas->button({x + 18, buttons, 14, 1}, "READ AGAIN", ACTION_CAPTURE_READ);

@@ -262,6 +262,35 @@ static inline void gc_fault_registers(void* contextPointer,
 #endif
 }
 
+// The module map for the debug log, which people attach to reports: folders are
+// left out, so no account name gets in. The file name is enough to find the
+// module. Keeps its place in the line between two reads.
+struct GcMapNameFilter {
+    char name[256];
+    size_t used;
+    bool path;
+};
+
+static inline void gc_signal_safe_write_map_names(int fd, GcMapNameFilter* filter,
+                                                  const char* data, size_t length) {
+    for (size_t i = 0; i < length; ++i) {
+        const char c = data[i];
+        if (c == '/') {
+            filter->path = true;
+            filter->used = 0;
+        } else if (c == '\n') {
+            if (filter->path) gc_signal_safe_write_fd(fd, filter->name, filter->used);
+            gc_signal_safe_write_fd(fd, "\n", 1);
+            filter->path = false;
+            filter->used = 0;
+        } else if (!filter->path) {
+            gc_signal_safe_write_fd(fd, &c, 1);
+        } else if (filter->used < sizeof(filter->name)) {
+            filter->name[filter->used++] = c;
+        }
+    }
+}
+
 // Stream /proc/self/maps into the report.  A PIE binary's load address is
 // randomised, so a raw PC means nothing on its own; the maps line covering it
 // is what turns it back into "module + file offset" for the symbolizer.  Uses
@@ -271,9 +300,16 @@ static inline void gc_signal_safe_write_maps() {
     if (fd < 0) return;
     gc_signal_safe_write("--- /proc/self/maps ---\n");
     char buffer[1024];
+    GcMapNameFilter filter = {};
+    const int report = gc_crash_report_open_on_demand();
     for (;;) {
         ssize_t got = read(fd, buffer, sizeof(buffer));
-        if (got > 0) { gc_signal_safe_emit(buffer, (size_t)got); continue; }
+        if (got > 0) {
+            gc_signal_safe_write_fd(STDERR_FILENO, buffer, (size_t)got);
+            gc_signal_safe_write_fd(report, buffer, (size_t)got);
+            gc_signal_safe_write_map_names((int)g_crashLogFd, &filter, buffer, (size_t)got);
+            continue;
+        }
         if (got < 0 && errno == EINTR) continue;
         break;
     }

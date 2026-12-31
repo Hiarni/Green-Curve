@@ -11,7 +11,7 @@
 // apply it?" is a natural question.
 template<class Bind>
 static inline void tui_install_profile_load(TuiState& state, const DesiredSettings& loaded, int slot, Bind bind) {
-    state.desired = loaded; state.currentSlot = slot; state.edit = {}; state.loadedProfile = true;
+    state.desired = loaded; state.lockedPoints = {}; state.currentSlot = slot; state.edit = {}; state.loadedProfile = true;
     tui_slot_record_note(&state.slotRecord, slot, state.desired);
     bind(state);
     if (state.draftAttached && !state.dirty)

@@ -8,6 +8,7 @@
 #include "linux_port.h"
 #include "linux_tui_authority.h"
 #include "linux_tui_edit_policy.h"
+#include "desired_value_edit.h"
 #include "linux_tui_layout.h"
 #include "linux_tui_diagnostic_policy.h"
 #include "linux_startup_sync.h"
@@ -34,6 +35,8 @@ struct TuiEditState {
 struct TuiState {
     DesiredSettings desired;
     DesiredSettings acceptedDesired;
+    // What the draft's lock hides (desired_value_edit.h).
+    DesiredLockedPoints<DesiredSettings> lockedPoints;
     ServiceResponse service;
     bool serviceOnline;
     bool draftAttached;

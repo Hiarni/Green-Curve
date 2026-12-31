@@ -451,7 +451,7 @@ void draw_vf_table(TuiCanvas* c, const TuiRect& panel) {
     } else {
         snprintf(hint, sizeof(hint), "wheel / PgUp / PgDn");
     }
-    c->box(panel, "VF POINTS — TARGET AND HARDWARE READBACK", hint);
+    c->box(panel, "VF POINTS — TARGET AND READBACK", hint);
     if (!vm.serviceOnline || !vm.service) return;
     bool vfAvailable =
         (vm.service->snapshot.health.availableMutationDomains &
@@ -566,7 +566,8 @@ void tui_draw_vf_tab(TuiCanvas* canvas, const TuiRect& content) {
         draw_vf_table(canvas,
             TuiRect{2, content.y + topHeight,
                     content.width - 2, content.height - topHeight});
-    } else if (out->breakpoint == TUI_BREAKPOINT_MEDIUM) {
+    } else if (out->breakpoint == TUI_BREAKPOINT_MEDIUM && content.height >= 22) {
+        // In a lower window the graph would leave no row to edit a point in.
         int graphHeight = content.height >= 30 ? 10 : 8;
         int controlHeight = 9;
         draw_vf_graph(canvas,

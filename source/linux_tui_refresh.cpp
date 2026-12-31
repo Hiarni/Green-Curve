@@ -377,6 +377,7 @@ static bool tui_refresh_from_daemon(TuiState* state, bool userRequested,
                              bindingStillValid ? 1 : 0);
         const DesiredSettings shown = state->desired;
         desired_from_live_response(next, &state->desired);
+        state->lockedPoints = {};
         state->acceptedDesired = state->desired;
         state->dirty = false;
         state->loadedProfile = false;

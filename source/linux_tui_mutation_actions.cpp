@@ -96,6 +96,7 @@ void apply_to_gpu(TuiState* state) {
     state->service = response;
     state->serviceOnline = true;
     desired_from_live_response(response, &state->desired);
+    state->lockedPoints = {};
     state->acceptedDesired = state->desired;
     bind_current_draft(state);
     state->dirty = false;
@@ -155,6 +156,7 @@ void reset_gpu(TuiState* state) {
     }
     state->service = response;
     desired_from_live_response(response, &state->desired);
+    state->lockedPoints = {};
     state->acceptedDesired = state->desired;
     bind_current_draft(state);
     state->dirty = false;

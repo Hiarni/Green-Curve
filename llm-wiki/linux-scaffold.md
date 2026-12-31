@@ -1,5 +1,27 @@
 # Linux Backend
 
+## Terminal editor, folders and crash traces (2026-12-31)
+
+- **A lock hides captured points, it does not delete them.**
+  `DesiredLockedPoints` keeps what the lock took out of the draft; removing or
+  moving the lock gives back every point without a newer target. Everything that
+  replaces the draft (Load, Apply, Reset, refresh, discard) empties it (15339).
+- **ESC ESC [ and ESC ESC O** are Alt plus an arrow in some terminals: the first
+  ESC is dropped, not treated as Esc, which would end the program. A click after
+  ESC still counts as Esc and click (15340).
+- **Control characters** including U+0080 to U+009F are refused in profile text
+  and never drawn (15341, 15346).
+- **Folders root creates in a user's folder** are created in that user's name
+  (`linux_make_owned_directory()`), so nothing can be exchanged in between.
+- **Crash traces:** the terminal child keeps the SIGSEGV handler; a failed log
+  write drops the entry and keeps the descriptor the handler knows; the module
+  map goes to the report file whole and to the debug log without folders. A path
+  in a log line stands in quotes, or the redaction removes the rest of the line.
+- **Unit files:** `linux_systemd_exec_escape()` is for quoted Exec arguments,
+  `linux_systemd_value_escape()` for every other value (15338).
+- **Small windows:** below 22 content rows the VF tab drops the graph instead of
+  the point list; notes wrap; frame hints start after the title (15342-15346).
+
 ## Fanless Reset and failed daemon upgrades (2026-11-21)
 
 Reset schedules no fan phase on a GPU whose driver answered with zero fans.
