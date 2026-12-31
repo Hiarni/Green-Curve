@@ -618,7 +618,8 @@ static int linux_main_impl(int argc, char** argv) {
     } else {
         initialize_desired_settings_defaults(&desired);
     }
-    if (opts.reset) initialize_desired_settings_defaults(&desired);
+    // Reset means every default, the power limit included.
+    if (opts.reset) { initialize_desired_settings_defaults(&desired); desired.hasPowerLimit = true; }
     char fanError[192] = {};
     if (!merge_linux_cli_desired_settings(&desired, &opts, fanError, sizeof(fanError))) {
         fprintf(stderr, "Invalid fan curve overrides: %s\n", fanError[0] ? fanError : "invalid fan settings");
