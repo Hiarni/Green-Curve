@@ -366,7 +366,7 @@ bool gc_install_execute(GcInstallContext* context) {
     const bool alone = gc_acquire_setup_lock(&lockHandle);
     GcScopedHandle setupLock(lockHandle);
     if (!alone) {
-        gc_set_error(context, "Another Green Curve setup is running. Wait until it has finished and try again.");
+        gc_set_error(context, "Green Curve is already being installed or removed. Wait until it has finished and try again.");
         return false;
     }
     gc_log_step("install: target=%s upgrade=%d moved=%d repointService=%d startMenu=%d desktop=%d launch=%d",

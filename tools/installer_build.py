@@ -928,6 +928,9 @@ def check_all(ctx, require_text, forbid_text):
     # The stop steps must fail closed when a process handle cannot be taken:
     # "all exited" would otherwise be an assumption while the process still
     # holds the files the next step replaces.
+    # Shared with the uninstaller, whose image must not name the setup program.
+    forbid_text(source("installer_register.cpp"), "Green Curve setup",
+                "the uninstaller's registry shard does not name the setup program")
     require_text(source("installer_ui.cpp"), "isCheckbox || startsWork)",
                  "a double-click on the page before does not start the work")
     require_text(source("installer_ui.cpp"), "case WM_QUERYENDSESSION:",

@@ -197,7 +197,7 @@ bool gc_uninstall_execute(const WCHAR* installDirectory, bool* folderLeftForRest
     GcScopedHandle setupLock(lockHandle);
     if (!alone) {
         if (error && errorSize) {
-            StringCchCopyA(error, errorSize, "Another Green Curve setup is running. "
+            StringCchCopyA(error, errorSize, "Green Curve is already being installed or removed. "
                                              "Wait until it has finished and try again.");
         }
         return false;
