@@ -12,6 +12,7 @@
 #include "linux_config_lock.h"
 #include "linux_debug_log.h"
 #include "profile_slot_io_linux.h"
+#include "linux_startup_sync.h"
 #include <stdlib.h>
 
 struct LinuxProfileCommands : LinuxProfileSlotIO {
@@ -62,8 +63,8 @@ static bool profile_commands_linux(int argc, char** argv, int& exitCode) {
     LinuxProfileCommands io;
     if (profile_check_commands_run(args, io, exitCode)) return true;
     if (profile_capture_commands_run(args, defaultConfig, io, exitCode)) return true;
+    ProfileCommand command; ProfileCodecError error; bool handled = false;
     if (exporting) {
-        ProfileCommand command; ProfileCodecError error; bool handled = false;
         if (!profile_command_parse(args, defaultConfig, command, handled, &error)) {
             io.message(std::string(error.message) + "\n"); exitCode = PROFILE_COMMAND_INVALID; return true;
         }
@@ -71,6 +72,10 @@ static bool profile_commands_linux(int argc, char** argv, int& exitCode) {
         if (!lock.locked()) { io.message(std::string(error.message) + "\n"); exitCode = PROFILE_COMMAND_IO; return true; }
         return profile_commands_run(args, defaultConfig, io, exitCode);
     }
-    return profile_commands_run(args, defaultConfig, io, exitCode);
+    if (!profile_commands_run(args, defaultConfig, io, exitCode)) return false;
+    if (exitCode == PROFILE_COMMAND_OK && profile_command_parse(args, defaultConfig, command, handled, &error) && handled &&
+        !linux_startup_sync_report_written_slots(command.config.c_str(), command.slots, command.count))
+        exitCode = PROFILE_COMMAND_IO;
+    return true;
 }
 #endif

@@ -95,6 +95,28 @@ LinuxStartupSyncResult linux_startup_sync_after_profile_write(
     return result;
 }
 
+bool linux_startup_sync_report_written_slots(const char* configPath, const int* slots, int count) {
+    // The daemon holds its own snapshot of a boot-applied profile and cannot
+    // read the config, so writing the slot is only half the update.
+    ServiceResponse policy = {};
+    char error[256] = {};
+    if (!linux_daemon_get_startup_policy(&policy, error, sizeof(error))) {
+        printf("Note: the daemon is unreachable, so a boot-apply snapshot of this profile "
+               "(if configured) still holds the previous values.\n");
+        linux_debug_logf("startup sync: %d written slot(s) not reported: %s", count, error);
+        return true;
+    }
+    bool ok = true;
+    for (int i = 0; i < count; ++i) {
+        const LinuxStartupSyncResult sync = linux_startup_sync_after_profile_write(
+            configPath, slots[i], true, true, policy.state.startupPolicyMode, policy.state.startupPolicySlot);
+        if (sync.action == STARTUP_SNAPSHOT_SYNC_NONE) continue;
+        printf("%s%s\n", sync.ok ? "" : "WARNING: ", sync.message);
+        ok = ok && sync.ok;
+    }
+    return ok;
+}
+
 static void print_desired_summary_line(FILE* out, const char* label,
                                        const DesiredSettings* d) {
     fprintf(out, "  %-7s fanMode=%d fanPct=%d pollMs=%d hysteresisC=%d "
@@ -107,6 +129,7 @@ void print_startup_snapshot_report(FILE* out,
                                    const LinuxStartupSnapshotReport* report,
                                    const char* configPath) {
     if (!out || !report) return;
+    char difference[160] = {};
     switch (report->state) {
         case STARTUP_SNAPSHOT_STATE_IN_SYNC:
             fprintf(out, "Startup snapshot matches profile %u in %s\n",
@@ -118,6 +141,8 @@ void print_startup_snapshot_report(FILE* out,
                     report->slot, configPath ? configPath : "the config");
             print_desired_summary_line(out, "boots:", &report->snapshot);
             print_desired_summary_line(out, "config:", &report->profile);
+            startup_snapshot_first_difference(report->snapshot, report->profile, difference, sizeof(difference));
+            fprintf(out, "  differs: %s\n", difference);
             break;
         case STARTUP_SNAPSHOT_STATE_PROFILE_MISSING:
             fprintf(out, "WARNING: profile %u no longer loads from %s (%s), but "
@@ -182,6 +207,9 @@ LinuxStartupSnapshotReport linux_startup_snapshot_report(
     // is exactly what this report exists to expose, and the log outlives the
     // process that noticed.
     if (startup_snapshot_state_is_stale(report.state)) {
+        char difference[160] = {};
+        startup_snapshot_first_difference(report.snapshot, report.profile, difference, sizeof(difference));
+        linux_debug_logf("startup sync: first difference: %s", difference);
         linux_debug_logf("startup sync: boot-apply snapshot for profile %u is "
                          "stale (state=%d): boots pollMs=%d hysteresisC=%d "
                          "fanMode=%d fanPct=%d gpuOffset=%d memOffset=%d "

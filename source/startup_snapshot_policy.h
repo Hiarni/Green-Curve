@@ -37,6 +37,8 @@
 #include "desired_settings_ui_policy.h"
 #include "service_protocol.h"
 
+#include <stdio.h>
+
 // What a client owes the daemon after it has written profile slot N to disk.
 enum StartupSnapshotSync : int {
     // The boot-apply policy does not name the written slot; nothing to do.
@@ -107,6 +109,40 @@ static inline StartupSnapshotState startup_snapshot_state_for(
     return desired_settings_equal(snapshot, profile)
         ? STARTUP_SNAPSHOT_STATE_IN_SYNC
         : STARTUP_SNAPSHOT_STATE_DIVERGED;
+}
+
+// Names one thing the two disagree on, so a report that they differ never shows
+// two equal lines.  The summary line covers the plain fan, offset and power values.
+static inline void startup_snapshot_first_difference(
+    const DesiredSettings& boots, const DesiredSettings& config, char* out, size_t outSize) {
+    for (int i = 0; i < VF_NUM_POINTS; ++i) {
+        const unsigned a = boots.hasCurvePoint[i] ? boots.curvePointMHz[i] : 0;
+        const unsigned b = config.hasCurvePoint[i] ? config.curvePointMHz[i] : 0;
+        if (a == b) continue;
+        snprintf(out, outSize, "curve point %d (boots %u MHz, config %u MHz)", i, a, b);
+        return;
+    }
+    for (int i = 0; i < FAN_CURVE_MAX_POINTS; ++i) {
+        const FanCurvePoint& a = boots.fanCurve.points[i];
+        const FanCurvePoint& b = config.fanCurve.points[i];
+        if (a.enabled == b.enabled && a.temperatureC == b.temperatureC && a.fanPercent == b.fanPercent) continue;
+        snprintf(out, outSize, "fan curve point %d (boots %d C %d%%, config %d C %d%%)", i + 1,
+                 a.temperatureC, a.fanPercent, b.temperatureC, b.fanPercent);
+        return;
+    }
+    const struct { const char* name; long long boots, config; } values[] = {
+        {"clock lock MHz", boots.hasLock ? (long long)boots.lockMHz : 0, config.hasLock ? (long long)config.lockMHz : 0},
+        {"clock lock point", boots.hasLock ? boots.lockCi : -1, config.hasLock ? config.lockCi : -1},
+        {"low points left out of the core offset", boots.gpuOffsetExcludeLowCount, config.gpuOffsetExcludeLowCount},
+        {"XBAR offset kHz", boots.hasXbarOffsetKhz ? boots.xbarOffsetKhz : 0, config.hasXbarOffsetKhz ? config.xbarOffsetKhz : 0},
+        {"SYS offset kHz", boots.hasSysClkOffsetKhz ? boots.sysClkOffsetKhz : 0, config.hasSysClkOffsetKhz ? config.sysClkOffsetKhz : 0},
+        {"VIDEO offset kHz", boots.hasVideoClkOffsetKhz ? boots.videoClkOffsetKhz : 0, config.hasVideoClkOffsetKhz ? config.videoClkOffsetKhz : 0},
+    };
+    for (const auto& value : values) if (value.boots != value.config) {
+        snprintf(out, outSize, "%s (boots %lld, config %lld)", value.name, value.boots, value.config);
+        return;
+    }
+    snprintf(out, outSize, "a value above, or which controls the profile sets");
 }
 
 static inline bool startup_snapshot_state_is_stale(StartupSnapshotState state) {

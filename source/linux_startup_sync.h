@@ -34,6 +34,10 @@ LinuxStartupSyncResult linux_startup_sync_after_profile_write(
     const char* configPath, int slot, bool slotStillHasContent,
     bool daemonReachable, unsigned int policyMode, unsigned int policySlot);
 
+// The command line's half: after writing `slots`, tell the daemon and print the
+// outcome. False when the bound slot was written but the daemon refused it.
+bool linux_startup_sync_report_written_slots(const char* configPath, const int* slots, int count);
+
 struct LinuxStartupSnapshotReport {
     StartupSnapshotState state;
     unsigned int slot;

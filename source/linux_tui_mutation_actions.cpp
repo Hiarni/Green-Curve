@@ -170,11 +170,16 @@ void reset_gpu(TuiState* state) {
 void sync_startup_snapshot_after_profile_write(TuiState* state, int slot,
                                                bool slotStillHasContent) {
     if (!state) return;
+    // Offline, the policy the daemon last published still says what boots.
     LinuxStartupSyncResult sync = linux_startup_sync_after_profile_write(
         state->configPath, slot, slotStillHasContent, state->serviceOnline,
-        state->serviceOnline ? state->service.state.startupPolicyMode
-                             : (unsigned int)SERVICE_STARTUP_POLICY_RESTORE_LAST,
-        state->serviceOnline ? state->service.state.startupPolicySlot : 0u);
+        state->service.state.startupPolicyMode, state->service.state.startupPolicySlot);
+    if (!state->serviceOnline && !state->service.state.serviceInstanceId) {
+        sync.action = STARTUP_SNAPSHOT_SYNC_UNREACHABLE;
+        snprintf(sync.message, sizeof(sync.message),
+                 "daemon offline: if slot %d applies at startup, its previous values still do", slot);
+        linux_debug_logf("startup sync: slot %d written while the startup policy is unknown", slot);
+    }
     if (sync.action == STARTUP_SNAPSHOT_SYNC_NONE) return;
     size_t used = strlen(state->status);
     if (used + 1 < sizeof(state->status)) {

@@ -1872,6 +1872,14 @@ def check_canonical_tui_documents(ctx, require_text, forbid_text):
                  "typed power replaces the previous rational authority")
     require_text(actions, "tui_capture_accept(*state, [&](int slot, const DesiredSettings& record",
                  "Capture saves an ordinary slot record instead of replacing the editor draft")
+    require_text(actions, "if (accepted) sync_startup_snapshot_after_profile_write(state, written, true);",
+                 "a captured profile refreshes what applies at startup and adds to the save's message")
+    require_text(actions, "for (int slot : std::exchange(state->importedSlots, {}))",
+                 "an imported profile refreshes what applies at startup")
+    require_text(_p(ctx, "profile_commands_linux.h"), "linux_startup_sync_report_written_slots(",
+                 "a command line import refreshes what applies at startup")
+    require_text(_p(ctx, "linux_tui_refresh.cpp"), "if (!wasOnline) tui_refresh_startup_snapshot(state);",
+                 "a returning daemon is compared with the profiles again")
     require_text(actions, "tui_capture_read(*state,", "Capture reads through the bounded passive adapter")
     ctx.require_order_in_operation(_p(ctx, "linux_tui_render.cpp"), "void tui_handle_event(", "tui_capture_modal_event(*state, event,",
                                    "tui_profile_load_event(", "capture modals isolate input before draft edits and file actions")

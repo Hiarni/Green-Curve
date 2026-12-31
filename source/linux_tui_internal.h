@@ -94,6 +94,8 @@ struct TuiState {
     DesiredSettings startupSnapshot;
     bool startupSnapshotKnown;
     StartupSnapshotState startupSnapshotState;
+    // Slots an import has just replaced; the daemon still has to hear of them.
+    std::vector<int> importedSlots;
     TuiStartupPickerView startupPicker;
     char status[512];
     // The automatic-restore lockout this TUI last saw in an answered snapshot

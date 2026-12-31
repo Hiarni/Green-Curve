@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <utility>
 
 namespace {
 
@@ -514,7 +515,11 @@ void tui_apply_action(TuiState* state, const ClickAction& action) {
     }
     LinuxProfileSlotIO transferStorage;
     if (tui_transfer_action(*state, action, transferStorage,
-        [](TuiState& draft) { bind_current_draft(&draft); tui_recompute_dirty(&draft); })) return;
+        [](TuiState& draft) { bind_current_draft(&draft); tui_recompute_dirty(&draft); })) {
+        for (int slot : std::exchange(state->importedSlots, {}))
+            sync_startup_snapshot_after_profile_write(state, slot, true);
+        return;
+    }
     const bool captureAction = action.type >= ACTION_CAPTURE_DOMAIN && action.type <= ACTION_CAPTURE_CANCEL;
     if (state->capture.active && !captureAction) return;
     if (!state->capture.active && captureAction) return;
@@ -555,14 +560,19 @@ void tui_apply_action(TuiState* state, const ClickAction& action) {
             });
             break;
         case ACTION_CAPTURE_ACCEPT:
-            (void)tui_capture_accept(*state, [&](int slot, const DesiredSettings& record, char* error, size_t size) {
+        {
+            int written = 0;
+            const bool accepted = tui_capture_accept(*state, [&](int slot, const DesiredSettings& record, char* error, size_t size) {
                 if (!save_profile_to_config_path(state->configPath, slot, &record, error, size)) return false;
                 if (tui_slot_record_slot_rewritten(&state->slotRecord, slot))
                     linux_debug_logf("tui-draft: capture rewrote slot %d; editor copy is now unsaved", slot);
-                sync_startup_snapshot_after_profile_write(state, slot, false);
+                written = slot;
                 return true;
             });
+            // After the save's own message, which this one adds to.
+            if (accepted) sync_startup_snapshot_after_profile_write(state, written, true);
             break;
+        }
         case ACTION_QUIT:
             state->running = false;
             break;

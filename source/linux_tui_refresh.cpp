@@ -494,6 +494,8 @@ static bool tui_refresh_from_daemon(TuiState* state, bool userRequested,
     state->nextTelemetryMs = tui_monotonic_ms() + 1000;
     if (!requestedTarget) tui_adopt_configured_gpu(state, userRequested);
     tui_reconcile_capture(*state, "GPU session or ownership changed");
+    // A profile may have been written while nobody could tell the daemon.
+    if (!wasOnline) tui_refresh_startup_snapshot(state);
     return true;
 }
 

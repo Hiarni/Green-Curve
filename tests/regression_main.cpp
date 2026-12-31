@@ -14773,6 +14773,18 @@ static int run_all_tests_final() {
             snapshotted.fanCurve.hysteresisC != 2) return 1970;
         if (desired_settings_equal(&edited, &snapshotted)) return 1971;
 
+        // A report that they differ says where.
+        char where[160] = {};
+        DesiredSettings other = edited;
+        other.hasCurvePoint[45] = true; other.curvePointMHz[45] = 2505;
+        startup_snapshot_first_difference(edited, other, where, sizeof(where));
+        if (!strstr(where, "curve point 45 (boots 0 MHz, config 2505 MHz)")) return 15182;
+        other = edited; other.hasLock = true; other.lockMHz = 1800;
+        startup_snapshot_first_difference(edited, other, where, sizeof(where));
+        if (!strstr(where, "clock lock MHz (boots 0, config 1800)")) return 15183;
+        startup_snapshot_first_difference(edited, snapshotted, where, sizeof(where));
+        if (!strstr(where, "a value above")) return 15184;
+
         // Saving the slot the policy boots must push the new content.
         if (startup_snapshot_sync_after_profile_write(true,
                 SERVICE_STARTUP_POLICY_PROFILE, 1, 1, true) !=

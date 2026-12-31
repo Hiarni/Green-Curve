@@ -178,7 +178,8 @@ template<class IO> static inline bool tui_transfer_run(TuiState& state, IO& stor
             preview->error.message[0] ? preview->error.message : "unknown error");
         return false;
     }
-    // Import does not refresh the daemon's startup snapshot; its comparison is unknown.
+    // Unknown until the daemon has been told of the new content.
+    if (v.importing) state.importedSlots = options.slots;
     if (v.importing && state.service.state.startupPolicyMode == SERVICE_STARTUP_POLICY_PROFILE)
         state.startupSnapshotState = STARTUP_SNAPSHOT_STATE_UNKNOWN;
     const bool imported = v.importing;

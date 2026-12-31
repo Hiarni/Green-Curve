@@ -203,6 +203,8 @@ static int run() {
         !profile_document_slot_decode(text, 3, document, found, error) || !found || document.memoryOffsetHz != 9000000LL ||
         memcmp(&s.desired, &draft, sizeof(draft)))
         return 9787;
+    // The replaced slots are handed on, so what applies at startup follows them.
+    if (s.importedSlots != std::vector<int>({2, 3})) return 15185;
     // 9788: an unmarked old Linux file asks how memory was saved.
     io.files["old.ini"] = "[profile1]\nmem_offset_mhz=700\n";
     act(ACTION_TRANSFER_BEGIN); s.transferPresented = true; act(ACTION_TRANSFER_MODE);

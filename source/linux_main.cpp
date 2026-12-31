@@ -652,25 +652,7 @@ static int linux_main_impl(int argc, char** argv) {
             return 1;
         }
         printf("Profile %d written to %s\n", targetSlot, configPath);
-        // The daemon holds its own snapshot of a boot-applied profile and
-        // cannot read this file, so writing the slot is only half the update.
-        ServiceResponse policy = {};
-        char policyErr[256] = {};
-        bool policyKnown = linux_daemon_get_startup_policy(&policy, policyErr,
-                                                           sizeof(policyErr));
-        if (!policyKnown) {
-            printf("Note: the daemon is unreachable, so a boot-apply snapshot "
-                   "of this profile (if configured) still holds the previous "
-                   "values.\n");
-        } else {
-            LinuxStartupSyncResult sync = linux_startup_sync_after_profile_write(
-                configPath, targetSlot, true, true,
-                policy.state.startupPolicyMode, policy.state.startupPolicySlot);
-            if (sync.action != STARTUP_SNAPSHOT_SYNC_NONE) {
-                printf("%s%s\n", sync.ok ? "" : "WARNING: ", sync.message);
-                if (!sync.ok) return 1;
-            }
-        }
+        if (!linux_startup_sync_report_written_slots(configPath, &targetSlot, 1)) return 1;
     }
 
     if (opts.startupPolicyAction == LINUX_STARTUP_POLICY_ACTION_SHOW) {
