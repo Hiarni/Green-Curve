@@ -5,6 +5,13 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Decisions after the review
+
+- **Automatic switching:** an Apply or Reset from the window pauses it
+  (`auto-profiles.md`, 15401).
+- **Another card:** choosing it asks about the profiles that load by themselves
+  (`auto-restore-policy.md`, 15402, 15403).
+
 ## 2026-12-31: Whole flows from start to end
 
 - **Window:** a confirmed Reset or Apply that loses its turn is reported, a

@@ -3254,6 +3254,14 @@ static int run_all_tests(int argc, char** argv) {
                 &published.identity, &loaded.identity) ||
             loaded.identity.pciBus != 9 || loaded.identity.pciDevice != 3 ||
             loaded.identity.pciFunction != 1) return 734;
+        // 15403: another slot is the same card, another model is not.
+        GpuAdapterInfo other = loaded.identity;
+        other.pciBus = 4;
+        if (gpu_selection_replaces_card(&loaded, &other)) return 15403;
+        other.deviceId ^= 0x10000u;
+        if (!gpu_selection_replaces_card(&loaded, &other)) return 15403;
+        loaded.stableIdentityPresent = false;
+        if (gpu_selection_replaces_card(&loaded, &other)) return 15403;
     }
 
     // F-CURVE-PROVENANCE, against a real INI file: a profile that MIXES one

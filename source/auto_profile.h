@@ -28,6 +28,7 @@ void auto_profile_on_hotkey(HWND hwnd, int hotkeyId); // WM_HOTKEY (id -> slot)
 // Menu / tray actions.
 void auto_profile_pick_slot(HWND hwnd, int slot);     // profile pick (manual-pin semantics)
 void auto_profile_toggle_enabled(HWND hwnd);          // flip enabled + persist + revert/resume
+void auto_profile_on_card_replaced(HWND hwnd);        // stored off for another card: stop, apply nothing
 void auto_profile_hold_hotkeys(HWND hwnd, bool hold); // free the combinations while they are edited
 
 // Queries for menu rendering.

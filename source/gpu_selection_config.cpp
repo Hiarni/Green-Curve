@@ -37,7 +37,7 @@ static bool load_selected_gpu_from_config(ConfiguredGpuSelection* configured) {
 }
 
 static bool save_configured_gpu_selection_atomic(unsigned int index,
-    char* err, size_t errSize) {
+    char* err, size_t errSize, bool stopAutomaticProfiles) {
     if (err && errSize) err[0] = 0;
     if (!g_app.configPath[0] || index >= g_app.adapterCount ||
         index >= MAX_GPU_ADAPTERS || !g_app.adapters[index].valid) {
@@ -84,9 +84,17 @@ static bool save_configured_gpu_selection_atomic(unsigned int index,
             "Failed to acquire the config lock for GPU selection");
         return false;
     }
-    const char* replaced[] = { "gpu" };
-    bool ok = write_config_sections_atomic(g_app.configPath, section,
-        replaced, ARRAY_COUNT(replaced), err, errSize);
+    // One write for both: the service follows this file, and a profile of the
+    // old card would start the moment the new card is on record.
+    const char* replaced[] = { "gpu", "profiles", "auto_profiles" };
+    std::string sections, stored;
+    bool ok = !stopAutomaticProfiles ||
+        config_profile_text::read_for_rewrite(g_app.configPath, stored, err, errSize);
+    if (stopAutomaticProfiles && ok)
+        sections = config_profile_text::automatic_profiles_off(stored);
+    sections += section;
+    ok = ok && write_config_sections_atomic(g_app.configPath, sections.c_str(),
+        replaced, stopAutomaticProfiles ? ARRAY_COUNT(replaced) : 1, err, errSize);
     if (ok) {
         (void)gc_WritePrivateProfileStringUtf8(nullptr, nullptr, nullptr,
             g_app.configPath);
@@ -110,6 +118,8 @@ static bool save_configured_gpu_selection_atomic(unsigned int index,
                 "GPU selection was written but failed locked identity readback: %s",
                 verifyErr[0] ? verifyErr : "identity mismatch");
         }
+        if (stopAutomaticProfiles)
+            debug_log("gpu selection: another card; logon, app-start and automatic profiles switched off with it (ok=%d)\n", ok ? 1 : 0);
     }
     leave_config_storage_lock(configMutex);
     if (ok) invalidate_tray_profile_cache();

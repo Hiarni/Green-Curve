@@ -402,6 +402,11 @@ An explicit eligible personal/shared selection that is unavailable remains
 pending and never degrades to a machine default. The selected GPU is resolved
 from its stable PCI identity; missing/ambiguous matches, and legacy ordinals on
 multi-GPU systems, block all automatic writes until explicit reselection.
+Own slots carry no card, so a reselection that names another card asks first
+whether logon, app-start and rule-driven profiles may keep loading by themselves
+(`gui_gpu_selection_ask_about_profiles()`, default No). No is stored in the same
+write as the new `[gpu]` record, because the worker follows that file
+(15402, 15403). Shared slots keep their own binding.
 Temporary profile mounts/atomic replacements remain pending and background UI
 repair never erases a saved selector or disables a task/Run entry from an
 indeterminate read. Immediately before the sole write, while serialized by the

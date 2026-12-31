@@ -214,7 +214,7 @@ static bool nvapi_enum_gpu();
 static bool nvapi_get_name();
 static void reset_gpu_runtime_selection();
 static bool save_configured_gpu_selection_atomic(unsigned int index,
-    char* err, size_t errSize);
+    char* err, size_t errSize, bool stopAutomaticProfiles = false);
 static bool validate_configured_gpu_selection_for_client(
     char* err, size_t errSize);
 #ifndef GREEN_CURVE_SERVICE_BINARY

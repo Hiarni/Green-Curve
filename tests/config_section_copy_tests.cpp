@@ -94,6 +94,18 @@ int run_section_value() {
         section_with_value(text, "gpu", "applied_slot", nullptr).empty() &&
         section_with_value("", "ui", "x", "1") == "[ui]\r\nx=1\r\n\r\n" ? 0 : 15362;
 }
+// 15402: another card: nothing loads by itself, everything else stays.
+int run_automatic_off() {
+    using namespace config_profile_text;
+    const char* text = "[profiles]\r\nselected_slot=3\r\nlogon_slot=2\r\napp_launch_slot=1\r\nlogon_shared_slot=4\r\n\r\n"
+        "[auto_profiles]\r\nenabled=1\r\ndefault_slot=2\r\n\r\n[gpu]\r\nselected_index=0\r\n";
+    const AutomaticProfiles before = automatic_profiles(text);
+    if (before.logon != 2 || before.appLaunch != 1 || !before.rules || !any_automatic(before)) return 15402;
+    const std::string off = automatic_profiles_off(text);
+    if (any_automatic(automatic_profiles(off)) || any_automatic(automatic_profiles(""))) return 15402;
+    return integer(off, "profiles", "selected_slot", 0) == 3 && integer(off, "profiles", "logon_shared_slot", 0) == 4 &&
+        integer(off, "auto_profiles", "default_slot", 0) == 2 && off.find("[gpu]") == std::string::npos ? 0 : 15402;
+}
 // 15363: a slot is gone only when nothing of it is left, a started
 // publication and the oldest layout of slot 1 included.
 int run_slot_absent() {
@@ -150,6 +162,7 @@ int run_same_slot_settings() {
 int run_profile_text() {
     if (int failed = run_same_slot_settings()) return failed;
     if (int failed = run_section_value()) return failed;
+    if (int failed = run_automatic_off()) return failed;
     if (int failed = run_slot_absent()) return failed;
     if (int failed = run_logon_retry()) return failed;
     if (int failed = run_shared_copy_words()) return failed;

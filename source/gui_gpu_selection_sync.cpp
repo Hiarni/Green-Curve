@@ -15,6 +15,7 @@
 
 static bool g_guiSelectionChoicePending = false;
 static GpuAdapterInfo g_guiSelectionChoiceTarget = {};
+static bool g_guiSelectionStopsAutomatic = false;  // saved together with the choice
 static bool g_guiSelectionReconcilePending = false;
 static GpuSelectionAttemptKey g_guiSelectionLastRefused = {};
 
@@ -80,6 +81,41 @@ static bool gui_gpu_selection_switch_expected() {
         GPU_SELECTION_RECONCILE_REQUEST;
 }
 
+// Profiles carry no card of their own.  Before one tuned for the card that was
+// saved can load by itself on another card, the user decides.  False: the list
+// or the state changed while the question was open.
+static bool gui_gpu_selection_ask_about_profiles(unsigned int index) {
+    g_guiSelectionStopsAutomatic = false;
+    const GpuAdapterInfo chosen = g_app.adapters[index];
+    ConfiguredGpuSelection saved = {};
+    std::string text;
+    char err[256] = {};
+    if (!load_configured_gpu_selection(g_app.configPath, &saved, err, sizeof(err)) ||
+        !gpu_selection_replaces_card(&saved, &chosen)) return true;
+    if (!config_profile_text::read_for_rewrite(g_app.configPath, text, err, sizeof(err))) {
+        debug_log("gpu selection: automatic profiles not readable, switched off for the new card: %s\n", err);
+        g_guiSelectionStopsAutomatic = true;
+        return true;
+    }
+    const config_profile_text::AutomaticProfiles automatic = config_profile_text::automatic_profiles(text);
+    if (!config_profile_text::any_automatic(automatic)) return true;
+    std::string question = "Your profiles were tuned for another graphics card. These still load by themselves:\n\n";
+    if (automatic.logon > 0) question += "- Profile " + std::to_string(automatic.logon) + " at logon\n";
+    if (automatic.appLaunch > 0) question += "- Profile " + std::to_string(automatic.appLaunch) + " at app start\n";
+    if (automatic.rules) question += "- Auto-switch profiles\n";
+    question += "\nValues of another card can be unstable on ";
+    question += chosen.name[0] ? chosen.name : "this card";
+    question += ". Keep loading them automatically?\n\nNo switches this off. Your profiles themselves are kept.";
+    const unsigned int shown = g_app.selectedGpuIndex;
+    const bool keep = gc_message_box(g_app.hMainWnd, question.c_str(), "Green Curve",
+        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+    debug_log("gpu selection: another card chosen (logon=%d app start=%d rules=%d); keep loading=%d\n",
+        automatic.logon, automatic.appLaunch, automatic.rules ? 1 : 0, keep ? 1 : 0);
+    g_guiSelectionStopsAutomatic = !keep;
+    return !g_app.applyInFlight && !g_guiSelectionChoicePending && shown == g_app.selectedGpuIndex &&
+        index < g_app.adapterCount && gui_gpu_identity_equal(&chosen, &g_app.adapters[index]);
+}
+
 static void gui_gpu_selection_choose(unsigned int index) {
     const unsigned int shown = g_app.selectedGpuIndex;
     unsigned int saved = 0;
@@ -115,6 +151,11 @@ static void gui_gpu_selection_choose(unsigned int index) {
             MB_OK | MB_ICONINFORMATION);
         return;
     }
+    if (!gui_gpu_selection_ask_about_profiles(index)) {
+        populate_gpu_selector();
+        set_profile_status_text("The GPU state changed meanwhile. Select the GPU again.");
+        return;
+    }
     g_guiSelectionChoicePending = true;
     g_guiSelectionChoiceTarget = g_app.adapters[index];
     g_guiSelectionReconcilePending = false;
@@ -134,7 +175,7 @@ static void gui_gpu_selection_finish_choice(
             g_app.adapterCount)) {
         char err[256] = {};
         if (!save_configured_gpu_selection_atomic(g_app.selectedGpuIndex,
-                err, sizeof(err))) {
+                err, sizeof(err), g_guiSelectionStopsAutomatic)) {
             debug_log("gpu selection: service shows nvapi=%u but persisting it failed: %s\n",
                 chosen, err[0] ? err : "unknown error");
             gc_message_box(g_app.hMainWnd,
@@ -147,6 +188,10 @@ static void gui_gpu_selection_finish_choice(
             set_profile_status_text("Selected GPU %u.", chosen);
             debug_log("gpu selection: service shows chosen nvapi=%u; saved\n",
                 chosen);
+            if (g_guiSelectionStopsAutomatic) {
+                auto_profile_on_card_replaced(g_app.hMainWnd);
+                refresh_profile_controls_from_config();
+            }
         }
     } else {
         const char* reason = gui_gpu_selection_refusal_reason(completion);

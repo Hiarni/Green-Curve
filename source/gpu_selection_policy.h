@@ -59,6 +59,14 @@ static inline bool configured_gpu_base_identity_matches(
         expected->extDeviceId == live->extDeviceId;
 }
 
+// A choice that replaces the saved card by another model or another vendor's
+// board.  A record without a stable identity says nothing about the old card.
+static inline bool gpu_selection_replaces_card(const ConfiguredGpuSelection* saved,
+    const GpuAdapterInfo* chosen) {
+    return saved && chosen && saved->stableIdentityPresent && chosen->valid &&
+        !configured_gpu_base_identity_matches(&saved->identity, chosen);
+}
+
 static inline bool configured_gpu_identity_has_bdf(
     const GpuAdapterInfo* adapter) {
     return adapter && adapter->pciDomain <= 0xFFFFu &&

@@ -159,6 +159,17 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         "gpu_selection_sync_accepted(&completion->requestedTarget, shown,",
         "save_configured_gpu_selection_atomic(",
         "a selector choice is saved only once the service shows that GPU")
+    ctx.require_order_in_operation(
+        os.path.join(src, "gui_gpu_selection_sync.cpp"),
+        "static void gui_gpu_selection_choose(",
+        "gui_gpu_selection_ask_about_profiles(index)",
+        "g_guiSelectionChoicePending = true;",
+        "profiles of another card are asked about before the new card is requested")
+    ctx.require_text_in_operation(
+        os.path.join(src, "gui_gpu_selection_sync.cpp"),
+        "static void gui_gpu_selection_finish_choice(",
+        "err, sizeof(err), g_guiSelectionStopsAutomatic)",
+        "the new card and the answer about its profiles are saved in one write")
     for name in ("gui_service_state.cpp", "ui_main.cpp"):
         require_text(os.path.join(src, name), "EnableWindow(g_app.hGpuSelectCombo, gui_gpu_selector_enabled(",
                      f"{name}: the GPU selector is enabled by the one shared rule")

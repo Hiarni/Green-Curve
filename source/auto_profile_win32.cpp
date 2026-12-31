@@ -572,6 +572,15 @@ void auto_profile_reload_config(HWND hwnd) {
     ap_converge_now(hwnd);
 }
 
+void auto_profile_on_card_replaced(HWND hwnd) {
+    ap_drop_deferred_pick("another graphics card");
+    g_apConfig.enabled = false;
+    // From scratch: even the default slot belongs to the old card.
+    ap_controller_init(&g_apCtrl, &g_apConfig);
+    ap_apply_runtime_state(hwnd);
+    update_tray_icon();
+}
+
 static void auto_profile_on_manual_write(int slot) {
     if (!g_apInitialized) return;
     ap_on_manual_write(&g_apCtrl, slot, ap_now_ms());

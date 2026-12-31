@@ -171,6 +171,22 @@ static inline std::string section_with_value(View text, View section, View key, 
     return lines.empty() ? lines : "[" + std::string(section) + "]\r\n" + lines + "\r\n";
 }
 
+// What loads one of the user's own profiles without being asked each time:
+// at logon, at app start, and by the switching rules.
+struct AutomaticProfiles { int logon, appLaunch; bool rules; };
+static inline bool any_automatic(const AutomaticProfiles& p) { return p.logon > 0 || p.appLaunch > 0 || p.rules; }
+static inline AutomaticProfiles automatic_profiles(View text) {
+    return {integer(text, "profiles", "logon_slot", 0), integer(text, "profiles", "app_launch_slot", 0),
+        integer(text, "auto_profiles", "enabled", 0) != 0};
+}
+
+// [profiles] and [auto_profiles] with all of that switched off, the rest kept.
+static inline std::string automatic_profiles_off(View text) {
+    const std::string logonOff = section_with_value(text, "profiles", "logon_slot", "0");
+    return section_with_value(logonOff, "profiles", "app_launch_slot", "0") +
+        section_with_value(text, "auto_profiles", "enabled", "0");
+}
+
 // Whether two slot texts ask for the same.  What the card showed at a point
 // when it was saved is a note, not a setting: it changes with every Apply.
 static inline bool same_slot_settings(View a, View b) {
