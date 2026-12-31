@@ -45,7 +45,7 @@ Green Curve now speaks English and German, has a tidier interface and handles fa
 - **Updates:** they are found even when the last version is long ago.
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-205.svg" alt="205 bug fixes – Show list"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-206.svg" alt="206 bug fixes – Show list"></picture></summary>
 
 <br>
 
@@ -129,6 +129,7 @@ Green Curve now speaks English and German, has a tidier interface and handles fa
 | <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A removed shared profile no longer shows up hours after logon |
 | <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Saving works even when another tool set the power limit outside the allowed range |
 | <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The note about an older shared copy only appears when something really differs |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A shared profile loaded in the window no longer replaces another one picked beside the clock or automatically |
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Long waits before switching now really end |
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Turning it off during a switch still brings the default profile back |
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | The tray switch no longer overwrites rules changed elsewhere |

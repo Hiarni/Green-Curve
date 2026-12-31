@@ -37,9 +37,14 @@
 
 #include "service_protocol.h"
 
-static inline bool service_client_uses_loaded_shared_reference(ServiceProfileSource source,
+// Whether a request asks for the shared profile itself.  Only what the caller
+// names counts: a profile that is merely loaded in the editor must not turn a
+// tray pick or a restore into another one.  The loaded one, edited, is no
+// longer that profile.
+static inline bool service_client_names_shared_profile(ServiceProfileSource source, int slot, int maxSlots,
     int loadedSlot, bool edited) {
-    return source != SERVICE_PROFILE_SOURCE_AD_HOC && loadedSlot > 0 && !edited;
+    return source == SERVICE_PROFILE_SOURCE_SHARED_SLOT && slot >= 1 && slot <= maxSlots &&
+        !(slot == loadedSlot && edited);
 }
 
 enum ServiceProfileIdentityOutcome {

@@ -20,7 +20,7 @@ Green Curve spricht jetzt Deutsch und Englisch, hat eine aufgeräumte Oberfläch
 - **Updates:** Sie werden auch gefunden, wenn die letzte Version lange zurückliegt.
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-de-205.svg" alt="205 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-de-206.svg" alt="206 Fehlerbehebungen – Liste anzeigen"></picture></summary>
 
 <br>
 
@@ -104,6 +104,7 @@ Green Curve spricht jetzt Deutsch und Englisch, hat eine aufgeräumte Oberfläch
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Ein entferntes geteiltes Profil taucht nicht Stunden nach der Anmeldung wieder auf |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Speichern klappt auch, wenn ein anderes Werkzeug die Leistungsgrenze außerhalb des erlaubten Bereichs gesetzt hat |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Der Hinweis auf eine ältere gemeinsame Kopie erscheint nur noch, wenn sich wirklich etwas unterscheidet |
+| <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Ein im Fenster geladenes freigegebenes Profil verdrängt kein anderes mehr, das neben der Uhr oder automatisch gewählt wird |
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Lange Wartezeiten vor dem Umschalten laufen jetzt wirklich ab |
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Beim Ausschalten während eines Wechsels kommt das Standardprofil trotzdem zurück |
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Der Schalter im Infobereich überschreibt keine anderswo geänderten Regeln mehr |

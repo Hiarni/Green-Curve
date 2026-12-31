@@ -117,8 +117,13 @@ int mutation_answer_cases() {
     if (gui_dropped_operation_text(GUI_MUTATION_CONTEXT_NONE)) return 15356;
 
     // Lock edits make a loaded shared profile an edited one.
-    if (service_client_uses_loaded_shared_reference(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, true)) return 15357;
-    if (!service_client_uses_loaded_shared_reference(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, false)) return 15357;
+    const auto shared = [](ServiceProfileSource source, int slot, int loaded, bool edited) {
+        return service_client_names_shared_profile(source, slot, 5, loaded, edited);
+    };
+    if (shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, 2, true) || !shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 2, 2, false)) return 15357;
+    // Shared profile 3 is only loaded: a pick of slot 2 stays that slot, and going back to shared 1 names 1.
+    if (shared(SERVICE_PROFILE_SOURCE_USER_SLOT, 2, 3, false) || shared(SERVICE_PROFILE_SOURCE_AD_HOC, 0, 3, false) ||
+        !shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 1, 3, true) || shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 6, 3, false)) return 15357;
     return 0;
 }
 
