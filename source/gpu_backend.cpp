@@ -103,6 +103,9 @@ static void close_nvapi() {
     g_app.loaded = false;
     g_app.vfBackend = nullptr;
     g_app.vfFrequenciesHzValid = g_app.vfOffsetsHzValid = false;
+    // A reloaded driver answers for itself, not from the previous session.
+    g_app.vfInfoCached = false;
+    g_app.curveOffsetRangeKnown = false;
     debug_log("nvapi: closed DLL, cleared adapter cache, and invalidated nvapi_qi cache\n");
 }
 
@@ -132,10 +135,11 @@ static void format_gpu_adapter_label(const GpuAdapterInfo* adapter, char* out, s
 static void reset_gpu_runtime_selection() {
     g_applyScalarShiftEvidence.clear();
     debug_log("gpu selection reset: discarding previous GPU write evidence"
-              " memUncertain=%d powerUncertain=%d memReadback=%d powerReadback=%d\n",
+              " memUncertain=%d powerUncertain=%d memReadback=%d powerReadback=%d vfMask=%d vfRange=%d\n",
         g_app.memOffsetWriteUncertain ? 1 : 0,
         g_app.powerLimitWriteUncertain ? 1 : 0,
-        g_app.readback.memOffset ? 1 : 0, g_app.readback.powerLimit ? 1 : 0);
+        g_app.readback.memOffset ? 1 : 0, g_app.readback.powerLimit ? 1 : 0,
+        g_app.vfInfoCached ? 1 : 0, g_app.curveOffsetRangeKnown ? 1 : 0);
     g_app.transitionClockCapActive = false;
     g_app.transitionClockCapMHz = 0;
     g_app.gpuHandle = nullptr;

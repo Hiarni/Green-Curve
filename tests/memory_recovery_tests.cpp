@@ -438,7 +438,9 @@ static int run_gpu_selection_evidence_tests() {
     g_app.powerLimitRecoveryDefaultmW = 250000;
     g_app.readback.powerLimit = true;
     if (!g_app.memOffsetWriteUncertain) return 7660;
+    g_app.vfInfoCached = g_app.curveOffsetRangeKnown = true;
     reset_selected_gpu_write_evidence(&g_app);
+    if (g_app.vfInfoCached || g_app.curveOffsetRangeKnown) return 15121;
     if (g_app.memOffsetWriteUncertain || g_app.powerLimitWriteUncertain ||
         g_app.powerLimitSurfaceProven || g_app.powerLimitRecoveryDefaultmW ||
         g_app.readback.memOffset || g_app.readback.powerLimit ||

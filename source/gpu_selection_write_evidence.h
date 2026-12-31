@@ -14,6 +14,10 @@
 static inline void reset_selected_gpu_write_evidence(AppData* app) {
     if (!app) return;
     invalidate_scalar_readbacks(&app->readback);
+    // The VF point mask and the curve offset range belong to the GPU that
+    // reported them: another GPU may offer other points and another range.
+    app->vfInfoCached = false;
+    app->curveOffsetRangeKnown = false;
     app->memOffsetWriteUncertain = false;
     app->gpuOffsetOwnedSurface = app->gpuOffsetUncertainSurface = 0;
     app->gpuOffsetRecoverySurfaces = 0;
