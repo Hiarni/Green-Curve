@@ -13,6 +13,7 @@
 #include "control_readback_policy.h"
 #include "fan_zero_rpm_policy.h"
 #include "service_inert_request_domains.h"
+#include "service_scoped_apply_policy.h"
 
 #include <stdio.h>
 
@@ -72,44 +73,138 @@ static inline int intent_point_live_mhz(
     return (int)((snapshot->curve[index].freq_kHz + 500u) / 1000u);
 }
 
-// Returns true only for a point the active intent owns.  Unowned curve points
-// are telemetry and must not be compared with themselves or treated as drift.
-static inline bool intent_owned_point_target_mhz(
-    const ServiceResponse* response, int index, int* targetMHz) {
-    if (!response || !response->state.activeDesiredValid ||
-        index < 0 || index >= VF_NUM_POINTS ||
-        response->snapshot.curve[index].freq_kHz == 0) return false;
+// Where a point's target comes from, for the comparison and for every output
+// that names it.
+enum IntentPointRule {
+    INTENT_POINT_LIVE = 0,    // the intent asks nothing of this point
+    INTENT_POINT_HARD_PIN,
+    INTENT_POINT_FLATTEN,
+    INTENT_POINT_CAPTURED,    // base plus the offset stored for this point
+    INTENT_POINT_ABSOLUTE,    // a frequency, whatever the base does
+    INTENT_POINT_PROJECTED,   // base plus the GPU offset, stored as MHz
+    INTENT_POINT_GPU_OFFSET,
+    INTENT_POINT_EXCLUDED,    // left out of the GPU offset
+};
+
+static inline const char* intent_point_rule_name(IntentPointRule rule) {
+    switch (rule) {
+        case INTENT_POINT_HARD_PIN:   return "hard-pin";
+        case INTENT_POINT_FLATTEN:    return "flatten-tail";
+        case INTENT_POINT_CAPTURED:   return "captured";
+        case INTENT_POINT_ABSOLUTE:   return "absolute";
+        case INTENT_POINT_PROJECTED:  return "projected";
+        case INTENT_POINT_GPU_OFFSET: return "gpu-offset";
+        case INTENT_POINT_EXCLUDED:   return "excluded";
+        default:                      return "live";
+    }
+}
+
+// What all points of one answer have in common; build it once per answer.
+struct IntentPointContext {
+    VfFloorTopology floor;
+    bool offsetInVf;  // the GPU offset is written per point, not as one scalar
+};
+
+static inline bool intent_gpu_offset_in_scalar_readback(const ServiceResponse* response) {
+    const ControlState& actual = response->controlState;
+    return actual.valid && actual.hasGpuOffset && actual.gpuOffsetReadbackValid && actual.gpuOffsetMHz != 0 &&
+        nvml_clock_offset_readback_matches(response->desired.gpuOffsetMHz, actual.gpuOffsetMHz,
+                                           nvml_clock_offset_grid_step(NVML_CLOCK_GRAPHICS));
+}
+
+static inline IntentPointContext intent_point_context(const ServiceResponse* response) {
+    IntentPointContext context = {};
+    if (!response) return context;
+    const DesiredSettings& desired = response->desired;
+    context.floor = vf_floor_topology_compute(
+        response->snapshot.curve, response->snapshot.freqOffsets, VF_NUM_POINTS);
+    // The writer's own rule.  A later request that did not name the offset leaves
+    // it in the scalar although a lock or point joined it; the readback says so.
+    context.offsetInVf = service_scoped_graphics_offset_in_vf(desired, false, true) &&
+        ((desired.authoring.graphicsPrecise && desired.authoring.graphicsSurface == DESIRED_GRAPHICS_VF_COMPONENT) ||
+         !intent_gpu_offset_in_scalar_readback(response));
+    return context;
+}
+
+// `ordinal` counts the populated points before this one.
+static inline bool intent_gpu_offset_covers_point(const DesiredSettings* desired, int index, int ordinal) {
+    if (!desired->hasGpuOffset) return false;
+    return desired->authoring.identityExclusions ? !desired->authoring.graphicsExcluded[index]
+                                                 : ordinal >= desired->gpuOffsetExcludeLowCount;
+}
+
+static inline IntentPointRule intent_point_target(const ServiceResponse* response, const IntentPointContext& context,
+                                                  int index, int* targetMHz) {
+    int unused = 0;
+    int& target = targetMHz ? *targetMHz : unused;
+    if (!response || index < 0 || index >= VF_NUM_POINTS || response->snapshot.curve[index].freq_kHz == 0) {
+        target = 0;
+        return INTENT_POINT_LIVE;
+    }
     const DesiredSettings* desired = &response->desired;
-    // Not owned for comparison, and must not fall through to the offset or
-    // explicit-point rules below: the pin's tail write replaced those targets.
-    if (intent_point_is_hard_pin_tail(desired, index)) return false;
-    if (desired->hasLock && desired->lockCi >= 0 &&
-        index >= desired->lockCi && desired->lockMHz > 0) {
-        if (targetMHz) *targetMHz = (int)desired->lockMHz;
-        return true;
+    target = intent_point_live_mhz(&response->snapshot, index);
+    if (!response->state.activeDesiredValid) return INTENT_POINT_LIVE;
+    if (desired->hasLock && desired->lockCi >= 0 && index >= desired->lockCi && desired->lockMHz > 0) {
+        target = (int)desired->lockMHz;
+        return intent_point_is_hard_pin_tail(desired, index) ? INTENT_POINT_HARD_PIN : INTENT_POINT_FLATTEN;
     }
-    if (desired->curvePointCaptured[index]) {
-        if (targetMHz) *targetMHz = intent_point_base_mhz(&response->snapshot, index) +
-            (int)(desired->curvePointCapturedOffsetHz[index] / 1000000);
-        return true;
-    }
-    if (desired->hasCurvePoint[index] &&
-        desired->curvePointMHz[index] > 0) {
-        if (targetMHz) *targetMHz = (int)desired->curvePointMHz[index];
-        return true;
-    }
-    if (!desired->hasGpuOffset ||
-        (service_desired_mutation_domains(desired) &
-            SERVICE_MUTATION_DOMAIN_VF_CURVE) == 0) return false;
+    const int base = intent_point_base_mhz(&response->snapshot, index);
     int ordinal = 0;
     for (int i = 0; i < index; ++i)
         if (response->snapshot.curve[i].freq_kHz != 0) ++ordinal;
-    if (ordinal < desired->gpuOffsetExcludeLowCount) return false;
-    if (targetMHz) {
-        *targetMHz = intent_point_base_mhz(&response->snapshot, index) +
-                     desired->gpuOffsetMHz;
+    const bool covered = intent_gpu_offset_covers_point(desired, index, ordinal);
+    if (desired->curvePointCaptured[index]) {
+        target = base + (int)(desired->curvePointCapturedOffsetHz[index] / 1000000);
+        return INTENT_POINT_CAPTURED;
     }
-    return true;
+    if (desired->hasCurvePoint[index] && desired->curvePointMHz[index] > 0) {
+        if (desired->curvePointFromGpuOffset[index]) {
+            // The stored MHz belongs to the base of that day.  Only the offset
+            // was written, and the base moves with temperature.
+            target = base + (covered ? desired->gpuOffsetMHz : 0);
+            return INTENT_POINT_PROJECTED;
+        }
+        target = (int)desired->curvePointMHz[index];
+        return INTENT_POINT_ABSOLUTE;
+    }
+    if (!desired->hasGpuOffset) return INTENT_POINT_LIVE;
+    if (!covered) return INTENT_POINT_EXCLUDED;
+    // The driver takes no offset for the flat floor, so none was written there.
+    if (context.offsetInVf && context.floor.valid &&
+        vf_point_target_status(context.floor, response->snapshot.curve, index) != VF_POINT_TARGET_OK)
+        return INTENT_POINT_LIVE;
+    target = base + desired->gpuOffsetMHz;
+    return INTENT_POINT_GPU_OFFSET;
+}
+
+// True only for a point the active intent owns in the VF table.  Unowned curve
+// points are telemetry and must not be compared with themselves or treated as
+// drift.  A hard pin's tail is not owned for comparison: the pin's tail write
+// replaced the other targets there (intent_point_is_hard_pin_tail).
+static inline bool intent_owned_point_target_mhz(const ServiceResponse* response, const IntentPointContext& context,
+                                                 int index, int* targetMHz) {
+    int target = 0;
+    const IntentPointRule rule = intent_point_target(response, context, index, &target);
+    const bool owned = rule == INTENT_POINT_FLATTEN || rule == INTENT_POINT_CAPTURED ||
+        rule == INTENT_POINT_ABSOLUTE || rule == INTENT_POINT_PROJECTED ||
+        (rule == INTENT_POINT_GPU_OFFSET && context.offsetInVf);
+    if (owned && targetMHz) *targetMHz = target;
+    return owned;
+}
+
+static inline bool intent_owned_point_target_mhz(const ServiceResponse* response, int index, int* targetMHz) {
+    return intent_owned_point_target_mhz(response, intent_point_context(response), index, targetMHz);
+}
+
+// An exact ratio is compared as the limit it was written as.  The two percent
+// values are rounded differently and would differ for good.
+static inline bool intent_power_matches(const DesiredSettings* desired, const ServiceSnapshot* snapshot,
+                                        const ControlState* actual) {
+    if (!desired->powerLimitRatio || snapshot->powerLimitDefaultmW <= 0 || snapshot->powerLimitCurrentmW <= 0)
+        return desired->powerLimitPct == actual->powerLimitPct;
+    const TuningPowerRatioResolution wanted =
+        tuning_power_ratio_resolve(desired_power_ratio(*desired), (long long)snapshot->powerLimitDefaultmW);
+    return wanted.exact && wanted.resolvedMw == (long long)snapshot->powerLimitCurrentmW;
 }
 
 static inline IntentReadbackStatus compare_intent_to_readback(
@@ -123,6 +218,17 @@ static inline IntentReadbackStatus compare_intent_to_readback(
     status.requestedDomains =
         service_desired_mutation_domains(desired) &
         ~((gc_u32)SERVICE_MUTATION_DOMAIN_RESET_BASELINE);
+    // The domains above gate writes and know no surface.  Compare the offset
+    // where it was written: in the VF table or in the driver's scalar.
+    const IntentPointContext points = intent_point_context(response);
+    if (desired->hasGpuOffset) {
+        if (points.offsetInVf) {
+            status.requestedDomains &= ~(gc_u32)SERVICE_MUTATION_DOMAIN_GPU_OFFSET;
+            status.requestedDomains |= SERVICE_MUTATION_DOMAIN_VF_CURVE;
+        } else {
+            status.requestedDomains |= SERVICE_MUTATION_DOMAIN_GPU_OFFSET;
+        }
+    }
 
     if (status.requestedDomains & SERVICE_MUTATION_DOMAIN_GPU_OFFSET) {
         if (actual->valid && actual->hasGpuOffset &&
@@ -162,7 +268,7 @@ static inline IntentReadbackStatus compare_intent_to_readback(
                                           snapshot->powerLimitDefaultmW,
                                           snapshot->powerLimitCurrentmW)) {
             status.checkedDomains |= SERVICE_MUTATION_DOMAIN_POWER;
-            if (desired->powerLimitPct != actual->powerLimitPct)
+            if (!intent_power_matches(desired, snapshot, actual))
                 status.divergedDomains |= SERVICE_MUTATION_DOMAIN_POWER;
         } else if (service_snapshot_power_request_is_inert(desired, snapshot)) {
             status.inertDomains |= SERVICE_MUTATION_DOMAIN_POWER;
@@ -184,7 +290,7 @@ static inline IntentReadbackStatus compare_intent_to_readback(
                     continue;
                 }
                 int target = 0;
-                if (!intent_owned_point_target_mhz(response, i, &target))
+                if (!intent_owned_point_target_mhz(response, points, i, &target))
                     continue;
                 ownedPointFound = true;
                 int delta = intent_abs_int(

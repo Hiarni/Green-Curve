@@ -2214,6 +2214,12 @@ invariant now lives in the full `linux_tui_layout*` family:
 - **Intent and hardware are separate:** startup adopts the daemon's active
   Green Curve intent for editable target fields, but active intent is ownership
   metadata, not evidence that another controller has not overwritten hardware.
+  `intent_point_target()` is the one rule for a point's target; the comparison
+  and `--dump-live`/`--json-live` share it (15347-15350). It follows the way
+  the offset was written: per point (`service_scoped_graphics_offset_in_vf()`),
+  where excluded and flat-floor points hold none, or as the driver's scalar,
+  which is then compared itself. Points stored as base plus offset are compared
+  by offset, never by the MHz of an earlier base; an exact power ratio in mW.
   `compare_intent_to_readback()` independently compares P0 GPU/memory offsets,
   power, fan policy/target, and owned VF/lock points. Under a HARD pin the
   anchor and every point above it are **not** owned for this comparison

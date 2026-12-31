@@ -2401,8 +2401,9 @@ Source anchors: `source/profile_pin_observation.h`,
   never overriding Tier 1/2 evidence or auto-selecting `pin`. Since 2026-11-19
   Tier 1 is the driver's client lock table, read by every passive capture, so
   the Tier 3 action appears only when that table cannot be read.
-- Stale-risk: the burst takes its samples back to back, so "sustained" covers
-  one instant rather than seconds; the dialog no longer claims a timed sample.
+- The burst takes its samples back to back, so it shows one moment, and every
+  text says so. A power or temperature limit reported in it looks the same as a
+  lock; the proposal then carries a warning in every surface.
 - Read-only NVML burst sampling stays isolated to the exact captured GPU PCI
   address, requires sustained active load (`>= 3` active samples, spread `<= 15 MHz`)
   well below the captured VF curve ceiling at operating voltage, reports driver

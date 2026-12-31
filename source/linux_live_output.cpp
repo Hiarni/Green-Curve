@@ -45,38 +45,12 @@ int point_live_mhz(const ServiceSnapshot& snapshot, int index) {
     return intent_point_live_mhz(&snapshot, index);
 }
 
-int point_target_mhz(const ServiceResponse& response, int index,
+// The rule the comparison uses, so one line never names two targets.
+int point_target_mhz(const ServiceResponse& response, const IntentPointContext& points, int index,
                      const char** rule) {
-    const ServiceSnapshot& snapshot = response.snapshot;
-    const DesiredSettings& desired = response.desired;
-    int live = point_live_mhz(snapshot, index);
-    if (!response.state.activeDesiredValid) {
-        if (rule) *rule = "live";
-        return live;
-    }
-    if (desired.hasLock && desired.lockCi >= 0 && index >= desired.lockCi &&
-        desired.lockMHz > 0) {
-        if (rule) *rule = desired.lockMode == LOCK_MODE_HARD
-            ? "hard-pin" : "flatten-tail";
-        return (int)desired.lockMHz;
-    }
-    if (desired.hasCurvePoint[index] && desired.curvePointMHz[index] > 0) {
-        if (rule) *rule = "absolute";
-        return (int)desired.curvePointMHz[index];
-    }
-    int populatedOrdinal = 0;
-    for (int i = 0; i <= index; ++i) {
-        if (snapshot.curve[i].freq_kHz == 0) continue;
-        if (i == index) break;
-        ++populatedOrdinal;
-    }
-    if (desired.hasGpuOffset &&
-        populatedOrdinal >= desired.gpuOffsetExcludeLowCount) {
-        if (rule) *rule = "gpu-offset";
-        return point_base_mhz(snapshot, index) + desired.gpuOffsetMHz;
-    }
-    if (rule) *rule = desired.hasGpuOffset ? "excluded" : "live";
-    return live;
+    int target = 0;
+    *rule = intent_point_rule_name(intent_point_target(&response, points, index, &target));
+    return target;
 }
 
 void json_string(FILE* out, const char* text) {
@@ -315,10 +289,11 @@ void print_linux_live_state_text(FILE* out, const ServiceResponse* response) {
     }
     fputs("\n\n", out);
     fprintf(out, " idx  mode     mV   baseMHz  liveMHz  offsetMHz  targetMHz  rule\n");
+    const IntentPointContext points = intent_point_context(response);
     for (int i = 0; i < VF_NUM_POINTS; ++i) {
         if (snapshot.curve[i].freq_kHz == 0) continue;
         const char* rule = "live";
-        int target = point_target_mhz(*response, i, &rule);
+        int target = point_target_mhz(*response, points, i, &rule);
         const char* mode = "off";
         if (response->state.activeDesiredValid && response->desired.hasLock &&
             response->desired.lockCi == i) {
@@ -447,13 +422,14 @@ void print_linux_live_state_json(FILE* out, const ServiceResponse* response) {
                          (int)snapshot.fanPercent[0]);
     fputs("\n  },\n  \"vf_points\": [\n", out);
     bool first = true;
+    const IntentPointContext points = intent_point_context(response);
     for (int i = 0; i < VF_NUM_POINTS; ++i) {
         if (snapshot.curve[i].freq_kHz == 0) continue;
         const char* rule = "live";
-        int target = point_target_mhz(*response, i, &rule);
+        int target = point_target_mhz(*response, points, i, &rule);
         int ownedTarget = 0;
         bool owned = intent_owned_point_target_mhz(
-            response, i, &ownedTarget);
+            response, points, i, &ownedTarget);
         if (!first) fputs(",\n", out);
         first = false;
         fprintf(out,

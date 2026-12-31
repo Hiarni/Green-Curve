@@ -255,7 +255,7 @@ static inline void profile_pin_observation_analyze(
     if (out.medianClockHz > out.curveAllowedHz - PROFILE_PIN_OBS_CURVE_MARGIN_HZ) {
         char msg[320]{};
         snprintf(msg, sizeof(msg),
-            "Sustained load clock %lld Hz is within %lld Hz of captured curve ceiling %lld Hz; no pin suspected (unknown).",
+            "Load clock %lld Hz is within %lld Hz of captured curve ceiling %lld Hz; no pin suspected (unknown).",
             out.medianClockHz, PROFILE_PIN_OBS_CURVE_MARGIN_HZ, out.curveAllowedHz);
         finish(PIN_OBS_AT_CURVE, msg);
         return;
@@ -264,7 +264,7 @@ static inline void profile_pin_observation_analyze(
     out.proposedPinHz = snapped;
     char msg[512]{};
     snprintf(msg, sizeof(msg),
-        "Suspected clock pin: sustained %lld Hz (proposed %lld MHz) at %u%% GPU load vs curve allowance %lld Hz"
+        "Suspected clock pin: %lld Hz at this moment (proposed %lld MHz) at %u%% GPU load vs curve allowance %lld Hz"
         " (reasons: %s).%s Confirm or edit MHz before selecting PIN.",
         out.medianClockHz, snapped / 1000000LL, out.avgUtilGpuPct, out.curveAllowedHz,
         out.limitReasonsText[0] ? out.limitReasonsText : "unknown",

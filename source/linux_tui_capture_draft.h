@@ -147,12 +147,16 @@ static inline bool tui_capture_observe_pin(TuiState& state, SampleFn sampleFn) {
         snprintf(state.status, sizeof(state.status), "No clock lock detected: %s", obs->explanation);
         return false;
     }
+    const bool limited = obs->hasThermalOrPowerThrottle;
     state.capturePinObservation = std::move(obs);
     state.capture.representations = profile_capture_available_representations(*state.captureProposals);
     state.capture.representation = PROFILE_CAPTURE_PIN;
     state.capture.pinObservable = false;
     tui_capture_describe_choice(state);
-    snprintf(state.status, sizeof(state.status), "Detected a clock lock under load; check the frequency before saving");
+    // The samples show one moment, and a clock held down for power or heat looks the same.
+    snprintf(state.status, sizeof(state.status), "%s", limited
+        ? "Possible clock lock, but the driver also limits power or heat right now; check before saving"
+        : "Possible clock lock at this moment; check the frequency before saving");
     return true;
 }
 // `save(slot, record, error, size)` writes the ordinary slot record.

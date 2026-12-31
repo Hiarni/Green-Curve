@@ -73,7 +73,114 @@ constexpr gc_u32 kVfLock =
 
 }  // namespace
 
+// Four points of a VF table with a flat, unwritable floor below them.
+static ServiceResponse offset_response(gc_u32 surface, int offsetMHz) {
+    ServiceResponse r = {};
+    r.state.activeDesiredValid = 1;
+    r.snapshot.loaded = r.snapshot.initialized = 1;
+    r.snapshot.health.vfSnapshotFresh = 1;
+    for (int i = 0; i < 40; ++i) {
+        const int base = i < 10 ? 210 : 210 + (i - 9) * 60;
+        const bool raised = surface == DESIRED_GRAPHICS_VF_COMPONENT && i >= 10;
+        r.snapshot.curve[i].volt_uV = 450000u + (unsigned int)i * 6250u;
+        r.snapshot.curve[i].freq_kHz = (unsigned int)(base + (raised ? offsetMHz : 0)) * 1000u;
+        r.snapshot.freqOffsets[i] = raised ? offsetMHz * 1000 : 0;
+    }
+    r.controlState.valid = r.controlState.hasGpuOffset = r.controlState.gpuOffsetReadbackValid = 1;
+    r.controlState.gpuOffsetMHz = surface == DESIRED_GRAPHICS_VF_COMPONENT ? 0 : offsetMHz;
+    DesiredSettings& d = r.desired;
+    d.hasGpuOffset = 1;
+    d.gpuOffsetMHz = offsetMHz;
+    d.authoring.graphicsPrecise = 1;
+    d.authoring.graphicsOffsetHz = (long long)offsetMHz * 1000000LL;
+    d.authoring.graphicsSurface = surface;
+    return r;
+}
+
+static void set_offset(ServiceResponse* r, int ci, int offsetMHz) {
+    r->snapshot.curve[ci].freq_kHz += (unsigned int)(offsetMHz * 1000 - r->snapshot.freqOffsets[ci]);
+    r->snapshot.freqOffsets[ci] = offsetMHz * 1000;
+}
+
+// 15347-15350: the comparison follows the way the offset was written.
+static int offset_surface_tests() {
+    constexpr gc_u32 kGpu = SERVICE_MUTATION_DOMAIN_GPU_OFFSET, kVf = SERVICE_MUTATION_DOMAIN_VF_CURVE;
+    {
+        // 15347: points left out one by one and the flat floor hold no offset.
+        ServiceResponse r = offset_response(DESIRED_GRAPHICS_VF_COMPONENT, 75);
+        r.desired.authoring.identityExclusions = 1;
+        r.desired.authoring.graphicsExcluded[17] = 1;
+        set_offset(&r, 17, 0);
+        IntentReadbackStatus s = compare_intent_to_readback(&r);
+        if (s.divergedDomains || s.unavailableDomains || !(s.checkedDomains & kVf) || (s.requestedDomains & kGpu))
+            return 15347;
+        r.desired.hasCurvePoint[20] = 1;
+        r.desired.curvePointMHz[20] = r.snapshot.curve[20].freq_kHz / 1000;
+        if (compare_intent_to_readback(&r).divergedDomains) return 15347;
+        int target = 0;
+        const IntentPointContext points = intent_point_context(&r);
+        if (intent_point_target(&r, points, 17, &target) != INTENT_POINT_EXCLUDED ||
+            intent_point_target(&r, points, 3, &target) != INTENT_POINT_LIVE ||
+            intent_point_target(&r, points, 18, &target) != INTENT_POINT_GPU_OFFSET ||
+            target != (int)r.snapshot.curve[18].freq_kHz / 1000) return 15347;
+        set_offset(&r, 18, 0);  // another tool took it away
+        if (compare_intent_to_readback(&r).divergedDomains != kVf) return 15347;
+    }
+    {
+        // 15348: an offset in the driver's scalar is looked for there.
+        ServiceResponse r = offset_response(DESIRED_GRAPHICS_P0, 75);
+        r.desired.hasCurvePoint[20] = 1;
+        r.desired.curvePointMHz[20] = r.snapshot.curve[20].freq_kHz / 1000;
+        IntentReadbackStatus s = compare_intent_to_readback(&r);
+        if (s.divergedDomains || (s.checkedDomains & (kGpu | kVf)) != (kGpu | kVf)) return 15348;
+        r.controlState.gpuOffsetMHz = 0;
+        if (compare_intent_to_readback(&r).divergedDomains != kGpu) return 15348;
+        // The same without a named surface: a lock joined an offset that stayed.
+        r.controlState.gpuOffsetMHz = 75;
+        r.desired.authoring = {};
+        if (compare_intent_to_readback(&r).divergedDomains) return 15348;
+    }
+    {
+        // 15349: a point stored as base plus offset follows the base; a captured one too.
+        ServiceResponse r = offset_response(DESIRED_GRAPHICS_VF_COMPONENT, 100);
+        r.desired.hasCurvePoint[21] = 1;
+        r.desired.curvePointFromGpuOffset[21] = 1;
+        r.desired.curvePointMHz[21] = r.snapshot.curve[21].freq_kHz / 1000;
+        r.desired.curvePointCaptured[25] = 1;
+        r.desired.curvePointCapturedOffsetHz[25] = 40000000;
+        set_offset(&r, 25, 40);
+        for (int i = 10; i < 40; ++i) r.snapshot.curve[i].freq_kHz += 45000;  // cooled down
+        if (compare_intent_to_readback(&r).divergedDomains) return 15349;
+        int target = 0;
+        const IntentPointContext points = intent_point_context(&r);
+        if (intent_point_target(&r, points, 21, &target) != INTENT_POINT_PROJECTED ||
+            target != (int)r.snapshot.curve[21].freq_kHz / 1000 ||
+            intent_point_target(&r, points, 25, &target) != INTENT_POINT_CAPTURED ||
+            target != (int)r.snapshot.curve[25].freq_kHz / 1000) return 15349;
+        set_offset(&r, 21, 0);
+        if (compare_intent_to_readback(&r).divergedDomains != kVf) return 15349;
+    }
+    {
+        // 15350: an exact power ratio is compared in mW.
+        ServiceResponse r = {};
+        r.state.activeDesiredValid = 1;
+        r.desired.hasPowerLimit = r.desired.powerLimitRatio = 1;
+        r.desired.powerLimitPct = 90;
+        r.desired.powerRatioNumerator = 227; r.desired.powerRatioDenominator = 250;
+        r.snapshot.powerLimitDefaultmW = 250000;
+        r.snapshot.powerLimitCurrentmW = 227000;
+        r.controlState.valid = r.controlState.hasPowerLimit = r.controlState.powerLimitReadbackValid = 1;
+        r.controlState.powerLimitPct = 91;
+        if (compare_intent_to_readback(&r).divergedDomains) return 15350;
+        r.snapshot.powerLimitCurrentmW = 225000;
+        r.controlState.powerLimitPct = 90;
+        if (compare_intent_to_readback(&r).divergedDomains != SERVICE_MUTATION_DOMAIN_POWER) return 15350;
+    }
+    return 0;
+}
+
 int run_intent_readback_hard_pin_tests() {
+    if (int failure = offset_surface_tests()) return failure;
     // Cooled GPU, untouched hard-pin profile: the tail sits 35..50 MHz above
     // the pin here (103 MHz at the real top point), yet nothing diverged. The
     // offset-owned prefix is still compared exactly.

@@ -90,7 +90,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   "Explicit legacy transfer", 15325-15329).
 - **Window:** Enter follows the focus in message boxes, removing a lock keeps
   typed points, and scaling, placement and tray rules
-  (`windows-ui-layout.md`, "Keyboard, scaling and placement rules", 15331-15335).
+  (`windows-ui-layout.md`, "Keyboard, scaling and placement rules", 15331-15337).
+- **Intent comparison:** one shared target rule for points, and the offset is
+  compared where it was written (`linux-scaffold.md`, "Intent and hardware are
+  separate", 15347-15350).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 
