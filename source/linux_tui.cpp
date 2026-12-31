@@ -3,6 +3,7 @@
 
 #include "linux_tui_internal.h"
 #include "linux_tui_input_parse.h"
+#include "linux_tui_text.h"
 
 #include "linux_debug_log.h"
 #include "linux_gpu_selection.h"
@@ -95,6 +96,9 @@ void initialize_state(TuiState* state, const char* configPath,
     state->currentSlot = initialSlot >= 1 && initialSlot <= CONFIG_NUM_SLOTS
         ? initialSlot : CONFIG_DEFAULT_SLOT;
     state->tab = TUI_TAB_VF;
+    const std::string language = load_linux_ui_text(state->configPath, "language");
+    tui_text().set(ui_text::choose(language.c_str(),
+        tui_locale_is_german(getenv("LC_ALL"), getenv("LC_MESSAGES"), getenv("LANG"))));
     state->showSensors = load_linux_ui_int(state->configPath, "live_sensors", 1) != 0;
     state->selectedPoint = 0;
     state->revealedPoint = -1;

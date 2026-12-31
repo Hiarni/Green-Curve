@@ -595,6 +595,13 @@ int load_linux_ui_int(const char* configPath, const char* key, int defaultValue)
     return get_section_int(&doc, "ui", key, defaultValue);
 }
 
+std::string load_linux_ui_text(const char* configPath, const char* key) {
+    IniDocument doc;
+    char err[128] = {};
+    if (!configPath || !configPath[0] || !key || !load_ini_document(configPath, &doc, err, sizeof(err))) return "";
+    return get_section_value(&doc, "ui", key);
+}
+
 // Same lock and atomic write as a profile save, so a preference never races a
 // concurrent profile write or loses another key.
 bool save_linux_ui_int(const char* configPath, const char* key, int value,

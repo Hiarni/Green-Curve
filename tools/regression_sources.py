@@ -110,6 +110,7 @@ REGRESSION_SOURCES = (
     'tui_mini_view_tests.cpp',
     'live_sensor_tests.cpp',
     'ui_text_tests.cpp',
+    'tui_translation_tests.cpp',
     'tui_sensor_strip_tests.cpp',
     'profile_lock_tail_ownership_tests.cpp',
     'vf_live_offset_tests.cpp',

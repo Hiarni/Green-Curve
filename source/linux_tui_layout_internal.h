@@ -5,6 +5,7 @@
 #define GREEN_CURVE_LINUX_TUI_LAYOUT_INTERNAL_H
 
 #include "linux_tui_layout.h"
+#include "linux_tui_text.h"
 
 #include <string>
 
@@ -15,6 +16,9 @@ public:
     void cell(int x, int y, const char* glyph, TuiStyle style);
     void text(int x, int y, int width, const char* value, TuiStyle style,
               bool right = false);
+    // As it is: typed values and texts that are translated already.
+    void raw(int x, int y, int width, const char* value, TuiStyle style,
+             bool right = false);
     void fill(int x, int y, int width, int height, TuiStyle style);
     void hline(int x, int y, int width, TuiStyle style);
     void vline(int x, int y, int height, TuiStyle style);
@@ -37,7 +41,7 @@ private:
 
 // Word-wraps `value` into `area`; text that does not fit ends in an ellipsis.
 inline void tui_draw_wrapped(TuiCanvas* c, const TuiRect& area, const char* value, TuiStyle style) {
-    std::string rest = value ? value : "";
+    std::string rest = tui_shown(value);
     for (int row = 0; row < area.height && !rest.empty(); ++row) {
         std::string line = rest;
         if (tui_display_columns(rest) > area.width) {
@@ -54,7 +58,7 @@ inline void tui_draw_wrapped(TuiCanvas* c, const TuiRect& area, const char* valu
         } else {
             rest.clear();
         }
-        c->text(area.x, area.y + row, area.width, line.c_str(), style);
+        c->raw(area.x, area.y + row, area.width, line.c_str(), style);
     }
 }
 

@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <string>
 
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -146,6 +147,7 @@ int load_linux_debug_enabled(const char* configPath, int defaultValue);
 // config.ini [ui] presentation preferences (the TUI's live sensor strip).
 // A missing file or key yields defaultValue; save keeps every other key.
 int load_linux_ui_int(const char* configPath, const char* key, int defaultValue);
+std::string load_linux_ui_text(const char* configPath, const char* key);
 bool save_linux_ui_int(const char* configPath, const char* key, int value,
                        char* err, size_t errSize);
 bool parse_linux_gpu_bdf(const char* text, GpuAdapterInfo* target);

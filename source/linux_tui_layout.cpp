@@ -64,14 +64,28 @@ bool draw_sensor_strip(TuiCanvas* c, const TuiRect& area) {
     LiveSensorStrip strip;
     if (!live_sensor_strip_format(readout, area.width - 1, &strip)) return false;
     const std::string text(strip.text);
+    std::vector<std::string> shown;
+    int columns = 0;
     for (int i = 0; i < strip.segmentCount; ++i) {
         const LiveSensorStripSegment& seg = strip.segments[i];
         const int from = tui_column_to_byte_offset(text, seg.startColumn + 1);
         const int to = tui_column_to_byte_offset(text, seg.startColumn + seg.columns + 1);
-        const std::string piece = text.substr((size_t)from, (size_t)(to - from));
+        shown.push_back(tui_shown(text.substr((size_t)from, (size_t)(to - from)).c_str()));
+        columns += tui_display_columns(shown.back()) + (i ? 2 : 0);
+    }
+    // The strip is measured in English; a longer translation needs the room.
+    const bool translated = columns <= area.width - 1;
+    int column = 0;
+    for (int i = 0; i < strip.segmentCount; ++i) {
+        const LiveSensorStripSegment& seg = strip.segments[i];
+        const int from = tui_column_to_byte_offset(text, seg.startColumn + 1);
+        const int to = tui_column_to_byte_offset(text, seg.startColumn + seg.columns + 1);
+        const std::string piece = translated ? shown[(size_t)i] : text.substr((size_t)from, (size_t)(to - from));
+        const int width = tui_display_columns(piece);
         const TuiStyle style = !seg.available ? TUI_STYLE_MUTED
             : seg.kind == LIVE_SENSOR_SEG_VOLTAGE ? TUI_STYLE_CYAN : TUI_STYLE_TEXT;
-        c->text(area.x + seg.startColumn, area.y, seg.columns, piece.c_str(), style);
+        c->raw(area.x + (translated ? column : seg.startColumn), area.y, width, piece.c_str(), style);
+        column += width + 2;
     }
     return true;
 }
@@ -197,14 +211,18 @@ void draw_footer(TuiCanvas* c) {
     const bool loaded = vm.editorSlot != 0 && vm.editorSlot == vm.currentSlot;
     const int slotWidth = TUI_SLOT_LABEL_COLUMNS + 2;
     const bool applicable = vm.dirty && vm.draftAttached;
+    const auto label = [](const char* text) { return tui_display_columns(tui_shown(text)) + 2; };
     if (out->breakpoint == TUI_BREAKPOINT_COMPACT) {
         c->button(TuiRect{2, y, 3, 1}, "<", ACTION_SLOT_STEP_SAVED, 0, -1);
         c->button(TuiRect{5, y, slotWidth, 1}, profile, ACTION_TAB_SET, 0,
                   TUI_TAB_PROFILES, loaded);
         c->button(TuiRect{24, y, 3, 1}, ">", ACTION_SLOT_STEP_SAVED, 0, 1);
-        c->button(TuiRect{28, y, 8, 1}, "L LOAD", ACTION_LOAD);
-        c->button(TuiRect{37, y, 9, 1}, "G APPLY", ACTION_APPLY, 0, 0, applicable);
-        c->button(TuiRect{out->width - 25, y, 9, 1}, "REFRESH", ACTION_REFRESH);
+        // Longer labels take the gaps between the buttons, never each other's place.
+        const int refresh = out->width - 16 - label("REFRESH"), load = label("L LOAD");
+        const int apply = std::min(29 + load, refresh - label("G APPLY"));
+        c->button(TuiRect{28, y, load, 1}, "L LOAD", ACTION_LOAD);
+        c->button(TuiRect{apply, y, label("G APPLY"), 1}, "G APPLY", ACTION_APPLY, 0, 0, applicable);
+        c->button(TuiRect{refresh, y, label("REFRESH"), 1}, "REFRESH", ACTION_REFRESH);
         c->button(TuiRect{out->width - 15, y, 11, 1}, "RESET GPU", ACTION_APPLY_RESET);
         c->button(TuiRect{out->width - 3, y, 3, 1}, "Q", ACTION_QUIT);
     } else {
@@ -212,9 +230,11 @@ void draw_footer(TuiCanvas* c) {
         c->button(TuiRect{6, y, slotWidth, 1}, profile, ACTION_TAB_SET, 0,
                   TUI_TAB_PROFILES, loaded);
         c->button(TuiRect{26, y, 3, 1}, ">", ACTION_SLOT_STEP_SAVED, 0, 1);
-        c->button(TuiRect{30, y, 8, 1}, "L LOAD", ACTION_LOAD);
-        c->button(TuiRect{39, y, 8, 1}, "S SAVE", ACTION_SAVE);
-        c->button(TuiRect{48, y, 7, 1}, "CLEAR", ACTION_CLEAR_PROFILE);
+        const int save = 31 + label("L LOAD");
+        const int clear = std::min(save + label("S SAVE") + 1, out->width - 41 - label("CLEAR"));
+        c->button(TuiRect{30, y, label("L LOAD"), 1}, "L LOAD", ACTION_LOAD);
+        c->button(TuiRect{save, y, label("S SAVE"), 1}, "S SAVE", ACTION_SAVE);
+        c->button(TuiRect{clear, y, label("CLEAR"), 1}, "CLEAR", ACTION_CLEAR_PROFILE);
         c->button(TuiRect{out->width - 41, y, 11, 1}, "RESET GPU",
                   ACTION_APPLY_RESET);
         c->button(TuiRect{out->width - 29, y, 11, 1}, "R REFRESH",
@@ -229,7 +249,7 @@ void draw_footer(TuiCanvas* c) {
         (vm.service && vm.service->state.gpuPhase != SERVICE_GPU_PHASE_READY
             ? TUI_STYLE_ORANGE : TUI_STYLE_MUTED);
     // The status ends before the key hint instead of running into it.
-    const int hint = out->width >= 140 ? tui_display_columns(TUI_KEY_HELP) : 0;
+    const int hint = out->width >= 140 ? tui_display_columns(tui_shown(TUI_KEY_HELP)) : 0;
     c->text(2, out->height - 1, out->width - 3 - (hint ? hint + 2 : 0), status, statusStyle);
     if (hint)
         c->text(out->width - 1 - hint, out->height - 1, hint, TUI_KEY_HELP, TUI_STYLE_DIM);
@@ -525,6 +545,15 @@ void TuiCanvas::cell(int x, int y, const char* glyph, TuiStyle style) {
 void TuiCanvas::text(int x, int y, int width, const char* value, TuiStyle style,
                      bool right) {
     if (width <= 0 || !value) return;
+    const std::string shown = tui_shown(value);
+    if (tui_display_columns(shown) > width && tui_display_columns(value) <= width)
+        layout_->cutTranslations.push_back(value);
+    raw(x, y, width, shown.c_str(), style, right);
+}
+
+void TuiCanvas::raw(int x, int y, int width, const char* value, TuiStyle style,
+                    bool right) {
+    if (width <= 0 || !value) return;
     int display = tui_display_columns(value);
     int cursor = right && display < width ? x + width - display : x;
     const unsigned char* p = (const unsigned char*)value;
@@ -571,8 +600,8 @@ void TuiCanvas::box(const TuiRect& rect, const char* title, const char* meta) {
     if (meta && rect.width > 24) {
         // From the middle on; a longer one starts earlier, never on the title.
         const int end = rect.x + rect.width - 2;
-        const int free = rect.x + 2 + (title ? tui_display_columns(title) + 2 : 0);
-        const int start = std::max(free, std::min(rect.x + rect.width / 2, end - tui_display_columns(meta)));
+        const int free = rect.x + 2 + (title ? tui_display_columns(tui_shown(title)) + 2 : 0);
+        const int start = std::max(free, std::min(rect.x + rect.width / 2, end - tui_display_columns(tui_shown(meta))));
         text(start, rect.y, end - start, meta, TUI_STYLE_MUTED, true);
     }
 }
@@ -597,7 +626,7 @@ int TuiCanvas::button(const TuiRect& rect, const char* label, ActionType type,
         cell(rect.x + rect.width - 1, rect.y, "]",
              selected ? TUI_STYLE_GREEN : TUI_STYLE_BORDER);
     }
-    int labelWidth = tui_display_columns(label ? label : "");
+    int labelWidth = tui_display_columns(tui_shown(label));
     int labelX = labelWidth > rect.width - 2
         ? rect.x + 1 : rect.x + (rect.width - labelWidth) / 2;
     text(labelX, rect.y, rect.width - 2, label ? label : "",
@@ -631,7 +660,7 @@ int TuiCanvas::field(const TuiRect& rect, const char* value, TuiField fieldValue
         valueStyle = vm_.editSelectAll ? TUI_STYLE_FIELD_SELECTED
                                        : TUI_STYLE_CYAN;
     }
-    text(start, rect.y, rect.width - 2, shown ? shown : "", valueStyle);
+    raw(start, rect.y, rect.width - 2, shown ? shown : "", valueStyle);
     register_action(rect, ACTION_FIELD_EDIT, (int)fieldValue, index);
     return actionIndex;
 }

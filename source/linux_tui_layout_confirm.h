@@ -28,12 +28,7 @@ static inline void tui_draw_confirm_dialog(TuiCanvas* canvas, const TuiConfirmTe
         // Full screen, one-row buttons; every line fits 40 columns or wraps.
         canvas->clear(TUI_STYLE_PANEL);
         canvas->text(2, 1, out->width - 2, text.title, TUI_STYLE_TITLE);
-        const std::string prompt = text.prompt;
-        const size_t split = tui_display_columns(prompt) <= out->width - 2
-            ? std::string::npos : prompt.rfind(' ', (size_t)(out->width - 2));
-        canvas->text(2, 3, out->width - 2, prompt.substr(0, split).c_str(), TUI_STYLE_TEXT);
-        if (split != std::string::npos)
-            canvas->text(2, 4, out->width - 2, prompt.c_str() + split + 1, TUI_STYLE_TEXT);
+        tui_draw_wrapped(canvas, {2, 3, out->width - 2, 2}, text.prompt, TUI_STYLE_TEXT);
         canvas->button({2, 6, 20, 1}, text.miniAcceptLabel, text.accept);
         canvas->button({23, 6, 16, 1}, text.miniDeclineLabel, text.decline);
         return;

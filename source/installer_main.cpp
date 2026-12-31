@@ -282,6 +282,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     // deliberately TOLERATE refusal (log and continue) rather than abort an
     // install the user already approved.
     initialize_process_mitigations();
+    // Setup has no settings of its own: its texts follow Windows.
+    ui_text_translator().set(ui_text::choose("auto", ui_text_system_is_german()));
 
     // Per-monitor-v2 is requested by the manifest; this call also covers
     // launchers that strip or override manifest awareness, which is exactly the

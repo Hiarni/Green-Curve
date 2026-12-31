@@ -1150,6 +1150,8 @@ int run_tui_mini_view_tests();
 int run_live_sensor_tests();
 // German texts matched against the English pattern (tests/ui_text_tests.cpp, 15408).
 int run_ui_text_tests();
+// The German terminal interface fits (tests/tui_translation_tests.cpp, 15409).
+int run_tui_translation_tests();
 // Measured flatten-tail depth, the planner's clock window, its offers and the
 // v41 record (tests/vf_tail_floor_tests.cpp, 14630-14689).
 int run_vf_tail_floor_tests();
@@ -3035,6 +3037,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int uiTextFailure = run_ui_text_tests()) {
         fprintf(stderr, "Shown text regression failed: %d\n", uiTextFailure);
         return uiTextFailure;
+    }
+    if (int tuiTextFailure = run_tui_translation_tests()) {
+        fprintf(stderr, "Terminal translation regression failed: %d\n", tuiTextFailure);
+        return tuiTextFailure;
     }
     if (int liveSensorFailure = run_live_sensor_tests()) {
         fprintf(stderr, "Live sensor regression failed: %d\n", liveSensorFailure);

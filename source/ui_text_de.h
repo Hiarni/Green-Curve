@@ -11,7 +11,7 @@
 
 namespace ui_text {
 
-static const Entry kGerman[] = {
+inline constexpr Entry kGerman[] = {
 #include "text/de_main.inc"
 #include "text/de_dialogs.inc"
 #include "text/de_details.inc"
@@ -20,7 +20,7 @@ static const Entry kGerman[] = {
 #include "text/de_setup.inc"
 #endif
 };
-static const size_t kGermanCount = sizeof(kGerman) / sizeof(kGerman[0]);
+inline constexpr size_t kGermanCount = sizeof(kGerman) / sizeof(kGerman[0]);
 
 }  // namespace ui_text
 

@@ -1,0 +1,679 @@
+# German texts of the Linux terminal interface.
+● READBACK OFFLINE
+= ● KEINE MESSWERTE
+● HARDWARE READBACK
+= ● WERTE DER KARTE
+● HW OVERRIDDEN
+= ● KARTE WEICHT AB
+● READBACK PARTIAL
+= ● TEILS GEMESSEN
+● INTENT MATCHES HW
+= ● WIE EINGESTELLT
+● DAEMON OFFLINE
+= ● DIENST AUS
+● DAEMON READY
+= ● DIENST BEREIT
+● DAEMON RECOVERING
+= ● DIENST STARTET
+● DAEMON ONLINE • GPU DEGRADED
+= ● DIENST BEREIT • KARTE GESTÖRT
+● DAEMON READY • HARDWARE OVERRIDDEN
+= ● DIENST BEREIT • KARTE WEICHT AB
+● DAEMON READY • READBACK PARTIAL
+= ● DIENST BEREIT • TEILS GEMESSEN
+● GPU NOT READY
+= ● KARTE NICHT BEREIT
+● NOT APPLIED • HW OVERRIDDEN
+= ● OFFEN • KARTE WEICHT AB
+● EDITOR NOT APPLIED
+= ● NICHT ANGEWENDET
+unselected GPU
+= keine Karte gewählt
+%d VF pts  •  %s  •  generation %llu
+= %d VF-Punkte  •  %s  •  Stand %llu
+%u GPU(s) known
+= %u Karte(n) bekannt
+VF CURVE
+= VF-KURVE
+FAN
+= LÜFTER
+FAN CURVE
+= LÜFTERKURVE
+TOOLS
+= EXTRAS
+PROFILES
+= PROFILE
+ADV
+= MEHR
+ADVANCED
+= ERWEITERT
+● STAGED • %s
+= ● OFFEN • %s
+HW OVERRIDE
+= KARTE WEICHT AB
+INTENT EDIT
+= GEÄNDERT
+L LOAD
+= L LADEN
+G APPLY
+= G ANWENDEN
+REFRESH
+= LESEN
+RESET GPU
+= GPU RESET
+S SAVE
+= S SICHERN
+CLEAR
+= LEEREN
+R REFRESH
+= R LESEN
+Ready
+= Bereit
+[ ] slot • L load • G apply • S save • R refresh • I sensors
+= [ ] Platz • L laden • G anwenden • S sichern • R lesen • I Werte
+SLOT %d
+= PLATZ %d
+SLOT %d (loaded)
+= PLATZ %d (geladen)
+SLOT %d (editor %d)
+= PLATZ %d (offen %d)
+excluded
+= ausgenommen
+GPU offset
+= GPU-Offset
+absolute
+= fester Wert
+flatten knee
+= Knick
+flat tail
+= flach
+hard pin
+= fester Takt
+flatten
+= abflachen
+Load slot %d and discard unsaved edits?
+= Platz %d laden und Änderungen verwerfen?
+Replace unsaved draft?
+= Änderungen verwerfen?
+Y: discard and load    N / Esc: keep draft
+= Y: verwerfen und laden    N / Esc: behalten
+Discard and load
+= Verwerfen und laden
+Keep draft
+= Behalten
+Y DISCARD + LOAD
+= Y TROTZDEM LADEN
+N KEEP DRAFT
+= N BEHALTEN
+Slot %d holds another profile; the editor holds slot %d.
+= Platz %d ist belegt; bearbeitet wird Platz %d.
+Slot %d already holds a profile.
+= Platz %d ist schon belegt.
+Replace saved slot?
+= Platz ersetzen?
+Y: replace it    N / Esc: keep it
+= Y: ersetzen    N / Esc: behalten
+Replace slot
+= Ersetzen
+Keep slot
+= Behalten
+Y REPLACE SLOT
+= Y ERSETZEN
+N KEEP SLOT
+= N BEHALTEN
+CUSTOM FAN CURVE
+= EIGENE LÜFTERKURVE
+click fields to edit
+= Felder anklicken
+Live %d°C • fan %d%%
+= Jetzt %d°C • Lüfter %d%%
+Temperature telemetry unavailable
+= Keine Temperatur verfügbar
+actual %s • target %s%% • measured %d%%
+= jetzt %s • Ziel %s%% • gemessen %d%%
+auto
+= automatisch
+manual
+= von Hand
+hardware readback unavailable
+= keine Werte von der Karte
+FAN CONTROL — CONFIGURED INTENT
+= LÜFTERSTEUERUNG
+Mode
+= Modus
+FIXED
+= FEST
+CURVE
+= KURVE
+custom
+= eigene
+driver
+= Treiber
+Fixed fan
+= Fester Wert
+Poll interval
+= Abfrage alle
+Curve downshift
+= Absenken nach
+Native zero-RPM
+= Lüfterstopp
+Off gap
+= Abstand
+strict temp ↑ • speed nondecreasing
+= Temperatur steigt • Drehzahl fällt nie
+zero-RPM enabled: fan stop <=%d°C • start >=%d°C • speed >= firmware min
+= Lüfterstopp an: aus bis %d°C • an ab %d°C • mindestens Kartenwert
+FAN CURVE POINTS
+= PUNKTE DER LÜFTERKURVE
+POINT
+= PUNKT
+ENABLED
+= AKTIV
+FAN %
+= LÜFTER %
+BEHAVIOR
+= WIRKUNG
+%s at %d°C
+= %s bei %d°C
+target
+= Ziel
+disabled
+= aus
+off
+= aus
+PROFILE
+= PROFIL
+explicit Load stages saved values
+= Laden holt die gespeicherten Werte
+Profile slot
+= Profilplatz
+FROM GPU
+= EINLESEN
+FILES
+= DATEI
+LOAD
+= LADEN
+SAVE
+= SICHERN
+RESET DRAFT
+= VERWERFEN
+● staged values differ from accepted intent
+= ● Geändert, noch nicht angewendet
+● accepted intent differs from hardware readback
+= ● Die Karte weicht von den Einstellungen ab
+● editor matches accepted intent and hardware
+= ● Alles wie eingestellt
+Config
+= Datei
+saved profiles and live diagnostics
+= Profile und Diagnose
+PROBE
+= PRÜFEN
+WRITE ASSETS
+= DESKTOP
+EXPORT LIVE TXT
+= WERTE ALS TXT
+EXPORT LIVE JSON
+= WERTE ALS JSON
+CLI: %s
+= Befehl: %s
+Probe complete
+= Prüfung fertig
+DAEMON / INPUT
+= DIENST / BEDIENUNG
+no control is mouse-only
+= alles geht auch mit Tasten
+Startup apply
+= Beim Start
+Applied at daemon start
+= Gilt beim Start des Dienstes
+UNAVAILABLE
+= NICHT DA
+Daemon is offline
+= Der Dienst läuft nicht
+PROFILE %u
+= PROFIL %u
+PROFILE %u STALE
+= PROFIL %u ALT
+Bound slot no longer loads
+= Der Platz lässt sich nicht laden
+Saved profile has changed
+= Das Profil wurde geändert
+NOTHING
+= NICHTS
+LAST APPLIED
+= ZULETZT
+Service %s build %u • instance %llu • generation %llu
+= Dienst %s Bau %u • Start %llu • Stand %llu
+Daemon unavailable — edits remain local
+= Dienst nicht erreichbar — Änderungen bleiben hier
+Mouse: click fields, checkboxes, tabs, graph points and buttons
+= Maus: Felder, Kästchen, Reiter, Punkte und Knöpfe anklicken
+Keyboard: Tab/Shift+Tab • arrows • Enter/Space • PgUp/PgDn • Home/End
+= Tasten: Tab/Umschalt+Tab • Pfeile • Enter/Leertaste • Bild auf/ab
+ADVANCED CLOCKS
+= WEITERE TAKTE
+version-checked full-block writes with exact offset readback
+= nach jedem Schreiben zurückgelesen
+offline / saved intent only
+= ohne Dienst, nur gespeicherte Werte
+unavailable for this GPU
+= gibt es auf dieser Karte nicht
+readback %+d MHz • now %s MHz
+= gelesen %+d MHz • jetzt %s MHz
+readback %+d mV • now %s
+= gelesen %+d mV • jetzt %s
+XBAR clock
+= XBAR-Takt
+SYS clock
+= SYS-Takt
+Video clock
+= Video-Takt
+Unavailable rows are retained in portable profiles but cannot be staged for this GPU.
+= Fehlende Takte bleiben im Profil, gelten auf dieser Karte aber nicht.
+Daemon offline: values can be saved locally; Apply remains detached.
+= Dienst aus: Speichern geht, Anwenden nicht.
+STARTUP APPLY
+= BEIM START ANWENDEN
+Choose what to apply when the daemon starts.
+= Was soll beim Start des Dienstes gelten?
+CANCEL
+= ABBRECHEN
+PROFILE %d
+= PROFIL %d
+Empty
+= Leer
+Unavailable
+= Nicht lesbar
+IMPORT CURRENT GPU SETTINGS
+= EINSTELLUNGEN DER KARTE EINLESEN
+Copies the GPU's current settings into a profile slot.
+= Legt die jetzigen Einstellungen der Karte in einem Profilplatz ab.
+Nothing on the GPU is changed.
+= An der Karte wird nichts geändert.
+READ AGAIN
+= NEU LESEN
+Save curve as: %s
+= Kurve sichern als: %s
+DETECT CLOCK LOCK UNDER LOAD
+= TAKTSPERRE UNTER LAST SUCHEN
+Use it while a game is running
+= Während ein Spiel läuft
+Save to: %s
+= Sichern auf: %s
+Saving changes nothing on the GPU; apply the slot to use it.
+= Sichern ändert nichts an der Karte; erst Anwenden wirkt.
+SAVE PROFILE
+= SICHERN
+Include at least one setting
+= Mindestens eines wählen
+Slot %s
+= Platz %s
+Slot %s (replace)
+= Platz %s (ersetzen)
+Slot %s (empty)
+= Platz %s (leer)
+full view: 72x24
+= alles ab 72x24
+A dialog is open that needs more room. Enlarge the terminal to 72x24, or press Esc to close it.
+= Ein Fenster braucht mehr Platz. Bitte das Terminal auf 72x24 vergrößern oder mit Esc schließen.
+keys [ ] 1-5
+= [ ] 1-5
+Editing a value: %s (Enter commits, Esc cancels)
+= Wert ändern: %s (Enter übernimmt, Esc bricht ab)
+Too small: %dx%d, need %dx%d.
+= Zu klein: %dx%d, nötig %dx%d.
+Keys are off; Q or Esc leaves.
+= Tasten sind aus; Q oder Esc beendet.
+IMPORT PROFILES FROM FILE
+= PROFILE AUS DATEI HOLEN
+EXPORT PROFILES TO FILE
+= PROFILE IN DATEI SICHERN
+SWITCH TO EXPORT
+= LIEBER SICHERN
+SWITCH TO IMPORT
+= LIEBER HOLEN
+Adds profiles from a file to your slots.
+= Holt Profile aus einer Datei.
+Saves profiles to a file; no GPU needed.
+= Sichert Profile; geht ohne Karte.
+File: %s
+= Datei: %s
+Saved on: Linux
+= Gesichert unter: Linux
+Saved on: Windows
+= Gesichert unter: Windows
+Older settings file
+= Ältere Datei
+Memory values: choose...
+= Speicherwerte: wählen...
+Memory values: as shown in Green Curve
+= Speicherwerte: wie in Green Curve
+Memory values: doubled (effective)
+= Speicherwerte: verdoppelt (effektiv)
+Curve points: choose...
+= Kurvenpunkte: wählen...
+Curve points: final clocks
+= Kurvenpunkte: fertige Takte
+Curve points: final, some follow core offset
+= Kurvenpunkte: fertig, teils mit GPU-Offset
+Curve points: offsets from stock
+= Kurvenpunkte: Abstand vom Standard
+Profile %s
+= Profil %s
+-> slot %d
+= -> Platz %d
+READ FILE
+= LESEN
+Type the path; Enter finishes; Esc closes
+= Pfad eingeben; Enter fertig, Esc schließt
+IMPORT
+= HOLEN
+EXPORT
+= SICHERN
+VOLTAGE / FREQUENCY
+= SPANNUNG / TAKT
+click selects • preview only
+= Klick wählt • nur Vorschau
+Daemon offline — no authoritative VF snapshot
+= Dienst aus — keine Kurve von der Karte
+actual G %s • M %s • P %s%%%s
+= jetzt G %s • M %s • P %s%%%s
+OVERRIDDEN
+= WEICHT AB
+partial
+= teils
+VF TUNING — CONFIGURED INTENT
+= TAKT UND LEISTUNG
+GPU target
+= GPU-Offset
+Exclude first
+= Ohne erste
+pts
+= P.
+Memory target
+= Speicher
+Power target
+= Leistung
+GPU target offset
+= GPU-Offset
+Exclude first VF
+= Ohne erste VF
+Curve tail
+= Kurvenende
+OFF
+= AUS
+✓ FLATTEN
+= ✓ FLACH
+• PIN
+= • FEST
+2nd click pins
+= 2. Klick: fest
+unavailable until a fresh VF snapshot validates
+= erst mit frischer Kurve
+#%d • %u mV  Base %d  Live %d (%+d)
+= #%d • %u mV  Basis %d  Jetzt %d (%+d)
+#%d • %u mV  Base %d  Live %d
+= #%d • %u mV  Basis %d  Jetzt %d
+Select a populated VF point
+= Einen Punkt wählen
+Target MHz
+= Ziel MHz
+%d flat pts hidden • wheel / PgUp / PgDn
+= %d flache P. versteckt • Rad / Bild auf/ab
+wheel / PgUp / PgDn
+= Rad / Bild auf/ab
+VF POINTS — TARGET AND READBACK
+= VF-PUNKTE
+MODE
+= ART
+BASE
+= BASIS
+TARGET MHz
+= ZIEL MHz
+LIVE
+= JETZT
+DELTA
+= DIFF
+RULE / ACTION
+= REGEL
+[✓] flatten  [•] pin  •  Enter edits absolute target  •  Space cycles mode
+= [✓] flach  [•] fest  •  Enter ändert den Takt  •  Leertaste wechselt
+# Status line
+Daemon unavailable; editing is local and Apply is blocked
+= Dienst nicht erreichbar; Anwenden geht gerade nicht
+Select a GPU before editing or applying settings
+= Bitte zuerst eine Karte wählen
+Live GPU state loaded • click a field or use Tab/Enter
+= Karte eingelesen • Feld anklicken oder Tab/Enter
+Startup apply boots profile %u, but that slot no longer loads; re-bind or disable it
+= Beim Start gilt Profil %u, das sich nicht mehr laden lässt; bitte neu wählen oder abschalten
+Startup apply boots a STALE copy of profile %u; Save that slot again to refresh what boots
+= Beim Start gilt noch die alte Fassung von Profil %u; einmal sichern erneuert sie
+Staged %s value: %d
+= Geändert: %s auf %d
+VF tail editing disabled
+= Das Kurvenende lässt sich gerade nicht ändern
+VF tail editing disabled: daemon/topology unavailable
+= Das Kurvenende lässt sich ohne Dienst nicht ändern
+Select a populated VF point first
+= Bitte zuerst einen Punkt wählen
+VF point #%d tail mode: %s
+= Punkt #%d: %s
+Editing numeric value • typing replaces • click again to append • Enter commits • Esc cancels
+= Wert eingeben • Tippen ersetzt • Enter übernimmt • Esc bricht ab
+Invalid numeric value; edit remains active
+= Ungültiger Wert; bitte noch einmal
+Edit cancelled
+= Abgebrochen
+Enlarge the terminal to 72x24 to save; this view does not show the values
+= Zum Sichern das Terminal auf 72x24 vergrößern; hier fehlen die Werte
+Fan editing disabled
+= Der Lüfter lässt sich gerade nicht ändern
+Fan mode: %s
+= Lüfterart: %s
+fixed
+= fest
+curve
+= Kurve
+Live sensors shown (voltage is estimated from the VF curve); i hides them
+= Messwerte an (Spannung aus der Kurve geschätzt); I blendet sie aus
+Live sensors hidden; i shows them
+= Messwerte aus; I zeigt sie
+Profile clear failed
+= Leeren fehlgeschlagen
+Cleared profile slot %d
+= Platz %d geleert
+Discarded staged changes and restored accepted live intent
+= Änderungen verworfen
+Probe written to %s
+= Prüfung gespeichert in %s
+Probe failed
+= Prüfung fehlgeschlagen
+Asset generation failed
+= Desktop-Dateien fehlgeschlagen
+Linux assets written to %s
+= Desktop-Dateien angelegt in %s
+starting
+= startet
+GPU missing
+= Karte fehlt
+recovering
+= wird wiederhergestellt
+reapplying
+= wird neu angewendet
+ready
+= bereit
+degraded
+= gestört
+VF editing disabled
+= Die Kurve lässt sich gerade nicht ändern
+VF editing disabled: daemon is offline and no authoritative topology is available
+= Die Kurve lässt sich ohne Dienst nicht ändern
+Native zero-RPM enabled: fan ON at %dC, OFF at %dC (%dC gap)
+= Lüfterstopp an: Lüfter läuft ab %dC, steht ab %dC (%dC Abstand)
+Native zero-RPM disabled: the curve remains manual below its first point
+= Lüfterstopp aus: Unter dem ersten Punkt gilt weiter die Kurve
+Import of current GPU settings closed; nothing was saved
+= Einlesen geschlossen; nichts gesichert
+Reading the GPU failed; nothing was changed
+= Die Karte ließ sich nicht lesen; nichts geändert
+No GPU settings could be read. Check the daemon and read again.
+= Keine Einstellungen lesbar. Bitte den Dienst prüfen und neu lesen.
+Choose what to include and the slot to save it to
+= Bitte Inhalt und Platz wählen
+Cannot save: %s
+= Sichern geht nicht: %s
+Saving failed: %s
+= Sichern fehlgeschlagen: %s
+Saved the GPU's current settings to slot %d; apply it to let Green Curve manage them
+= Auf Platz %d gesichert; erst Anwenden macht sie zu eigenen Einstellungen
+Apply blocked: daemon is offline
+= Anwenden geht nicht: Der Dienst läuft nicht
+Apply blocked: this draft is detached from the current daemon/GPU generation; reload or restage it after review
+= Anwenden geht nicht: Karte oder Dienst haben sich geändert; bitte neu laden
+Fan curve is invalid
+= Die Lüfterkurve ist ungültig
+Apply blocked: the draft contains no GPU mutation
+= Nichts zum Anwenden geändert
+Applying staged settings...
+= Wird angewendet...
+Apply outcome unknown
+= Unklar, ob es angewendet wurde
+Apply failed
+= Anwenden fehlgeschlagen
+Applied staged settings
+= Angewendet
+Reset blocked: daemon is offline
+= Reset geht nicht: Der Dienst läuft nicht
+Reset blocked: GPU is not in READY state (phase=%u)
+= Reset geht nicht: Die Karte ist nicht bereit (Phase %u)
+Resetting GPU controls...
+= Karte wird zurückgesetzt...
+Reset outcome unknown
+= Unklar, ob zurückgesetzt wurde
+GPU reset failed
+= Zurücksetzen fehlgeschlagen
+GPU reset to driver defaults
+= Karte läuft wieder mit Standardwerten
+startup unchanged
+= Start unverändert
+Live VF export written
+= Werte gespeichert
+Live VF export failed
+= Speichern der Werte fehlgeschlagen
+Loaded slot %d; the GPU already runs it
+= Platz %d geladen; die Karte läuft schon damit
+Loaded slot %d into the editor, not applied yet; G applies it to the GPU
+= Platz %d geladen, noch nicht angewendet; G wendet ihn an
+Loaded slot %d locally, not applied; daemon is offline, so Apply remains detached
+= Platz %d geladen; ohne Dienst geht Anwenden nicht
+Profile load failed: %s
+= Laden fehlgeschlagen: %s
+Unsaved draft: confirm Discard and load or Keep draft
+= Änderungen offen: verwerfen und laden oder behalten
+Kept the unsaved draft
+= Änderungen behalten
+Slot %d already holds a profile: confirm Replace or Keep
+= Platz %d ist belegt: ersetzen oder behalten
+Slot %d kept; nothing was saved
+= Platz %d behalten; nichts gesichert
+Slot %d selected; it is the one in the editor
+= Platz %d gewählt; er ist schon geladen
+Slot %d selected, not loaded; L loads it into the editor
+= Platz %d gewählt, noch nicht geladen; L lädt ihn
+No saved profile slot to select; save one first
+= Noch kein Profil gesichert
+Profile save failed
+= Sichern fehlgeschlagen
+Saved staged values to profile slot %d
+= Auf Platz %d gesichert
+Reset or save staged changes before switching GPUs
+= Vor dem Kartenwechsel bitte sichern oder verwerfen
+No daemon GPU list is available
+= Der Dienst nennt keine Karten
+Daemon refused the request; showing the last state it published
+= Der Dienst hat abgelehnt; gezeigt wird der letzte Stand
+Daemon is busy; showing the last state it published
+= Der Dienst ist beschäftigt; gezeigt wird der letzte Stand
+Daemon refresh failed
+= Neu lesen fehlgeschlagen
+Hardware override detected: configured intent differs from live readback; Green Curve will not reapply without an explicit Apply
+= Die Karte weicht von den Einstellungen ab; erst Anwenden stellt sie wieder her
+Hardware override detected; configured intent is preserved for review and is not automatically reapplied
+= Die Karte weicht von den Einstellungen ab; sie werden nicht von selbst neu angewendet
+Hardware readback now matches configured intent
+= Die Karte läuft wieder wie eingestellt
+Live GPU state refreshed; VF and independent domains are ready
+= Neu gelesen; alles bereit
+Live GPU state refreshed; some configured domains have no trustworthy hardware readback
+= Neu gelesen; nicht alle Werte sind messbar
+Live state refreshed, but the staged draft is detached from this daemon/GPU/topology generation; reload or restage after review
+= Neu gelesen; die Änderungen passen nicht mehr zur Karte, bitte neu laden
+Daemon online; draft is attached only to advertised safe domains
+= Dienst bereit; nur ein Teil lässt sich ändern
+Daemon reconnected; GPU ready
+= Dienst wieder da; Karte bereit
+Daemon reconnected in degraded mode
+= Dienst wieder da; Karte gestört
+Daemon reconnected, but the existing draft is detached and requires review
+= Dienst wieder da; die Änderungen bitte neu laden
+Automatic restore is off: %s
+= Automatisches Wiederherstellen ist aus: %s
+GPU %s is shown; writes reach it again
+= Gezeigt wird Karte %s; Anwenden geht wieder
+Saved profile
+= Gespeichertes Profil
+The file exists. Press EXPORT again to replace it.
+= Die Datei gibt es schon. Noch einmal SICHERN ersetzt sie.
+Two profiles go to the same slot; choose another slot for one of them.
+= Zwei Profile gehen auf denselben Platz; bitte einen ändern.
+Cannot import this file: %s
+= Diese Datei geht nicht: %s
+Choose where each profile goes, then IMPORT
+= Plätze wählen, dann HOLEN
+Profile file dialog closed; nothing was changed
+= Geschlossen; nichts geändert
+%s failed: %s; nothing was changed
+= %s fehlgeschlagen: %s; nichts geändert
+Imported into slot %s; Load a slot to edit it
+= Auf Platz %s geholt; zum Bearbeiten laden
+Exported slot %s to the file
+= Platz %s in die Datei gesichert
+Choose the profiles to export, or switch to import
+= Profile zum Sichern wählen
+Cannot read saved profiles
+= Die Profile sind nicht lesbar
+Startup policy requires a reachable daemon
+= Dafür muss der Dienst laufen
+Startup policy update failed
+= Der Start ließ sich nicht ändern
+Startup policy updated
+= Start geändert
+Operation failed
+= Fehlgeschlagen
+# Sensor row
+FAN %u%% %u rpm
+= LÜFTER %u%% %u U/min
+FAN %u%%
+= LÜFTER %u%%
+MEM %u MHz
+= SPEICHER %u MHz
+MEM %u
+= SPEICHER %u
+~%umV est p%d
+= ~%umV ca. P%d
+~%u mV est. (pt %d)
+= ~%u mV ca. (P. %d)
+LOAD %u%%
+= LAST %u%%
+Curve
+= Kurve
+Core clock
+= GPU-Takt
+Memory clock
+= Speicher-Takt
+Power limit
+= Power-Limit
+Advanced clocks
+= Weitere Takte

@@ -47,10 +47,16 @@ void draw_mini_view(TuiCanvas* c) {
             vm.editorSlot != 0 && vm.editorSlot == vm.currentSlot ? TUI_STYLE_GREEN : TUI_STYLE_TEXT);
     c->button({24, 5, 3, 1}, ">", ACTION_SLOT_STEP_SAVED, 0, 1);
     c->text(28, 5, out->width - 28, "keys [ ] 1-5", TUI_STYLE_MUTED);
-    c->button({2, 6, 8, 1}, "L LOAD", ACTION_LOAD);
-    c->button({11, 6, 9, 1}, "G APPLY", ACTION_APPLY, 0, 0, vm.dirty && vm.draftAttached);
-    c->button({21, 6, 11, 1}, "R REFRESH", ACTION_REFRESH);
-    c->button({33, 6, 3, 1}, "Q", ACTION_QUIT);
+    int x = 2;
+    const auto place = [c, &x](const char* label, ActionType type, bool selected = false) {
+        const int width = tui_display_columns(tui_shown(label)) + 2;
+        c->button({x, 6, width, 1}, label, type, 0, 0, selected);
+        x += width + 1;
+    };
+    place("L LOAD", ACTION_LOAD);
+    place("G APPLY", ACTION_APPLY, vm.dirty && vm.draftAttached);
+    place("R REFRESH", ACTION_REFRESH);
+    place("Q", ACTION_QUIT);
 
     const TuiRect status{2, 7, inner, out->height - 6};
     if (vm.editing) {

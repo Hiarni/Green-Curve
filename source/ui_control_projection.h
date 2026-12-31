@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ui_text_win.h"
+
 // Convert UTF-8 UI text to a NUL-terminated UTF-16 buffer for wide Win32 APIs.
 // Returns the character count written (excluding NUL).  Truncates cleanly on
 // oversized inputs so callers never depend on the process ANSI code page.

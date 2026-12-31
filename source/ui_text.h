@@ -104,8 +104,10 @@ private:
     std::string translate(const std::string& text, int depth) const {
         std::string out;
         if (depth > kMaxDepth || whole(text, &out, depth)) return depth > kMaxDepth ? text : out;
-        if (text[0] == ' ') return " " + translate(text.substr(1), depth);
-        for (const char* separator : { "\r\n", "\n", "  |  ", " | " }) {
+        for (const char* mark : { " ", "[x] ", "[ ] " })
+            if (text.compare(0, strlen(mark), mark) == 0) return mark + translate(text.substr(strlen(mark)), depth);
+        if (!text.empty() && text.back() == ' ') return translate(text.substr(0, text.size() - 1), depth) + " ";
+        for (const char* separator : { "\r\n", "\n", "  |  ", " | ", "  \xE2\x80\xA2  ", " \xE2\x80\xA2 " }) {
             const size_t cut = text.find(separator);
             if (cut == std::string::npos) continue;
             const size_t next = cut + strlen(separator);

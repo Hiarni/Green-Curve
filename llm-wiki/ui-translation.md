@@ -3,7 +3,8 @@
 Source anchors: `source/ui_text.h` (matching), `source/ui_text_win.h` (Win32
 helpers), `source/gui_language.cpp` (setting and list box), `source/text/de_*.txt`
 (the texts), `tools/ui_text_build.py` (tables and checks),
-`tests/ui_text_tests.cpp` (15408), `check_shown_texts` in `tools/ui_gates.py`.
+`tests/ui_text_tests.cpp` (15408), `check_shown_texts` in `tools/ui_gates.py`;
+Linux: `source/linux_tui_text.h`, `tests/tui_translation_tests.cpp` (15409).
 
 ## How it works
 
@@ -23,7 +24,13 @@ helpers), `source/gui_language.cpp` (setting and list box), `source/text/de_*.tx
 - **User content is never translated** (edit fields, `ui_text_is_user_content`).
 - **Setting:** `[ui] language=auto|de|en` in the settings file; `auto` follows
   Windows. Switching applies at once (`ui_text_refresh`). Setup has no setting
-  and follows Windows.
+  and follows Windows. A program starts in English until it reads the setting,
+  so command line runs and tests read the same on every system.
+- **Terminal interface (Linux):** `TuiCanvas::text` translates, `raw` does not
+  (typed values). Its table is `de_linux.txt`, separate because places are
+  narrow. `auto` follows `LC_ALL`, `LC_MESSAGES`, `LANG`. Buttons take their
+  width from the shown label. Test 15409 draws every tab in all sizes and fails
+  when a German text is cut off where the English one fits.
 
 ## Adding or changing a text
 

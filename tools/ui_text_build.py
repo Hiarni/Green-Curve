@@ -48,7 +48,7 @@ def entries():
                     raise ValueError(f"{where}: a German line without an English one")
                 yield where, english, line[2:]
                 english = None
-            elif line and not line.startswith("#"):
+            elif line and not line.startswith("# "):
                 if english is not None:
                     raise ValueError(f"{where}: no German text for {english!r}")
                 english = line
@@ -58,8 +58,11 @@ def build():
     """Return ({path: table text}, list of problems)."""
     lines = source_lines()
     everything = "\n".join(lines)
-    table, parts, problems = {}, {}, []
+    # The terminal interface has a table of its own, so it may word a text differently.
+    tables, parts, problems = {}, {}, []
     for where, english, german in entries():
+        part = where.split(".")[0]
+        table = tables.setdefault(part == "de_linux", {})
         if english.endswith("~"):
             found = {line.strip() for line in lines if line.strip().startswith(english[:-1])}
             found = {CODE.sub(lambda m: m.group().replace("hs", "s"), line) for line in found}
@@ -78,7 +81,7 @@ def build():
             if [c[-1] for c in CODE.findall(en)] != [c[-1] for c in CODE.findall(de)]:
                 problems.append(f"{where}: format codes differ: {en!r}")
             if en not in table:
-                parts.setdefault(where.split(".")[0], []).append((en, de))
+                parts.setdefault(part, []).append((en, de))
             if table.setdefault(en, de) != de:
                 problems.append(f"{where}: two translations for {en!r}")
     files = {}
@@ -86,8 +89,9 @@ def build():
         files[f"source/text/{part}.inc"] = (
             f"// Written by tools/ui_text_build.py from source/text/{part}.txt.  Do not edit.\n" +
             "".join(f'{{ "{en}", "{de}" }},\n' for en, de in pairs))
-        if f'#include "text/{part}.inc"' not in read("source/ui_text_de.h"):
-            problems.append(f"source/ui_text_de.h does not include text/{part}.inc")
+        header = "source/linux_tui_text.h" if part == "de_linux" else "source/ui_text_de.h"
+        if f'#include "text/{part}.inc"' not in read(header):
+            problems.append(f"{header} does not include text/{part}.inc")
     return files, problems
 
 

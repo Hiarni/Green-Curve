@@ -296,6 +296,8 @@ struct TuiLayout {
     // Rows the fan-point table can draw; zero when the fan tab is not laid out.
     // Used to stop wheel/page scrolling at the end of that list too.
     int fanVisibleRows;
+    // Texts whose translation is longer than their place; the tests want none.
+    std::vector<std::string> cutTranslations;
 };
 
 int tui_display_columns(const std::string& text);
