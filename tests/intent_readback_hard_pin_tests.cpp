@@ -139,6 +139,9 @@ static int offset_surface_tests() {
         r.controlState.gpuOffsetMHz = 75;
         r.desired.authoring = {};
         if (compare_intent_to_readback(&r).divergedDomains) return 15348;
+        // With points left out it can only be in the table, whatever the scalar says.
+        r.desired.gpuOffsetExcludeLowCount = 12;
+        if (compare_intent_to_readback(&r).divergedDomains != kVf) return 15348;
     }
     {
         // 15349: a point stored as base plus offset follows the base; a captured one too.

@@ -120,9 +120,10 @@ static inline IntentPointContext intent_point_context(const ServiceResponse* res
         response->snapshot.curve, response->snapshot.freqOffsets, VF_NUM_POINTS);
     // The writer's own rule.  A later request that did not name the offset leaves
     // it in the scalar although a lock or point joined it; the readback says so.
+    // Not with points left out: the scalar moves every point.
     context.offsetInVf = service_scoped_graphics_offset_in_vf(desired, false, true) &&
         ((desired.authoring.graphicsPrecise && desired.authoring.graphicsSurface == DESIRED_GRAPHICS_VF_COMPONENT) ||
-         !intent_gpu_offset_in_scalar_readback(response));
+         desired.gpuOffsetExcludeLowCount > 0 || !intent_gpu_offset_in_scalar_readback(response));
     return context;
 }
 
