@@ -234,6 +234,7 @@ static bool load_profile_from_config(const char* path, int slot, DesiredSettings
         desired->hasFan = true;
         desired->fanMode = fanMode;
         desired->fanAuto = fanMode == FAN_MODE_AUTO;
+        if (fanMode == FAN_MODE_FIXED) desired->fanPercent = 50;  // without a duty: never a standing fan
         hasExplicitFanMode = true;
     }
 

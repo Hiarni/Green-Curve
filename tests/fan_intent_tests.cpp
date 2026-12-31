@@ -17,6 +17,9 @@
 #include "app_shared.h"
 #include "fan_curve.h"
 #include "fan_intent_policy.h"
+#include "fan_runtime_policy.h"
+#include "fan_curve_dialog_policy.h"
+#include "desired_settings_ui_policy.h"
 #include "gui_apply_shape_policy.h"
 #include "profile_ownership_policy.h"
 #include "service_scoped_apply_policy.h"
@@ -186,8 +189,52 @@ static int upgrade_cases() {
     return 0;
 }
 
+// 15253-15259: fixed duties, the curve downshift and the curve editor.
+static int runtime_and_editor_cases() {
+    // During an Apply from 40% to 70% the published intent still says 40.
+    if (fan_reported_fixed_percent(true, 70, 40, 40) != 70 ||
+        fan_reported_fixed_percent(true, 0, 0, 55) != 0 ||
+        fan_reported_fixed_percent(false, 0, 40, 55) != 40 ||
+        fan_reported_fixed_percent(false, 0, 0, 55) != 55) return 15253;
+    // 90% chosen at 84 C, downshift 10 C: 80 C holds 90% and keeps 84 as reference.
+    FanCurveTarget t = fan_curve_target_with_downshift(false, 84, 80, 90, 84, 10);
+    if (t.changed || t.percent != 90 || t.referenceTempC != 84) return 15254;
+    t = fan_curve_target_with_downshift(false, 72, 74, 90, 84, 10);
+    if (!t.changed || t.percent != 72 || t.referenceTempC != 74) return 15255;
+    t = fan_curve_target_with_downshift(false, 95, 86, 90, 84, 10);
+    if (!t.changed || t.percent != 95) return 15255;
+    t = fan_curve_target_with_downshift(false, 90, 82, 90, 84, 10);
+    if (t.changed || t.referenceTempC != 84 ||
+        !fan_curve_target_with_downshift(true, 20, 30, 90, 84, 10).changed) return 15256;
+    // A fixed 0% is a setting, 50 only the start value of a change of mode.
+    DesiredSettings d = {};
+    d.hasFan = true;
+    d.fanMode = FAN_MODE_FIXED;
+    fan_curve_set_default(&d.fanCurve);
+    normalize_desired_settings_for_ui(&d);
+    if (d.fanPercent != 0) return 15257;
+    d.fanMode = FAN_MODE_AUTO;
+    normalize_desired_settings_for_ui(&d);
+    if (d.fanPercent != 50) return 15257;
+    // Points between their neighbours; no room means nothing may be corrected.
+    FanCurveConfig c = {};
+    c.points[0] = { gc_bool8_from_bool(true), 44, 30 };
+    c.points[1] = { gc_bool8_from_bool(true), 45, 35 };
+    c.points[2] = { gc_bool8_from_bool(false), 90, 90 };
+    c.points[3] = { gc_bool8_from_bool(true), 46, 50 };
+    int low = 0, high = 0;
+    if (!fan_dialog_point_range(&c, 1, FAN_POINT_TEMPERATURE, &low, &high) || low != 45 || high != 45 ||
+        !fan_dialog_point_range(&c, 1, FAN_POINT_PERCENT, &low, &high) || low != 30 || high != 50) return 15258;
+    c.points[3].temperatureC = 45;
+    if (fan_dialog_point_range(&c, 1, FAN_POINT_TEMPERATURE, &low, &high) || low != 45 || high != 45) return 15258;
+    if (!fan_dialog_offers_interval(2500, 2500) || fan_dialog_offers_interval(2500, 1000) ||
+        !fan_dialog_offers_interval(1500, 250)) return 15259;
+    return 0;
+}
+
 static int run() {
     if (int failure = policy_cases()) return failure;
+    if (int failure = runtime_and_editor_cases()) return failure;
     return upgrade_cases();
 }
 } // namespace fan_intent_cases
@@ -344,6 +391,12 @@ static int run() {
     g_app.activeFanMode = FAN_MODE_FIXED;
     if (service_enforce_fan_runtime_matches_intent("test", note, sizeof(note)) !=
             SERVICE_FAN_INTENT_HELD || fixedStarts) return 12767;
+
+    // 60% to 62% is within the readback tolerance and still another duty.
+    g_serviceActiveDesired.fanPercent = 62;
+    g_app.fanPercent[0] = g_app.fanPercent[1] = 62;
+    if (service_enforce_fan_runtime_matches_intent("test", note, sizeof(note)) !=
+            SERVICE_FAN_INTENT_REPAIRED || fixedStarts != 1 || g_app.activeFanFixedPercent != 62) return 15260;
 
     // A repair that cannot take effect is reported, never hidden.
     reset_gpu();

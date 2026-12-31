@@ -378,6 +378,8 @@ static bool load_desired_settings_from_sections(const IniDocument* doc,
         }
         desired->hasFan = true;
         desired->fanAuto = desired->fanMode == FAN_MODE_AUTO;
+        // A fixed mode without a duty never means a standing fan.
+        if (desired->fanMode == FAN_MODE_FIXED) desired->fanPercent = 50;
         hasExplicitFanMode = true;
     }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "fan_zero_rpm_gui_policy.h"
+#include "fan_curve_dialog_policy.h"
 static int fan_curve_dialog_combo_value(HWND combo, int fallback) {
     if (!combo) return fallback;
     int sel = (int)SendMessageA(combo, CB_GETCURSEL, 0, 0);
@@ -72,26 +73,8 @@ static void fan_curve_dialog_sync_controls() {
     }
 }
 
-static void fan_curve_dialog_temperature_bounds(const FanCurveConfig* curve, int pointIndex, int* minimumOut, int* maximumOut) {
-    int minimum = 0;
-    int maximum = 100;
-    if (curve) {
-        for (int i = pointIndex - 1; i >= 0; i--) {
-            if (!curve->points[i].enabled) continue;
-            minimum = curve->points[i].temperatureC + 1;
-            break;
-        }
-        for (int i = pointIndex + 1; i < FAN_CURVE_MAX_POINTS; i++) {
-            if (!curve->points[i].enabled) continue;
-            maximum = curve->points[i].temperatureC - 1;
-            break;
-        }
-    }
-    minimum = nvmax(0, minimum);
-    maximum = nvmin(100, maximum);
-    if (maximum < minimum) maximum = minimum;
-    if (minimumOut) *minimumOut = minimum;
-    if (maximumOut) *maximumOut = maximum;
+static bool fan_curve_dialog_temperature_bounds(const FanCurveConfig* curve, int pointIndex, int* minimumOut, int* maximumOut) {
+    return fan_dialog_point_range(curve, pointIndex, FAN_POINT_TEMPERATURE, minimumOut, maximumOut);
 }
 
 static bool fan_curve_dialog_temperature_in_bounds(const FanCurveConfig* curve, int pointIndex, int value) {
@@ -101,26 +84,8 @@ static bool fan_curve_dialog_temperature_in_bounds(const FanCurveConfig* curve, 
     return value >= minimum && value <= maximum;
 }
 
-static void fan_curve_dialog_percent_bounds(const FanCurveConfig* curve, int pointIndex, int* minimumOut, int* maximumOut) {
-    int minimum = 0;
-    int maximum = 100;
-    if (curve) {
-        for (int i = pointIndex - 1; i >= 0; i--) {
-            if (!curve->points[i].enabled) continue;
-            minimum = curve->points[i].fanPercent;
-            break;
-        }
-        for (int i = pointIndex + 1; i < FAN_CURVE_MAX_POINTS; i++) {
-            if (!curve->points[i].enabled) continue;
-            maximum = curve->points[i].fanPercent;
-            break;
-        }
-    }
-    minimum = nvmax(0, minimum);
-    maximum = nvmin(100, maximum);
-    if (maximum < minimum) maximum = minimum;
-    if (minimumOut) *minimumOut = minimum;
-    if (maximumOut) *maximumOut = maximum;
+static bool fan_curve_dialog_percent_bounds(const FanCurveConfig* curve, int pointIndex, int* minimumOut, int* maximumOut) {
+    return fan_dialog_point_range(curve, pointIndex, FAN_POINT_PERCENT, minimumOut, maximumOut);
 }
 
 static bool fan_curve_dialog_percent_in_bounds(const FanCurveConfig* curve, int pointIndex, int value) {
@@ -262,6 +227,9 @@ static void fan_curve_dialog_toggle_point(int pointIndex, HWND hwnd) {
         return;
     }
 
+    // Disabled points are stored behind the enabled ones; one that comes back
+    // moves to its place, or it would be judged against the wrong neighbours.
+    if (candidate.points[pointIndex].enabled) fan_curve_normalize(&candidate);
     g_fanCurveDialog.working = candidate;
     fan_curve_dialog_sync_controls();
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -284,11 +252,11 @@ static void fan_curve_dialog_sanitize_temperature_edit(int pointIndex) {
 
     int minimum = 0;
     int maximum = 100;
-    if (g_fanCurveDialog.working.points[pointIndex].enabled) {
-        fan_curve_dialog_temperature_bounds(&g_fanCurveDialog.working, pointIndex, &minimum, &maximum);
-    }
+    if (g_fanCurveDialog.working.points[pointIndex].enabled &&
+        !fan_curve_dialog_temperature_bounds(&g_fanCurveDialog.working, pointIndex, &minimum, &maximum)) return;
 
-    int value = g_fanCurveDialog.working.points[pointIndex].temperatureC;
+    // An emptied field gets back what it held, not the digit left before the last one went.
+    int value = buf[0] ? g_fanCurveDialog.working.points[pointIndex].temperatureC : g_fanCurveDialog.editStartValue;
     if (buf[0] && parse_int_strict(buf, &value)) {
         if (value < minimum) value = minimum;
         if (value > maximum) value = maximum;
@@ -310,11 +278,11 @@ static void fan_curve_dialog_sanitize_percent_edit(int pointIndex) {
 
     int minimum = 0;
     int maximum = 100;
-    if (g_fanCurveDialog.working.points[pointIndex].enabled) {
-        fan_curve_dialog_percent_bounds(&g_fanCurveDialog.working, pointIndex, &minimum, &maximum);
-    }
+    if (g_fanCurveDialog.working.points[pointIndex].enabled &&
+        !fan_curve_dialog_percent_bounds(&g_fanCurveDialog.working, pointIndex, &minimum, &maximum)) return;
 
-    int value = g_fanCurveDialog.working.points[pointIndex].fanPercent;
+    // An emptied field gets back what it held, not the digit left before the last one went.
+    int value = buf[0] ? g_fanCurveDialog.working.points[pointIndex].fanPercent : g_fanCurveDialog.editStartValue;
     if (buf[0] && parse_int_strict(buf, &value)) {
         value = clamp_percent(value);
         if (value < minimum) value = minimum;
@@ -450,6 +418,12 @@ static bool fan_curve_dialog_commit(HWND hwnd) {
         return false;
     }
 
+    // A profile switch goes on while this window is open.
+    if ((g_app.guiFanMode != g_fanCurveDialog.openedFanMode ||
+         !fan_curve_equals(&g_app.guiFanCurve, &g_fanCurveDialog.opened)) &&
+        gc_message_box(hwnd, "The fan settings changed while this window was open, for example by a profile switch.\n\n"
+            "Replace them with the curve shown here?", "Green Curve", MB_YESNO | MB_ICONWARNING) != IDYES) return false;
+
     copy_fan_curve(&g_app.guiFanCurve, &validated);
     ensure_valid_fan_curve_config(&g_app.guiFanCurve);
     g_app.guiHasUserModifiedValues = true;
@@ -515,8 +489,8 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
                 dp(304), dp(296), dp(150), dp(180),
                 hwnd, (HMENU)(INT_PTR)FAN_DIALOG_INTERVAL_ID, g_app.hInst, nullptr);
             style_combo_control(g_fanCurveDialog.intervalCombo);
-            const int intervals[] = { 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000 };
-            for (int value : intervals) {
+            for (int value = 250; value <= 5000; value += 250) {
+                if (!fan_dialog_offers_interval(value, g_fanCurveDialog.working.pollIntervalMs)) continue;
                 char text[32] = {};
                 StringCchPrintfA(text, ARRAY_COUNT(text), "%.2fs", (double)value / 1000.0);
                 int index = (int)SendMessageA(g_fanCurveDialog.intervalCombo, CB_ADDSTRING, 0, (LPARAM)text);
@@ -643,8 +617,11 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
             }
             if (((id >= FAN_DIALOG_TEMP_BASE && id < FAN_DIALOG_TEMP_BASE + FAN_CURVE_MAX_POINTS) ||
                  (id >= FAN_DIALOG_PERCENT_BASE && id < FAN_DIALOG_PERCENT_BASE + FAN_CURVE_MAX_POINTS)) &&
-                notification == EN_CHANGE) {
-                fan_curve_dialog_update_working_from_controls(hwnd);
+                (notification == EN_CHANGE || notification == EN_SETFOCUS)) {
+                if (notification == EN_CHANGE) fan_curve_dialog_update_working_from_controls(hwnd);
+                else g_fanCurveDialog.editStartValue = id >= FAN_DIALOG_PERCENT_BASE && id < FAN_DIALOG_PERCENT_BASE + FAN_CURVE_MAX_POINTS
+                    ? g_fanCurveDialog.working.points[id - FAN_DIALOG_PERCENT_BASE].fanPercent
+                    : g_fanCurveDialog.working.points[id - FAN_DIALOG_TEMP_BASE].temperatureC;
                 return 0;
             }
             if (id >= FAN_DIALOG_TEMP_BASE && id < FAN_DIALOG_TEMP_BASE + FAN_CURVE_MAX_POINTS && notification == EN_KILLFOCUS) {
@@ -770,6 +747,8 @@ static void open_fan_curve_dialog() {
 
     ensure_valid_fan_curve_config(&g_app.guiFanCurve);
     copy_fan_curve(&g_fanCurveDialog.working, &g_app.guiFanCurve);
+    copy_fan_curve(&g_fanCurveDialog.opened, &g_app.guiFanCurve);
+    g_fanCurveDialog.openedFanMode = g_app.guiFanMode;
 
     RECT ownerRect = {};
     GetWindowRect(g_app.hMainWnd, &ownerRect);

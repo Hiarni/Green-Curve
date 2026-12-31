@@ -38,6 +38,9 @@ static bool fan_setting_matches_current(int wantMode, int wantPct, const FanCurv
             fan_curve_equals(wantCurve, &g_app.activeFanCurve);
     }
     if (g_app.fanIsAuto || g_app.fanCount == 0) return false;
+    // The runtime keeps writing its own duty, so one within the readback
+    // tolerance is still another setting.
+    if (g_app.fanFixedRuntimeActive && clamp_percent(wantPct) != clamp_percent(g_app.activeFanFixedPercent)) return false;
     for (unsigned int fan = 0; fan < g_app.fanCount; fan++) {
         int gotPct = (int)g_app.fanPercent[fan];
         if (!manual_fan_readback_matches_target(wantPct, gotPct,

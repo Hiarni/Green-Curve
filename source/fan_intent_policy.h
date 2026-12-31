@@ -43,6 +43,15 @@ static inline int service_reported_fan_intent_mode(bool intentOwnsFan,
     return fan_runtime_driven_mode(curveRuntimeActive, fixedRuntimeActive);
 }
 
+// The fixed duty behind that mode.  A running runtime is the only truth about
+// itself: during an Apply the published intent is still the outgoing one, and
+// taking its duty made every change from one fixed value to another look stale.
+static inline int fan_reported_fixed_percent(bool ownRuntimeActive, int runtimePercent,
+                                             int intentPercent, int liveTargetPercent) {
+    if (ownRuntimeActive) return runtimePercent;
+    return intentPercent > 0 ? intentPercent : liveTargetPercent;
+}
+
 // Whether the Linux daemon fan worker is actively maintaining a custom fan
 // mode (Curve or Fixed) on the currently selected GPU. Shared by the worker
 // loop and snapshot publication so the two cannot disagree after lockout,

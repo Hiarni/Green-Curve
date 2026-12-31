@@ -24,6 +24,8 @@ static void service_refresh_live_sensors() {
     g_serviceLiveSensorsReadTickMs = now;
     ServiceLiveSensors live = {};
     if (nvml_ensure_ready()) {
+        // Only a curve reads the temperature on its own often enough.
+        if (g_app.fanFixedRuntimeActive) (void)nvml_read_temperature(nullptr, nullptr, 0);
         unsigned int mhz = 0;
         if (g_nvml_api.getClock &&
             g_nvml_api.getClock(g_app.nvmlDevice, NVML_CLOCK_GRAPHICS,

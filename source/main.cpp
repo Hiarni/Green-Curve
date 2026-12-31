@@ -646,9 +646,9 @@ struct FanCurveDialogState {
     HWND percentEdits[FAN_CURVE_MAX_POINTS];
     HWND intervalCombo, hysteresisCombo, zeroRpmCheck;
     HWND zeroRpmHysteresisCombo, zeroRpmDescription;
-    HWND okButton;
-    HWND cancelButton;
-    FanCurveConfig working;
+    HWND okButton, cancelButton;
+    FanCurveConfig working, opened;   // edited; as it was when the window opened
+    int openedFanMode, editStartValue;
     HBRUSH hEditBrush;
     HBRUSH hListBrush;
     HBRUSH hInputBrush;

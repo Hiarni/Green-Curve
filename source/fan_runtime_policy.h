@@ -132,6 +132,24 @@ static inline FanRuntimeEscalation fan_runtime_escalation_after_auto_restore(
                                 : FAN_RUNTIME_ESCALATION_EMERGENCY_MAX;
 }
 
+// The duty a curve tick aims for.  A lower duty than the last one waits until
+// the GPU is `hysteresisC` cooler than when that one was chosen; until then the
+// last duty and the temperature it belongs to stay the reference.
+struct FanCurveTarget {
+    bool changed;
+    int percent;
+    int referenceTempC;
+};
+
+static inline FanCurveTarget fan_curve_target_with_downshift(bool start,
+    int curvePercent, int temperatureC, int lastPercent, int lastTemperatureC, int hysteresisC) {
+    if (hysteresisC < 0) hysteresisC = 0;
+    if (start || curvePercent > lastPercent ||
+        (curvePercent < lastPercent && temperatureC <= lastTemperatureC - hysteresisC))
+        return { true, curvePercent, temperatureC };
+    return { false, lastPercent, temperatureC > lastTemperatureC ? temperatureC : lastTemperatureC };
+}
+
 struct FanRuntimeDecision {
     bool shouldWrite;
     bool useDriverAuto;

@@ -59,15 +59,18 @@ static void initialize_gui_fan_settings_from_live_state(bool syncGuiCurve) {
         g_app.activeFanMode = intentMode;
     }
     if (g_app.activeFanMode == FAN_MODE_FIXED) {
-        int intentPct = current_green_curve_fan_intent_fixed_percent();
-        g_app.activeFanFixedPercent = intentPct > 0 ? intentPct : current_manual_fan_target_percent();
+        g_app.activeFanFixedPercent = fan_reported_fixed_percent(
+            app_is_service_process() && g_app.fanFixedRuntimeActive, g_app.activeFanFixedPercent,
+            current_green_curve_fan_intent_fixed_percent(), current_manual_fan_target_percent());
     }
     if (g_app.guiFanMode < FAN_MODE_AUTO || g_app.guiFanMode > FAN_MODE_CURVE) {
         g_app.guiFanMode = g_app.activeFanMode;
     }
     if (g_app.guiFanMode == FAN_MODE_FIXED) {
         if (g_app.guiFanFixedPercent <= 0) {
-            g_app.guiFanFixedPercent = g_app.activeFanFixedPercent > 0 ? g_app.activeFanFixedPercent : 50;
+            // 50 is only the start value for a change of mode; an applied 0% is 0%.
+            g_app.guiFanFixedPercent = g_app.activeFanMode == FAN_MODE_FIXED || g_app.activeFanFixedPercent > 0
+                ? g_app.activeFanFixedPercent : 50;
         }
     } else {
         g_app.guiFanFixedPercent = current_displayed_fan_percent();
@@ -571,6 +574,9 @@ static void apply_fan_curve_tick_once() {
 
     // Phase 2a: fixed-fan mode — NVML calls are made WITHOUT holding g_appLock.
     if (fixedActive) {
+        // A fixed duty does not depend on the temperature, but the display and
+        // the log do; a failed read marks it unknown and changes nothing else.
+        (void)nvml_read_temperature(nullptr, nullptr, 0);
         bool needsReapply = (g_app.fanRuntimeLastApplyTickMs == 0) ||
             ((now - g_app.fanRuntimeLastApplyTickMs) >= backoffMs);
         bool matches = false;
@@ -656,20 +662,14 @@ static void apply_fan_curve_tick_once() {
             driverAutoActive, lastApplyTickMs, consecutiveFailures, now,
             detail, sizeof(detail))) return;
 
-    int targetPercent = fan_curve_interpolate_percent(&activeCurve, currentTempC);
-    if (driverAutoActive || !hasLastAppliedTemp || targetPercent > lastAppliedPercent) {
-        shouldApply = true;
-    } else if (targetPercent < lastAppliedPercent) {
-        int minDrop = activeCurve.hysteresisC;
-        if (minDrop < 0) minDrop = 0;
-        if (currentTempC <= lastAppliedTempC - minDrop) {
-            shouldApply = true;
-        }
-        // If hysteresis blocked the drop, do not let the timed re-apply override it.
-        // The fan will adjust naturally when the temperature drops past the hysteresis
-        // threshold. This prevents the re-apply timer from defeating user-configured
-        // hysteresis smoothing.
-    }
+    // While the downshift holds a duty, the timed check below judges and
+    // rewrites that duty, not the lower one the curve would give now.
+    const FanCurveTarget target = fan_curve_target_with_downshift(
+        driverAutoActive || !hasLastAppliedTemp,
+        fan_curve_interpolate_percent(&activeCurve, currentTempC), currentTempC,
+        lastAppliedPercent, lastAppliedTempC, activeCurve.hysteresisC);
+    const int targetPercent = target.percent;
+    shouldApply = target.changed;
     if (!shouldApply) {
         backoffMs = FAN_RUNTIME_REAPPLY_INTERVAL_MS;
         if (consecutiveFailures > 0) {
@@ -686,7 +686,7 @@ static void apply_fan_curve_tick_once() {
                 if (matches) {
                     EnterCriticalSection(&g_appLock);
                     g_app.fanCurveLastAppliedPercent = targetPercent;
-                    g_app.fanCurveLastAppliedTempC = currentTempC;
+                    g_app.fanCurveLastAppliedTempC = target.referenceTempC;
                     g_app.fanCurveHasLastAppliedTemp = true;
                     mark_fan_runtime_success(now);
                     LeaveCriticalSection(&g_appLock);
@@ -717,7 +717,7 @@ static void apply_fan_curve_tick_once() {
     g_app.activeFanMode = FAN_MODE_CURVE;
     g_app.activeFanFixedPercent = targetPercent;
     g_app.fanCurveLastAppliedPercent = targetPercent;
-    g_app.fanCurveLastAppliedTempC = currentTempC;
+    g_app.fanCurveLastAppliedTempC = target.referenceTempC;
     g_app.fanCurveHasLastAppliedTemp = true;
     bool transitionedFromDriverAuto = g_app.fanCurveDriverAutoActive;
     g_app.fanCurveDriverAutoActive = false;

@@ -487,6 +487,11 @@ Defined in `source/gpu_core.h`:
   stop/start** thresholds. It does not use `zero-RPM off`, which could be read
   as the feature being disabled rather than the fan currently being stopped.
 - Min dialog size: 500x580 dp
+- Bounds, the choice of intervals and what an emptied field falls back to are
+  pure (`source/fan_curve_dialog_policy.h`): a point without room between its
+  neighbours keeps its value, a switched-on point is normalized into order, and
+  the interval list always contains the stored one (15253-15260). The dialog
+  asks before it replaces a curve or mode that changed while it was open.
 
 ## Runtime enforcement
 
@@ -504,6 +509,10 @@ Linux and Windows share the pure transition contract in
 hysteresis, curve, and force-refresh state; output is the next percentage and
 whether a write is required. Rising demand applies immediately. A falling
 target is held until temperature crosses the configured hysteresis threshold.
+On Windows `fan_curve_target_with_downshift()` answers for that threshold; the
+fixed mode reads the temperature too, so the display does not go stale, and a
+stored 0 % stays 0 %. A fixed profile without a duty loads as 50 %, never 0.
+A duty inside the readback tolerance is still another setting and is written.
 The Linux daemon computes the initial percentage during Apply, waits
 interruptibly for the normalized `pollIntervalMs`, and wakes immediately on new
 desired state, reset, shutdown, or repeated NVML failure. After repeated

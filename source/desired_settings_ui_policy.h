@@ -61,11 +61,12 @@ static inline void normalize_desired_settings_for_ui(DesiredSettings* desired) {
             desired->powerLimitPct == 0 ? 100 : desired->powerLimitPct);
     }
     if (desired->hasFan) {
-        // A fan duty, unlike the power limit, really is 0..100.
-        desired->fanPercent = desired_ui_clamp_fan_percent(
-            desired->fanPercent <= 0 ? 50 : desired->fanPercent);
         if (desired->fanMode < FAN_MODE_AUTO || desired->fanMode > FAN_MODE_CURVE)
             desired->fanMode = FAN_MODE_AUTO;
+        // A fan duty, unlike the power limit, really is 0..100, and a fixed 0%
+        // is a setting.  In the other modes 50 is what a change to Fixed starts with.
+        desired->fanPercent = desired_ui_clamp_fan_percent(
+            desired->fanPercent <= 0 && desired->fanMode != FAN_MODE_FIXED ? 50 : desired->fanPercent);
         desired->fanAuto = desired->fanMode == FAN_MODE_AUTO;
         fan_curve_normalize(&desired->fanCurve);
         char err[128] = {};
