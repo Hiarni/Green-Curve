@@ -5,6 +5,7 @@
 
 #include "vf_writable_point_policy.h"
 #include "desired_topology_binding.h"
+#include "fan_curve_api.h"
 #include <stdio.h>
 
 // The hardware transition includes cleanup and retained graphics dependencies.
@@ -193,7 +194,9 @@ static inline bool service_build_scoped_apply_plan_bound(const DesiredSettings* 
             owned.fanAuto = release || requested.fanAuto;
             owned.fanMode = release ? FAN_MODE_AUTO : requested.fanMode;
             owned.fanPercent = release ? 0 : requested.fanPercent;
-            owned.fanCurve = release ? FanCurveConfig{} : requested.fanCurve;
+            // As in every record without a curve of its own: an editor that
+            // starts from this one switches to a curve it can apply and save.
+            if (release) fan_curve_set_default(&owned.fanCurve); else owned.fanCurve = requested.fanCurve;
         }
         if (requested.hasXbarOffsetKhz) {
             owned.hasXbarOffsetKhz = !release;

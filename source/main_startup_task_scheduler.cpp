@@ -108,7 +108,7 @@ static HRESULT startup_task_call(StartupTaskAction action, const WCHAR* name, st
     if (xml && action == STARTUP_TASK_REGISTER) call->xml = *xml;
     HANDLE thread = CreateThread(nullptr, 0, startup_task_call_thread, param.get(), 0, nullptr);
     if (!thread) return HRESULT_FROM_WIN32(GetLastError());
-    param.release();  // owned by the thread now
+    (void)param.release();  // owned by the thread now
     const bool finished = startup_task_wait(thread, STARTUP_TASK_CALL_TIMEOUT_MS);
     CloseHandle(thread);
     const HRESULT result = finished ? call->result : HRESULT_FROM_WIN32(ERROR_TIMEOUT);
@@ -122,7 +122,7 @@ static HRESULT startup_task_call(StartupTaskAction action, const WCHAR* name, st
 // acts on it inside this, so it cannot undo a choice made meanwhile.
 class StartupTaskLock {
     static HANDLE mutex() {
-        static const HANDLE handle = CreateMutexW(nullptr, FALSE, nullptr);
+        static HANDLE handle = CreateMutexW(nullptr, FALSE, nullptr);
         return handle;
     }
     bool held_;

@@ -160,5 +160,11 @@ int run_scoped_apply_tests() {
     if (!service_build_scoped_apply_plan(&old, request, curve, floor, false,
             &plan, why, sizeof(why), true) || plan.graphicsOffsetViaVf || plan.cleanupPoints ||
         plan.hardware.gpuOffsetMHz != 150) return 15234;
+    // 15330: a released fan leaves a curve an editor can switch to.
+    old = {}; old.hasFan = 1; old.fanMode = FAN_MODE_FIXED; old.fanPercent = 40;
+    request = {}; request.applicationScope = DESIRED_SCOPE_EXPLICIT_RELEASE;
+    request.hasFan = 1; request.fanAuto = 1; request.fanMode = FAN_MODE_AUTO;
+    if (!service_build_scoped_apply_plan(&old, request, curve, floor, false, &plan, why, sizeof(why), true) ||
+        plan.owned.hasFan || !fan_curve_validate(&plan.owned.fanCurve, why, sizeof(why))) return 15330;
     return 0;
 }

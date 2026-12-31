@@ -665,7 +665,8 @@ def check_startup_policy(ctx, require_text, forbid_text):
     # An edit replaces everything a profile stored exactly for that control.
     for call in ("desired_edit_gpu_offset_mhz(&desired,", "desired_edit_gpu_excluded_low(&desired,",
                  "desired_edit_curve_point_mhz(&desired,", "desired_edit_lock_mhz(&desired,",
-                 "desired_edit_lock_set(&state->desired,", "desired_edit_lock_release(&state->desired)"):
+                 "desired_edit_lock_set(&state->desired,", "desired_edit_lock_release(&state->desired)",
+                 'keep_consistent_edit(state, previousSettings, "value")', 'keep_consistent_edit(state, before, "lock")'):
         require_text(tui_actions, call, "TUI edits keep the draft consistent (desired_value_edit.h)")
     ctx.require_order_in_operation(
         _p(ctx, "linux_port_profiles.cpp"), "bool save_profile_to_config_path(",

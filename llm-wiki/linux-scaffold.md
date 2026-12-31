@@ -1989,6 +1989,9 @@ none of the retained directives block the driver.
 
 ## Command line requests and profile files
 
+A released fan leaves the default curve in the owned record, not an empty one,
+so a draft that starts from it can switch to a curve and save it (15330).
+
 `linux_cli_request_policy.h` judges a command line as a whole; the parser and
 `linux_main.cpp` ask it (15319-15321, `tests/linux_operation_tests.cpp`):
 
