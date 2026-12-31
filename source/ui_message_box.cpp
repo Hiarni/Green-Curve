@@ -241,7 +241,7 @@ static LRESULT CALLBACK GcMessageBoxProc(HWND hwnd, UINT msg, WPARAM wParam,
             // would do nothing.
             if (state && state->buttons.count > 0) {
                 int focused = -1;
-                const HWND focus = GetFocus();
+                HWND focus = GetFocus();
                 for (int i = 0; focus && i < state->buttons.count; ++i)
                     if (state->button[i] == focus) focused = i;
                 return MAKELRESULT(GC_MESSAGE_BOX_FIRST_BUTTON_ID +
