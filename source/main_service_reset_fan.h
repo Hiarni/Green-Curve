@@ -13,6 +13,7 @@ static bool service_owned_fan_is_non_auto() {
 // Reset holds the service runtime lock, so the worker cannot reassert its
 // duty during handoff. Keep it available if the handoff fails partway.
 static bool service_reset_fan_to_driver(char* detail, size_t detailSize) {
+    if (fan_unreturned_forget_gone(g_app)) debug_log("reset fan: the GPU with the open fan is gone\n");
     const bool running = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
     const bool ownedNonAuto = service_owned_fan_is_non_auto();
     if (app_fan_control_known_absent() && g_serviceActiveDesiredGpu.valid && g_app.selectedGpu.valid &&
@@ -75,6 +76,7 @@ static bool service_end_fan_runtime_cooled(const char* context, char* detail,
 // Called with the runtime lock after the pipe workers have drained. Cooling
 // handback is independent of the clock Reset and its VF preflight.
 static bool service_shutdown_owned_fan() {
+    if (fan_unreturned_forget_gone(g_app)) debug_log("shutdown: the GPU with the open fan is gone\n");
     if (!g_app.fanCurveRuntimeActive && !g_app.fanFixedRuntimeActive &&
         !service_owned_fan_is_non_auto() && !fan_unreturned_here(g_app))
         return g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED;  // open on another GPU

@@ -454,6 +454,14 @@ static int run_unreturned_fan_cases() {
     g_app.fanIsAuto = false;
     resetFanPolicyComplete = true;
     if (!service_shutdown_owned_fan() || autoWrites != 4 || g_app.fanUnreturned != FAN_UNRETURNED_NONE) return 15394;
+    // 15398: a GPU that is no longer listed took its fan along.
+    fan_unreturned_record(g_app, FAN_UNRETURNED_UNCOOLED);
+    g_app.selectedGpu.pciBus = 9;
+    g_app.adapterCount = 0;
+    if (service_shutdown_owned_fan() || g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return 15398;
+    g_app.adapterCount = 1;
+    g_app.adapters[0] = g_app.selectedGpu;
+    if (!service_shutdown_owned_fan() || g_app.fanUnreturned != FAN_UNRETURNED_NONE) return 15398;
     // A rollback that could not return the fan keeps it as intent and on record.
     reset(true);
     disabledCalls = 0;
@@ -472,6 +480,17 @@ static int run_unreturned_fan_cases() {
     if (!service_withhold_stalled_fan(&profile, "test") || profile.hasFan || !profile.hasPowerLimit ||
         g_serviceFanFault.kind != SERVICE_FAN_FAULT_STALL ||
         fan_fault_withholds_fan(true, true, true) || fan_fault_withholds_fan(true, false, false)) return 15372;
+    // 15397: nor does it end the emergency duty, which would clear the record.
+    DesiredSettings write = profile;
+    write.hasFan = write.fanAuto = true;
+    if (!service_keep_stalled_fan_duty(&write, &profile, "test") || write.hasFan || !profile.hasFan ||
+        profile.fanAuto || profile.fanPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15397;
+    profile.hasFan = false;
+    g_app.selectedGpu.pciBus = 9;
+    if (service_keep_stalled_fan_duty(&write, &profile, "test") || profile.hasFan) return 15397;
+    g_app.selectedGpu.pciBus = 1;
+    g_serviceFanFault.kind = SERVICE_FAN_FAULT_REPEATED_FAILURES;
+    if (service_keep_stalled_fan_duty(&write, &profile, "test") || profile.hasFan) return 15397;
     return 0;
 }
 

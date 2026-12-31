@@ -529,6 +529,7 @@ static void service_lifecycle_attempt_logon() {
         service_build_profile_transition_request(
             g_serviceHasActiveDesired ? &g_serviceActiveDesired : nullptr,
             &desired, &applyRequest);
+        service_keep_stalled_fan_duty(&applyRequest, &desired, "logon profile");
         char result[512] = {};
         if (service_selected_gpu_write_epoch_is_current(gpuEpoch)) {
             success = service_apply_desired_settings(&applyRequest, false,

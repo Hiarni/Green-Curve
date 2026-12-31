@@ -284,6 +284,8 @@ switch (request->command) {
             service_build_profile_transition_request(
                 hadPreviousIntent ? &g_serviceActiveDesired : nullptr,
                 &request->desired, &hardwareRequest);
+            if (!explicitUserApply)
+                service_keep_stalled_fan_duty(&hardwareRequest, &request->desired, "automatic Apply");
         }
         if (ok) {
             GpuAdapterInfo applyTarget = g_app.selectedGpu;

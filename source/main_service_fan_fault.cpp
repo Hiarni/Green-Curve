@@ -113,6 +113,29 @@ static bool service_withhold_stalled_fan(DesiredSettings* desired, const char* o
     return true;
 }
 
+static bool service_owned_fan_is_non_auto();
+
+// A profile change that nobody asked for would also end the emergency duty of a
+// stalled fan and, having written the fan, clear its record: the next change
+// would then regulate it again.  The duty stays, as part of the new intent.
+static bool service_keep_stalled_fan_duty(DesiredSettings* hardwareRequest, DesiredSettings* intent,
+                                          const char* origin) {
+    EnterCriticalSection(&g_appLock);
+    const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
+    LeaveCriticalSection(&g_appLock);
+    if (!stalled || intent->hasFan || !service_owned_fan_is_non_auto() ||
+        !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount))
+        return false;
+    intent->hasFan = g_serviceActiveDesired.hasFan;
+    intent->fanAuto = g_serviceActiveDesired.fanAuto;
+    intent->fanMode = g_serviceActiveDesired.fanMode;
+    intent->fanPercent = g_serviceActiveDesired.fanPercent;
+    intent->fanCurve = g_serviceActiveDesired.fanCurve;
+    hardwareRequest->hasFan = false;
+    debug_log("fan fault: %s leaves the duty of the stalled fan at %d%%\n", origin, intent->fanPercent);
+    return true;
+}
+
 // Called by the runtime handback in the service process, WITHOUT g_appLock and
 // with the service runtime lock held (the fan worker's pulse, or the runtime
 // start inside an Apply), which is what serializes the owned intent.

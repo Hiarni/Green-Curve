@@ -24,6 +24,16 @@ static inline bool fan_unreturned_here(const AppData& app) {
          gpu_adapter_is_same_write_target(&app.fanUnreturnedGpu, &app.selectedGpu, app.adapterCount));
 }
 
+// A GPU that is no longer listed took its fan along.  An empty list only says
+// that the GPUs could not be read.
+static inline bool fan_unreturned_forget_gone(AppData& app) {
+    if (app.fanUnreturned == FAN_UNRETURNED_NONE || !app.fanUnreturnedGpu.valid || !app.adapterCount) return false;
+    for (unsigned int i = 0; i < app.adapterCount && i < MAX_GPU_ADAPTERS; ++i)
+        if (gpu_adapter_is_same_write_target(&app.fanUnreturnedGpu, &app.adapters[i], app.adapterCount)) return false;
+    app.fanUnreturned = FAN_UNRETURNED_NONE;
+    return true;
+}
+
 // The selected GPU's fan is regulated or the driver's again.
 static inline void fan_unreturned_settle(AppData& app) {
     if (fan_unreturned_here(app)) app.fanUnreturned = FAN_UNRETURNED_NONE;

@@ -440,6 +440,10 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
         text = handle.read()
     if not 0 < text.find("service_validate_requested_profile_metadata(") < text.find("service_withhold_stalled_fan("):
         raise RuntimeError("an automatic Apply is compared with its profile before the stalled fan is taken out")
+    require_text(pipe_switch, "service_keep_stalled_fan_duty(&hardwareRequest, &request->desired,",
+                 "an automatic Apply leaves the emergency duty of a stalled fan")
+    require_text(_p(ctx, "main_service_lifecycle_apply.cpp"), "service_keep_stalled_fan_duty(&applyRequest, &desired,",
+                 "a logon profile leaves the emergency duty of a stalled fan")
     ctx.require_order_in_operation(
         _p(ctx, "main_service_ownership_handback.cpp"), "static bool service_ownership_handback_run_locked(",
         "owned GPU not ready; stays pending", "bool fanOk = true;",
