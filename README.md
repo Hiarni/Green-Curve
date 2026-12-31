@@ -112,7 +112,7 @@ Unter **Configure Auto-Profiles** (nur Windows) stehen bis zu 8 Regeln, die erst
 Ohne Rückfragen installieren:
 
 ```powershell
-greencurve-0.34.0-windows-x64-setup.exe /S
+greencurve-0.35.0-windows-x64-setup.exe /S
 ```
 
 Weitere Schalter: `/D=<Pfad>` (Zielordner), `--no-start-menu`, `--desktop`, `--launch`, `--uninstall`.
@@ -145,14 +145,14 @@ sudo ./greencurve-setup.sh uninstall --purge   # alles entfernen, auch /var/lib/
 **Pakete:** Für Arch, Debian/Ubuntu, Fedora und openSUSE gibt es fertige Pakete, die Distribution steht im Dateinamen (ARM64: `aarch64`, beim `.deb` `arm64`). Sie installieren dasselbe wie das Skript, nur unter `/usr`.
 
 ```bash
-sudo pacman -U greencurve-0.34.0-1-arch-x86_64.pkg.tar.zst     # Arch
-sudo apt install ./greencurve-0.34.0-1-debian-amd64.deb        # Debian / Ubuntu
-sudo dnf install ./greencurve-0.34.0-1-fedora-x86_64.rpm       # Fedora
-sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm      # openSUSE
+sudo pacman -U greencurve-0.35.0-1-arch-x86_64.pkg.tar.zst     # Arch
+sudo apt install ./greencurve-0.35.0-1-debian-amd64.deb        # Debian / Ubuntu
+sudo dnf install ./greencurve-0.35.0-1-fedora-x86_64.rpm       # Fedora
+sudo zypper install ./greencurve-0.35.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # danach den Dienst starten
 ```
 
-Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete sind nicht signiert; prüfe sie vor der Installation mit der `.sha256`-Datei daneben. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).
+Der NVIDIA-Treiber muss getrennt installiert sein. Das Arch-Paket kann auch auf `.pkg.tar.xz` enden, dann den Namen im Befehl anpassen. Die rpm-Pakete sind nicht signiert; prüfe sie vor der Installation mit der `.sha256`-Datei daneben. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).
 
 ### Bedienung im Terminal
 
@@ -188,6 +188,8 @@ greencurve --startup-profile 3       # Profil 3 beim Start anwenden
 greencurve --startup-profile last    # zuletzt angewendete Einstellungen (Standard)
 greencurve --startup-profile none    # Karte beim Start nicht anfassen
 ```
+
+Speicherst du das Profil neu, das beim Start gilt, übernimmst es aus der Karte oder importierst es, gelten die neuen Werte auch beim nächsten Start. Ein Import in eine andere Konfigurationsdatei (`--config`) ändert daran nichts.
 
 Schreiben ist unter Linux abgesichert: Der Dienst hält die Einstellungen vorher fest, prüft die Kurve nach dem Schreiben und nimmt alles zurück, wenn etwas schiefgeht.
 
@@ -290,13 +292,13 @@ greencurve.exe --clk-domain-dump                    # Windows: speichert clkdoma
 - **Treiber bleibt beim Treiber:** NVAPI und NVML kommen aus dem installierten NVIDIA-Treiber, Green Curve liefert keine Treiberdateien mit.
 - **Getrennte Rechte:** Oberfläche und Dienst sprechen über eine lokale Named Pipe (Windows) oder einen Unix-Socket mit `0660 root:greencurve` (Linux).
 
-**Virenscanner-Fehlalarme** wie `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant` oder `HEUR:Trojan...` kommen vor: Die Dateien sind nicht kommerziell signiert, und ein Dienst mit Adminrechten, der Takt und Spannung ändert und globale Hotkeys setzt, wirkt auf Heuristiken verdächtig. Abhilfe: SHA-256 oder Herkunftsnachweis prüfen (`gh attestation verify <Datei> --repo <Besitzer>/<Repo>` mit dem Repo, aus dem die Datei stammt), den Installationsordner in die Ausnahmen aufnehmen oder [selbst bauen](#bauen).
+**Virenscanner-Fehlalarme** wie `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant` oder `HEUR:Trojan...` kommen vor: Die Dateien sind nicht kommerziell signiert, und ein Dienst mit Adminrechten, der Takt und Spannung ändert und globale Hotkeys setzt, wirkt auf Heuristiken verdächtig. Abhilfe: die SHA-256-Summe mit der `.sha256`-Datei neben dem Download vergleichen, den Installationsordner in die Ausnahmen aufnehmen oder [selbst bauen](#bauen).
 
 ## Grundlage
 
 Green Curve stammt von [aufkrawall](https://github.com/aufkrawall/green-curve) und steht unter der [MIT-Lizenz](LICENSE). Dieses Repo führt den Stand 0.34.0 weiter; Copyright und Lizenz des Originals bleiben erhalten.
 
-Ab der nächsten Version nach 0.34.0 kommen Updates aus diesem Repo und sind mit einem eigenen Schlüssel signiert. Version 0.34.0 und die Versionen des Originals suchen noch beim Original nach Updates: Für den Wechsel einmal das Setup von hier ausführen, danach läuft die Update-Funktion wie gewohnt. Nur die Compiler lädt der Bau weiterhin vom Original, geprüft gegen feste SHA-256-Werte. Den ursprünglichen Autor unterstützen kannst du auf der Seite des Originals.
+Ab Version 0.35.0 kommen Updates aus diesem Repo und sind mit einem eigenen Schlüssel signiert. Version 0.34.0 und die Versionen des Originals suchen noch beim Original nach Updates: Für den Wechsel einmal das Setup von hier ausführen, danach läuft die Update-Funktion wie gewohnt. Nur die Compiler lädt der Bau weiterhin vom Original, geprüft gegen feste SHA-256-Werte. Den ursprünglichen Autor unterstützen kannst du auf der Seite des Originals.
 
 ## Sicherheitshinweis
 

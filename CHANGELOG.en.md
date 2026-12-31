@@ -29,45 +29,49 @@
 
 [Deutsch](CHANGELOG.md) · English
 
-## Unreleased
+## 0.35.0
 
-Reliability and security fixes for the background service, the updater and the Linux daemon.
+Reliability and security fixes for the background service, setup, the updater and the Linux daemon.
 
 ### Changed
 
 - **Updates:** the update check now uses this repository, with its own signing key. Installed copies up to 0.34.0 still ask the original project: run this version's setup once to switch.
-- **Documentation:** changelog and readme come in German and English, also inside the archives and packages.
 
 ### Fixed
 
-- **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% instead of its last manual speed, and the message says so.
-- **Fan after a refused Apply:** a running fan curve keeps regulating, and during an update the fan runs at 100% if the driver does not take it back.
+- **After a driver fault:** Apply and Reset work again when the automatic recovery failed.
+- **Fan after a failed Apply:** if the driver refuses to take the fan back, it runs at 100% instead of its last manual speed, and the message says so.
+- **Fan after a refused Apply:** a running fan curve keeps regulating.
 - **Several GPUs:** after switching, the curve points and limits of the chosen GPU are used, and a waiting Reset is no longer dropped.
 - **Apply:** no failure is reported when the driver accepted the curve only point by point.
 - **Shared profiles:** publishing a profile no longer costs all shared profiles at the next service start.
-- **Opening from the tray:** the window shows the current GPU state.
-- **Updating in the app:** settings kept for a failed update no longer come back later, a failed restore is reported, and Install no longer freezes the window.
-- **Different versions:** the window names a mismatching background service instead of waiting.
-- **Setup:** it waits for a busy program or stops cleanly, its messages stay readable for any folder name, and a double-click no longer starts it unseen.
-- **After a driver fault:** Apply and Reset work again when the automatic recovery failed.
 - **Profiles:** saving keeps very large sections of other profiles complete, and a lock point outside the curve is refused instead of moved.
-- **Linux service:** a client that keeps connecting no longer floods the log or causes 100 % CPU.
-- **Linux saved state:** a state file the service cannot read is kept aside instead of deleted.
+- **Window:** it shows the current GPU state when opened from the tray and names a mismatching service instead of waiting.
+- **Setup:** it waits for a busy program or stops cleanly, and a double-click no longer starts it unseen.
+- **Updating in the app:** settings kept for a failed update no longer come back later, a failed restore is reported, and Install no longer freezes the window.
+- **Update check:** it works without TLS 1.3, retries failed downloads soon, and a portable copy no longer updates a separate installation.
+- **Backups:** backup tools no longer skip configuration and exported profiles.
 - **Linux startup profile:** captured and imported profiles also apply at startup.
-- **Custom folders:** forward slashes no longer make an update miss the running window.
-- **Updates:** they work without TLS 1.3, failed downloads are retried soon, a month without a successful check is reported, and a portable copy no longer updates a separate installation.
-- **Saved files:** backup tools no longer skip configuration and exported profiles.
-- **Linux:** removing the service reports what is left behind, and a reinstall starts even after the old version crashed repeatedly.
+- **Linux service:** a client that keeps connecting no longer floods the log or causes 100% CPU, and an unreadable state file is kept aside instead of deleted.
+- **Linux removal:** it reports what is left behind, and a reinstall starts even after repeated crashes.
 
 ### Security
 
-- **Service connection:** programs that talk to the background service get only the pipe rights they need.
+- **Service connection:** programs that talk to the background service get only the rights they need, and other accounts cannot hold it up.
 - **Files in user folders:** the background service changes them only with that user's rights.
 - **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
 
 ### Compatibility notes
 
-- **Portable copies:** update the app and the service together. A portable copy up to 0.34.0 can no longer connect to the new service without administrator rights.
+Existing configuration and profiles remain compatible. Update the app and the service together: a portable copy up to 0.34.0 can no longer connect to the new service without administrator rights.
+
+### Downloads and verification
+
+- **Windows:** run the setup, or use `.7z` for a portable copy.
+- **Linux:** install the package for your distribution, or extract `.tar.xz` and run `greencurve-setup.sh`.
+- **Verification:** compare with the `.sha256` files. The release is built locally, without build attestation; the rpm packages are unsigned.
+
+**Full changelog:** [0.34.0...0.35.0](https://github.com/Hiarni/Green-Curve/compare/0.34.0...0.35.0)
 
 ## 0.34.0
 

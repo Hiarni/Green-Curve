@@ -112,7 +112,7 @@ On Windows, Green Curve asks before high values (GPU from +200 MHz, memory from 
 Unattended install:
 
 ```powershell
-greencurve-0.34.0-windows-x64-setup.exe /S
+greencurve-0.35.0-windows-x64-setup.exe /S
 ```
 
 More switches: `/D=<path>` (install folder), `--no-start-menu`, `--desktop`, `--launch`, `--uninstall`.
@@ -145,14 +145,14 @@ sudo ./greencurve-setup.sh uninstall --purge   # remove everything, including /v
 **Packages:** ready packages exist for Arch, Debian/Ubuntu, Fedora and openSUSE, with the distribution in the file name (ARM64: `aarch64`, `arm64` for the `.deb`). They install the same files as the script, under `/usr`.
 
 ```bash
-sudo pacman -U greencurve-0.34.0-1-arch-x86_64.pkg.tar.zst     # Arch
-sudo apt install ./greencurve-0.34.0-1-debian-amd64.deb        # Debian / Ubuntu
-sudo dnf install ./greencurve-0.34.0-1-fedora-x86_64.rpm       # Fedora
-sudo zypper install ./greencurve-0.34.0-1-suse-x86_64.rpm      # openSUSE
+sudo pacman -U greencurve-0.35.0-1-arch-x86_64.pkg.tar.zst     # Arch
+sudo apt install ./greencurve-0.35.0-1-debian-amd64.deb        # Debian / Ubuntu
+sudo dnf install ./greencurve-0.35.0-1-fedora-x86_64.rpm       # Fedora
+sudo zypper install ./greencurve-0.35.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # then start the service
 ```
 
-The NVIDIA driver must be installed separately. The rpm packages are unsigned; check them against the `.sha256` file next to them before installing. On Arch you can also build with [`packaging/arch/`](packaging/arch/) (`makepkg -si`, prebuilt files with `makepkg -si -p PKGBUILD.bin`).
+The NVIDIA driver must be installed separately. The Arch package may also end in `.pkg.tar.xz`; adjust the name in the command then. The rpm packages are unsigned; check them against the `.sha256` file next to them before installing. On Arch you can also build with [`packaging/arch/`](packaging/arch/) (`makepkg -si`, prebuilt files with `makepkg -si -p PKGBUILD.bin`).
 
 ### Terminal controls
 
@@ -188,6 +188,8 @@ greencurve --startup-profile 3       # apply profile 3 at boot
 greencurve --startup-profile last    # last applied settings (default)
 greencurve --startup-profile none    # leave the card alone at boot
 ```
+
+If you save the profile that applies at startup again, capture it from the card or import it, the new values also apply at the next start. An import into another configuration file (`--config`) does not change that.
 
 Writes on Linux are safeguarded: the service records the settings first, verifies the curve after writing and rolls everything back if something fails.
 
@@ -290,13 +292,13 @@ greencurve.exe --clk-domain-dump                    # Windows: saves clkdomains_
 - **The driver stays the driver's:** NVAPI and NVML come from the installed NVIDIA driver; Green Curve ships no driver files.
 - **Separated privileges:** interface and service talk over a local named pipe (Windows) or a Unix socket with `0660 root:greencurve` (Linux).
 
-**Antivirus false positives** such as `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant` or `HEUR:Trojan...` happen: the files carry no commercial signature, and an elevated service that changes clocks and voltage and registers global hotkeys looks suspicious to heuristics. Remedies: check the SHA-256 or build provenance (`gh attestation verify <file> --repo <owner>/<repo>` with the repository the file came from), add the install folder to the exclusions, or [build it yourself](#building).
+**Antivirus false positives** such as `Trojan:Win32/Wacatac.B!ml`, `Gen:Variant` or `HEUR:Trojan...` happen: the files carry no commercial signature, and an elevated service that changes clocks and voltage and registers global hotkeys looks suspicious to heuristics. Remedies: compare the SHA-256 with the `.sha256` file next to the download, add the install folder to the exclusions, or [build it yourself](#building).
 
 ## Origin
 
 Green Curve was created by [aufkrawall](https://github.com/aufkrawall/green-curve) and is licensed under the [MIT License](LICENSE). This repository continues from version 0.34.0; the original copyright and license are kept.
 
-From the next version after 0.34.0, updates come from this repository and are signed with its own key. Version 0.34.0 and the original's versions still look for updates at the original: to switch, run the setup from here once, after that the update function works as usual. Only the compilers are still downloaded from the original during the build, checked against fixed SHA-256 values. To support the original author, visit the original project's page.
+From version 0.35.0, updates come from this repository and are signed with its own key. Version 0.34.0 and the original's versions still look for updates at the original: to switch, run the setup from here once, after that the update function works as usual. Only the compilers are still downloaded from the original during the build, checked against fixed SHA-256 values. To support the original author, visit the original project's page.
 
 ## Safety warning
 
