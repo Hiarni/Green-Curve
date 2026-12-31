@@ -56,6 +56,14 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
 - **A stalled fan stays with the driver** until someone presses Apply or Reset. An
   automatic profile (switch or logon) applies everything else and leaves fan and
   warning as they are (`fan_fault_withholds_fan()`).
+- **Until the PC restarts.** A stall outlives the service (`fan_stall_record.h`):
+  Windows keeps it in a volatile key below the service's own
+  (`main_service_fan_stall_memory.cpp`, loaded before the lifecycle worker),
+  Linux in `fan-stalled.bin` with the boot id (`linux_fan_stall_memory.h`). It is
+  bound to its GPU, and an explicit Apply that sets the fan or a Reset removes it.
+  The Linux startup profile, restore-last and resume take the fan out before the
+  write is built, or keep the emergency duty the driver left (15404, 15405).
+  Repeated failures stay in memory only.
 - Diagnostics: `fan emergency: fan= policy= speed=`, `fan return: ...`,
   `ownership handback (...): fan ahead of the clocks`.
 - Not exercised on hardware: a driver that refuses both writes.

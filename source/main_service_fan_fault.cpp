@@ -15,14 +15,15 @@
 // driver refused it.  Re-engaging a custom fan setting takes a deliberate
 // Apply, which also clears the record.
 //
-// In memory only, like the v29 record: a restarted service did not see the
-// fault and does not claim to know of it.
+// A stall is kept until the PC restarts (main_service_fan_stall_memory.cpp);
+// repeated failures stay in memory only: the next process may well succeed.
 //
 // A handback between suspend and the standby restore's write also keeps the
 // intent it replaced, so that restore can replay it once
 // (service_standby_fan_stash_policy.h).
 
 #include "fan_fault_notice_policy.h"
+#include "fan_stall_record.h"
 #include "service_scoped_apply_policy.h"
 #include "service_standby_fan_stash_policy.h"
 
@@ -36,6 +37,9 @@ static bool service_lifecycle_standby_fan_handback_window(gc_u64* epochOut);
 // Guarded by g_appLock.
 static ServiceFanFault g_serviceFanFault = {};
 static gc_u32 g_serviceFanFaultSerial = 0;
+static GpuAdapterInfo g_serviceFanFaultGpu = {};
+static void service_fan_stall_remember(const ServiceFanFault& fault, const GpuAdapterInfo& gpu);
+static void service_fan_stall_forget();
 // Guarded by the service runtime lock, like the owned intent it copies.
 static ServiceStandbyFanStash g_serviceStandbyFanStash = {};
 
@@ -78,6 +82,26 @@ static void service_standby_fan_stash_consume(bool success) {
     g_serviceStandbyFanStash = ServiceStandbyFanStash{};
 }
 
+// A stall of the selected GPU is on record.  Takes g_appLock.
+static bool service_fan_stall_on_record() {
+    EnterCriticalSection(&g_appLock);
+    const ServiceFanFault fault = g_serviceFanFault;
+    const GpuAdapterInfo gpu = g_serviceFanFaultGpu;
+    LeaveCriticalSection(&g_appLock);
+    return fan_stall_concerns(fault, gpu, g_app.selectedGpu, g_app.adapterCount);
+}
+
+// A stall from before this process started, in the same boot.
+static bool service_fan_stall_adopt(const FanStallRecord* record, size_t size) {
+    if (!fan_stall_record_usable(record, size, nullptr)) return false;
+    EnterCriticalSection(&g_appLock);
+    g_serviceFanFault = record->fault;
+    g_serviceFanFaultGpu = record->gpu;
+    g_serviceFanFaultSerial = record->fault.serial;
+    LeaveCriticalSection(&g_appLock);
+    return true;
+}
+
 // Caller holds g_appLock.
 static ServiceFanFault service_fan_fault_for_snapshot_locked() {
     return g_serviceFanFault;
@@ -93,6 +117,7 @@ static void service_fan_fault_clear(const char* reason, bool clearStandbyStash =
     LeaveCriticalSection(&g_appLock);
     // A deliberate fan write or a Reset also supersedes a pending standby replay.
     if (clearStandbyStash) service_standby_fan_stash_clear(reason);
+    if (previous.kind == SERVICE_FAN_FAULT_STALL) service_fan_stall_forget();
     if (previous.kind != SERVICE_FAN_FAULT_NONE)
         debug_log("fan fault: record kind=%s serial=%u cleared by %s\n",
             gc_fan_fault_kind_name(previous.kind), (unsigned int)previous.serial,
@@ -101,10 +126,7 @@ static void service_fan_fault_clear(const char* reason, bool clearStandbyStash =
 
 // For every automatic profile write, right before it.  Takes g_appLock.
 static bool service_withhold_stalled_fan(DesiredSettings* desired, const char* origin) {
-    EnterCriticalSection(&g_appLock);
-    const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
-    LeaveCriticalSection(&g_appLock);
-    if (!fan_fault_withholds_fan(stalled, false, desired->hasFan)) return false;
+    if (!fan_fault_withholds_fan(service_fan_stall_on_record(), false, desired->hasFan)) return false;
     desired->hasFan = false;
     desired->fanAuto = true;
     desired->fanMode = FAN_MODE_AUTO;
@@ -120,10 +142,7 @@ static bool service_owned_fan_is_non_auto();
 // would then regulate it again.  The duty stays, as part of the new intent.
 static bool service_keep_stalled_fan_duty(DesiredSettings* hardwareRequest, DesiredSettings* intent,
                                           const char* origin) {
-    EnterCriticalSection(&g_appLock);
-    const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
-    LeaveCriticalSection(&g_appLock);
-    if (!stalled || intent->hasFan || !service_owned_fan_is_non_auto() ||
+    if (!service_fan_stall_on_record() || intent->hasFan || !service_owned_fan_is_non_auto() ||
         !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount))
         return false;
     intent->hasFan = g_serviceActiveDesired.hasFan;
@@ -151,7 +170,9 @@ static void service_fan_fault_after_replay(const ServiceFanFault& before, const 
     EnterCriticalSection(&g_appLock);
     const bool restore = g_serviceFanFault.kind == SERVICE_FAN_FAULT_NONE;
     if (restore) g_serviceFanFault = before;
+    const GpuAdapterInfo gpu = g_serviceFanFaultGpu;
     LeaveCriticalSection(&g_appLock);
+    if (restore) service_fan_stall_remember(before, gpu);
     if (restore) debug_log("fan fault: %s keeps the stall on record\n", origin);
 }
 
@@ -231,8 +252,12 @@ static void service_fan_runtime_handback_publish(const ServiceFanFault* fault) {
     if (g_serviceFanFaultSerial == 0xFFFFFFFFu) g_serviceFanFaultSerial = 0;
     record.serial = ++g_serviceFanFaultSerial;
     record.detail[sizeof(record.detail) - 1] = '\0';
+    const bool wasStall = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
     g_serviceFanFault = record;
+    g_serviceFanFaultGpu = g_app.selectedGpu;
     LeaveCriticalSection(&g_appLock);
+    if (record.kind == SERVICE_FAN_FAULT_STALL) service_fan_stall_remember(record, g_app.selectedGpu);
+    else if (wasStall) service_fan_stall_forget();
 
     // Inside a standby window keep what a repeated-failure handback replaced, so
     // the next standby restore can replay it.  A copy already kept for this

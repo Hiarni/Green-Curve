@@ -435,6 +435,12 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
                  "a Reset whose fan return is refused forces cooling like every other path")
     require_text(_p(ctx, "main_service_pipe_switch.cpp"), 'service_withhold_stalled_fan(&request->desired,',
                  "an automatic Apply leaves a stalled fan with the driver")
+    require_text(_p(ctx, "main_service_host.cpp"), "service_fan_stall_load_at_start();",
+                 "a restarted service knows of a stalled fan")
+    ctx.require_order_in_operation(
+        _p(ctx, "linux_auto_restore_runtime.h"), "static LinuxAutoRestoreOutcome daemon_automatic_restore_write(",
+        "daemon_fan_stall_withhold(ctl, &committed,", "service_build_profile_transition_request(",
+        "an automatic restore takes a stalled fan out before it builds the write")
     pipe_switch = _p(ctx, "main_service_pipe_switch.cpp")
     with open(pipe_switch, encoding="utf-8") as handle:
         text = handle.read()

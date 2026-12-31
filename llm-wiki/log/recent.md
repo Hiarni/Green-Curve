@@ -11,6 +11,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   (`auto-profiles.md`, 15401).
 - **Another card:** choosing it asks about the profiles that load by themselves
   (`auto-restore-policy.md`, 15402, 15403).
+- **Fan stall:** kept across a service restart until the PC restarts
+  (`fan-control.md`, 15404, 15405).
 
 ## 2026-12-31: Whole flows from start to end
 

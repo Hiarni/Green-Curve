@@ -226,6 +226,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // start racing a live recovery helper first steps aside (never returns).
     service_yield_to_controlled_recovery_helper_if_pending(argc, argv);
     service_prepare_controlled_recovery_startup(argc, argv);
+    service_fan_stall_load_at_start();
     // Startup never replays; it only decides here (file I/O, no hardware)
     // whether a previous instance died owning GPU state that must be handed
     // back once.  The lifecycle worker performs it after RUNNING.

@@ -747,8 +747,7 @@ bool linux_daemon_operation_load(const char* path,
     return true;
 }
 
-bool linux_fan_ownership_marker_store(const char* path, const LinuxFanOwnershipMarker* marker,
-                                      char* err, size_t errSize) {
+bool linux_fan_ownership_marker_store(const char* path, const LinuxFanOwnershipMarker* marker, char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     if (!linux_fan_ownership_marker_valid(marker)) {
         gc_strlcpy(err, errSize, "refusing invalid fan ownership marker");
@@ -798,3 +797,4 @@ int linux_fan_ownership_marker_load(const char* path, LinuxFanOwnershipMarker* m
     if (marker) *marker = loaded;
     return 1;
 }
+#include "linux_fan_stall_store.h"

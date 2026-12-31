@@ -11,7 +11,8 @@
 // fan did not turn (fan_stall_policy.h).  Before it, the Windows service did
 // this silently: the GUI kept showing the curve while the driver controlled
 // the fan, and only an error log file said otherwise.  All zero when there is
-// none.  In memory only: a restarted service or daemon did not see the fault.
+// none.  A stall is kept until the PC restarts (fan_stall_record.h), any other
+// fault only in memory.
 enum ServiceFanFaultKind : gc_u32 {
     SERVICE_FAN_FAULT_NONE = 0,
     SERVICE_FAN_FAULT_REPEATED_FAILURES = 1,

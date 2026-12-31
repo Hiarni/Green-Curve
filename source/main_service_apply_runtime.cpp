@@ -43,10 +43,7 @@ static bool service_apply_desired_settings(const DesiredSettings* desired, bool 
     }
     if (desired->applicationScope == DESIRED_SCOPE_LEGACY &&
         !service_desired_has_owned_intent(desired)) {
-        EnterCriticalSection(&g_appLock);
-        const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
-        LeaveCriticalSection(&g_appLock);
-        set_message(result, resultSize, replaceActiveIntent && stalled
+        set_message(result, resultSize, replaceActiveIntent && service_fan_stall_on_record()
             ? "The profile holds only fan settings, and the fan stays with the driver after a stall. Press Apply to use them again"
             : "No Green Curve-owned settings were requested");
         return false;

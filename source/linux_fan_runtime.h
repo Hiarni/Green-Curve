@@ -34,12 +34,21 @@ static FanRuntimeOutcome daemon_fixed_fan_maintain(LinuxGpuController& ctl, cons
     return ok ? FAN_RUNTIME_OUTCOME_SUCCESS : FAN_RUNTIME_OUTCOME_WRITE_FAILED;
 }
 
+// Monotonic per-daemon fault counter (service_fan_fault.h). Guarded by g_lock.
+// Kept process-wide rather than per controller because GcFanFaultObserver
+// deduplicates client announcements on (serial, kind) without GPU identity.
+static gc_u32 g_daemonFanFaultSerial = 0;
+#include "linux_fan_stall_memory.h"
+
 static void daemon_fan_fault_clear(LinuxGpuController& ctl, const char* why) {
     if (ctl.fanFault.kind == SERVICE_FAN_FAULT_NONE) return;
     dlog("daemon fan fault: record kind=%u serial=%u cleared by %s\n",
          (unsigned int)ctl.fanFault.kind, (unsigned int)ctl.fanFault.serial,
          why ? why : "unspecified");
+    const bool wasStall = ctl.fanFault.kind == SERVICE_FAN_FAULT_STALL;
     ctl.fanFault = ServiceFanFault{};
+    ctl.fanFaultGpu = {};
+    daemon_fan_stall_store(ctl, wasStall);
 }
 
 // A committed Apply or Reset ends any worker lockout: its failure count and its
@@ -49,11 +58,6 @@ static void daemon_fan_runtime_note_commit(LinuxGpuController& ctl, const char* 
     daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, why);
     daemon_fan_fault_clear(ctl, why);
 }
-
-// Monotonic per-daemon fault counter (service_fan_fault.h). Guarded by g_lock.
-// Kept process-wide rather than per controller because GcFanFaultObserver
-// deduplicates client announcements on (serial, kind) without GPU identity.
-static gc_u32 g_daemonFanFaultSerial = 0;
 
 // The v39 record clients announce (service_fan_fault.h).  Caller holds g_lock.
 static void daemon_fan_fault_record(LinuxGpuController& ctl, gc_u32 kind, gc_u8 handback, unsigned int fanIndex,
@@ -72,7 +76,10 @@ static void daemon_fan_fault_record(LinuxGpuController& ctl, gc_u32 kind, gc_u8 
     gc_strlcpy(record.detail, sizeof(record.detail), detail ? detail : "");
     if (g_daemonFanFaultSerial == 0xFFFFFFFFu) g_daemonFanFaultSerial = 0;
     record.serial = ++g_daemonFanFaultSerial;
+    const bool wasStall = ctl.fanFault.kind == SERVICE_FAN_FAULT_STALL;
     ctl.fanFault = record;
+    ctl.fanFaultGpu = ctl.gpu.selectedGpu;
+    daemon_fan_stall_store(ctl, wasStall);
     dlog("daemon fan fault: recorded for clients kind=%u serial=%u fan=%u pct=%u stalledMs=%u handback=%u\n",
          (unsigned int)record.kind, (unsigned int)record.serial,
          (unsigned int)record.fanIndex, (unsigned int)record.commandedPercent,

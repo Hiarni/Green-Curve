@@ -12,6 +12,7 @@
 #include "linux_gpu_uuid.h"
 #include "linux_auto_restore_policy.h"
 #include "ownership_handback_policy.h"
+#include "fan_stall_record.h"
 
 enum LinuxDaemonRecordState : gc_u32 {
     LINUX_DAEMON_RECORD_PREPARED = 1,
@@ -756,5 +757,10 @@ enum { LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE = -2 };
 int linux_fan_ownership_marker_load(const char* path,
                                     LinuxFanOwnershipMarker* marker,
                                     char* err, size_t errSize);
+
+// The stalled fan (fan_stall_record.h): 1 loaded, 0 absent, -1 not usable.
+// Contents and boot are the caller's check; linux_daemon_state_remove() ends it.
+bool linux_fan_stall_record_store(const char* path, const FanStallRecord* record, char* err, size_t errSize);
+int linux_fan_stall_record_load(const char* path, FanStallRecord* record, char* err, size_t errSize);
 
 #endif

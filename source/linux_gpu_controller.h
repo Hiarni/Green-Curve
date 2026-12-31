@@ -98,12 +98,13 @@ struct LinuxGpuController {
     // curve hysteresis and is the stall detector's command identity, so
     // another GPU's wake must not advance it.
     unsigned long long fanWakeGeneration = 0;
-    // v39: the last fan the worker handed back (linux_fan_runtime.h).  In
-    // memory only; guarded by the daemon lock.  An explicit Apply or Reset
+    // v39: the last fan the worker handed back (linux_fan_runtime.h), a stall
+    // until reboot; guarded by the daemon lock.  An explicit Apply or Reset
     // clears it, as it clears the uncertainty the lockout entered.  Its
     // monotonic serial counter stays process-wide (g_daemonFanFaultSerial)
     // because clients deduplicate announcements on (serial, kind).
     ServiceFanFault fanFault = {};
+    GpuAdapterInfo fanFaultGpu = {};
 };
 
 static_assert(std::is_trivially_destructible<LinuxGpuController>::value,

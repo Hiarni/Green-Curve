@@ -687,6 +687,7 @@ static int daemon_run_owned(const char* configPath) {
     // driver, at most twice (linux_fan_ownership.h).
     daemon_fan_ownership_handback_at_start(ctl);
     load_startup_policy_at_boot(ctl);
+    daemon_fan_stall_load_at_boot(ctl);
 
     daemon_apply_boot_policy(ctl);
     // Before the fan worker exists: a lockout opens the standby window only

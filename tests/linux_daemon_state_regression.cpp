@@ -244,6 +244,18 @@ int main() {
     if (linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_SET_ASIDE ||
         access(scratch.path, F_OK) == 0) return 11;
     if (!linux_daemon_state_remove(scratch.path, why, sizeof(why)) || !check_temp_sweep(scratch.path)) return 16;
+    ServiceFanFault stall{};
+    stall.kind = SERVICE_FAN_FAULT_STALL;
+    stall.serial = 1;
+    stall.handback = SERVICE_FAN_HANDBACK_DRIVER_AUTO;
+    const FanStallRecord stalled = fan_stall_record_make(stall, GpuAdapterInfo{}, "boot-a");
+    FanStallRecord readBack{};
+    if (linux_fan_stall_record_load(scratch.path, &readBack, why, sizeof(why)) != 0 ||
+        !linux_fan_stall_record_store(scratch.path, &stalled, why, sizeof(why)) ||
+        linux_fan_stall_record_load(scratch.path, &readBack, why, sizeof(why)) != 1 ||
+        memcmp(&readBack, &stalled, sizeof(stalled)) || truncate(scratch.path, 20) ||
+        linux_fan_stall_record_load(scratch.path, &readBack, why, sizeof(why)) != -1 ||
+        !linux_daemon_state_remove(scratch.path, why, sizeof(why))) return 17;
     puts("Linux daemon state files: instance lock, frozen migration, durable coverage and invalid-record rejection passed");
     return run_install_files_fixture(scratch.path);
 }

@@ -38,6 +38,8 @@
 // the previous daemon died without handing the fan back
 // (ownership_handback_policy.h).
 #define GC_DAEMON_FAN_MARKER_FILE "/var/lib/greencurve/fan-owned.bin"
+// A fan that stood still in this boot (fan_stall_record.h).
+#define GC_DAEMON_FAN_STALL_FILE "/var/lib/greencurve/fan-stalled.bin"
 
 // Pending-connection backlog.  Requests are serviced one at a time under the
 // runtime lock, so this only has to absorb bursts while one request is in

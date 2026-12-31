@@ -461,6 +461,13 @@ static LinuxAutoRestoreOutcome daemon_automatic_restore_write(LinuxGpuController
              (int)storedLockMode, (int)committed.lockMode);
     }
     validate_desired_settings_for_ipc(&committed);
+    if (!standbyFanStashReplay &&
+        daemon_fan_stall_withhold(ctl, &committed, previous, linux_auto_restore_trigger_name(trigger)) &&
+        !service_scoped_has_owned_intent(committed)) {
+        gc_strlcpy(outcome.message, sizeof(outcome.message),
+            "Only fan settings to restore, and the fan stays with the driver after a stall until an explicit Apply or Reset");
+        return outcome;
+    }
 
     // Profile selection transfers ownership from the previous committed intent.
     // Restore-last and resume replay the existing ownership declaration.

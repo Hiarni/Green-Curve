@@ -154,6 +154,11 @@ static bool nvml_read_fans(char* detail, size_t size) {
 #include "main_fan_stall.cpp"
 #undef GetTickCount64
 #include "main_service_fan_fault.cpp"
+static FanStallRecord rememberedStall;
+static void service_fan_stall_remember(const ServiceFanFault& fault, const GpuAdapterInfo& gpu) {
+    rememberedStall = fan_stall_record_make(fault, gpu, nullptr);
+}
+static void service_fan_stall_forget() { rememberedStall = {}; }
 static bool resetFanPolicyComplete;
 static bool resetFanPolicyUnsupported;
 static bool app_fan_control_known_absent() {
@@ -511,6 +516,30 @@ static int run_unreturned_fan_cases() {
     g_serviceFanFault.kind = SERVICE_FAN_FAULT_REPEATED_FAILURES;
     service_fan_fault_after_replay(stall, "test");
     if (g_serviceFanFault.kind != SERVICE_FAN_FAULT_REPEATED_FAILURES) return 15400;
+    // 15404: a new service process in the same boot knows of the stall, on its
+    // own GPU only, until someone decides about the fan.
+    service_fan_fault_after_replay(stall, "test");
+    ServiceFanFault fresh = stall;
+    fresh.kind = SERVICE_FAN_FAULT_STALL;
+    fresh.handback = SERVICE_FAN_HANDBACK_DRIVER_AUTO;
+    service_fan_runtime_handback_publish(&fresh);
+    const FanStallRecord kept = rememberedStall;
+    const gc_u32 keptSerial = g_serviceFanFaultSerial;
+    if (kept.fault.kind != SERVICE_FAN_FAULT_STALL || !kept.gpu.valid) return 15404;
+    service_fan_fault_clear("test");
+    if (rememberedStall.magic || service_fan_stall_adopt(&rememberedStall, sizeof(kept)) ||
+        service_fan_stall_adopt(&kept, sizeof(kept) - 1)) return 15404;
+    g_serviceFanFaultSerial = 0;
+    if (!service_fan_stall_adopt(&kept, sizeof(kept)) || g_serviceFanFaultSerial != keptSerial) return 15404;
+    write.hasFan = true;
+    g_app.selectedGpu.pciBus = 9;
+    if (service_withhold_stalled_fan(&write, "test") || !write.hasFan) return 15404;
+    g_app.selectedGpu.pciBus = 1;
+    if (!service_withhold_stalled_fan(&write, "test") || write.hasFan) return 15404;
+    FanStallRecord booted = fan_stall_record_make(kept.fault, kept.gpu, "boot-a");
+    if (!fan_stall_record_usable(&booted, sizeof(booted), "boot-a") ||
+        fan_stall_record_usable(&booted, sizeof(booted), "boot-b")) return 15404;
+    service_force_emergency_fan("test:", "refused");
     g_serviceFanFault.kind = SERVICE_FAN_FAULT_STALL;
     profile.hasFan = false;
     g_app.selectedGpu.pciBus = 9;

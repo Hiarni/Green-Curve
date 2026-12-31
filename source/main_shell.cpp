@@ -335,6 +335,7 @@ static void unlock_all() {
 #include "main_data_paths.cpp"
 #include "main_service_auto_apply_failure.cpp"
 #include "main_service_fan_fault.cpp"
+#include "main_service_fan_stall_memory.cpp"
 #include "main_service_live_sensors.cpp"
 #include "main_state_sync.cpp"
 #include "main_service_recovery_clock.cpp"

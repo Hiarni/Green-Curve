@@ -8,6 +8,7 @@
 #include "fan_runtime_policy.h"
 #include "fan_fixed_maintenance_policy.h"
 #include "fan_stall_policy.h"
+#include "fan_stall_record.h"
 #include "linux_gpu_generation.h"
 #include "service_scoped_apply_policy.h"
 #include <cerrno>
@@ -20,6 +21,7 @@ struct LinuxGpuState {
     NvmlApi nvml = {};
     nvmlDevice_t nvmlDevice = nullptr;
     GpuAdapterInfo selectedGpu = {};
+    unsigned int adapterCount = 1;
     int fanMinPct = 0, fanMaxPct = 100;
     bool fanRangeKnown = false;
 };
@@ -36,6 +38,7 @@ struct LinuxGpuController {
     unsigned long long fanWakeGeneration;
     bool fanOwnershipHandbackDeferred;
     ServiceFanFault fanFault;
+    GpuAdapterInfo fanFaultGpu;
     FanUnreturnedState fanUnreturned;
     bool bootRestoreDeferred;
 };
@@ -234,6 +237,19 @@ static void daemon_standby_fan_stash_note_lockout(LinuxGpuController& ctl,
     stashNote.previousTarget = previousTarget ? *previousTarget : GpuAdapterInfo{};
 }
 #define LINUX_DAEMON_RECORD_UNCERTAIN 1
+#define GC_DAEMON_FAN_STALL_FILE "fixture"
+static FanStallRecord stallFile;
+static const char* bootName = "boot-a";
+static bool linux_read_boot_id(char* out, size_t size) { return gc_strlcpy(out, size, bootName), true; }
+static bool linux_fan_stall_record_store(const char*, const FanStallRecord* record, char*, size_t) {
+    stallFile = *record;
+    return true;
+}
+static int linux_fan_stall_record_load(const char*, FanStallRecord* record, char*, size_t) {
+    *record = stallFile;
+    return stallFile.magic ? 1 : 0;
+}
+static bool linux_daemon_state_remove(const char*, char*, size_t) { stallFile = {}; return true; }
 #define pthread_mutex_lock fixture_mutex_lock
 #define pthread_mutex_unlock fixture_mutex_unlock
 #define pthread_cond_wait fixture_cond_wait
@@ -483,6 +499,34 @@ static int run() {
     daemon_fan_fault_record(otherGpu, SERVICE_FAN_FAULT_STALL,
         SERVICE_FAN_HANDBACK_DRIVER_AUTO, 0, 40, 20000, "gpu1");
     if (fixture.fanFault.serial != 1 || otherGpu.fanFault.serial != 2) return 14250;
+    // 15405: the stall outlives the daemon, not the boot; a restore nobody
+    // asked for leaves that fan alone, or at the duty the driver left us with.
+    daemon_fan_fault_record(fixture, SERVICE_FAN_FAULT_STALL,
+        SERVICE_FAN_HANDBACK_DRIVER_AUTO, 0, 40, 20000, "gpu0");
+    fixture.fanFault = {};
+    fixture.fanFaultGpu = {};
+    g_daemonFanFaultSerial = 0;
+    DesiredSettings restored = {};
+    restored.hasFan = restored.hasPowerLimit = true;
+    restored.fanMode = FAN_MODE_CURVE;
+    if (daemon_fan_stall_withhold(fixture, &restored, nullptr, "test")) return 15405;
+    daemon_fan_stall_load_at_boot(fixture);
+    if (fixture.fanFault.serial != 3 || g_daemonFanFaultSerial != 3) return 15405;
+    DesiredSettings duty = restored, whole = restored;
+    duty.fanMode = FAN_MODE_FIXED;
+    duty.fanPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
+    if (!daemon_fan_stall_withhold(fixture, &restored, nullptr, "test") || restored.hasFan ||
+        !restored.fanAuto || !restored.hasPowerLimit) return 15405;
+    if (daemon_fan_stall_withhold(fixture, &duty, nullptr, "test") ||
+        !daemon_fan_stall_withhold(fixture, &whole, &duty, "test") || !fan_is_emergency_duty(whole)) return 15405;
+    bootName = "boot-b";
+    fixture.fanFault = {};
+    daemon_fan_stall_load_at_boot(fixture);
+    if (fixture.fanFault.kind != SERVICE_FAN_FAULT_NONE || stallFile.magic) return 15405;
+    daemon_fan_fault_record(fixture, SERVICE_FAN_FAULT_STALL,
+        SERVICE_FAN_HANDBACK_DRIVER_AUTO, 0, 40, 20000, "gpu0");
+    daemon_fan_runtime_note_commit(fixture, "test");
+    if (stallFile.magic) return 15405;
     fan_reassert_thread(nullptr);
     return run_stall();
 }
