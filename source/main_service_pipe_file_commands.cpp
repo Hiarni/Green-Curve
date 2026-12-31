@@ -7,19 +7,53 @@
 // amalgamated ordering -- and therefore every symbol it depends on -- is
 // unchanged.
 //
-// The whole body runs under the caller's own token.  The service runs as
-// SYSTEM and would happily write anywhere; impersonating first means the path
-// is resolved and the file created with exactly the rights the requesting user
-// has, so a client cannot use the service as a privileged file writer.  The
-// path is validated under that impersonation, and the written file is verified
+// The text is built as the service: reading the driver, and loading it if need
+// be, is never done with the caller's identity.  Only the file itself is
+// written under the caller's own token.  The service runs as SYSTEM and would
+// happily write anywhere; impersonating means the path is resolved and the file
+// created with exactly the rights the requesting user has.  The path is
+// validated under that impersonation, and the written file is verified
 // afterwards, because validation and creation are two separate moments.
+//
+// By then the runtime lock is released: how long that folder takes concerns
+// this request alone (service_user_file_watch.h).
+
+static bool service_build_requested_report(unsigned int command, HeapBuffer* report,
+    char* err, size_t errSize) {
+    if (command == SERVICE_CMD_WRITE_LOG_SNAPSHOT) return build_log_snapshot(report, err, errSize);
+    if (command == SERVICE_CMD_WRITE_JSON_SNAPSHOT) return build_json_snapshot(report, err, errSize);
+    return build_probe_report(report, err, errSize);
+}
+
+static bool service_write_report_as_caller(const ServiceRequest& request, const HeapBuffer& report,
+    HANDLE callerToken, DWORD callerPid, char* err, size_t errSize) {
+    ServiceUserFileScope userFile("report file");
+    ScopedServiceClientImpersonation impersonation(callerToken);
+    if (!impersonation.active()) {
+        set_message(err, errSize,
+            "Failed impersonating the authenticated client for output write (error %lu)",
+            GetLastError());
+        return false;
+    }
+    if (!service_validate_file_write_path(request.path, err, errSize)) {
+        debug_log("service file command: caller-scoped path validation failed command=%u pid=%lu: %s\n",
+            (unsigned int)request.command, (unsigned long)callerPid, err[0] ? err : "unknown");
+        return false;
+    }
+    return write_text_file_atomic(request.path, (const char*)report.ptr, report.size(), err, errSize) &&
+        service_verify_written_file_path(request.path, err, errSize);
+}
 
 static void service_handle_file_write_command(const ServiceRequest& request,
     ServiceResponse& response, HANDLE callerToken, DWORD callerPid) {
     char detail[256] = {};
+    char fileErr[256] = {};
+    HeapBuffer report(0);
+    bool ok = false;
     lock_service_runtime();
+    {
     ServiceHardwareWorkScope hardwareWork("file command");
-    bool ok = hardware_initialize(detail, sizeof(detail));
+    ok = hardware_initialize(detail, sizeof(detail));
     service_note_hardware_progress();
     // A probe report is the diagnostic for a machine where hardware init is
     // exactly what fails, so it is the one command still written without it.
@@ -39,44 +73,17 @@ static void service_handle_file_write_command(const ServiceRequest& request,
         // window nothing has read them since the service started.
         if (!nvml_crash_recovery_active()) service_refresh_live_sensors();
     }
-    char fileErr[256] = {};
-    bool writeOk = false;
-    {
-        ScopedServiceClientImpersonation impersonation(callerToken);
-        if (!impersonation.active()) {
-            set_message(fileErr, sizeof(fileErr),
-                "Failed impersonating the authenticated client for output write (error %lu)",
-                GetLastError());
-        } else if (!service_validate_file_write_path(request.path,
-                       fileErr, sizeof(fileErr))) {
-            debug_log("service file command: caller-scoped path validation failed command=%u pid=%lu: %s\n",
-                (unsigned int)request.command,
-                (unsigned long)callerPid,
-                fileErr[0] ? fileErr : "unknown");
-        } else if (request.command == SERVICE_CMD_WRITE_LOG_SNAPSHOT) {
-            writeOk = write_log_snapshot(request.path, fileErr,
-                sizeof(fileErr));
-        } else if (request.command == SERVICE_CMD_WRITE_JSON_SNAPSHOT) {
-            writeOk = write_json_snapshot(request.path, fileErr,
-                sizeof(fileErr));
-        } else {
-            writeOk = write_probe_report(request.path, fileErr, sizeof(fileErr));
-        }
-        if (writeOk) {
-            char verifyErr[256] = {};
-            if (!service_verify_written_file_path(request.path, verifyErr, sizeof(verifyErr))) {
-                writeOk = false;
-                StringCchCopyA(fileErr, sizeof(fileErr), verifyErr);
-            }
-        }
+    ok = service_build_requested_report(request.command, &report, fileErr, sizeof(fileErr));
+    populate_service_snapshot(&response.snapshot);
+    if (g_serviceControlStateValid) response.controlState = g_serviceControlState;
     }
+    unlock_service_runtime();
+    const bool writeOk = ok && service_write_report_as_caller(request, report,
+        callerToken, callerPid, fileErr, sizeof(fileErr));
     response.status = writeOk ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
     if (writeOk) {
         StringCchPrintfA(response.message, ARRAY_COUNT(response.message), "Wrote %s", request.path[0] ? request.path : "requested output file");
     } else {
         StringCchCopyA(response.message, ARRAY_COUNT(response.message), fileErr[0] ? fileErr : "Failed writing requested file");
     }
-    populate_service_snapshot(&response.snapshot);
-    if (g_serviceControlStateValid) response.controlState = g_serviceControlState;
-    unlock_service_runtime();
 }

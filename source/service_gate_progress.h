@@ -3,6 +3,8 @@
 #ifndef GREEN_CURVE_SERVICE_GATE_PROGRESS_H
 #define GREEN_CURVE_SERVICE_GATE_PROGRESS_H
 
+#include "service_wedge_watchdog_policy.h"
+
 // All state the service's wedge watchdog reads.  It lives in its own header
 // because main.cpp sits on its size ratchet, and keeping the two heartbeats
 // together is the point: they answer different questions and the watchdog was
@@ -40,6 +42,12 @@ static const char* volatile g_serviceHardwareWorkLabel = nullptr;
 // stop event ends every worker for good, so a restart that is called off again
 // must never have touched it.
 static HANDLE g_serviceRestartWakeEvent = nullptr;
+
+// A restart that replays nothing: no settings are in force, but this process
+// still runs on driver files that were replaced, or on a driver that faulted.
+static volatile LONG g_servicePlainRestartRequested = 0;
+static ULONGLONG g_serviceStartedAwakeMs = 0;
+static void service_request_plain_restart(bool driverFilesChanged);
 
 struct ServiceHardwareWorkScope {
     explicit ServiceHardwareWorkScope(const char* label) {

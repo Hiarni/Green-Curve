@@ -121,7 +121,7 @@ def _check_driver_recovery_wiring(ctx, require_text, forbid_text, require_order)
                   "the lifecycle worker attempts the driver restore after the handback")
     ctx.require_order_in_operation(coordinator_cpp, "if (inbox.selectedGpuArrivalPending)",
         "InterlockedExchangeAdd(&g_serviceReapplyInProgress, 0) != 0;",
-        "service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending);",
+        "service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending, driverChanged);",
         "a device arrival during a pending recovery write is read as readiness")
 
 
@@ -217,7 +217,7 @@ def check_windows_crash_artifacts(ctx, require_text, forbid_text, require_order,
     # A driver update stops/starts the selected GPU without removing it; the
     # exact-device arrival decides through the shared, tested policy.
     coordinator_cpp = _p(ctx, "main_service_logon_coordinator.cpp")
-    require_text(coordinator_cpp, "service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending);",
+    require_text(coordinator_cpp, "service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending, driverChanged);",
                  "the selected-GPU arrival follows the shared arrival policy")
     forbid_text(coordinator_cpp, "selected-GPU arrival without a corroborated removal; diagnostic/readiness only",
                 "a started-only driver restart with applied intent is not ignored")

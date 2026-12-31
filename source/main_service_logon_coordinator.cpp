@@ -197,6 +197,7 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         }
         if (inbox.selectedGpuArrivalPending) {
             lock_service_runtime();
+            const bool driverChanged = service_check_disk_version_on_device_arrival();
             EnterCriticalSection(&g_appLock);
             const bool wasRemoved = g_app.deviceRemoved;
             g_app.deviceRemoved = false;
@@ -204,18 +205,21 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
             const bool recoveryPending =
                 InterlockedExchangeAdd(&g_serviceReapplyInProgress, 0) != 0;
             const ServiceSelectedGpuArrivalAction action =
-                service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending);
+                service_selected_gpu_arrival_action(wasRemoved, hasIntent, recoveryPending, driverChanged);
             g_app.pendingDeviceRecovery = action == SERVICE_GPU_ARRIVAL_RECOVER;
             LeaveCriticalSection(&g_appLock);
-            const bool driverChanged = service_check_disk_version_on_device_arrival();
             debug_log("lifecycle PnP: selected GPU %s (activeIntent=%d recoveryPending=%d driverChanged=%d) -> %s\n",
                 wasRemoved ? "re-arrived after a removal" : "restarted without a removal",
                 hasIntent ? 1 : 0, recoveryPending ? 1 : 0, driverChanged ? 1 : 0,
                 action == SERVICE_GPU_ARRIVAL_RECOVER ? "driver recovery (dominates standby)"
                     : action == SERVICE_GPU_ARRIVAL_ABANDON_EVIDENCE ? "nothing to restore"
+                    : action == SERVICE_GPU_ARRIVAL_PLAIN_RESTART ? "restart for the new driver files"
                     : "readiness only");
             if (action == SERVICE_GPU_ARRIVAL_RECOVER) {
                 launch_recovery_thread();
+            } else if (action == SERVICE_GPU_ARRIVAL_PLAIN_RESTART) {
+                service_abandon_current_recovery_evidence();
+                service_request_plain_restart(true);
             } else if (action == SERVICE_GPU_ARRIVAL_ABANDON_EVIDENCE) {
                 // The exact removal remains counted in the persisted ledger,
                 // but a later, distinct cycle must receive a new evidence key

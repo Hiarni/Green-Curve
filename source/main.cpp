@@ -432,8 +432,7 @@ static void debug_log_writer_start(); static void debug_log_writer_stop();
 // fresh process re-applies it, records the restart for persisted loop
 // protection, launches a nonce-bound helper, and signals the main loop to make
 // the dedicated clean exit that only that helper accepts. Deliberately does
-// NOT touch NVML/NvAPI here (those calls can hang on a dead/transitional
-// driver); the NVML-free exit happens in service_main.
+// NOT touch NVML/NvAPI here (those calls can hang on a dead driver).
 static void request_service_restart(const char* reason) {
     const LONG observedSupersessionEpoch =
         InterlockedExchangeAdd(&g_serviceExplicitSupersessionEpoch, 0);
@@ -453,6 +452,7 @@ static void request_service_restart(const char* reason) {
     }
     if (!g_serviceHasActiveDesired || !g_serviceActiveDesiredGpu.valid) {
         debug_log("request_service_restart: no successful in-process settings intent exists; recovery evidence remains diagnostic and no helper will start\n");
+        if (g_nvmlVhCrashed) service_request_plain_restart(false);
         EnterCriticalSection(&g_appLock);
         g_app.pendingDeviceRecovery = false;
         LeaveCriticalSection(&g_appLock);
@@ -494,9 +494,9 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
     char* err, size_t errSize, bool serviceMachineScope = false);
 static bool write_text_file_atomic_service_scoped(const char* path, const char* data,
     size_t dataSize, GcServiceWriteScope scope, char* err, size_t errSize);
-static bool write_log_snapshot(const char* path, char* err, size_t errSize);
-static bool write_json_snapshot(const char* path, char* err, size_t errSize);
-static bool write_probe_report(const char* path, char* err, size_t errSize);
+static bool build_log_snapshot(HeapBuffer* report, char* err, size_t errSize);
+static bool build_json_snapshot(HeapBuffer* report, char* err, size_t errSize);
+static bool build_probe_report(HeapBuffer* report, char* err, size_t errSize);
 static bool write_error_report_log(const char* summary, const char* details, char* err, size_t errSize);
 static void clear_last_operation_details();
 static void set_pending_operation_source(const char* source);

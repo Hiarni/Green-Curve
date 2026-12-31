@@ -4024,9 +4024,8 @@ def run_source_regression_checks():
         _gate_ctx(), require_text, service_server_cpp)
     require_text(service_server_cpp, "ScopedServiceClientImpersonation impersonation(callerToken)",
                  "privileged file output is written under caller impersonation")
-    require_order(service_server_cpp,
-                  "hardware_initialize(detail, sizeof(detail))",
-                  "ScopedServiceClientImpersonation impersonation(callerToken)",
+    require_order_in_operation(os.path.join(SOURCE_DIR, "main_service_pipe_file_commands.cpp"),
+                  "static void service_handle_file_write_command(", "hardware_initialize(detail, sizeof(detail))", "service_write_report_as_caller(",
                   "hardware capture precedes caller-scoped destination writes")
     require_text(secure_write_cpp, "BCryptGenRandom",
                  "Windows secure-write temporary names use the OS CSPRNG")
@@ -4590,8 +4589,8 @@ def run_source_regression_checks():
     require_text(service_server_cpp,
         "service_lifecycle_post_prerequisite_signal",
         "display-adapter notifications coalesce lifecycle readiness state")
-    require_text(service_host_cpp,
-        "service_emergency_restart_from_poisoned_runtime(\n                        \"fan pulse wedged inside nvml.dll\", true);",
+    require_text(os.path.join(SOURCE_DIR, "main_service_stop_wait.h"),
+        "service_emergency_restart_from_poisoned_runtime(\n                \"fan pulse wedged inside nvml.dll\", true);",
         "fan-pulse wedge watchdog closes the hardware gate and requests durable controlled recovery")
 
     # FP-06-003: request_service_restart commits only after the protected helper

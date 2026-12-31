@@ -340,6 +340,12 @@ static bool service_reset_all(char* result, size_t resultSize,
         set_message(result, resultSize, "Pending graphics recovery belongs to another or unresolved GPU. Nothing was reset.");
         return false;
     }
+    // Before anything is given up: a Reset that cannot start leaves the profile,
+    // and what is known about it, in force.
+    if (!nvapi_read_curve()) {
+        set_message(result, resultSize, "Cannot read the curve before Reset");
+        return false;
+    }
     if (!service_invalidate_oc_apply_proof_before_write()) {
         set_message(result, resultSize,
             "Could not invalidate the previous stability proof; no reset write was attempted");
@@ -348,10 +354,6 @@ static bool service_reset_all(char* result, size_t resultSize,
     if (!service_ownership_marker_ensure_before_write(true)) {
         set_message(result, resultSize,
             "Could not record GPU ownership before the write; no reset write was attempted");
-        return false;
-    }
-    if (!nvapi_read_curve()) {
-        set_message(result, resultSize, "Cannot read the curve before Reset");
         return false;
     }
     if (hardwareWriteAttemptedOut) *hardwareWriteAttemptedOut = true;

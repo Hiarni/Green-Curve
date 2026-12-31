@@ -502,7 +502,7 @@ static bool write_config_text_atomic(const char* path, const char* utf8Text,
     return ok;
 }
 
-static bool write_log_snapshot(const char* path, char* err, size_t errSize) {
+static bool build_log_snapshot(HeapBuffer* report, char* err, size_t errSize) {
     const size_t TEXT_SIZE = 65536;
     char* text = (char*)malloc(TEXT_SIZE);
     if (!text) {
@@ -584,9 +584,10 @@ static bool write_log_snapshot(const char* path, char* err, size_t errSize) {
         }
     }
 
-    bool ok = write_text_file_atomic(path, text, used, err, errSize);
-    free(text);
-    return ok;
+    free(report->ptr);
+    report->ptr = text;
+    report->bufSize = used;
+    return true;
 }
 
 // Write an error report log containing GPU runtime state (GPU name, all 128 VF curve
@@ -685,7 +686,7 @@ static bool write_error_report_log(const char* summary, const char* details, cha
     return ok;
 }
 
-static bool write_json_snapshot(const char* path, char* err, size_t errSize) {
+static bool build_json_snapshot(HeapBuffer* report, char* err, size_t errSize) {
     // Zeroed heap memory, released on every return path.
     HeapBuffer jsonBuffer(131072);
     char* json = (char*)jsonBuffer.ptr;
@@ -756,6 +757,7 @@ static bool write_json_snapshot(const char* path, char* err, size_t errSize) {
     }
     append("\n  ]\n}\n");
 
-    bool ok = write_text_file_atomic(path, json, used, err, errSize);
-    return ok;
+    std::swap(report->ptr, jsonBuffer.ptr);
+    report->bufSize = used;
+    return true;
 }

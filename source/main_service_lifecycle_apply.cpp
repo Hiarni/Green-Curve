@@ -138,6 +138,7 @@ static bool service_lifecycle_revalidate_logon_context(
     char* detail,
     size_t detailSize)
 {
+    ServiceUserFileScope userFiles("logon profile recheck", true);
     ServiceSessionConfigContext currentContext = {};
     if (!service_resolve_session_config_context(
             originalContext->identity.sessionId, &currentContext,
@@ -447,6 +448,7 @@ static void service_lifecycle_attempt_logon() {
     bool success = false;
     bool ownerRefused = false;
     do {
+        ServiceHardwareWorkScope hardwareWork("logon profile");
         if (!service_lifecycle_logon_still_current(&identity, generation)) break;
         identityCheck = service_verify_active_session_identity(
             &identity, nullptr, detail, sizeof(detail));
@@ -634,6 +636,7 @@ static void service_lifecycle_attempt_standby_restore() {
     }
     service_build_full_restore_request(restoreIntent, &desired);
     char detail[512] = {};
+    ServiceHardwareWorkScope hardwareWork("standby restore");
     bool ready = hardware_initialize(detail, sizeof(detail));
     if (ready && target.valid) {
         ready = service_select_restart_reapply_gpu(&target,

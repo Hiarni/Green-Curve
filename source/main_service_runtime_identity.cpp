@@ -132,6 +132,7 @@ static bool ensure_service_runtime_lock() {
     debug_log("service runtime serialization: FATAL %s failed (error=%lu); terminating without another hardware write\n",
         operation && operation[0] ? operation : "operation",
         (unsigned long)error);
+    debug_log_drain_pending_for_crash();
     ExitProcess(ERROR_PROCESS_ABORTED);
 }
 

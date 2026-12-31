@@ -312,6 +312,7 @@ static void service_execute_checked_request(ServiceRequest* request,
             if (request->command != SERVICE_CMD_LOGON_HANDOFF) {
                 char userPathErr[256] = {};
                 bool userPathsChanged = false;
+                ServiceUserFileScope userFiles("caller configuration");
                 if (resolve_service_user_data_paths(caller->sessionId, userPathErr, sizeof(userPathErr), &userPathsChanged)) {
                     if (!g_app.configPath[0]) {
                         set_default_config_path();

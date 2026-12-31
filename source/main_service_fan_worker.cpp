@@ -355,7 +355,7 @@ static DWORD WINAPI service_fan_runtime_thread_proc(void*) {
             // Heartbeat: stamp BEFORE acquiring the lock / touching NVML so the
             // main-loop watchdog can detect a wedge inside nvml.dll (a hang the
             // VEH cannot catch) and request a controlled process restart.
-            g_serviceFanPulseHeartbeatMs = GetTickCount64();
+            g_serviceFanPulseHeartbeatMs = service_awake_ms();
             InterlockedExchange(&g_serviceFanPulseInFlight, 1);
             // Cancellable: a stop requested while this pulse queues behind an
             // Apply/Reset reaches it here, so the stopper never has to release
@@ -378,7 +378,7 @@ static DWORD WINAPI service_fan_runtime_thread_proc(void*) {
             service_note_hardware_progress();
             unlock_service_runtime();
             InterlockedExchange(&g_serviceFanPulseInFlight, 0);
-            g_serviceFanPulseHeartbeatMs = GetTickCount64();
+            g_serviceFanPulseHeartbeatMs = service_awake_ms();
         } else if (waitResult == WAIT_FAILED) {
             debug_log("service_fan_runtime_thread: wait failed error=%lu\n", GetLastError());
             break;

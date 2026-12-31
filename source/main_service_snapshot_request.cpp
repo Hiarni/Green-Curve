@@ -37,6 +37,35 @@ static void service_state_read_report_turnaround(const char* command,
         service_state_read_response_timeout_ms(fullSync));
 }
 
+// A caller the shared-only policy restricts may not choose the GPU: its GPU
+// follows the published profile. Under the runtime lock, on a bound GPU.
+static bool service_caller_may_choose_gpu(const ServiceRequest* request,
+    bool callerIsAdmin, char* err, size_t errSize) {
+    const GpuAdapterInfo shown = service_current_runtime_gpu();
+    if (gpu_selection_sync_accepted(&request->targetGpu, &shown,
+            g_app.adapterCount))
+        return true;
+    if (!callerIsAdmin) {
+        bool restrictShared = true;
+        bool policyReadable = false;
+        {
+            ServicePolicyConfigLockGuard policyLock;
+            policyReadable = policyLock.locked() &&
+                get_machine_restrict_policy(&restrictShared);
+        }
+        if (!policyReadable || restrictShared) {
+            set_message(err, errSize, policyReadable
+                ? "Your administrator restricts this PC to shared profiles; the GPU follows the shared profile."
+                : "The machine profile policy is temporarily unavailable; the GPU selection was not changed.");
+            debug_log("service gpu choice: requested GPU nvapi=%u not selected for a non-admin caller (policyReadable=%d restricted=%d)\n",
+                request->targetGpu.nvapiIndex, policyReadable ? 1 : 0,
+                restrictShared ? 1 : 0);
+            return false;
+        }
+    }
+    return true;
+}
+
 // A full state read that names a GPU asks the service to show that GPU
 // (gpu_selection_sync_policy.h); the Linux daemon honours the same field.
 // Called under the runtime lock. Switching follows the same rules as an
@@ -52,24 +81,7 @@ static bool service_snapshot_select_requested_gpu(const ServiceRequest* request,
     if (gpu_selection_sync_accepted(&request->targetGpu, &before,
             g_app.adapterCount))
         return true;
-    if (!callerIsAdmin) {
-        bool restrictShared = true;
-        bool policyReadable = false;
-        {
-            ServicePolicyConfigLockGuard policyLock;
-            policyReadable = policyLock.locked() &&
-                get_machine_restrict_policy(&restrictShared);
-        }
-        if (!policyReadable || restrictShared) {
-            set_message(err, errSize, policyReadable
-                ? "Your administrator restricts this PC to shared profiles; the GPU follows the shared profile."
-                : "The machine profile policy is temporarily unavailable; the GPU selection was not changed.");
-            debug_log("service snapshot: requested GPU nvapi=%u not selected for a non-admin caller (policyReadable=%d restricted=%d)\n",
-                request->targetGpu.nvapiIndex, policyReadable ? 1 : 0,
-                restrictShared ? 1 : 0);
-            return false;
-        }
-    }
+    if (!service_caller_may_choose_gpu(request, callerIsAdmin, err, errSize)) return false;
     // The same transitional states that defer an automatic Apply: a switch
     // re-enumerates and re-reads the driver, which those owners need alone.
     if (service_update_install_reserved() || nvml_crash_recovery_active() ||

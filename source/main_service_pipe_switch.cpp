@@ -162,6 +162,7 @@ switch (request->command) {
             request->desired.hasMemOffset ? 1 : 0,
             request->desired.memOffsetMHz);
         lock_service_runtime();
+        ServiceHardwareWorkScope hardwareWork("apply preparation");
         if (service_update_install_reject_mutation(
                 response, "APPLY")) {
             unlock_service_runtime();
@@ -428,6 +429,7 @@ switch (request->command) {
         // RC7: block ALL resets during crash recovery (same reason
         // as APPLY — writes access-violate on the transitional driver).
         lock_service_runtime();
+        ServiceHardwareWorkScope hardwareWork("reset preparation");
         if (service_update_install_reject_mutation(
                 response, "RESET")) {
             unlock_service_runtime();
@@ -460,7 +462,11 @@ switch (request->command) {
             unlock_service_runtime();
             break;
         }
-        bool ok = service_prepare_requested_gpu(request, true, result,
+        // Bound first, so that "the GPU already shown" has a meaning.
+        bool ok = caller->isAdmin || !request->targetGpu.valid ||
+            (hardware_initialize(result, sizeof(result)) &&
+             service_caller_may_choose_gpu(request, false, result, sizeof(result)));
+        ok = ok && service_prepare_requested_gpu(request, true, result,
             sizeof(result));
         if (ok) {
             GpuAdapterInfo resetTarget = g_app.selectedGpu;

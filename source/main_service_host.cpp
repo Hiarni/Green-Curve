@@ -274,6 +274,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
         SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
         return;
     }
+    g_serviceStartedAwakeMs = service_awake_ms();
     g_serviceStopEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     // The retired pre-read experiment's wake/recycle events are gone: the
     // broad transition-safe ACL is never rebuilt, and the stop event alone
@@ -483,7 +484,7 @@ service_watchdog_loop:
                 debug_log("service_main: FATAL lifecycle worker died unexpectedly (wait=%lu error=%lu); latching automatic restoration off and stopping for an ordinary non-replaying SCM restart\n",
                     lifecycleState,
                     lifecycleState == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS);
-                lock_service_runtime();
+                service_lock_runtime_for_stop("lifecycle worker failure");
                 service_disable_automatic_restore_keeping_fan(
                     SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
                     "long-lived lifecycle worker terminated unexpectedly");
@@ -492,63 +493,18 @@ service_watchdog_loop:
                 continue;
             }
 
-            // Wedge watchdog: if a fan pulse has been in-flight far longer than
-            // any healthy pulse (a driver restart can HANG a read inside nvml.dll
-            // — a hang the VEH cannot catch), the fan thread is stuck inside the
-            // stale nvml.dll module.  Recover by restarting the process: a fresh
-            // process maps clean driver DLLs, and ExitProcess tears down the
-            // wedged thread.  Do NOT TerminateThread / close NVML here — racy and
-            // unnecessary right before the process exits.
-            // Any other hardware work -- an Apply, a Reset, the crash handback --
-            // that stops making progress is the same wedge, fan curve or not.
-            // Windows cannot see it (a hung thread in a running service is
-            // healthy to the SCM), so a fresh process with fresh driver DLLs is
-            // requested exactly as for a wedged fan pulse.
-            if (InterlockedExchangeAdd(&g_serviceHardwareWorkDepth, 0) > 0) {
-                ULONGLONG workProgressAgeMs = service_progress_age_ms(
-                    GetTickCount64(), g_serviceHardwareProgressMs);
-                if (service_hardware_work_is_wedged(true, workProgressAgeMs)) {
-                    const char* label = g_serviceHardwareWorkLabel;
-                    debug_log("service_main: hardware work '%s' made no progress for %llu ms"
-                              " (limit %llu ms, phase=%s) -- treating it as wedged inside the"
-                              " driver and restarting into a fresh process\n",
-                        label ? label : "unknown", workProgressAgeMs,
-                        SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS, g_lastApplyPhase);
-                    service_emergency_restart_from_poisoned_runtime(
-                        "hardware work wedged inside the driver", true);
-                }
-            }
-            if (g_serviceFanPulseInFlight && g_serviceFanPulseHeartbeatMs != 0) {
-                ULONGLONG nowTickMs = GetTickCount64();
-                ULONGLONG stuckMs = nowTickMs - g_serviceFanPulseHeartbeatMs;
-                // The pulse stamps its heartbeat BEFORE queuing on the runtime
-                // lock, so its age alone cannot tell a hang from a wait.  Require
-                // that the hardware gate itself has also stopped moving: a wedge
-                // inside nvml.dll stops every stamp, while an apply that is merely
-                // slow keeps advancing phases.  Without this second test a normal
-                // under-load profile switch was destroying a healthy driver
-                // session (2026-09-17).
-                ULONGLONG progressAgeMs = g_serviceHardwareProgressMs != 0
-                    ? nowTickMs - g_serviceHardwareProgressMs
-                    : stuckMs;
-                if (stuckMs > SERVICE_FAN_PULSE_WEDGE_TIMEOUT_MS &&
-                    progressAgeMs > SERVICE_FAN_PULSE_WEDGE_TIMEOUT_MS) {
-                    debug_log("service_main: fan pulse wedged for %llu ms and the hardware gate has not moved for %llu ms — closing the hardware gate and using durable controlled recovery\n",
-                        stuckMs, progressAgeMs);
-                    service_emergency_restart_from_poisoned_runtime(
-                        "fan pulse wedged inside nvml.dll", true);
-                } else if (stuckMs > SERVICE_FAN_PULSE_WEDGE_TIMEOUT_MS) {
-                    debug_log("service_main: fan pulse waiting %llu ms, but the hardware gate moved %llu ms ago — the gate holder is working, not wedged; not recovering\n",
-                        stuckMs, progressAgeMs);
-                }
-            }
+            service_watch_for_hung_work();
 
             // If a pipe-server request was the first thread to touch stale
             // NVML/NvAPI after a driver restart, the VEH kills that pipe
             // thread rather than the fan thread.  The main loop must still
             // launch recovery so reset/apply works again even when no fan
             // runtime is active.
-            service_maybe_launch_recovery_from_main_loop("main loop");
+            // Never wait for the lock here: this thread is the watchdog.
+            if (try_lock_service_runtime(0)) {
+                service_maybe_launch_recovery_from_main_loop("main loop");
+                unlock_service_runtime();
+            }
 
             // NOTE: there is deliberately NO continuous VF-drift monitor / auto-reapply
             // here (removed in 0.18). NVIDIA's VF curve legitimately shifts a few MHz
@@ -597,6 +553,11 @@ service_watchdog_loop:
     // is committed; if an explicit request won first it has already cleared
     // the flags. No worker saw the restart wake, so the watchdog loop resumes.
     service_lock_runtime_for_stop("runtime lock");
+    if (InterlockedExchange(&g_servicePlainRestartRequested, 0) != 0 &&
+        InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0 &&
+        !g_serviceHasActiveDesired && !service_update_install_reserved()) {
+        service_exit_poisoned_runtime_for_ordinary_restart("the loaded driver files are no longer usable");
+    }
     if (service_internal_restart_was_called_off(lifecycleWorkerFailed,
             InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0,
             InterlockedExchangeAdd(&g_serviceRestartRequested, 0) != 0)) {
@@ -605,6 +566,8 @@ service_watchdog_loop:
         debug_log("service_main: internal restart was called off by an explicit request; resuming watchdog loop\n");
         goto service_watchdog_loop;
     }
+    // From here on no stop can be asked for any more; one that was, counts.
+    service_refuse_further_controls();
     if (InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0 &&
         (InterlockedExchangeAdd(&g_serviceRestartRequested, 0) != 0 ||
          InterlockedExchangeAdd(&g_serviceRestartPreparing, 0) != 0 ||
@@ -641,6 +604,7 @@ service_watchdog_loop:
             g_serviceStatus.dwWaitHint = 0;
             g_serviceStatus.dwCurrentState = SERVICE_STOPPED;
             SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
+            debug_log_writer_stop();
             ExitProcess(ERROR_PROCESS_ABORTED); // fail closed; do not touch the driver
         } else {
             debug_log("service_main: reporting STOP_PENDING and exiting with dedicated controlled-recovery code\n");
@@ -660,6 +624,7 @@ service_watchdog_loop:
             g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
             SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
             CloseHandle(helper);
+            debug_log_writer_stop();
             ExitProcess(SERVICE_CONTROLLED_RECOVERY_EXIT_CODE);
         }
     }
@@ -675,8 +640,13 @@ service_watchdog_loop:
     service_pipe_listener_stop_and_join();
     service_report_stop_progress("fan runtime shutdown");
     service_lock_runtime_for_stop("fan runtime");
+    ServiceStopGuard stopGuard;
     const bool hadOwnedIntentForShutdown = g_serviceHasActiveDesired;
-    bool coolingSecured = lifecycleWorkerFailed || service_shutdown_owned_fan();
+    bool coolingSecured = lifecycleWorkerFailed;
+    if (!coolingSecured) {
+        ServiceHardwareWorkScope hardwareWork("fan return at stop");
+        coolingSecured = service_shutdown_owned_fan();
+    }
     stop_service_fan_runtime_thread();
     unlock_service_runtime();
     if (g_servicePipeReadyEvent) {
@@ -738,6 +708,7 @@ service_watchdog_loop:
     }
     if (!lifecycleWorkerFailed) {
         service_report_stop_progress("driver library teardown");
+        ServiceHardwareWorkScope hardwareWork("driver library teardown");
         close_nvml();
         if (g_app.hNvApi) {
             FreeLibrary(g_app.hNvApi);
@@ -746,6 +717,7 @@ service_watchdog_loop:
     } else {
         debug_log("service_main: lifecycle worker failure may involve stale driver DLL state; process exit will reclaim modules without teardown calls\n");
     }
+    stopGuard.finish();
     // Report a shutdown error if the last manual fan duty could not be
     // secured, leaving the ownership marker for the next service start.
     g_serviceStatus.dwWin32ExitCode = lifecycleWorkerFailed || !coolingSecured

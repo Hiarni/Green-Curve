@@ -226,6 +226,7 @@ enum ServiceSelectedGpuArrivalAction {
     SERVICE_GPU_ARRIVAL_RECOVER = 0,        // controlled restart, then replay
     SERVICE_GPU_ARRIVAL_ABANDON_EVIDENCE,   // removal cycle with nothing to restore
     SERVICE_GPU_ARRIVAL_NONE,               // diagnostic / readiness only
+    SERVICE_GPU_ARRIVAL_PLAIN_RESTART,      // nothing to replay, but old driver files are loaded
 };
 
 // The selected GPU was already running when its notification was registered,
@@ -239,7 +240,11 @@ enum ServiceSelectedGpuArrivalAction {
 // the arrival is the readiness cue the write is waiting for, and the write
 // re-checks the device generation itself.  A removal cycle keeps its rule.
 static inline ServiceSelectedGpuArrivalAction service_selected_gpu_arrival_action(
-    bool wasRemoved, bool hasIntent, bool recoveryWritePending) {
+    bool wasRemoved, bool hasIntent, bool recoveryWritePending,
+    bool driverFilesChanged = false) {
+    // Loaded driver libraries never follow an update; only a new process does.
+    if (!hasIntent && !recoveryWritePending && driverFilesChanged)
+        return SERVICE_GPU_ARRIVAL_PLAIN_RESTART;
     if (wasRemoved)
         return hasIntent ? SERVICE_GPU_ARRIVAL_RECOVER : SERVICE_GPU_ARRIVAL_ABANDON_EVIDENCE;
     return (hasIntent && !recoveryWritePending) ? SERVICE_GPU_ARRIVAL_RECOVER

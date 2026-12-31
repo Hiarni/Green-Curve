@@ -82,6 +82,7 @@
 #include "desired_advanced_domains_policy.h"
 #include "ownership_handback_policy.h"
 #include "service_wedge_watchdog_policy.h"
+#include "service_user_file_watch.h"
 #include "service_status_notice_policy.h"
 #include "gui_tray_callback_policy.h"
 #include "applied_profile_indicator_policy.h"
@@ -1842,6 +1843,49 @@ static int run_ownership_handback_tests() {
         service_stop_wait_gives_up(true, true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS) ||
         !service_stop_wait_gives_up(false, true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS + 1ull) ||
         !service_stop_wait_gives_up(true, false, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS + 1ull)) return 15196;
+    // A plain restart after a mere fault must not repeat itself.
+    if (!service_plain_restart_helps(true, 0ull) || service_plain_restart_helps(false, 0ull) ||
+        service_plain_restart_helps(false, SERVICE_PLAIN_RESTART_MIN_AWAKE_MS - 1ull) ||
+        !service_plain_restart_helps(false, SERVICE_PLAIN_RESTART_MIN_AWAKE_MS)) return 15200;
+#ifdef _WIN32
+    // The stamp clock runs, and never ahead of the one that counts sleep too.
+    if (service_awake_ms() == 0ull || service_awake_ms() > GetTickCount64() + 1000ull) return 15201;
+    // A thread that waits for a user's file is really let go, and only while it
+    // is inside its registered stretch.
+    {
+        struct Stalled { HANDLE readEnd, entered; DWORD error; } stalled = {};
+        HANDLE writeEnd = nullptr;
+        if (!CreatePipe(&stalled.readEnd, &writeEnd, nullptr, 0)) return 15202;
+        stalled.entered = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        HANDLE thread = CreateThread(nullptr, 0, [](void* p) -> DWORD {
+            Stalled* s = static_cast<Stalled*>(p);
+            ServiceUserFileScope scope("test file", true);
+            SetEvent(s->entered);
+            char byte = 0;
+            DWORD got = 0;
+            s->error = ReadFile(s->readEnd, &byte, 1, &got, nullptr) ? ERROR_SUCCESS : GetLastError();
+            return 0;
+        }, &stalled, 0, nullptr);
+        if (!stalled.entered || !thread) return 15203;
+        WaitForSingleObject(stalled.entered, INFINITE);
+        if (!service_user_file_check().excusesSilence) return 15204;
+        // The read may not have begun yet when the first cancellation looks.
+        while (WaitForSingleObject(thread, 5) == WAIT_TIMEOUT) service_user_file_check(0);
+        const ServiceUserFileCheck after = service_user_file_check(0);
+        CloseHandle(thread);
+        CloseHandle(stalled.entered);
+        CloseHandle(stalled.readEnd);
+        CloseHandle(writeEnd);
+        if (stalled.error != ERROR_OPERATION_ABORTED) return 15205;
+        if (after.excusesSilence || after.cancelledLabel) return 15206;
+    }
+#endif
+    // A user's stalled file is let go of long before it could pass for a hung driver.
+    if (service_user_file_is_overdue(SERVICE_USER_FILE_DEADLINE_MS) ||
+        !service_user_file_is_overdue(SERVICE_USER_FILE_DEADLINE_MS + 1ull) ||
+        SERVICE_USER_FILE_DEADLINE_MS >= SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS / 2 ||
+        !service_user_file_excuses_silence(SERVICE_USER_FILE_EXCUSE_MS) ||
+        service_user_file_excuses_silence(SERVICE_USER_FILE_EXCUSE_MS + 1ull)) return 15198;
     // Only a wake that nobody stands behind any more resumes the service.
     if (!service_internal_restart_was_called_off(false, false, false) ||
         service_internal_restart_was_called_off(true, false, false) ||

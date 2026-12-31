@@ -39,7 +39,6 @@ static const SIZE_T kWorkerStackBytes = 1024ULL * 1024ULL;
 
 static HANDLE g_servicePipeWorkerThreads[SERVICE_PIPE_WORKER_COUNT] = {};
 static HANDLE volatile g_servicePipeWorkerPipes[SERVICE_PIPE_WORKER_COUNT] = {};
-static volatile LONG g_servicePipeFirstInstanceClaimed = 0;
 static volatile LONG g_servicePipeReadinessPublished = 0;
 static HANDLE g_serviceDeviceNotifyHandle = nullptr;
 
@@ -76,10 +75,15 @@ void publish_readiness(DWORD error) {
     }
 }
 
-// Create one server pipe instance. The first-pipe-instance claim flag is
-// used exactly once per process so a foreign squatting listener still fails
-// startup loudly, while later instances (and respawns) attach regardless.
-HANDLE create_pipe_instance(const WCHAR* pipeName) {
+// The instance that claims the name, created before any worker runs and handed
+// to worker 0.
+PVOID volatile g_firstPipeInstance = INVALID_HANDLE_VALUE;
+
+// Create one server pipe instance. The first-pipe-instance flag is used
+// exactly once per process, for the very first instance, so a foreign
+// squatting listener always fails startup loudly, while later instances (and
+// respawns) attach regardless.
+HANDLE create_pipe_instance(const WCHAR* pipeName, bool claimFirst) {
     PSECURITY_DESCRIPTOR securityDescriptor = nullptr;
     SECURITY_ATTRIBUTES sa = {};
     sa.nLength = sizeof(sa);
@@ -93,9 +97,6 @@ HANDLE create_pipe_instance(const WCHAR* pipeName) {
     }
     sa.lpSecurityDescriptor = securityDescriptor;
 
-    bool claimFirst =
-        InterlockedCompareExchange(&g_servicePipeFirstInstanceClaimed, 1,
-                                   0) == 0;
     HANDLE pipe = CreateNamedPipeW(
         pipeName,
         PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
@@ -114,11 +115,9 @@ HANDLE create_pipe_instance(const WCHAR* pipeName) {
         DWORD pipeError = GetLastError();
         debug_log("pipe_server: CreateNamedPipe failed (error=%lu first=%d)\n",
             pipeError, claimFirst ? 1 : 0);
-        if (claimFirst) {
-            // Only a first-instance failure is fatal at startup: it means
-            // someone else owns our pipe name or our ACL/name setup broke.
-            publish_readiness(pipeError);
-        }
+        // A failed first instance is fatal at startup: someone else owns our
+        // pipe name or our ACL/name setup broke.
+        SetLastError(pipeError);
         return INVALID_HANDLE_VALUE;
     }
     return pipe;
@@ -135,11 +134,15 @@ static DWORD WINAPI service_pipe_worker_thread_proc(void* parameter) {
     WCHAR pipeName[128] = {};
     if (!background_service_pipe_name(pipeName, ARRAY_COUNT(pipeName))) return 1;
 
-    HANDLE pipe = gc_pipe_listener::create_pipe_instance(pipeName);
+    HANDLE pipe = index == 0
+        ? (HANDLE)InterlockedExchangePointer(
+              &gc_pipe_listener::g_firstPipeInstance, INVALID_HANDLE_VALUE)
+        : INVALID_HANDLE_VALUE;
+    if (pipe == INVALID_HANDLE_VALUE)
+        pipe = gc_pipe_listener::create_pipe_instance(pipeName, false);
     if (pipe == INVALID_HANDLE_VALUE) {
-        // A claimed-first failure already published its fatal startup error;
-        // any other instance failure is non-fatal (the watchdog respawns this
-        // slot and other workers keep the name alive).
+        // Not fatal: the watchdog respawns this slot and other workers keep
+        // the name alive.
         return 1;
     }
 
@@ -224,6 +227,14 @@ static DWORD WINAPI service_pipe_worker_thread_proc(void* parameter) {
 // like the historical single-thread CreateThread failure).
 static bool service_pipe_listener_start() {
     gc_pipe_dispatch::ensure_transport_locks();
+    WCHAR pipeName[128] = {};
+    if (!background_service_pipe_name(pipeName, ARRAY_COUNT(pipeName))) return false;
+    HANDLE first = gc_pipe_listener::create_pipe_instance(pipeName, true);
+    if (first == INVALID_HANDLE_VALUE) {
+        debug_log("service_main: FATAL the service pipe name could not be claimed\n");
+        return false;
+    }
+    InterlockedExchangePointer(&gc_pipe_listener::g_firstPipeInstance, first);
     DWORD threadId = 0;
     g_servicePipeWorkerThreads[0] = CreateThread(nullptr, kWorkerStackBytes,
         service_pipe_worker_thread_proc, (void*)(intptr_t)0,
@@ -231,6 +242,8 @@ static bool service_pipe_listener_start() {
     if (!g_servicePipeWorkerThreads[0]) {
         debug_log("service_main: FATAL failed to create primary pipe worker (error %lu)\n",
             GetLastError());
+        InterlockedExchangePointer(&gc_pipe_listener::g_firstPipeInstance, INVALID_HANDLE_VALUE);
+        CloseHandle(first);
         return false;
     }
     // Additional capacity workers are best-effort at startup: a transient
@@ -254,19 +267,25 @@ static bool service_pipe_listener_start() {
 static void service_pipe_listener_reap_and_respawn() {
     for (int i = 0; i < SERVICE_PIPE_WORKER_COUNT; ++i) {
         HANDLE thread = g_servicePipeWorkerThreads[i];
-        if (!thread) continue;
-        DWORD wait = WaitForSingleObject(thread, 0);
-        if (wait != WAIT_OBJECT_0 && wait != WAIT_FAILED) continue;
-        gc_pipe_listener::retire_worker_pipe(i);
-        CloseHandle(thread);
-        g_servicePipeWorkerThreads[i] = nullptr;
+        // An empty slot is one whose thread could not be created before.
+        if (thread) {
+            DWORD wait = WaitForSingleObject(thread, 0);
+            if (wait != WAIT_OBJECT_0 && wait != WAIT_FAILED) continue;
+            gc_pipe_listener::retire_worker_pipe(i);
+            CloseHandle(thread);
+            g_servicePipeWorkerThreads[i] = nullptr;
+        }
         DWORD threadId = 0;
         g_servicePipeWorkerThreads[i] = CreateThread(nullptr, kWorkerStackBytes,
             service_pipe_worker_thread_proc, (void*)(intptr_t)i,
             STACK_SIZE_PARAM_IS_A_RESERVATION, &threadId);
-        debug_log("service_main: pipe worker %d died; respawned=%d\n",
-            i, g_servicePipeWorkerThreads[i] ? 1 : 0);
+        debug_log("service_main: pipe worker %d %s; respawned=%d\n",
+            i, thread ? "died" : "was missing", g_servicePipeWorkerThreads[i] ? 1 : 0);
     }
+}
+
+static void service_pipe_listener_drop_instances() {
+    for (int i = 0; i < SERVICE_PIPE_WORKER_COUNT; ++i) gc_pipe_listener::retire_worker_pipe(i);
 }
 
 // Graceful shutdown: sweep any already-dead workers' slots without respawning,

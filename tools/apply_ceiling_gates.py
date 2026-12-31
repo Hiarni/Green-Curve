@@ -526,6 +526,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     targets_h = _p(ctx, "gpu_backend_apply_targets.h")
     diagnostics_cpp = _p(ctx, "main_diagnostics.cpp")
     service_host_cpp = _p(ctx, "main_service_host.cpp")
+    stop_wait_h = _p(ctx, "main_service_stop_wait.h")
 
     # Such a point carries OFFSET intent, in either offset routing.
     require_text(verify_h, "desired->curvePointFromGpuOffset[ci]",
@@ -1037,7 +1038,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     # waiting behind a slow apply looked identical to hanging inside nvml.dll;
     # the service killed a working driver, broke the client's apply and locked
     # out automatic restore. A wedge stops every stamp, so progress is the signal.
-    require_text(service_host_cpp, "progressAgeMs > SERVICE_FAN_PULSE_WEDGE_TIMEOUT_MS",
+    require_text(stop_wait_h, "progressAgeMs > SERVICE_FAN_PULSE_WEDGE_TIMEOUT_MS",
                  "the wedge verdict also requires the hardware gate to have stopped moving")
     require_text(diagnostics_cpp, "service_note_hardware_progress();",
                  "an apply advancing a phase stamps gate progress, so slow is not read as wedged")
@@ -1230,7 +1231,39 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     for shard in ("main_service_logon_coordinator.cpp", "main_service_pipe_listener.cpp"):
         require_text(_p(ctx, shard), "service_join_for_stop(",
                      "a stop does not wait forever for a thread hung inside the driver")
-    require_text(service_host_cpp, "service_hardware_work_is_wedged(",
+    file_commands_cpp = _p(ctx, "main_service_pipe_file_commands.cpp")
+    require_text(service_host_cpp, "service_watch_for_hung_work();",
+                 "the running service looks for hung work on every tick")
+    require_text(_p(ctx, "main_state_sync.cpp"), 'ServiceHardwareWorkScope hardwareWork("hardware initialize");',
+                 "every caller's driver initialization is watched")
+    require_order_in_operation(service_host_cpp, "static void WINAPI service_main(",
+                               "ServiceStopGuard stopGuard;", "service_shutdown_owned_fan();",
+                               "the driver calls of a stop are watched by another thread")
+    require_order_in_operation(service_host_cpp, "static void WINAPI service_main(",
+                               "service_refuse_further_controls();",
+                               "ExitProcess(SERVICE_CONTROLLED_RECOVERY_EXIT_CODE);",
+                               "a stop that was accepted is never undone by a restart")
+    require_text(stop_wait_h, "externalStop ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR",
+                 "a requested stop never makes Windows start the service again")
+    # The caller's folder decides how long a file takes: not under the runtime
+    # lock, not inside the watchdog's scope, and no driver call as the caller.
+    require_order_in_operation(file_commands_cpp, "static void service_handle_file_write_command(",
+                               "    unlock_service_runtime();\n    const bool writeOk",
+                               "service_write_report_as_caller(",
+                               "a report is written after the runtime lock is released")
+    require_order_in_operation(file_commands_cpp, "static bool service_write_report_as_caller(",
+                               "ServiceUserFileScope userFile(", "ScopedServiceClientImpersonation impersonation(",
+                               "a report file that stalls is cancelled")
+    require_text(_p(ctx, "main_service_pipe.cpp"), 'ServiceUserFileScope userFiles("caller configuration");',
+                 "a caller's stalled configuration does not hold up everybody else")
+    require_order_in_operation(_p(ctx, "main_service_pipe_listener.cpp"),
+                               "static bool service_pipe_listener_start(",
+                               "create_pipe_instance(pipeName, true)", "CreateThread(",
+                               "the pipe name is claimed before any worker runs")
+    require_text(_p(ctx, "main_service_pipe_switch.cpp"),
+                 "service_caller_may_choose_gpu(request, false, result, sizeof(result))",
+                 "Reset follows the same GPU choice rule as a state read")
+    require_text(stop_wait_h, "service_hardware_work_is_wedged(",
                  "the wedge watchdog watches every hardware-work scope, not only "
                  "a queued fan pulse")
     require_order_in_operation(

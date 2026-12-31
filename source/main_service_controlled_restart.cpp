@@ -505,6 +505,12 @@ static bool service_prepare_controlled_restart(const char* reason,
 // strictly file/process based: close the client gate, bind the already-durable
 // active snapshot to a fresh nonce, validate the helper, report a clean SCM
 // stop, and exit.  It never reads mutable live intent and never calls hardware.
+static void service_refuse_further_controls() {
+    g_serviceStatus.dwControlsAccepted = 0;
+    g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
+    SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
+}
+
 [[noreturn]] static void service_emergency_restart_from_poisoned_runtime(
     const char* reason, bool corroboratedDriverFailure) {
     InterlockedExchange(&g_serviceRuntimeLockPoisoned, 1);
@@ -530,6 +536,8 @@ static bool service_prepare_controlled_restart(const char* reason,
             "Recovery evidence could not be persisted");
     }
 
+    // From here on no stop can be asked for any more; one that was, counts.
+    service_refuse_further_controls();
     if (prepared &&
         InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0) {
         HANDLE helper = (HANDLE)InterlockedExchangePointer(
@@ -550,6 +558,7 @@ static bool service_prepare_controlled_restart(const char* reason,
             g_serviceStatus.dwCurrentState = SERVICE_STOP_PENDING;
             SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
             CloseHandle(helper);
+            debug_log_drain_pending_for_crash();
             ExitProcess(SERVICE_CONTROLLED_RECOVERY_EXIT_CODE);
         }
         if (helper) CloseHandle(helper);
@@ -576,6 +585,7 @@ static bool service_prepare_controlled_restart(const char* reason,
     debug_log("controlled recovery: poisoned runtime stopped without replay (%s%s%s)\n",
         reason && reason[0] ? reason : "unspecified",
         err[0] ? ": " : "", err[0] ? err : "");
+    debug_log_drain_pending_for_crash();
     g_serviceStatus.dwControlsAccepted = 0;
     g_serviceStatus.dwWin32ExitCode = ERROR_PROCESS_ABORTED;
     g_serviceStatus.dwServiceSpecificExitCode = ERROR_ABANDONED_WAIT_0;

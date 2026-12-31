@@ -28,6 +28,26 @@
 
 #define SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS 30000ull
 
+#ifdef _WIN32
+// The clock every stamp is made with.  It stands still while the PC sleeps: a
+// driver call that was under way when the PC went to standby is not hours old
+// after waking up.
+static inline unsigned long long service_awake_ms() {
+    ULONGLONG awake100ns = 0;
+    QueryUnbiasedInterruptTime(&awake100ns);
+    return awake100ns / 10000ull;
+}
+#endif
+
+// A fresh process binds the driver files that are on disk now.  After a plain
+// fault that only helps a process that has run for a while: one that faults
+// right after its start would do so again, over and over.
+#define SERVICE_PLAIN_RESTART_MIN_AWAKE_MS 300000ull
+static inline bool service_plain_restart_helps(bool driverFilesChanged,
+    unsigned long long processAwakeMs) {
+    return driverFilesChanged || processAwakeMs >= SERVICE_PLAIN_RESTART_MIN_AWAKE_MS;
+}
+
 // Age of the last progress stamp.  A stamp newer than `nowMs` (written by
 // another thread after `nowMs` was read) or no stamp yet is age zero: the
 // watchdog may only ever be late, never early.

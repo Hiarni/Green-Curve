@@ -82,7 +82,7 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
                  "an owner refusal finishes the logon work instead of retrying it")
     pipe_switch = os.path.join(src, "main_service_pipe_switch.cpp")
     require_text(pipe_switch,
-                 "bool ok = service_prepare_requested_gpu(request, true, result,",
+                 "ok = ok && service_prepare_requested_gpu(request, true, result,",
                  "only the explicit Reset may release an absent owner's intent")
     forbid_text(pipe_switch, "service_prepare_requested_gpu(request, result,",
                 "every Apply/Reset states whether it releases the intent")
@@ -105,9 +105,13 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         "a targeted snapshot selects its GPU before the refresh it reports")
     ctx.require_order_in_operation(
         snapshot_cpp, "static bool service_snapshot_select_requested_gpu(",
-        "get_machine_restrict_policy(&restrictShared)",
+        "service_caller_may_choose_gpu(request, callerIsAdmin, err, errSize)",
         "service_prepare_requested_gpu(request, false, err, errSize)",
         "a restricted caller cannot choose the GPU; others go through the owner guard")
+    ctx.require_order_in_operation(
+        snapshot_cpp, "static bool service_caller_may_choose_gpu(",
+        "get_machine_restrict_policy(&restrictShared)", "return false;",
+        "the GPU choice asks the administrator's policy")
     require_text(pipe_switch,
                  "service_handle_snapshot_request(request, caller->isAdmin, response);",
                  "the snapshot handler sees the request target and caller tier")

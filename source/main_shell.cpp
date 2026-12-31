@@ -348,6 +348,7 @@ static void unlock_all() {
 // Settings persist only via the event-driven reapply worker (resume/recovery/logon).
 
 #include "main_service_selected_gpu_pnp.cpp"
+#include "service_user_file_watch.h"
 #include "main_service_sessions.cpp"
 #include "main_service_lifecycle_events.cpp"
 #include "main_service_dxgi_readiness.cpp"

@@ -1,8 +1,8 @@
 #include "gpu_selection_write_evidence.h"
 static bool hardware_initialize(char* detail, size_t detailSize) {
     if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) return true;
+    ServiceHardwareWorkScope hardwareWork("hardware initialize");  // seen by the watchdog when it hangs
     set_last_apply_phase("hardware initialize: begin");
-    debug_log("hardware_initialize: (re)initializing GPU backend\n");
     g_app.lastApplyUsedGpuOffset = true;
     if (!nvapi_init()) {
         set_message(detail, detailSize, "Failed to initialize NvAPI");

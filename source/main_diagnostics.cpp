@@ -157,7 +157,17 @@ static void debug_log_session_marker(const char* phase, const char* kind, const 
 // stale read can only DELAY recovery by one watchdog interval, never suppress
 // it -- a genuine wedge stops stamping entirely.
 static void service_note_hardware_progress() {
-    g_serviceHardwareProgressMs = GetTickCount64();
+    g_serviceHardwareProgressMs = service_awake_ms();
+}
+
+static void service_request_plain_restart(bool driverFilesChanged) {
+    const ULONGLONG ranMs = service_awake_ms() - g_serviceStartedAwakeMs;
+    const bool helps = service_plain_restart_helps(driverFilesChanged, ranMs);
+    debug_log("service restart without settings: driverFilesChanged=%d ranMs=%llu -> %s\n",
+        driverFilesChanged ? 1 : 0, ranMs, helps ? "requested" : "not useful this early");
+    if (!helps) return;
+    InterlockedExchange(&g_servicePlainRestartRequested, 1);
+    if (g_serviceRestartWakeEvent) SetEvent(g_serviceRestartWakeEvent);
 }
 
 static void set_last_apply_phase(const char* phase, bool logPhase) {

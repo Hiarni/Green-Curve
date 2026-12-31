@@ -1,4 +1,4 @@
-static bool write_probe_report(const char* path, char* err, size_t errSize) {
+static bool build_probe_report(HeapBuffer* report, char* err, size_t errSize) {
     // Zeroed heap memory, released on every return path.
     HeapBuffer jsonBuffer(524288);
     char* json = (char*)jsonBuffer.ptr;
@@ -609,8 +609,9 @@ static bool write_probe_report(const char* path, char* err, size_t errSize) {
     append("\n  ]\n");
     append("}\n");
 
-    bool ok = write_text_file_atomic(path, json, used, err, errSize);
-    return ok;
+    std::swap(report->ptr, jsonBuffer.ptr);
+    report->bufSize = used;
+    return true;
 }
 
 static void close_nvml() {

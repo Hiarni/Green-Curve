@@ -126,6 +126,13 @@ static int veh_exit_plan_tests() {
         service_classify_controlled_recovery_scm_stop_state(false, false, 4242, 0) !=
             SERVICE_CONTROLLED_RECOVERY_SCM_REJECT) return 7171;
     // 7137: a removal cycle keeps its rule.
+    // New driver files with nothing to replay still need a new process; with
+    // settings in force the replaying restart brings one anyway.
+    if (service_selected_gpu_arrival_action(true, false, false, true) != SERVICE_GPU_ARRIVAL_PLAIN_RESTART ||
+        service_selected_gpu_arrival_action(false, false, false, true) != SERVICE_GPU_ARRIVAL_PLAIN_RESTART ||
+        service_selected_gpu_arrival_action(false, false, true, true) != SERVICE_GPU_ARRIVAL_NONE ||
+        service_selected_gpu_arrival_action(true, true, false, true) != SERVICE_GPU_ARRIVAL_RECOVER)
+        return 15199;
     if (service_selected_gpu_arrival_action(true, true, false) != SERVICE_GPU_ARRIVAL_RECOVER ||
         service_selected_gpu_arrival_action(true, true, true) != SERVICE_GPU_ARRIVAL_RECOVER ||
         service_selected_gpu_arrival_action(true, false, false) !=
