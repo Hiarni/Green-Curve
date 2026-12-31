@@ -99,6 +99,46 @@ def _restore_published_pair(repo, version, previous):
         print(f"WARNING: could not put the earlier pair back ({error}). {advice}")
 
 
+def replace_pair(repo, version, previous, pair):
+    """Replace the v2 pair; whatever stops the upload, the old pair goes back."""
+    try:
+        _upload_pair(repo, version, pair)
+    except BaseException as error:  # noqa: BLE001 - Ctrl+C leaves half a pair too
+        print("The upload stopped; putting the earlier pair back. "
+              "If that is interrupted as well, run this again.")
+        _restore_published_pair(repo, version, previous)
+        if not isinstance(error, Exception):
+            raise
+        raise RuntimeError(f"freshness upload failed: {error}") from error
+
+
+def publish_metadata(repo, version, work, info, v1_pair, v2_pair):
+    """First publication, also after one that stopped half way.
+
+    The v1 pair is deterministic, so a published file must equal ours and is
+    left alone.  The v2 pair carries a new time and is replaced as a pair."""
+    names = {asset["name"] for asset in info.get("assets", [])}
+    if not names & {path.name for path in (*v1_pair, *v2_pair)}:
+        release_post.run_command(["gh", "release", "upload", version, "--repo", repo,
+                                  *(str(path) for path in (*v1_pair, *v2_pair))])
+        return
+    print("Some update metadata is already published; completing it...")
+    present = [path for path in v1_pair if path.name in names]
+    if present:
+        directory = work / "published-v1"
+        directory.mkdir()
+        patterns = [part for path in present for part in ("--pattern", path.name)]
+        release_post.run_command(["gh", "release", "download", version, "--repo", repo,
+                                  *patterns, "--dir", str(directory)])
+        for path in present:
+            if (directory / path.name).read_bytes() != path.read_bytes():
+                raise ValueError(f"the published {path.name} differs from the one signed now")
+    missing = [str(path) for path in v1_pair if path.name not in names]
+    if missing:
+        release_post.run_command(["gh", "release", "upload", version, "--repo", repo, *missing])
+    replace_pair(repo, version, _download_published_pair(repo, version, work, info), v2_pair)
+
+
 def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
                         source_commit=None, now=None):
     root = Path(root_dir)
@@ -152,6 +192,7 @@ def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
             release_post.verify_installer_provenance(installer, repo, expected_commit)
 
         release_post.require_latest_release(repo, version)
+        release_post.require_correct_clock(now)
         print("Signing a new freshness envelope over the unchanged v1 bytes...")
         release_post.run_command([sys.executable, str(root / "tools" / "update_signing.py"),
                                   "renew-freshness", str(v1_manifest),
@@ -176,11 +217,7 @@ def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
         previous = _download_published_pair(repo, version, work, info)
         release_post.require_latest_release(repo, version)
         print("Replacing ONLY the v2 freshness pair on the release...")
-        try:
-            _upload_pair(repo, version, (fresh_manifest, fresh_signature))
-        except Exception as error:
-            _restore_published_pair(repo, version, previous)
-            raise RuntimeError(f"freshness upload failed: {error}") from error
+        replace_pair(repo, version, previous, (fresh_manifest, fresh_signature))
 
         print("Verifying anonymous delivery from releases/latest/download...")
         verify_dir = work / "verify"

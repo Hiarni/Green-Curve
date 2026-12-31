@@ -87,7 +87,8 @@ def run_command(cmd, cwd=None, check=True):
         cwd=cwd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if check and res.returncode != 0:
         err_msg = res.stderr.strip() or res.stdout.strip()
@@ -525,6 +526,7 @@ def cmd_publish_hop2(args):
 
 def cmd_teardown(args):
     """Clean up test releases, restore test repo visibility and the client's seen version."""
+    left = []
     if not args.restore_seen_only:
         require_simulation_repo(args.repo)
         log(f"=== Tearing Down Test Releases on {args.repo} ===")
@@ -541,12 +543,18 @@ def cmd_teardown(args):
         else:
             for tag in tags_to_delete:
                 log(f"deleting release and tag '{tag}' from {args.repo}...")
-                run_command(["gh", "release", "delete", tag, "--repo", args.repo, "--cleanup-tag", "--yes"], check=False)
+                try:
+                    run_command(["gh", "release", "delete", tag, "--repo", args.repo, "--cleanup-tag", "--yes"])
+                except RuntimeError:
+                    left.append(f"release {tag} is still on {args.repo}")
 
         if args.private:
             log(f"reverting repository visibility to 'private' for {args.repo}...")
-            run_command(["gh", "repo", "edit", args.repo, "--visibility", "private", "--accept-visibility-change-consequences"], check=False)
-            log("test repository visibility reverted to private")
+            try:
+                run_command(["gh", "repo", "edit", args.repo, "--visibility", "private", "--accept-visibility-change-consequences"])
+                log("test repository visibility reverted to private")
+            except RuntimeError:
+                left.append(f"{args.repo} is still public")
 
     # The restore stops the Green Curve service, writes, and starts it again;
     # from a normal prompt it asks for elevation once and runs as a child.
@@ -566,14 +574,16 @@ def cmd_teardown(args):
         Path(args.report).write_text(json.dumps({"restored": restored, "message": message}),
                                      encoding="utf-8")
 
-    if restored:
+    if left:
+        log("teardown INCOMPLETE on GitHub: " + "; ".join(left))
+    if restored and not left:
         log("teardown complete; the installed client's seen version is back to its "
             "pre-simulation value.")
-    else:
+    elif not restored:
         log("teardown INCOMPLETE: the installed Green Curve still remembers a simulated "
             "release and will warn that the update channel offers an older release "
             "until the seen-version restore above is finished.")
-    return 0 if restored else 2
+    return 0 if restored and not left else 2
 
 
 def run_self_tests():

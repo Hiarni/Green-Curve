@@ -32,8 +32,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 DEFAULT_REPO = "Hiarni/Green-Curve"
@@ -44,6 +46,7 @@ ALLOWLISTED_REDIRECT_HOSTS = frozenset({
 })
 INSTALLER_ARCHES = ("x64", "arm64")
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
+MAX_CLOCK_OFFSET = 120  # seconds; clients allow 300
 
 
 def get_default_key_path():
@@ -86,8 +89,30 @@ def fetch_url(url, output_path=None):
     return data, final_url
 
 
+def server_time():
+    request = urllib.request.Request("https://api.github.com/", method="HEAD",
+                                     headers={"User-Agent": "greencurve-release-post/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return parsedate_to_datetime(response.headers["Date"]).timestamp()
+
+
+def require_correct_clock(now=None):
+    """Clients judge the signed issue time by their own clock, so a wrong one
+    here would publish metadata nobody accepts."""
+    try:
+        real = server_time()
+    except (OSError, TypeError, ValueError) as exc:
+        raise RuntimeError(f"could not compare this PC's clock with GitHub's: {exc}") from exc
+    offset = (time.time() if now is None else now) - real
+    if abs(offset) > MAX_CLOCK_OFFSET:
+        raise ValueError(f"this PC's clock is off by {offset:.0f} seconds; "
+                         "set it before signing update metadata")
+    print(f"Clock agrees with GitHub ({offset:+.0f} s)")
+
+
 def run_command(cmd, cwd=None):
-    res = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    res = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         encoding="utf-8", errors="replace")
     if res.returncode != 0:
         raise RuntimeError(f"command failed (exit {res.returncode}): {' '.join(cmd)}\n{res.stderr.strip()}")
     return res.stdout.strip()
@@ -221,6 +246,7 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
 
         # 4. Generate manifest and signature
         require_latest_release(repo, version)
+        require_correct_clock()
         print("Generating and signing update manifest...")
         run_command([
             sys.executable, str(root / "tools" / "update_signing.py"),
@@ -264,12 +290,9 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
         # 6. Upload updater assets
         require_latest_release(repo, version)
         print("Uploading updater assets to GitHub Release...")
-        run_command([
-            "gh", "release", "upload", version,
-            "--repo", repo,
-            str(manifest_file),
-            str(sig_file), str(fresh_manifest), str(fresh_sig)
-        ])
+        import release_renew  # imports this module
+        release_renew.publish_metadata(repo, version, relbits, rel_info,
+                                       (manifest_file, sig_file), (fresh_manifest, fresh_sig))
 
         # Confirm updater assets
         view_assets = json.loads(run_command(["gh", "release", "view", version, "--repo", repo, "--json", "assets"]))

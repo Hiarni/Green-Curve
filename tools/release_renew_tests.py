@@ -49,13 +49,16 @@ class FreshnessRenewalTests(unittest.TestCase):
         self.latest = _VERSION
         self.events, self.uploads = [], []
         self.failing_uploads = 0
+        self.upload_error = RuntimeError("fixture connection lost")
+        self.server_now = _NOW
         self.bad_signature = None
         self.bad_provenance = None
         self.tamper_v1_during_renewal = False
         self.wrap_other_bytes = False
         self.network_corrupt = None
         self.output = io.StringIO()
-        for name, replacement in (("run_command", self.command), ("fetch_url", self.fetch)):
+        for name, replacement in (("run_command", self.command), ("fetch_url", self.fetch),
+                                  ("server_time", lambda: self.server_now)):
             patcher = patch.object(release_post, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -90,7 +93,7 @@ class FreshnessRenewalTests(unittest.TestCase):
                     continue
                 if position == 1 and self.failing_uploads:
                     self.failing_uploads -= 1
-                    raise RuntimeError("fixture connection lost")
+                    raise self.upload_error
                 self.remote[Path(name).name] = Path(name).read_bytes()
             return ""
         if cmd[2] == "verify":
@@ -122,6 +125,19 @@ class FreshnessRenewalTests(unittest.TestCase):
         if output_path:
             Path(output_path).write_bytes(data)
         return data, "https://release-assets.githubusercontent.com/fixture/" + name
+
+    def test_ctrl_c_during_the_upload_puts_the_old_pair_back(self):
+        before = dict(self.remote)
+        self.failing_uploads, self.upload_error = 1, KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            self.renew()
+        self.assertEqual(self.remote, before)
+
+    def test_a_wrong_clock_stops_before_signing(self):
+        self.server_now = _NOW - 3600
+        with self.assertRaisesRegex(ValueError, "clock"):
+            self.renew()
+        self.assertNotIn("sign", self.events)
 
     def renew(self, **kwargs):
         with contextlib.redirect_stdout(self.output):

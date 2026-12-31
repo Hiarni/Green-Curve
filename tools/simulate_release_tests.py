@@ -487,6 +487,25 @@ class HighestSeenRestoreTests(unittest.TestCase):
         self.assertTrue(restored)
         self.assertIsNone(guards.read_highest_seen(self.ini))
 
+    def test_teardown_names_what_stays_public(self):
+        def command(cmd, cwd=None, check=True):
+            if cmd[2] == "list":
+                return json.dumps([{"tagName": "9.9.9"}])
+            raise RuntimeError("fixture refused")
+        args = argparse.Namespace(repo="example/test-updates", versions=None, all_sim=True, private=True,
+                                  state=str(self.state), seen_version=None, restore_seen_only=False,
+                                  no_elevate=True, report=None)
+        lines = []
+        with patch.object(simulate_release, "run_command", command), \
+                patch.object(simulate_release, "require_simulation_repo"), \
+                patch.object(simulate_release, "log", lambda msg, **_: lines.append(msg)), \
+                patch.object(simulate_release, "restore_highest_seen", return_value=(True, "ok")):
+            self.assertEqual(simulate_release.cmd_teardown(args), 2)
+        text = "\n".join(lines)
+        self.assertNotIn("reverted to private", text)
+        self.assertIn("still public", text)
+        self.assertIn("release 9.9.9 is still", text)
+
     def test_restore_only_teardown_makes_no_github_call(self):
         self.state.write_text(json.dumps({"highest_seen_version": "0.28"}), encoding="utf-8")
         args = argparse.Namespace(repo=simulate_release.DEFAULT_TEST_REPO, versions=None,

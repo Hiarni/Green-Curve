@@ -45,6 +45,7 @@ import binascii
 import update_freshness
 import hashlib
 import os
+import re
 import update_manifest_tools
 import hmac
 import secrets
@@ -292,7 +293,8 @@ def read_private_key(path):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            if len(line) != KEY_BYTES * 2:
+            # Checked before int(): its error message would quote the line.
+            if not re.fullmatch(r"[0-9a-fA-F]{%d}" % (KEY_BYTES * 2), line):
                 raise SystemExit(f"malformed private key in {path}")
             value = int(line, 16)
             if not 1 <= value < N:

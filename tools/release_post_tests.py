@@ -8,6 +8,7 @@ import io
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -23,6 +24,8 @@ _TAG = "c" * 40
 
 
 class ReleasePublicationTests(unittest.TestCase):
+    real_run_command = staticmethod(release_post.run_command)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="greencurve-release-test-")
         self.addCleanup(self.temp.cleanup)
@@ -56,7 +59,10 @@ class ReleasePublicationTests(unittest.TestCase):
         self.signer_workflow = f"{_REPO}/.github/workflows/release.yml"
         self.signature_failure = False
         self.network_corrupt = None
-        for name, replacement in (("run_command", self.command), ("fetch_url", self.fetch)):
+        self.server_ahead = 0
+        self.upload_stops_after = None
+        for name, replacement in (("run_command", self.command), ("fetch_url", self.fetch),
+                                  ("server_time", lambda: time.time() + self.server_ahead)):
             patcher = patch.object(release_post, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -85,6 +91,11 @@ class ReleasePublicationTests(unittest.TestCase):
         if cmd[:3] == ["gh", "release", "download"]:
             self.events.append("download")
             directory = Path(cmd[cmd.index("--dir") + 1])
+            wanted = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--pattern"]
+            if all("update" in name for name in wanted):  # metadata published before
+                for name in wanted:
+                    (directory / name).write_bytes(self.remote[name])
+                return ""
             for name, payload in self.downloads.items():
                 (directory / name).write_bytes(payload)
             self.remote.update(self.downloads)
@@ -116,8 +127,12 @@ class ReleasePublicationTests(unittest.TestCase):
             return ""
         if cmd[:3] == ["gh", "release", "upload"]:
             self.events.append("publish")
-            for name in cmd[6:]:
+            for position, name in enumerate(arg for arg in cmd[6:] if arg != "--clobber"):
                 path = Path(name)
+                if position == self.upload_stops_after:
+                    raise RuntimeError("fixture connection lost")
+                if path.name in self.assets and "--clobber" not in cmd:
+                    raise RuntimeError("fixture asset exists: " + path.name)
                 self.remote[path.name] = path.read_bytes()
                 self.assets.append(path.name)
             return ""
@@ -142,6 +157,43 @@ class ReleasePublicationTests(unittest.TestCase):
         self.assertNotIn("sign", self.events)
         self.assertNotIn("publish", self.events)
         self.assertNotIn("greencurve-update-manifest.txt", self.remote)
+
+    def test_publication_can_be_repeated_after_a_partial_upload(self):
+        for stops_after in (1, 2, 3):
+            with self.subTest(stops_after=stops_after):
+                self.setUp()
+                self.upload_stops_after = stops_after
+                with self.assertRaises(RuntimeError):
+                    self.run_release()
+                self.upload_stops_after = None
+                self.assertTrue(self.run_release())
+                self.assertTrue(self.run_release())  # complete, checked once more
+
+    def test_a_different_published_v1_manifest_stops_the_publication(self):
+        self.assertTrue(self.run_release())
+        self.remote["greencurve-update-manifest.txt"] = b"other\n"
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.run_release()
+
+    def test_a_wrong_clock_stops_before_signing(self):
+        for self.server_ahead in (-3600, 40 * 24 * 3600):
+            with self.assertRaisesRegex(ValueError, "clock"):
+                self.run_release()
+            self.assert_not_signed_or_published()
+
+    def test_command_output_is_read_as_utf8(self):
+        text = "\u2013 \u201d"
+        code = "import sys; sys.stdout.buffer.write(bytes.fromhex('%s'))" % text.encode("utf-8").hex()
+        self.assertEqual(self.real_run_command([sys.executable, "-c", code]), text)
+
+    def test_a_damaged_key_file_is_not_quoted(self):
+        damaged = "ab" * 31 + "aO"
+        self.key.write_text(damaged + "\n", encoding="utf-8")
+        with patch.object(update_signing, "_verify_private_key_permissions"):
+            with self.assertRaises(SystemExit) as caught:
+                update_signing.read_private_key(self.key)
+        self.assertNotIn(damaged[:16], str(caught.exception))
+        self.assertIsNone(caught.exception.__context__)
 
     def test_both_architectures_verified_before_signing_and_publication(self):
         self.assertTrue(self.run_release())

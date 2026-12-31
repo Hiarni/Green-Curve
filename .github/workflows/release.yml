@@ -258,6 +258,22 @@ jobs:
           trap cleanup_publish_credentials EXIT
           git config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # The files go up as a draft first.  An upload that fails leaves no
+          # tag behind, so the run can simply be repeated.
+          if [ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes
+          fi
+          gh release create "${TAG}" --draft \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Green Curve ${VERSION}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            --target "${GITHUB_SHA}" \
+            dist/windows-x64/greencurve-${VERSION}-* \
+            dist/windows-arm64/greencurve-${VERSION}-* \
+            dist/linux-x64/greencurve-${VERSION}-* \
+            dist/linux-arm64/greencurve-${VERSION}-* \
+            packaging/greencurve-packages.asc \
+            greencurve-${VERSION}-toolchain.json
           if [ -n "${TAG_SIGNING_KEY:-}" ]; then
             echo "Signing tag ${TAG} with configured maintainer key"
             key_file="$RUNNER_TEMP/tag_signing_key"
@@ -277,17 +293,7 @@ jobs:
           fi
           # Drop the write credential again before the remaining steps run.
           git config --local --unset-all http.https://github.com/.extraheader || true
-          gh release create "${TAG}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "Green Curve ${VERSION}" \
-            --notes-file "${RUNNER_TEMP}/release-notes.md" \
-            --target "${GITHUB_SHA}" \
-            dist/windows-x64/greencurve-${VERSION}-* \
-            dist/windows-arm64/greencurve-${VERSION}-* \
-            dist/linux-x64/greencurve-${VERSION}-* \
-            dist/linux-arm64/greencurve-${VERSION}-* \
-            packaging/greencurve-packages.asc \
-            greencurve-${VERSION}-toolchain.json
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
 
       - name: Verify attestations on released artifacts
         env:
