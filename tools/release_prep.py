@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 import update_manifest_tools
 
@@ -141,10 +142,20 @@ def check_repo(root):
     print(f"Release notes for {version} match the current version and previous tag")
 
 
+def require_rpm_public_key(root):
+    # release.yml compares its rpm signing secret with this file, but only
+    # after gates, tests and builds have run.
+    if not (Path(root) / "packaging" / "greencurve-packages.asc").is_file():
+        raise ValueError("packaging/greencurve-packages.asc is missing: the release workflow "
+                         "needs the public half of its rpm signing key (llm-wiki/linux-scaffold.md)")
+
+
 def run_preflight(root, key_path=None):
     root = Path(root)
     print("=== Release preflight validation ===")
     check_repo(root)
+
+    require_rpm_public_key(root)
 
     print("Checking offline update signing key...")
     ok, detail = check_update_signing_key(root, key_path)
@@ -188,6 +199,17 @@ def self_test():
         except ValueError:
             continue
         raise AssertionError("release note mismatch was accepted")
+
+    with tempfile.TemporaryDirectory() as empty:
+        try:
+            require_rpm_public_key(empty)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a missing rpm public key was accepted")
+        (Path(empty) / "packaging").mkdir()
+        (Path(empty) / "packaging" / "greencurve-packages.asc").write_text("key", encoding="utf-8")
+        require_rpm_public_key(empty)
 
     # Size and shape: each mutation must be refused with its own reason, and the
     # exact limits must still pass so the boundary is pinned on both sides.
