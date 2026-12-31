@@ -1001,15 +1001,20 @@ otherwise swallow it. Asserted at 4420-4449 and gated in
 - One line maps one new architecture number to one of the five built-in layouts
   (`gpu_card_list_policy.h`). A list cannot carry an address, a function or a
   write path, cannot change a tested architecture, and one wrong line refuses
-  all of it. A layout name only a newer version has is skipped.
+  all of it. Skipped are a layout name only a newer version has and an
+  architecture built in since: older versions still need that line, so a card
+  stays listed after a release adds it.
 - `main_service_card_list.cpp`: fetched after a successful update check, never
   counted as a failed check. Signature before parser, network and cache alike.
-  A lower or equal serial never replaces the stored list.
+  A lower or equal serial never replaces the stored list. Text and signature
+  are one stored file (signature line first), replaced in one step.
 - Used from the next start of the service, before the hardware is opened, so a
   layout never changes under a card in use.
 - The header line keeps list and manifest apart although one key signs both.
 - The Windows service only; the Linux daemon has no in-app updater and learns
   new cards with a new version.
+- `release_post.py` signs only the list of the reviewed commit, and a list that
+  changed since the release before needs a higher serial.
 - Adding a card: a report from the new-card window names the architecture
   (protocol v42 carries it); add the line, raise the serial, sign, upload.
 

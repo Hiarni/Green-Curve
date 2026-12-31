@@ -12,6 +12,7 @@ import argparse
 import base64
 import os
 import re
+import subprocess
 import sys
 
 import update_signing
@@ -20,7 +21,7 @@ ASSET = "greencurve-cards.txt"
 SIGNATURE_ASSET = "greencurve-cards.sig"
 HEADER = "greencurve-card-list 1"
 LAYOUTS = ("pascal", "turing", "ampere", "lovelace", "blackwell")
-TESTED = (0x130, 0x160, 0x170, 0x190, 0x1B0)
+BUILT_IN = {0x130: "pascal", 0x160: "turing", 0x170: "ampere", 0x190: "lovelace", 0x1B0: "blackwell"}
 MAX_BYTES, MAX_ENTRIES = 2048, 32
 DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cards", ASSET)
 
@@ -43,12 +44,41 @@ def parse(payload):
         architecture = int(match[1], 16)
         if match[2] not in LAYOUTS:
             raise ValueError(f"unknown layout: {match[2]}")
-        if not architecture or architecture in TESTED or architecture in cards:
-            raise ValueError(f"architecture {match[1]} is built in or listed twice")
+        if not architecture or architecture in cards:
+            raise ValueError(f"architecture {match[1]} is listed twice or 0")
+        # Older versions still need a card that newer ones have built in.
+        if BUILT_IN.get(architecture, match[2]) != match[2]:
+            raise ValueError(f"architecture {match[1]} is built in as {BUILT_IN[architecture]}")
         cards[architecture] = match[2]
     if len(cards) > MAX_ENTRIES:
         raise ValueError("too many cards")
     return int(serial[1]), cards
+
+
+def require_follows(before, now):
+    """A changed list needs a higher serial, or no installed copy takes it."""
+    if before and before != now and parse(now)[0] <= parse(before)[0]:
+        raise ValueError(f"the list changed, its serial must be higher than {parse(before)[0]}")
+
+
+def at_commit(root, commit):
+    """The list as committed there, b"" when that commit has none."""
+    if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=root, capture_output=True).returncode:
+        raise ValueError(f"unknown commit {commit}")
+    result = subprocess.run(["git", "show", f"{commit}:cards/{ASSET}"], cwd=root, capture_output=True)
+    return b"" if result.returncode else result.stdout.replace(b"\r\n", b"\n")
+
+
+def require_reviewed(root, commit, version):
+    """The list to sign is the committed one, and follows the release before."""
+    now = at_commit(root, commit)
+    with open(os.path.join(root, "cards", ASSET), "rb") as handle:
+        if handle.read().replace(b"\r\n", b"\n") != now:
+            raise ValueError("the card list differs from the reviewed commit")
+    tags = subprocess.run(["git", "tag", "--merged", commit, "--sort=-creatordate"], cwd=root,
+                          capture_output=True, text=True, check=True).stdout.split()
+    before = [tag for tag in tags if tag != version]
+    require_follows(at_commit(root, before[0]) if before else b"", now)
 
 
 def sign(path, key_path, directory):

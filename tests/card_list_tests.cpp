@@ -21,10 +21,17 @@ int run_card_list_tests() {
         gpu_card_list_find(&list, 0x1C0) != GPU_FAMILY_BLACKWELL || gpu_card_list_find(&list, 0x1E0) != GPU_FAMILY_LOVELACE ||
         gpu_card_list_find(&list, 0x1D0) != GPU_FAMILY_UNKNOWN || gpu_card_list_find(&list, 0x1B0) != GPU_FAMILY_UNKNOWN) return 15417;
     if (!parse(LIST_HEAD).valid || parse(LIST_HEAD).count != 0) return 15417;
+    // Built in since: skipped, never changed, and the rest still counts.
+    const GpuCardList later = parse(LIST_HEAD "arch 0x000001B0 lovelace\narch 0x000001C0 blackwell\n");
+    if (!later.valid || later.count != 1 || later.skipped != 1 || gpu_card_list_find(&later, 0x1B0) != GPU_FAMILY_UNKNOWN ||
+        gpu_card_list_find(&later, 0x1C0) != GPU_FAMILY_BLACKWELL) return 15417;
+    size_t cut = 0;
+    if (!gpu_card_list_split("c2ln\n" LIST_HEAD, 5 + strlen(LIST_HEAD), &cut) || cut != 5 || gpu_card_list_split("c2ln", 4, &cut) ||
+        gpu_card_list_split("\nx", 2, &cut) || gpu_card_list_split("c2ln\n", 5, &cut)) return 15417;
     static const char* const kRefused[] = {
         "", "greencurve-card-list 1\n", "greencurve-card-list 2\nserial 1\n", "greencurve-card-list 1\nserial 0\n",
         "greencurve-card-list 1\nserial 1", "greencurve-card-list 1\r\nserial 1\r\n", "greencurve-card-list 1\nserial 1x\n",
-        "greencurve-card-list 1\nserial 9999999999\n", LIST_HEAD "\n", LIST_HEAD "arch 0x000001B0 lovelace\n",
+        "greencurve-card-list 1\nserial 9999999999\n", LIST_HEAD "\n",
         LIST_HEAD "arch 0x000001C0 blackwell\narch 0x000001C0 turing\n", LIST_HEAD "arch 0x1C0 blackwell\n",
         LIST_HEAD "arch 0x000001c0 blackwell\n", LIST_HEAD "arch 0x00000000 blackwell\n", LIST_HEAD "arch 0x000001C0 blackwell 0x21537AD4\n",
         LIST_HEAD "arch 0x000001C0  blackwell\n", LIST_HEAD "arch 0x000001C0\n", LIST_HEAD "id 0x21537AD4 blackwell\n" };
@@ -44,8 +51,7 @@ int run_card_list_tests() {
     older.serial = 6; newer.serial = 8;
     if (gpu_card_list_replaces(&list, &older) || gpu_card_list_replaces(&list, &list) || !gpu_card_list_replaces(&list, &newer) ||
         !gpu_card_list_replaces(&none, &older) || gpu_card_list_replaces(&list, &none)) return 15417;
-    if (!gc_machine_dir_file_is_current(GC_CARD_LIST_CACHE_NAME, "x.ini") ||
-        !gc_machine_dir_file_is_current(GC_CARD_LIST_CACHE_SIGNATURE_NAME, "x.ini")) return 15417;
+    if (!gc_machine_dir_file_is_current(GC_CARD_LIST_CACHE_NAME, "x.ini")) return 15417;
 
     GpuFamily family = GPU_FAMILY_PASCAL;
     if (vf_backend_for_architecture(0x1C0, &family) != &g_vfBackendFuture || family != GPU_FAMILY_UNKNOWN) return 15418;

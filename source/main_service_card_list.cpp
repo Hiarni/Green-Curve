@@ -18,19 +18,19 @@ static GpuCardList service_card_list_open(const char* text, size_t length, const
     return list;
 }
 
-static bool service_card_list_paths(char* text, char* signature, size_t size) {
-    return service_update_cache_path(GC_CARD_LIST_CACHE_NAME, text, size) &&
-        service_update_cache_path(GC_CARD_LIST_CACHE_SIGNATURE_NAME, signature, size);
-}
+enum { GPU_CARD_LIST_STORED_MAX_BYTES = GPU_CARD_LIST_MAX_BYTES + GC_UPDATE_SIGNATURE_MAX_BYTES + 1 };
 
 static GpuCardList service_card_list_stored() {
-    char textPath[MAX_PATH] = {}, signaturePath[MAX_PATH] = {};
-    char text[GPU_CARD_LIST_MAX_BYTES + 1] = {}, signature[GC_UPDATE_SIGNATURE_MAX_BYTES + 1] = {}, err[256] = {};
-    size_t textLength = 0, signatureLength = 0;
-    if (!service_card_list_paths(textPath, signaturePath, MAX_PATH) ||
-        !service_update_cache_read(textPath, text, sizeof(text), &textLength) ||
-        !service_update_cache_read(signaturePath, signature, sizeof(signature), &signatureLength)) return GpuCardList{};
-    const GpuCardList list = service_card_list_open(text, textLength, signature, signatureLength, err, sizeof(err));
+    char path[MAX_PATH] = {}, stored[GPU_CARD_LIST_STORED_MAX_BYTES + 1] = {}, err[256] = {};
+    size_t length = 0, signatureLength = 0;
+    if (!service_update_cache_path(GC_CARD_LIST_CACHE_NAME, path, sizeof(path)) ||
+        !service_update_cache_read(path, stored, sizeof(stored), &length)) return GpuCardList{};
+    if (!gpu_card_list_split(stored, length, &signatureLength)) {
+        debug_log("card list: the stored list has no signature line\n");
+        return GpuCardList{};
+    }
+    const GpuCardList list = service_card_list_open(stored + signatureLength, length - signatureLength,
+        stored, signatureLength, err, sizeof(err));
     if (!list.valid) debug_log("card list: the stored list is not used: %s\n", err);
     return list;
 }
@@ -40,7 +40,7 @@ static void service_card_list_adopt() {
     const GpuCardList list = service_card_list_stored();
     if (!list.valid) return;
     vf_backend_adopt_card_list(&list);
-    debug_log("card list: serial %u in use, %d architecture(s), %d for a newer Green Curve\n", list.serial, list.count, list.skipped);
+    debug_log("card list: serial %u in use, %d architecture(s), %d skipped\n", list.serial, list.count, list.skipped);
 }
 
 // After a successful update check.  Its failure is not a failed check: a
@@ -66,10 +66,14 @@ static void service_card_list_refresh() {
         debug_log_on_change("card list: serial %u loaded, serial %u stays\n", list.serial, stored.serial);
         return;
     }
-    // A crash between the two files leaves a pair that does not verify.
-    char textPath[MAX_PATH] = {}, signaturePath[MAX_PATH] = {};
-    const bool saved = ensure_machine_config_directory(err, sizeof(err)) && service_card_list_paths(textPath, signaturePath, MAX_PATH) &&
-        service_update_cache_write_one(textPath, text, textLength) &&
-        service_update_cache_write_one(signaturePath, signature, signatureLength);
+    // Replaced in one step: a crash keeps the old list and its serial.
+    std::string stream(signature, signatureLength);
+    while (!stream.empty() && (stream.back() == '\n' || stream.back() == '\r')) stream.pop_back();
+    stream += '\n';
+    stream.append(text, textLength);
+    char path[MAX_PATH] = {};
+    const bool saved = ensure_machine_config_directory(err, sizeof(err)) &&
+        service_update_cache_path(GC_CARD_LIST_CACHE_NAME, path, sizeof(path)) &&
+        service_update_cache_write_one(path, stream.data(), stream.size());
     debug_log("card list: serial %u -> %u stored=%d, used from the next start\n", stored.serial, list.serial, saved ? 1 : 0);
 }

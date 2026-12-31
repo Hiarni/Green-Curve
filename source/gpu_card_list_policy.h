@@ -27,7 +27,7 @@ struct GpuCardList {
     bool valid;
     unsigned int serial;
     int count;    // usable entries
-    int skipped;  // layouts only a newer Green Curve has
+    int skipped;  // built in here already, or a layout only a newer Green Curve has
     GpuCardListEntry entry[GPU_CARD_LIST_MAX_ENTRIES];
 };
 
@@ -76,8 +76,10 @@ static inline GpuCardList gpu_card_list_parse(const char* text, size_t size) {
                 architecture = architecture * 16u + (unsigned int)(c <= '9' ? c - '0' : c - 'A' + 10);
             }
             for (size_t i = 16; i < n; ++i) if (s[i] < 'a' || s[i] > 'z') return refused;
-            // A tested card never gets another layout.
-            if (!architecture || gpu_card_list_known_architecture(architecture)) return refused;
+            if (!architecture) return refused;
+            // Every version reads the same list: a card built in since stays
+            // listed for the older ones.  Here it never gets another layout.
+            if (gpu_card_list_known_architecture(architecture)) { ++list.skipped; continue; }
             for (int i = 0; i < list.count; ++i) if (list.entry[i].architecture == architecture) return refused;
             GpuFamily family = GPU_FAMILY_UNKNOWN;
             if (!gpu_card_list_layout(s + 16, n - 16, &family)) { ++list.skipped; continue; }
@@ -94,6 +96,14 @@ static inline GpuFamily gpu_card_list_find(const GpuCardList* list, unsigned int
         for (int i = 0; i < list->count && i < GPU_CARD_LIST_MAX_ENTRIES; ++i)
             if (list->entry[i].architecture == architecture) return list->entry[i].family;
     return GPU_FAMILY_UNKNOWN;
+}
+
+// The stored list is one file: the signature line, then the signed text.  Two
+// files could be torn apart by a crash and lose the newest serial seen.
+static inline bool gpu_card_list_split(const char* stored, size_t size, size_t* signatureLength) {
+    for (size_t i = 0; stored && i + 1 < size; ++i)
+        if (stored[i] == '\n') { *signatureLength = i + 1; return i > 0; }
+    return false;
 }
 
 // An older list, sent again, never replaces a newer one.

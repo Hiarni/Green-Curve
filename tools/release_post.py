@@ -269,6 +269,7 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
                      "verify", str(fresh_manifest), "--sig", str(fresh_sig),
                      "--pubkey", signing_pubkey_hex])
         # The card list goes with every release: clients read it from the latest.
+        card_list.require_reviewed(str(root), expected_commit, version)
         run_command([sys.executable, str(root / "tools" / "card_list.py"), "sign",
                      "--list", str(root / "cards" / card_list.ASSET),
                      "--key", str(key_file), "--out", str(relbits)])

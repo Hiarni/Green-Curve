@@ -68,6 +68,11 @@ class ReleasePublicationTests(unittest.TestCase):
             patcher = patch.object(release_post, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # Its own rules are in card_list_tests.py; here only that it is asked.
+        patcher = patch.object(release_post.card_list, "require_reviewed",
+                               lambda root, commit, version: self.events.append(f"cards-reviewed-{commit}-{version}"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def command(self, cmd, cwd=None):
         self.commands.append(cmd)
