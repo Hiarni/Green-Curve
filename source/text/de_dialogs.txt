@@ -576,16 +576,6 @@ Continue with this GPU?
 = - Nein: fortfahren und nicht mehr fragen
 - Cancel: Exit
 = - Abbrechen: beenden
-Detected an unrecognized NVIDIA GPU family (%s, %s).
-= Unbekannte NVIDIA-Grafikkarte (%s, %s).
-Green Curve will allow best-effort support for a new NVIDIA GPU family ~
-= Green Curve benutzt dafür allgemeine Einstellungen für Takt und Spannung. Ändern ist möglich, diese Bauart wurde aber noch nicht getestet.
-Green Curve - Unrecognized GPU Support
-= Green Curve - Unbekannte Grafikkarte
-Do not show this warning again for unrecognized GPUs
-= Für unbekannte Karten nicht mehr anzeigen
-Best-effort support for an unrecognized GPU
-= Unbekannte Karte: Unterstützung nach bestem Bemühen
 unknown error
 = unbekannter Fehler
 unknown reason
@@ -628,3 +618,71 @@ The settings from before apply again.
 = Die Einstellungen von vorher gelten wieder.
 Ask after applying whether to keep the settings
 = Nach dem Übernehmen fragen, ob alles normal läuft
+
+# A card this version does not know
+New graphics card
+= Neue Grafikkarte
+New graphics card...
+= Neue Grafikkarte...
+This card has not been tested with Green Curve yet.
+= Diese Karte ist noch nicht mit Green Curve getestet.
+Read the curve
+= Kurve lesen
+Read clock and memory
+= Takt und Speicher lesen
+Power and temperature
+= Leistung und Temperatur
+Fans
+= Lüfter
+Change
+= Ändern
+%d points, looks right
+= %d Punkte, passt
+%d points, looks wrong
+= %d Punkte, passt nicht
+looks right
+= passt
+missing
+= fehlt
+Range %d to %d%%
+= Bereich %d bis %d%%
+not tested yet
+= noch nicht getestet
+test is running...
+= Test läuft...
+works
+= funktioniert
+the change did not arrive
+= die Änderung kam nicht an
+refused
+= abgelehnt
+not restored, please use Reset
+= nicht wiederhergestellt, bitte „Zurücksetzen“ drücken
+The write test lowers one point by 15 MHz, reads it back and restores everything at once.
+= Der Schreibtest senkt einen Punkt um 15 MHz, liest ihn zurück und stellt sofort alles wieder her.
+The curve does not look right, so the write test is not offered. A report helps to add this card.
+= Die Kurve passt nicht, deshalb gibt es keinen Schreibtest. Ein Bericht hilft, diese Karte aufzunehmen.
+Another tool has changed this card. Press Reset in the main window first, then the write test can put everything back.
+= Ein anderes Programm hat diese Karte verändert. Zuerst im Hauptfenster „Zurücksetzen“ drücken, dann kann der Schreibtest alles wiederherstellen.
+Changes arrive on this card. Green Curve remembers that on this PC.
+= Änderungen kommen bei dieser Karte an. Green Curve merkt sich das auf diesem PC.
+Start write test
+= Schreibtest starten
+Create report
+= Bericht erstellen
+Later
+= Später
+Close
+= Schließen
+Report
+= Bericht
+Report for GitHub
+= Bericht für GitHub
+Contains only technical data, no names and no paths.
+= Enthält nur Technik, keine Namen und keine Pfade.
+Copy
+= Kopieren
+Copied
+= Kopiert
+Open GitHub
+= GitHub öffnen

@@ -686,10 +686,10 @@ static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     return gui_mutation_enqueue(&work, status, statusSize);
 }
 
-static bool gui_mutation_queue_reset(char* status, size_t statusSize) {
+static bool gui_mutation_queue_reset(char* status, size_t statusSize, GuiMutationUiContext context = GUI_MUTATION_CONTEXT_MANUAL_RESET) {
     GuiMutationWork work = {};
     work.kind = GUI_MUTATION_RESET;
-    work.context = GUI_MUTATION_CONTEXT_MANUAL_RESET;
+    work.context = context;
     work.origin = SERVICE_APPLY_ORIGIN_GUI;
     work.gpuEpoch = gui_mutation_gpu_epoch();
     work.presentationEpoch = gui_service_presentation_epoch();

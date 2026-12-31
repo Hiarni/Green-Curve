@@ -16,6 +16,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - An Apply from the window asks whether to keep the settings and goes back after
   20 s without an answer (`windows-ui-layout.md`, 15415). Seen in the example
   build with a simulated service, not on a card.
+- An unknown card opens a window with what was read, a write test on request and
+  a report for an issue (`gpu-backend.md`, 15416). Only seen with a simulated
+  unknown card.
 
 ## 2026-12-31: German and English interface
 

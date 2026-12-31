@@ -287,7 +287,7 @@ silencing one never silences another:
 
 | Tier | Condition | Config key |
 |---|---|---|
-| Unrecognized family | `bestGuessOnly` backend | `[warnings] hide_unrecognized_gpu_warning` |
+| Unrecognized family | `bestGuessOnly` backend; opens the new-card window (below) | `[warnings] hide_unrecognized_gpu_warning`, `[tested_cards]` |
 | CMP mining board | confirmed CMP device id **or** an `NVIDIA CMP <n>HX` name | `[warnings] hide_cmp_board_warning` |
 | Reduced control surface | recognized family **and** (missing board-level domain **or** unified memory) | `[warnings] hide_limited_control_warning` |
 
@@ -364,6 +364,24 @@ the former reserved bytes of `ServiceGpuHealth`; `apply_service_snapshot_to_app(
 decodes them before GUI warnings and confirmations run. This keeps protocol v16
 and the 216-byte health layout unchanged. An older v16 producer sends zeros,
 which decode to `UNKNOWN` topology and `UNPROBED` domains.
+
+### New-card window (2026-12-31)
+
+- `gui_new_card.cpp`, `gui_new_card_report.cpp`, rules in `new_card_policy.h`.
+  Opens once per session for an unrecognized family that was not tested on this
+  PC; also in the Profiles menu. It never blocks writing.
+- The list judges the snapshot only. A curve counts as real when voltages rise,
+  clocks stay between 100 and 6000 MHz and at least 16 points are there; without
+  such a curve no write test is offered.
+- Write test: one point near the middle goes down 15 MHz through the ordinary
+  queue, the clock or the stored offset has to show it, then the noted settings
+  apply again (Reset when nothing was active). A refused write is restored too.
+- The restore waits for a restarting card, gives way to a newer waiting choice
+  and is never sent to another card. Tuning of unknown origin blocks the test,
+  because the service could not put it back.
+- An unsaved draft is kept. The result is stored per chip and board in
+  `[tested_cards]` (1 arrived, 2 did not).
+- The report is English text the user copies; nothing is sent.
 
 ## XBAR/SYS ClkDomains: version-keyed schemas (not family-gated)
 
@@ -783,7 +801,7 @@ hardware.
 
 ## VF backend dispatch (family → struct layout)
 
-The backend selects at runtime based on detected GPU architecture through the shared `vf_backend_for_architecture()` mapping. Pascal, Turing, Ampere, Lovelace, and Blackwell are treated as tested known families. Only an unrecognized future architecture maps to `g_vfBackendFuture`, where `bestGuessOnly=true`; VF writes remain enabled by policy, but the GUI shows a best-effort warning that the user can disable with `[warnings] hide_unrecognized_gpu_warning=1`.
+The backend selects at runtime based on detected GPU architecture through the shared `vf_backend_for_architecture()` mapping. Pascal, Turing, Ampere, Lovelace, and Blackwell are treated as tested known families. Only an unrecognized future architecture maps to `g_vfBackendFuture`, where `bestGuessOnly=true`; VF writes remain enabled by policy, but the GUI opens the new-card window (see "New-card window"), which `[warnings] hide_unrecognized_gpu_warning=1` keeps closed.
 
 Windows metadata resilience: `nvapi_read_gpu_metadata()` logs NVAPI architecture and PCI query status, selected backend, and best-guess state. If a known adapter had a successful architecture/backend selection earlier in the same process and a later architecture read fails or maps to unknown while PCI identity still matches, the Windows backend keeps the last known backend for that same PCI adapter. This prevents transient metadata failures from making a known Blackwell/Ada/Ampere GPU appear as "best-effort VF write".
 

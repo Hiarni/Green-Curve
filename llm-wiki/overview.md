@@ -163,7 +163,7 @@ a warning or an error.
 | Lovelace | `0x00000190` | Tested known backend |
 | Blackwell | `0x000001B0` | Tested known backend |
 
-Only unrecognized future NVIDIA GPU families use the best-effort fallback backend. Their VF write path remains enabled, but the GUI shows a warning that can be disabled by the user via `[warnings] hide_unrecognized_gpu_warning=1`.
+Only unrecognized future NVIDIA GPU families use the best-effort fallback backend. Their VF write path remains enabled, but the GUI opens a window that names the card as untested and offers a write test (`gpu-backend.md`, "New-card window").
 
 NVIDIA CMP mining boards use their family's backend; the GUI asks the user to accept an experimental-support warning first (continue once, never ask again via `[warnings] hide_cmp_board_warning=1`, or exit).
 

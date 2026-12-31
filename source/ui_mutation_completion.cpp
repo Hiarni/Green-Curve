@@ -11,6 +11,13 @@ static bool g_guiDroppedOperationShown = false;
 static std::string g_guiWaitingResult;
 static int g_guiCompletionDepth = 0;
 
+static bool gui_mutation_queue_has_pending() {
+    EnterCriticalSection(&g_guiMutationLock);
+    const bool pending = g_guiMutationPending;
+    LeaveCriticalSection(&g_guiMutationLock);
+    return pending;
+}
+
 static bool gui_mutation_queue_busy() {
     if (!g_guiMutationLockReady) return false;
     EnterCriticalSection(&g_guiMutationLock);
@@ -20,6 +27,7 @@ static bool gui_mutation_queue_busy() {
 }
 
 #include "gui_keep_settings.cpp"
+#include "gui_new_card.cpp"
 
 static bool gui_main_window_can_close() {
     gui_keep_settings_on_close();
@@ -212,8 +220,8 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     // authority was invalidated, silently destroying the preserved draft.
     // Input typed while the operation ran is newer than the operation.
     const bool mayReplaceDraft = gui_mutation_may_replace_draft(gui_state_dirty(),
-        work.draftEdits, g_app.guiDraftEdits, work.context == GUI_MUTATION_CONTEXT_AUTO_PROFILE &&
-            !service_apply_origin_is_explicit(work.origin));
+        work.draftEdits, g_app.guiDraftEdits, work.context == GUI_MUTATION_CONTEXT_NEW_CARD_TEST ||
+            (work.context == GUI_MUTATION_CONTEXT_AUTO_PROFILE && !service_apply_origin_is_explicit(work.origin)));
     if (canCommitSuccess) gui_editor_undo_clear("a write finished");
     if (canCommitSuccess && !mayReplaceDraft)
         debug_log("GUI draft: kept unsaved input over a finished operation=%llu context=%d edits=%u/%u\n",
@@ -299,9 +307,10 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     if (manual && completion->success)
         auto_profile_on_manual_write(work.kind == GUI_MUTATION_APPLY &&
             work.profileSource == SERVICE_PROFILE_SOURCE_USER_SLOT ? work.profileSlot : 0);
+    const bool testRestored = gui_new_card_on_write(work, successForUi, completion->result);
     if (manual) gui_mutation_acknowledge_and_dispatch_next();
     const bool wayBack = gui_keep_settings_on_write(work, successForUi);
-    if (wayBack && successForUi && mayReplaceDraft && work.kind == GUI_MUTATION_APPLY) {
+    if ((wayBack || testRestored) && successForUi && mayReplaceDraft && work.kind == GUI_MUTATION_APPLY) {
         populate_desired_into_gui(&work.desired);
         gui_draft_mark_clean();
     }

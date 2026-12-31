@@ -270,7 +270,6 @@ static bool show_cmp_board_warning(HWND parent) {
 // last) lives here rather than in entry.cpp.  Returns false only when the user
 // chose to exit at an abortable warning.
 static bool show_gpu_support_warnings(HWND parent) {
-    if (!show_best_guess_support_warning(parent)) return false;
     if (!show_cmp_board_warning(parent)) return false;
     // No-op unless the read-only probe actually found a domain missing, so
     // validated discrete GPUs never see this one.

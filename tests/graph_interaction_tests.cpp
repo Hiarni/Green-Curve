@@ -6,13 +6,17 @@
 // 15412: one field or one drag is one undo step, the oldest goes first.
 // 15414: names of the profile slots.
 // 15415: the question whether to keep applied settings.
+// 15416: a card this version does not know: what counts as a real curve, the write test, the report.
 // 15413: five minutes of values, no line across a gap, noise does not fill the row.
 
 #include "editor_undo_policy.h"
 #include "graph_interaction_policy.h"
 #include "keep_settings_policy.h"
+#include "new_card_policy.h"
 #include "profile_name_policy.h"
 #include "sensor_history_policy.h"
+
+#include <string.h>
 
 namespace {
 struct KeepDesired {
@@ -23,6 +27,47 @@ bool keep_equal(const KeepDesired* a, const KeepDesired* b) {
     return a->hasFan == b->hasFan && a->fanAuto == b->fanAuto && a->fanMode == b->fanMode && a->fanPercent == b->fanPercent &&
         a->fanCurve == b->fanCurve && a->applicationScope == b->applicationScope && a->memory == b->memory &&
         a->resetOcBeforeApply == b->resetOcBeforeApply;
+}
+struct NewCardPoint { unsigned freq_kHz, volt_uV; };
+int run_new_card_tests() {
+    NewCardPoint curve[40] = {};
+    for (int i = 2; i < 34; ++i) curve[i] = { 500000u + 30000u * (unsigned)i, 450000u + 10000u * (unsigned)i };
+    NewCardFacts facts;
+    new_card_judge_curve(curve, 40, &facts);
+    if (!facts.curvePlausible || facts.points != 32 || facts.firstMv != 470 || facts.lastMv != 780 || facts.maxMhz != 1490) return 15416;
+    if (new_card_reads_fine(facts)) return 15416;  // the rest was not read
+    // Numbers from a wrong layout: voltages that fall, clocks no card has, almost nothing there.
+    NewCardPoint wrong[40];
+    const auto plausible = [&wrong]() { NewCardFacts f; new_card_judge_curve(wrong, 40, &f); return f.curvePlausible; };
+    memcpy(wrong, curve, sizeof(wrong)); wrong[20].volt_uV = 400000u;
+    if (plausible()) return 15416;
+    memcpy(wrong, curve, sizeof(wrong)); wrong[20].freq_kHz = 4000000000u;
+    if (plausible()) return 15416;
+    memcpy(wrong, curve, sizeof(wrong)); for (int i = 12; i < 40; ++i) wrong[i] = {};
+    if (plausible()) return 15416;
+
+    // The point stays above its left neighbour after one step; a flat curve has none.
+    if (new_card_test_point(curve, 40) != 17) return 15416;
+    memcpy(wrong, curve, sizeof(wrong)); wrong[17].freq_kHz = wrong[16].freq_kHz + 15000u;
+    if (new_card_test_point(wrong, 40) != 18) return 15416;
+    for (auto& p : wrong) if (p.freq_kHz) p.freq_kHz = 1800000u;
+    if (new_card_test_point(wrong, 40) != -1) return 15416;
+    if (!new_card_test_arrived(2000, 1985, 0, 0) || !new_card_test_arrived(2000, 1990, 0, 0) || new_card_test_arrived(2000, 2000, 0, 0) ||
+        new_card_test_arrived(2000, 1970, 0, 0) || !new_card_test_arrived(2000, 1970, 30000, 15000)) return 15416;
+
+    // Never a write to another card, never over a newer choice.
+    if (new_card_next(false, false, true, false) != NEW_CARD_NEXT_LOST || new_card_next(true, true, true, false) != NEW_CARD_NEXT_REPLACED ||
+        new_card_next(true, false, false, false) != NEW_CARD_NEXT_WAIT || new_card_next(true, false, true, true) != NEW_CARD_NEXT_WAIT ||
+        new_card_next(true, false, true, false) != NEW_CARD_NEXT_RESTORE) return 15416;
+
+    if (new_card_driver_text((32u << 16) | 0u, (15u << 16) | 9186u) != "591.86" || new_card_driver_text(0, 0) != "unknown" ||
+        new_card_driver_text((32u << 16) | 0u, (16u << 16) | 1240u) != "612.40") return 15416;
+    if (new_card_key(0x2F0410DEu, 0x123u) != "2F0410DE_00000123") return 15416;
+    NewCardReport report = { "1.0", "NVIDIA GeForce RTX 6070", 0x2F0410DEu, 0xA1u, "612.40", "Windows 11 (26200)", facts, NEW_CARD_TEST_PASSED };
+    const std::string text = new_card_report_text(report);
+    if (text.find("10DE:2F04 rev A1") == std::string::npos || text.find("32 points, 470 to 780 mV") == std::string::npos ||
+        text.find("-15 MHz arrived, everything restored") == std::string::npos || text.find("clocks MISSING") == std::string::npos) return 15416;
+    return 0;
 }
 int run_keep_settings_tests() {
     if (keep_settings_seconds_left(0) != KEEP_SETTINGS_SECONDS || keep_settings_seconds_left(19001) != 1 ||
@@ -47,6 +92,7 @@ int run_keep_settings_tests() {
 
 int run_graph_interaction_tests() {
     if (run_keep_settings_tests()) return 15415;
+    if (run_new_card_tests()) return 15416;
     const GraphView view = { true, 70, 66, 1080, 400, 700, 1250, 0, 3500 };
     if (graph_view_x(view, 700) != 70 || graph_view_x(view, 1250) != 1150 || graph_view_x(view, 2000) != 1150 ||
         graph_view_y(view, 0) != 466 || graph_view_y(view, 3500) != 66) return 15411;

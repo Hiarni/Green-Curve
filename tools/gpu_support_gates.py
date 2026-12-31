@@ -74,6 +74,24 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         "if (fan < MAX_GPU_FANS) changedFan[fan] = true;", "g_nvml_api.setFanSpeed(",
         "a fan switched to manual is handed back when its speed is refused")
 
+    # The write test for an unknown card always ends with what was active, and
+    # never writes to a card that was selected in between.
+    new_card = os.path.join(src, "gui_new_card.cpp")
+    ctx.require_order_in_operation(
+        new_card, "static void gui_new_card_try_restore(bool ownWrite)",
+        "gui_gpu_identity_equal(&g_newCardGpu, &g_app.selectedGpu)", "gui_new_card_send_restore();",
+        "the restore of the write test checks the card first")
+    ctx.require_order_in_operation(
+        new_card, "static bool gui_new_card_on_write(",
+        "g_newCardTest = NEW_CARD_TEST_RESTORING;", "gui_new_card_try_restore(true);",
+        "every finished test write is followed by the restore, also a refused one")
+    ctx.require_order_in_operation(
+        os.path.join(src, "ui_mutation_completion.cpp"), "static void handle_gui_mutation_completion(",
+        "gui_new_card_on_write(work, successForUi", "if (!manual) gui_mutation_acknowledge_and_dispatch_next();",
+        "the restore is queued before the queue moves on")
+    for private in ("GetUserName", "GetComputerName", "configPath", "serial", "GetModuleFileName"):
+        forbid_text(os.path.join(src, "new_card_policy.h"), private, "the report for GitHub holds only technical data")
+
     # The GUI never resolves a VF backend (it reads the service snapshot), so a
     # warning tier keyed on g_app.vfBackend can never fire there.
     front = os.path.join(src, "main_gpu_front.cpp")

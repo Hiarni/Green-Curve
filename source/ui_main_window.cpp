@@ -599,6 +599,8 @@ static GC_NOINLINE bool handle_main_window_command(HWND hwnd, WPARAM wParam) {
         show_profiles_popup(hwnd);
     } else if (LOWORD(wParam) == PROFILE_CAPTURE_ID) {
         gui_profile_capture_begin(selected_profile_slot_from_combo());
+    } else if (LOWORD(wParam) == NEW_CARD_MENU_ID) {
+        gui_new_card_open();
     } else if (LOWORD(wParam) == KEEP_SETTINGS_MENU_ID) {
         gui_keep_settings_set_enabled(!gui_keep_settings_enabled());
     } else if (LOWORD(wParam) == PROFILE_IMPORT_ID) {
@@ -817,6 +819,7 @@ static GC_NOINLINE bool handle_main_window_timer(HWND hwnd, WPARAM wParam) {
         // where a modal question would be ambush rather than disclosure.
         // The function is a no-op on every tick but the one that asks.
         gui_update_maybe_prompt_first_run(hwnd);
+        gui_new_card_maybe_open(hwnd);
         return true;
     }
     if (wParam == SERVICE_RECONNECT_TIMER_ID) {

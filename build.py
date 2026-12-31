@@ -2456,7 +2456,7 @@ def run_source_regression_checks():
         "window grows toward populated VF content before controls are rebuilt")
     require_text(ui_main_window_cpp, "case WM_DPICHANGED:", "main window relayouts on per-monitor DPI changes")
     require_text(ui_main_window_cpp, "case WM_DISPLAYCHANGE:", "main window revalidates work area on display changes")
-    require_text(main_gpu_state_cpp, "best-effort support for a new NVIDIA GPU family", "unrecognized GPU warning explains best-effort writes")
+    require_text(os.path.join(SOURCE_DIR, "gui_new_card.cpp"), "This card has not been tested with Green Curve yet.", "an unrecognized GPU is named as untested")
     require_text(main_gpu_front_cpp, "vf_backend_for_architecture(g_app.gpuArchitecture", "Windows backend selection reuses the shared architecture mapping")
     require_text(main_gpu_front_cpp, "nvapi_read_gpu_metadata: archStatus=", "GPU metadata logging includes NVAPI architecture query status")
     require_text(main_gpu_front_cpp, "retaining last known backend for same PCI adapter", "transient metadata failures keep the last known backend for the same GPU")
@@ -2640,7 +2640,7 @@ def run_source_regression_checks():
     # the user through a persistent [warnings] flag; Pascal/Turing/Ampere are
     # now treated as tested known backends.
     require_text(main_gpu_front_cpp, "hide_unrecognized_gpu_warning", "unrecognized GPU warning can be disabled by the user")
-    require_text(os.path.join(SOURCE_DIR, "main_gpu_state.cpp"), "pszVerificationText", "TaskDialog warning exposes a do-not-show-again checkbox")
+    require_text(os.path.join(SOURCE_DIR, "gui_new_card.cpp"), "if (gui_new_card_saved_result() != 0)", "a card tested on this PC does not open the new-card window again")
     forbid_text(os.path.join(SOURCE_DIR, "main_gpu_state.cpp"), "hide_best_guess_warning_", "old best-guess warning flag is not resurrected")
 
     # F-04-001: Pipe server identity verification beyond PID
