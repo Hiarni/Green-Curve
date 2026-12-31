@@ -9374,7 +9374,12 @@ static int run_all_tests(int argc, char** argv) {
 
             // Every laid-out size that draws a graph gets both axes; the
             // narrow end must degrade by dropping labels, never the plot.
-            const int graphSizes[][2] = {{100,24}, {100,30}, {120,40}, {139,48},
+            // 100x28 is the lowest wide window with a graph; below it the point
+            // list takes the room (15342).
+            TuiLayout lowLayout;
+            build_tui_layout(vm, 100, 27, &lowLayout);
+            if (lowLayout.graphRect.width != 0 || lowLayout.vfVisibleRows < 1) return 2079;
+            const int graphSizes[][2] = {{100,28}, {100,30}, {120,40}, {139,48},
                                          {140,36}, {160,48}, {220,70}};
             for (const auto& size : graphSizes) {
                 TuiLayout axisLayout;
