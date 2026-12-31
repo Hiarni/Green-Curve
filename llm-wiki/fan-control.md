@@ -18,6 +18,11 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
   confirmed, or a fan written by an Apply, clears the state at the write itself,
   so no caller can forget it. The try runs in the fan worker, never in the
   watchdog, because only the worker may hang in the driver and be noticed.
+- **A worker without work retires.** It never sleeps without a limit: after 3 s
+  it looks again under the runtime lock and signals its own stop event, so the
+  next curve or fixed duty joins it and gets a fresh worker. A sleeping one would
+  count as running while nothing regulates (`fan_worker_has_nothing_to_do()`,
+  15381).
 - **Never forgotten.** A rollback, a Reset or a crash handback that could not
   return the fan leaves the emergency duty as owned intent plus a fault record.
   A stop then reports the failure, and another GPU cannot replace the owner.

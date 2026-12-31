@@ -420,6 +420,11 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
                  "the watchdog keeps a worker alive while a fan is unreturned")
     require_text(_p(ctx, "main_service_fan_worker.cpp"), "service_retry_unreturned_fan();",
                  "the fan worker retries a fan that was not returned")
+    forbid_text(_p(ctx, "main_service_fan_worker.cpp"), "waitMs = INFINITE",
+                "a fan worker without work retires instead of sleeping for good")
+    require_text(_p(ctx, "main_service_fan_worker.cpp"),
+                 "the worker retires\\n\");\n            stop_service_fan_runtime_thread();",
+                 "the worker signals its own stop, so the next start replaces it")
     require_text(_p(ctx, "main_service_apply_runtime.cpp"), 'service_force_emergency_fan("service_reset_all:"',
                  "a Reset whose fan return is refused forces cooling like every other path")
     require_text(_p(ctx, "main_service_pipe_switch.cpp"), 'service_withhold_stalled_fan(&request->desired,',

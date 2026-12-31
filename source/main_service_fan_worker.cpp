@@ -236,6 +236,11 @@ static void service_runtime_pulse() {
 
     if (!curveActive && !fixedActive) {
         service_retry_unreturned_fan();
+        if (fan_worker_has_nothing_to_do(g_app.fanCurveRuntimeActive, g_app.fanFixedRuntimeActive,
+                                         g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED)) {
+            debug_log("service_runtime_pulse: no fan mode and no open fan, the worker retires\n");
+            stop_service_fan_runtime_thread();
+        }
         return;
     }
 
@@ -324,19 +329,13 @@ static DWORD WINAPI service_fan_runtime_thread_proc(void*) {
     HANDLE waitHandles[1] = { g_serviceFanStopEvent };
     debug_log("service_fan_runtime_thread: started\n");
     while (true) {
-        DWORD waitMs = INFINITE;
         EnterCriticalSection(&g_appLock);
         bool fanFixedRuntimeActive = g_app.fanFixedRuntimeActive;
         bool fanCurveRuntimeActive = g_app.fanCurveRuntimeActive;
         DWORD pollIntervalMs = fanCurveRuntimeActive ? (DWORD)g_app.activeFanCurve.pollIntervalMs : 0;
         LeaveCriticalSection(&g_appLock);
-        if (fanFixedRuntimeActive) waitMs = FAN_FIXED_RUNTIME_INTERVAL_MS;
-        else if (fanCurveRuntimeActive) {
-            waitMs = pollIntervalMs;
-            if (waitMs < 250) waitMs = 250;
-        } else if (g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED) {
-            waitMs = FAN_UNRETURNED_RETRY_INTERVAL_MS;
-        }
+        const DWORD waitMs = fan_worker_wait_ms(fanCurveRuntimeActive, pollIntervalMs,
+            fanFixedRuntimeActive, FAN_FIXED_RUNTIME_INTERVAL_MS, FAN_UNRETURNED_RETRY_INTERVAL_MS);
         // A new interval or mode logs at once; the identical wait before every
         // tick is counted into one summary per window.  This thread only.
         static gc_log_steady::Tracker s_waitLog = {};

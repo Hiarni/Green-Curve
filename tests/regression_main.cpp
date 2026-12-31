@@ -1694,6 +1694,17 @@ static int run_fan_worker_lifecycle_tests() {
     // The worker's lock wait is {stop event, runtime mutex}: the stop wins,
     // an abandoned mutex is surfaced (never treated as acquired), and anything
     // else -- an "abandoned" event, a timeout, WAIT_FAILED -- is a failure.
+    // 15381: the worker that got an open fan back has nothing left to do. It
+    // must not sleep for good: it retires, so the next curve gets a fresh one.
+    if (fan_worker_wait_ms(false, 0, false, 5000, 3000) != 3000 ||
+        fan_worker_wait_ms(true, 100, false, 5000, 3000) != 250 ||
+        fan_worker_wait_ms(true, 2000, false, 5000, 3000) != 2000 ||
+        fan_worker_wait_ms(false, 0, true, 5000, 3000) != 5000 ||
+        !fan_worker_has_nothing_to_do(false, false, false) ||
+        fan_worker_has_nothing_to_do(true, false, false) ||
+        fan_worker_has_nothing_to_do(false, true, false) ||
+        fan_worker_has_nothing_to_do(false, false, true)) return 15381;
+
     if (fan_worker_lock_wait_outcome(FAN_WORKER_WAIT_OBJECT_0) !=
         FAN_WORKER_LOCK_STOP_REQUESTED) return 6311;
     if (fan_worker_lock_wait_outcome(FAN_WORKER_WAIT_OBJECT_0 + 1) !=

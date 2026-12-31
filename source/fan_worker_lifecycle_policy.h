@@ -79,6 +79,26 @@ static inline FanWorkerEnsurePlan fan_worker_ensure_plan(bool workerPresent,
                           : FAN_WORKER_ENSURE_JOIN_RETIRING_THEN_CREATE;
 }
 
+// How long the worker sleeps.  Never for good: it is woken only by its stop
+// event, so a worker sleeping forever with nothing to drive would still count as
+// "already running" when the next curve starts, and nothing would drive that one.
+// One without work looks again after `idleMs` and retires (below).
+static inline unsigned long fan_worker_wait_ms(bool curveActive, unsigned long curveIntervalMs,
+                                               bool fixedActive, unsigned long fixedIntervalMs,
+                                               unsigned long idleMs) {
+    if (fixedActive) return fixedIntervalMs;
+    if (!curveActive) return idleMs;
+    return curveIntervalMs < 250ul ? 250ul : curveIntervalMs;
+}
+
+// Decided by the worker itself while it owns the runtime lock.  It then signals
+// its own stop event, so whoever starts a fan mode next joins it and creates a
+// fresh one (FAN_WORKER_ENSURE_JOIN_RETIRING_THEN_CREATE).
+static inline bool fan_worker_has_nothing_to_do(bool curveActive, bool fixedActive,
+                                                bool fanUncooled) {
+    return !curveActive && !fixedActive && !fanUncooled;
+}
+
 static inline const char* fan_worker_ensure_plan_name(FanWorkerEnsurePlan plan) {
     switch (plan) {
         case FAN_WORKER_ENSURE_CREATE: return "create";
