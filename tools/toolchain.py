@@ -388,7 +388,7 @@ def emptied(directory, override_env=None):
     os.makedirs(os.path.dirname(_extracting_marker(directory)), exist_ok=True)
     with open(_extracting_marker(directory), "w", encoding="utf-8"):
         pass
-    if override_env not in os.environ:
+    if not override_env or override_env not in os.environ:
         shutil.rmtree(directory, ignore_errors=True)
     return directory
 
