@@ -16,20 +16,22 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, die Update-Funk
 ### Behoben
 
 - **Lüfter nach fehlgeschlagenem Anwenden:** Nimmt der Treiber den Lüfter nicht zurück, läuft er jetzt mit 100 % und die Meldung sagt es, statt bei der letzten Handdrehzahl zu bleiben.
-- **Lüfter nach abgelehntem Anwenden:** Eine laufende Lüfterkurve regelt weiter, wenn das Anwenden vor der ersten Änderung stoppt, und während eines Updates läuft der Lüfter mit 100 %, falls der Treiber ihn nicht übernimmt.
+- **Lüfter nach abgelehntem Anwenden:** Eine laufende Lüfterkurve regelt weiter, und während eines Updates läuft der Lüfter mit 100 %, falls der Treiber ihn nicht übernimmt.
 - **Mehrere Grafikkarten:** Nach dem Umschalten gelten die Kurvenpunkte und Grenzen der gewählten Karte, und ein wartender Reset geht nicht mehr verloren.
 - **Anwenden:** Kein Fehler mehr, wenn der Treiber die Kurve nur Punkt für Punkt angenommen hat.
 - **Geteilte Profile:** Ein Profil zu veröffentlichen kostet beim nächsten Dienststart nicht mehr alle geteilten Profile.
-- **Öffnen aus dem Infobereich:** Das Fenster zeigt den aktuellen Zustand der Karte, auch Änderungen durch andere Programme.
-- **Update aus der App:** Für ein gescheitertes Update gesicherte Einstellungen kommen später nicht mehr zurück, und eine misslungene Wiederherstellung wird gemeldet.
-- **Update-Fenster:** Installieren friert es nicht mehr ein und warnt vor nicht angewendeten Änderungen.
-- **Verschiedene Versionen:** Passt der Hintergrunddienst nicht zum Fenster, steht das jetzt da, statt endlos zu warten.
+- **Öffnen aus dem Infobereich:** Das Fenster zeigt den aktuellen Zustand der Karte.
+- **Update aus der App:** Für ein gescheitertes Update gesicherte Einstellungen kommen später nicht mehr zurück, eine misslungene Wiederherstellung wird gemeldet, und Installieren friert das Fenster nicht mehr ein.
+- **Verschiedene Versionen:** Das Fenster nennt einen nicht passenden Hintergrunddienst, statt endlos zu warten.
+- **Setup:** Es wartet auf ein belegtes Programm oder bricht sauber ab, seine Meldungen bleiben bei jedem Ordnernamen lesbar, und ein Doppelklick startet es nicht mehr ungesehen.
+- **Nach einem Treiberfehler:** Anwenden und Zurücksetzen funktionieren wieder, wenn die automatische Wiederherstellung gescheitert ist.
 - **Profile:** Beim Speichern bleiben sehr große Abschnitte anderer Profile vollständig, und ein Sperrpunkt außerhalb der Kurve wird abgelehnt statt verschoben.
-- **Linux-Dienst:** Ein Programm, das sich ständig neu verbindet, flutet das Protokoll nicht mehr, und ein volles System treibt den Dienst nicht mehr auf 100 % CPU.
+- **Linux-Dienst:** Ein Programm, das sich ständig neu verbindet, flutet das Protokoll nicht mehr und verursacht keine 100 % CPU mehr.
 - **Gespeicherter Zustand unter Linux:** Eine Datei, die der Dienst nicht lesen kann, etwa aus einer neueren Version, wird aufgehoben statt gelöscht.
-- **Update in eigenem Ordner:** Ein Installationspfad mit Schrägstrichen führt nicht mehr dazu, dass ein späteres Update das laufende Fenster übersieht.
+- **Startprofil unter Linux:** Erfasste und importierte Profile gelten auch beim Start.
+- **Eigene Ordner:** Schrägstriche im Pfad führen nicht mehr dazu, dass ein Update das laufende Fenster übersieht.
 - **Updates:** Sie funktionieren auch unter Windows ohne TLS 1.3, gescheiterte Downloads werden bald wiederholt, ein Monat ohne erfolgreiche Prüfung wird gemeldet, und eine portable Kopie aktualisiert keine getrennte Installation mehr.
-- **Gespeicherte Dateien:** Konfiguration und exportierte Profile gelten nicht mehr als temporär, Sicherungsprogramme erfassen sie also.
+- **Gespeicherte Dateien:** Sicherungsprogramme lassen Konfiguration und exportierte Profile nicht mehr aus.
 - **Linux:** Das Entfernen des Dienstes meldet, was übrig bleibt, und eine Neuinstallation startet auch nach mehreren Abstürzen der alten Version.
 
 ### Sicherheit

@@ -311,6 +311,22 @@ staged folder is deliberate: an archive and an installed copy are the same bits.
    path (including when a mount point puts its files on another volume). A
    prior known folder or reparse target is never automatically deleted.
 
+### One setup at a time, on an idle folder
+
+- Setup holds a machine-wide lock file while it works; a second run says that
+  another one is active.
+- The program is stopped through a handle opened before its window is asked to
+  close. The service stop follows the SCM state and checkpoint; a service that
+  was asked to stop and does not finish is left alone and nothing is replaced.
+- Files are replaced only when no process runs from the folder.
+- Deletions an earlier uninstall scheduled for the next restart are cancelled
+  after the commit (`installer_after_commit_policy.h`), and an autostart entry of
+  a moved installation is pointed at the new folder.
+- The window ignores the second half of a double-click on Next, asks Windows to
+  wait while files are copied, and the X on the result page equals Finish.
+- Silent mode is decided before the first argument is judged, so no refusal
+  opens a window; an unquoted `/D=` path with spaces is joined again.
+
 ## Settings transfer
 
 The export CLI now returns exit code 4 only after a successful service read

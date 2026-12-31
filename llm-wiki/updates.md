@@ -380,6 +380,27 @@ manifest: a match returns to `READY`, a mismatch discards the stale package and
 redownloads, and a failed transport leaves a verified package in `READY` rather
 than demoting it to `FAILED`.
 
+The re-validation answers matches, mismatch or unproven
+(`GcUpdateStagedProof`). Only a mismatch or a missing file discards the package.
+Expired metadata, a wrong clock or a file another program holds open leave it on
+disk without offering it; the next successful check judges it again.
+
+### The install record
+
+Before a window is closed, the service writes which version it installs from
+which, and refuses the install if that cannot be stored. After the restart
+`gc_update_install_record_fate()` decides from the record and the running
+version: keep it while the install is unfinished, confirm it once, forget it, or
+report a failure. A confirmed install never turns into a failed one later.
+
+### Windows opened while an install runs
+
+`guiShutdownRequested` is published for as long as `installRunning` is set, so a
+window opened meanwhile closes itself. Setup opens its own window at the end,
+possibly while the old service process still reports the run; it is started with
+`GC_OPENED_BY_SETUP_TITLE` and ignores the request until it has seen the service
+without one.
+
 ### Relaunch targets the authenticated session, not the console
 
 The service authorizes the active RDP session when it is the active session,
@@ -1128,7 +1149,7 @@ once 0.30 is the running binary, and the leftover installer is swept.
 
 A staged package is re-adopted only after `gc_update_select_asset()` names it
 from the freshly verified manifest (never read off disk) and
-`service_update_staged_package_matches_manifest()` re-hashes it through a
+`service_update_staged_package_proof()` re-hashes it through a
 write-and-delete-denying handle. The install still re-verifies through a freshly
 pinned handle before `CreateProcessW`, so this is a "must we download it again?"
 question, not a trust decision.

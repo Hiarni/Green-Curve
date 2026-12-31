@@ -13,6 +13,24 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   new `fan` / `fanForcedToMaximum` part of `ApplyRecoveryResult`, and the Apply
   failure text always names it. Fixture: `tests/power_recovery_tests.cpp`
   15000-15004.
+- **Terminal driver recovery:** every outcome that ends a controlled recovery
+  (failed write, refused proof, lost intent) also drops its validated state, so
+  the published phase can return to READY and explicit Apply/Reset are accepted
+  (15179-15181). A stale target or a GPU that is not ready keeps it pending.
+- **Setup run:** one setup per machine at a time, the stop loop follows the SCM
+  state, nothing is replaced while the folder is in use, and deletions scheduled
+  for a restart are cancelled once a new install commits (`installer.md`, "One
+  setup at a time", 15157-15174).
+- **Install record:** an update is confirmed, forgotten or failed from its own
+  record (`updates.md`, "The install record", 15152, 15171, 15172).
+- **Windows during an install:** the request to close stands until the install
+  ends; the window setup opens carries a startup title and ignores the request
+  of that run (`update_close_request_policy.h`, 15178).
+- **Staged packages** are discarded only on a proven mismatch or when missing;
+  expired metadata or a file held open leaves them in place, not offered (15175).
+- **Offset limits** remember the card they were read from (15176, 15177).
+- **Linux startup copy:** every client path that writes a slot reports it to the
+  daemon, import and capture included (15182-15185).
 - **Pipe rights:** clients of the service pipe are granted, and request, only the
   rights they use (`service_pipe_access_policy.h`, tests 15010-15019). A client
   binary older than the service it talks to asks for more and is refused; the

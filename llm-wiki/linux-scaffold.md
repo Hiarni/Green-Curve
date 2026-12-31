@@ -1658,12 +1658,14 @@ behaves exactly as every pre-v13 build did.
     boot-apply nor move one to another slot or GPU — which is why saving a
     profile while a *different* GPU is selected cannot silently re-bind it.
   - The client pushes it after every write to the bound slot: the TUI's Save,
-    and `--save-config`. Both reload the slot from disk rather than reusing the
+    Capture and Import, `--save-config` and `--import-profiles`. All reload the slot from disk rather than reusing the
     in-memory draft, so what boots is what the file says.
   - **Clearing the bound slot unbinds the policy** (client sets `none`) instead
     of leaving a deleted profile applying at every boot.
   - An offline daemon cannot be told, so the save reports that the boot-apply
-    snapshot is now stale rather than reporting plain success.
+    snapshot is now stale rather than reporting plain success. The TUI judges
+    that by the policy the daemon last published, and compares again when the
+    daemon returns.
   - Divergence is still *detected*, not assumed away: hand-editing `config.ini`
     is outside every push path. `linux_startup_snapshot_report()` reads the
     stored snapshot back with `GET_STARTUP_POLICY` and compares it with the

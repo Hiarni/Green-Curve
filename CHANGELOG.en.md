@@ -41,20 +41,22 @@ Reliability and security fixes for the background service, the updater and the L
 ### Fixed
 
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% instead of its last manual speed, and the message says so.
-- **Fan after a refused Apply:** a running fan curve keeps regulating when an Apply stops before it changes anything, and during an update the fan runs at 100% if the driver does not take it back.
+- **Fan after a refused Apply:** a running fan curve keeps regulating, and during an update the fan runs at 100% if the driver does not take it back.
 - **Several GPUs:** after switching, the curve points and limits of the chosen GPU are used, and a waiting Reset is no longer dropped.
 - **Apply:** no failure is reported when the driver accepted the curve only point by point.
 - **Shared profiles:** publishing a profile no longer costs all shared profiles at the next service start.
-- **Opening from the tray:** the window shows the current GPU state, including changes made by other tools.
-- **Updating in the app:** settings kept for a failed update no longer come back later, and a failed restore is reported.
-- **Updates window:** Install no longer freezes it and warns about changes that are not applied.
-- **Different versions:** the window says so when the background service does not match it, instead of waiting.
+- **Opening from the tray:** the window shows the current GPU state.
+- **Updating in the app:** settings kept for a failed update no longer come back later, a failed restore is reported, and Install no longer freezes the window.
+- **Different versions:** the window names a mismatching background service instead of waiting.
+- **Setup:** it waits for a busy program or stops cleanly, its messages stay readable for any folder name, and a double-click no longer starts it unseen.
+- **After a driver fault:** Apply and Reset work again when the automatic recovery failed.
 - **Profiles:** saving keeps very large sections of other profiles complete, and a lock point outside the curve is refused instead of moved.
-- **Linux service:** a client that keeps connecting no longer floods the log, and a full system no longer causes 100 % CPU.
+- **Linux service:** a client that keeps connecting no longer floods the log or causes 100 % CPU.
 - **Linux saved state:** a state file the service cannot read is kept aside instead of deleted.
-- **Updating a custom folder:** forward slashes in the path no longer make a later update miss the running window.
+- **Linux startup profile:** captured and imported profiles also apply at startup.
+- **Custom folders:** forward slashes no longer make an update miss the running window.
 - **Updates:** they work without TLS 1.3, failed downloads are retried soon, a month without a successful check is reported, and a portable copy no longer updates a separate installation.
-- **Saved files:** configuration and exported profiles are no longer marked temporary, so backup tools include them.
+- **Saved files:** backup tools no longer skip configuration and exported profiles.
 - **Linux:** removing the service reports what is left behind, and a reinstall starts even after the old version crashed repeatedly.
 
 ### Security
