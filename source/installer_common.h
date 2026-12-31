@@ -309,8 +309,9 @@ struct GcInstallContext {
     bool settingsRestored;
     // True only when a moved, setup-managed folder was actually removed.
     bool previousDirectoryRemoved;
-    // Filled with an actionable message when a step fails.
-    char error[512];
+    // Filled with an actionable message when a step fails; a long path must not
+    // push out what the message says after it.
+    char error[GC_INSTALLER_MAX_PATH_CHARS + 512];
 };
 
 // Progress and failure reporting shared by every shard that drives

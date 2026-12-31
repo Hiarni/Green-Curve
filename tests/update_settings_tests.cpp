@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <strsafe.h>
 #include "utf8_format.h"
+#include <string>
 #include "installer_after_commit_policy.h"
 #include "installer_transaction_policy.h"
 #include "service_scm_wait_policy.h"
@@ -106,6 +107,9 @@ int run_utf8_format() {
     // Too long is cut, not dropped.
     char small[8];
     if (format_utf8(small, sizeof(small), "%s", "0123456789") != 7 || strcmp(small, "0123456")) return 15158;
+    // Nor is it cut in the middle of a character.
+    if (format_utf8(small, sizeof(small), "%s", "abcde\xc5\xbb\xc5\xbb") != 7 || strcmp(small, "abcde\xc5\xbb") ||
+        format_utf8(small, sizeof(small), "%s", "abcdef\xc5\xbb") != 6 || strcmp(small, "abcdef")) return 15173;
     return 0;
 }
 #endif

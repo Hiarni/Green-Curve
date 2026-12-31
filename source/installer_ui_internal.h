@@ -116,7 +116,7 @@ struct GcWizard {
     char progressStatus[160];
     bool workFinished;
     bool workSucceeded;
-    char resultMessage[512];
+    char resultMessage[GC_INSTALLER_MAX_PATH_CHARS + 512];
 
     HBRUSH backgroundBrush;
     HBRUSH inputBrush;

@@ -928,6 +928,10 @@ def check_all(ctx, require_text, forbid_text):
     # The stop steps must fail closed when a process handle cannot be taken:
     # "all exited" would otherwise be an assumption while the process still
     # holds the files the next step replaces.
+    require_text(source("installer_ui.cpp"), "isCheckbox || startsWork)",
+                 "a double-click on the page before does not start the work")
+    require_text(source("installer_ui.cpp"), "case WM_QUERYENDSESSION:",
+                 "a restart waits for a running installation")
     stop_shard = source("installer_stop.cpp")
     ctx.require_order_in_operation(stop_shard, "static BOOL CALLBACK gc_collect_app_window(",
                                    "OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE",

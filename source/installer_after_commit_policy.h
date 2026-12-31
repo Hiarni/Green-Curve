@@ -7,8 +7,8 @@
 #ifndef GREEN_CURVE_INSTALLER_AFTER_COMMIT_POLICY_H
 #define GREEN_CURVE_INSTALLER_AFTER_COMMIT_POLICY_H
 
-#include <stddef.h>
-#include <string>
+// Needs <stddef.h> and <string>; installer_common.h brings both in the order
+// the Windows headers require.
 
 static inline wchar_t gc_path_fold(wchar_t c) {
     if (c == L'/') return L'\\';

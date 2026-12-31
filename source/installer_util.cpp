@@ -79,8 +79,16 @@ static void gc_log_append(const char* prefix, const char* fmt, va_list args) {
 
     if (s_logLockReady) EnterCriticalSection(&s_logLock);
     if (s_logUsed + length + 1 >= sizeof(s_logBuffer)) {
+        // The newest lines name the failure; the oldest half makes room.
         s_logTruncated = true;
-    } else {
+        size_t from = s_logUsed / 2;
+        while (from < s_logUsed && s_logBuffer[from] != '\n') ++from;
+        if (from < s_logUsed) ++from;
+        s_logUsed -= from;
+        memmove(s_logBuffer, s_logBuffer + from, s_logUsed);
+        s_logBuffer[s_logUsed] = 0;
+    }
+    if (s_logUsed + length + 1 < sizeof(s_logBuffer)) {
         memcpy(s_logBuffer + s_logUsed, redacted, length);
         s_logUsed += length;
         s_logBuffer[s_logUsed] = 0;

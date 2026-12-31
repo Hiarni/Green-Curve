@@ -28,12 +28,13 @@ enum {
 };
 
 static inline bool gc_wizard_notification_is_click(unsigned int notification,
-                                                   bool isCheckbox) {
+                                                   bool oncePerGesture) {
     if (notification == GC_WIZARD_NOTIFY_CLICKED) return true;
     // BN_DBLCLK is the OS-classified second half of a fast double-click.  It
     // is a real click on an action button; on a checkbox it would toggle the
-    // control a second time and undo the first click.
-    return notification == GC_WIZARD_NOTIFY_DBLCLK && !isCheckbox;
+    // control a second time and undo the first click, and on the button that
+    // starts the work it was meant for the page before.
+    return notification == GC_WIZARD_NOTIFY_DBLCLK && !oncePerGesture;
 }
 
 #endif  // GREEN_CURVE_INSTALLER_UI_CLICK_POLICY_H

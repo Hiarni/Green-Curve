@@ -172,6 +172,8 @@ static void gc_start_work(GcWizard* wizard) {
     wizard->progressPercent = 0;
     StringCchCopyA(wizard->progressStatus, GC_ARRAY_COUNT(wizard->progressStatus), "Starting...");
     gc_update_page_controls(wizard);
+    ShutdownBlockReasonCreate(wizard->hwnd, wizard->uninstallMode
+        ? L"Green Curve is being removed." : L"Green Curve is being installed.");
     wizard->worker = CreateThread(nullptr, 0, gc_worker_thread, wizard, 0, nullptr);
     if (!wizard->worker) {
         gc_log_fail("ui: could not start the worker thread (error %lu)", GetLastError());
@@ -370,14 +372,15 @@ static LRESULT CALLBACK gc_wizard_proc(HWND hwnd, UINT message, WPARAM wParam, L
 #else
             const bool isCheckbox = false;
 #endif
-            if (!gc_wizard_notification_is_click(notification, isCheckbox)) {
+            const bool startsWork = controlId == GC_ID_NEXT &&
+                (wizard->page == GC_PAGE_OPTIONS || wizard->page == GC_PAGE_CONFIRM_REMOVE);
+            if (!gc_wizard_notification_is_click(notification, isCheckbox || startsWork)) {
                 // F-CLICK-FILTER: a fast double-click's second half arrives as
                 // BN_DBLCLK; dropping it made rapid page navigation ignore
                 // clicks.  Checkboxes are the one deliberate exception.
                 if (notification == GC_WIZARD_NOTIFY_DBLCLK) {
-                    gc_log_step("ui: ignored BN_DBLCLK on checkbox id=%d "
-                                "(checkboxes stay one toggle per gesture)",
-                                controlId);
+                    gc_log_step("ui: ignored BN_DBLCLK on id=%d (starts work=%d, one per gesture)",
+                                controlId, startsWork ? 1 : 0);
                 }
                 break;
             }
@@ -410,6 +413,7 @@ static LRESULT CALLBACK gc_wizard_proc(HWND hwnd, UINT message, WPARAM wParam, L
                 CloseHandle(wizard->worker);
                 wizard->worker = nullptr;
             }
+            ShutdownBlockReasonDestroy(hwnd);
             wizard->page = GC_PAGE_DONE;
             gc_update_page_controls(wizard);
             return 0;
@@ -443,9 +447,19 @@ static LRESULT CALLBACK gc_wizard_proc(HWND hwnd, UINT message, WPARAM wParam, L
             return 0;
         case WM_CLOSE:
             if (wizard->page == GC_PAGE_PROGRESS) return 0;
-            wizard->exitCode = (wizard->page == GC_PAGE_DONE && wizard->workSucceeded) ? 0 : 2;
+            // Closing the result page is finishing, whichever way it is closed.
+            if (wizard->page == GC_PAGE_DONE) {
+                gc_advance(wizard);
+                return 0;
+            }
+            wizard->exitCode = 2;
             DestroyWindow(hwnd);
             return 0;
+        case WM_QUERYENDSESSION:
+            // Half-replaced files are worse than a late restart.
+            if (wizard->page != GC_PAGE_PROGRESS) return TRUE;
+            gc_log_step("ui: asked Windows to wait until the work is finished");
+            return FALSE;
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;

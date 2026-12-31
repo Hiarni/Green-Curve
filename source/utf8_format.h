@@ -24,7 +24,19 @@ static inline size_t gc_vformat_utf8(char* out, size_t outSize, const char* fmt,
     static const _locale_t utf8 = _create_locale(LC_CTYPE, ".UTF-8");
     (void)_vsnprintf_l(out, outSize - 1, fmt, utf8, args);
     out[outSize - 1] = 0;
-    return strlen(out);
+    size_t length = strlen(out);
+    if (length + 1 < outSize) return length;
+    // Cut inside a character: half of one makes the whole text undecodable.
+    size_t start = length;
+    while (start > 0 && ((unsigned char)out[start - 1] & 0xC0) == 0x80) --start;
+    if (start == 0) return length;
+    const unsigned char lead = (unsigned char)out[start - 1];
+    const size_t wanted = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+    if (length - (start - 1) < wanted) {
+        length = start - 1;
+        out[length] = 0;
+    }
+    return length;
 }
 
 #endif // GREEN_CURVE_UTF8_FORMAT_H

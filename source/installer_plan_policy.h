@@ -105,6 +105,27 @@ static inline bool gc_install_paths_equal(const char* a, const char* b) {
 // would scatter binaries across the volume and make the uninstaller's directory
 // removal catastrophic, and a relative or device path would resolve against
 // whatever working directory the caller happened to have.
+// What Windows keeps of one folder name.  "." and ".." are not names and stay.
+static inline size_t gc_install_component_kept_length(const char* name, size_t length) {
+    if ((length == 1 && name[0] == '.') || (length == 2 && name[0] == '.' && name[1] == '.')) return length;
+    while (length > 0 && (name[length - 1] == '.' || name[length - 1] == ' ')) --length;
+    return length;
+}
+
+// `path` as the folder is really called on disk.
+static inline void gc_install_effective_directory(const char* path, char* out, size_t outCount) {
+    size_t written = 0;
+    for (size_t at = 0; path[at] && written + 1 < outCount;) {
+        size_t end = at;
+        while (path[end] && path[end] != '\\' && path[end] != '/') ++end;
+        const size_t kept = gc_install_component_kept_length(path + at, end - at);
+        for (size_t i = 0; i < kept && written + 1 < outCount; ++i) out[written++] = path[at + i];
+        at = end;
+        if (path[at] && written + 1 < outCount) out[written++] = path[at++];
+    }
+    out[written] = 0;
+}
+
 static inline bool gc_install_directory_is_acceptable(const char* path, const char** reasonOut) {
     if (reasonOut) *reasonOut = nullptr;
     if (!path || !path[0]) {
@@ -150,13 +171,14 @@ static inline bool gc_install_directory_is_acceptable(const char* path, const ch
     }
     // Windows drops a trailing dot or space from a folder name, so everything
     // installed there would report another folder than the one asked for.
-    for (size_t i = 1; i < length; i++) {
-        const bool atComponentEnd = i + 1 == length || path[i + 1] == '\\' || path[i + 1] == '/';
-        const bool relative = path[i - 1] == '\\' || path[i - 1] == '/' || path[i - 1] == '.';
-        if (atComponentEnd && !relative && (path[i] == '.' || path[i] == ' ')) {
+    for (size_t start = 0; start < length; ++start) {
+        size_t end = start;
+        while (end < length && path[end] != '\\' && path[end] != '/') ++end;
+        if (gc_install_component_kept_length(path + start, end - start) != end - start) {
             if (reasonOut) *reasonOut = "A folder name cannot end with a dot or a space.";
             return false;
         }
+        start = end;
     }
     // Relative components would be resolved later, against a different base
     // than the one shown to the user.
@@ -318,6 +340,13 @@ static inline void gc_install_build_plan(const GcInstallerOptions* options,
     } else {
         chosen = defaultDirectory;
     }
+    // An installation already registered under a name Windows shortens is the
+    // folder of the short name; only a new choice is refused for it.
+    char registered[sizeof(plan->previousDirectory)] = {};
+    if (prior && prior->present && prior->directory[0]) {
+        gc_install_effective_directory(prior->directory, registered, sizeof(registered));
+        if (chosen && gc_install_paths_equal(chosen, prior->directory)) chosen = registered;
+    }
     const char* reason = nullptr;
     if (!gc_install_directory_is_acceptable(chosen, &reason)) {
         gc_install_plan_reject(plan, reason ? reason : "That installation folder cannot be used.");
@@ -338,8 +367,8 @@ static inline void gc_install_build_plan(const GcInstallerOptions* options,
     plan->isUpgrade = prior && prior->present;
     if (plan->isUpgrade && prior->directory[0]) {
         size_t p = 0;
-        while (prior->directory[p] && p + 1 < sizeof(plan->previousDirectory)) {
-            plan->previousDirectory[p] = prior->directory[p];
+        while (registered[p] && p + 1 < sizeof(plan->previousDirectory)) {
+            plan->previousDirectory[p] = registered[p];
             p++;
         }
         plan->previousDirectory[p] = 0;

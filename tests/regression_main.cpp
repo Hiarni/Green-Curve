@@ -14108,6 +14108,8 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         if (gc_install_directory_is_acceptable("Green Curve", &reason)) return 1787;
         if (gc_install_directory_is_acceptable("C:\\Program Files\\Green Curve.", &reason) ||
             gc_install_directory_is_acceptable("C:\\Tools \\Green Curve", &reason) ||
+            gc_install_directory_is_acceptable("C:\\Tools\\Green Curve..", &reason) ||
+            gc_install_directory_is_acceptable("C:\\Tools\\Green Curve. ", &reason) ||
             !gc_install_directory_is_acceptable("C:\\Tools v1.2\\Green Curve", &reason)) return 15159;
         if (gc_install_directory_is_acceptable("C:\\Apps\\..\\Green Curve", &reason)) return 1787;
         if (gc_install_directory_is_acceptable("C:\\Apps\\Green*Curve", &reason)) return 1787;
@@ -14138,6 +14140,18 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
     {
         const char* defaultDirectory = "C:\\Program Files\\Green Curve";
         GcInstallerOptions options = {};
+        {
+            // Registered by an older setup under a name Windows shortens.
+            GcPriorInstall dotted = {};
+            dotted.present = true;
+            snprintf(dotted.directory, sizeof(dotted.directory), "%s", "D:\\Tools.\\Green Curve. ");
+            GcInstallerOptions same = {};
+            gc_installer_options_defaults(&same);
+            GcInstallPlan kept = {};
+            gc_install_build_plan(&same, &dotted, "C:\\Program Files\\Green Curve", &kept);
+            if (!kept.valid || kept.directoryChanged ||
+                strcmp(kept.targetDirectory, "D:\\Tools\\Green Curve")) return 15174;
+        }
         GcPriorInstall prior = {};
         GcInstallPlan plan = {};
 
