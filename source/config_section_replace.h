@@ -35,7 +35,9 @@ static inline bool config_sections_replace_text(const char* existing, const char
         const char* end = line + strcspn(line, "\r\n");
         if (*end == '\r') ++end;
         if (*end == '\n') ++end;
-        if (*line == '[') keep = keepSection(line);
+        // The profile API accepts an indented header, so it ends a section too.
+        const char* header = line + strspn(line, " \t");
+        if (*header == '[') keep = keepSection(header);
         if (keep) {
             memcpy(text + used, line, (size_t)(end - line));
             used += (size_t)(end - line);

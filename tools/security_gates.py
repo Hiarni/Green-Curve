@@ -1518,9 +1518,18 @@ def check_audit_finding_gates(ctx, require_text):
         "gc_MoveFileExUtf8(tempPath, path,",
         "a machine-scoped file is protected before it replaces the bank")
     ctx.require_text_in_operation(path("main_service_update_state.cpp"),
-                                  "static bool service_update_save_settings() {",
+                                  "static bool service_update_save_settings(",
                                   "if (!loaded) {",
                                   "update settings that were never read are not overwritten")
+    # A user's own folder is written with that user's rights only: a path the
+    # user controls must never be followed with the service's rights.
+    ctx.require_order_in_operation(path("main_secure_write.cpp"),
+        "static bool write_text_file_atomic_service(const char* path, const char* data, size_t dataSize, char* err, size_t errSize)",
+        "if (!identity.valid()) {",
+        "return write_text_file_atomic_service_scoped(",
+        "caller-profile writes run under the user's token")
+    ctx.forbid_text(path("main_secure_write.cpp"), "FILE_ATTRIBUTE_TEMPORARY",
+                    "saved files are not marked temporary, so backups keep them")
     # The legacy sweep deletes by name inside %ProgramData%\Green Curve, so it
     # first pins the folder and refuses a reparse point.
     ctx.require_text_in_operation(path("main_data_paths.cpp"),

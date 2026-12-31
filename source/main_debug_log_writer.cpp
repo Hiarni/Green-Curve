@@ -265,6 +265,16 @@ static void debug_log_write_line_to_path_locked(const char* text, const GcDebugL
     }
 }
 
+// The destination and user identity in force right now.
+static bool debug_log_capture_current_route(GcDebugLogRoute* out) {
+    debug_log_initialize_locks();
+    EnterCriticalSection(&g_debugLogLock);
+    debug_log_initialize_route_locked();
+    const bool ok = debug_log_capture_route_locked(g_debugLogCurrentRouteGen, out);
+    LeaveCriticalSection(&g_debugLogLock);
+    return ok;
+}
+
 // Append to the current route using the same identity rules as queued records.
 static void debug_log_write_line_locked(const char* text) {
     GcDebugLogRoute route;

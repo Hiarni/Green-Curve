@@ -60,6 +60,9 @@ int run_section_replace() {
                   "; note\r\n[policy]\nshared=1\n[updates]\r\na=2\r\n")) return 15101;
     if (!replaced(nullptr, "[updates]\r\na=2\r\n", "[updates]\r\na=2\r\n")) return 15102;
     if (!replaced("[updates]\r\na=1", "", "")) return 15103;
+    // An indented header starts its own section, kept or replaced.
+    if (!replaced("[updates]\r\na=1\r\n  [policy]\r\nshared=1\r\n\t[updates]\r\na=3\r\n", "[updates]\r\na=2\r\n",
+                  "  [policy]\r\nshared=1\r\n[updates]\r\na=2\r\n")) return 15104;
     return 0;
 }
 } // namespace
