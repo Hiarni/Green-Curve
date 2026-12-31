@@ -9,7 +9,6 @@
 #define GREEN_CURVE_GUI_AUTO_RESTORE_NOTICE_H
 
 #include "auto_apply_failure_notice_policy.h"
-#include "ui_text_win.h"
 
 // A balloon composed while no tray icon existed yet (the GUI is still starting
 // at logon, which is exactly when a logon apply fails) waits here for the icon

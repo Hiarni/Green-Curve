@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <string>
 #include "gpu_core.h"
 #include "auto_apply_failure_notice_policy.h"
 #include "fan_fault_notice_policy.h"
@@ -39,6 +40,7 @@ static void StringCchCopyA(char* out, size_t size, const char* value) {
     snprintf(out, size, "%s", value);
 }
 static unsigned long GetLastError() { return 0; }
+static std::string ui_text_shown_ansi(const char* english) { return english; }
 static void debug_log(const char*, ...) {}
 static void debug_log_on_change(const char*, ...) {}
 static void set_profile_status_text(const char* format, ...) {
