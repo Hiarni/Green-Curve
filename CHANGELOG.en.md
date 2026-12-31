@@ -90,7 +90,7 @@ Reliability and security fixes for the background service, setup, the updater an
 | <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | An interrupted save of the update settings no longer costs the shared profiles |
 | <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Backup tools no longer skip configuration and exported profiles |
 | <picture><img src="https://img.shields.io/badge/Log-64748B?style=flat-square" alt="Log"></picture> | The log file can be deleted once logging is off |
-| <picture><img src="https://img.shields.io/badge/Docs-64748B?style=flat-square" alt="Docs"></picture> | Readme and changelog come in German and English in archives and packages |
+| <picture><img src="https://img.shields.io/badge/Docs-64748B?style=flat-square" alt="Docs"></picture> | The readme comes in German and English in archives and packages |
 
 </details>
 

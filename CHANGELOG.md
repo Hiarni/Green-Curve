@@ -65,7 +65,7 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, das Setup, die 
 | <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Unterbrochenes Speichern der Update-Einstellungen kostet keine geteilten Profile mehr |
 | <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Sicherungsprogramme lassen Konfiguration und exportierte Profile nicht mehr aus |
 | <picture><img src="https://img.shields.io/badge/Protokoll-64748B?style=flat-square" alt="Protokoll"></picture> | Nach dem Ausschalten des Protokolls lässt sich die Datei löschen |
-| <picture><img src="https://img.shields.io/badge/Anleitung-64748B?style=flat-square" alt="Anleitung"></picture> | Anleitung und Änderungen liegen Archiven und Paketen auf Deutsch und Englisch bei |
+| <picture><img src="https://img.shields.io/badge/Anleitung-64748B?style=flat-square" alt="Anleitung"></picture> | Die Anleitung liegt Archiven und Paketen auf Deutsch und Englisch bei |
 
 </details>
 
