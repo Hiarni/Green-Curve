@@ -4,19 +4,23 @@ Deutsch · [English](CHANGELOG.en.md)
 
 Die Versionen bis 0.34.0 stehen nur in der [englischen Fassung](CHANGELOG.en.md).
 
-## Unreleased
+## 1.0.0
 
-Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verhalten sich auch bei Störungen vorhersehbar.
+Green Curve spricht jetzt Deutsch und Englisch, hat eine aufgeräumte Oberfläche und fängt Störungen zuverlässig ab.
 
-- **Lüfter:** Nimmt der Treiber den Lüfter nicht zurück, wird es weiter versucht, bis er geregelt ist oder mit 100 % läuft. Nach einem Stillstand schaltet kein automatisches Profil die eigene Kurve wieder ein, solange der Dienst läuft.
-- **Anwenden und Zurücksetzen:** Scheitert eine Änderung, werden die vorherigen Werte zurückgeholt, und die Meldung sagt, was wirklich gilt.
-- **Profile:** Speichern, Importieren und Teilen verlieren keine Werte mehr und sagen, wenn etwas nicht gespeichert werden kann.
-- **Automatische Profile:** Wechsel, Anmeldung und Standby überschreiben keine neueren Eingaben mehr.
-- **Mehrere Grafikkarten:** Einstellungen, Grenzen und Lüfter bleiben bei der Karte, zu der sie gehören.
-- **Linux:** Startet die Karte später als der Dienst, kommen die gespeicherten Einstellungen nach. Pakete und Setup-Skript erkennen einander.
+- **Deutsch und Englisch:** Die Sprache lässt sich im Fenster umschalten. Setup und Linux-Terminal folgen dem System.
+- **Aufgeräumtes Fenster:** Profile und Startverhalten stehen in eigenen Gruppen, der Knopf zum Anwenden fällt auf, und das Setup zeigt das Logo.
+- **Kurve mit der Maus:** Zeigen nennt die Werte, ein Klick springt in die Tabelle, Ziehen ändert den Takt. Eine dünne Linie zeigt den Standard der Karte.
+- **Rückgängig:** Ein Knopf und Strg+Z nehmen Eingaben zurück.
+- **Kleiner Verlauf:** Temperatur, Takt und Leistung der letzten fünf Minuten stehen im Diagramm.
+- **Profilnamen:** Aus „Platz 2“ wird zum Beispiel „Leise“, auch im Infobereich und bei der Automatik.
+- **Einstellungen behalten?** Nach dem Übernehmen fragt Green Curve, ob alles läuft. Ohne Antwort gelten nach 20 Sekunden wieder die alten Werte.
+- **Neue Grafikkarten:** Unbekannte Karten bekommen eine Prüfliste, einen vorsichtigen Schreibtest und einen Bericht. Eine signierte Liste kann neue Karten auch ohne neue Version freischalten.
+- **Lüfter und Anwenden:** Scheitert etwas, kommen die vorherigen Werte zurück, und der Lüfter läuft geregelt oder mit 100 % weiter.
+- **Updates:** Sie werden auch gefunden, wenn die letzte Version lange zurückliegt.
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-de-197.svg" alt="197 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-de-205.svg" alt="205 Fehlerbehebungen – Liste anzeigen"></picture></summary>
 
 <br>
 
@@ -37,6 +41,7 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/L%C3%BCfter-0EA5E9?style=flat-square" alt="Lüfter"></picture> | Bei zwei Karten gehört ein offener Lüfter fest zu seiner Karte, auch nach einem Absturz |
 | <picture><img src="https://img.shields.io/badge/L%C3%BCfter-0EA5E9?style=flat-square" alt="Lüfter"></picture> | Reset auf einer Karte ohne Lüfter klappt auch, nachdem die andere Karte abgezogen wurde |
 | <picture><img src="https://img.shields.io/badge/L%C3%BCfter-0EA5E9?style=flat-square" alt="Lüfter"></picture> | Nach einem Lüfterstillstand bleiben die 100 % auch bei automatischen Profilwechseln bestehen |
+| <picture><img src="https://img.shields.io/badge/L%C3%BCfter-0EA5E9?style=flat-square" alt="Lüfter"></picture> | Ein stillstehender Lüfter bleibt bis zum nächsten PC-Neustart gemerkt, auch wenn der Dienst neu startet |
 | <picture><img src="https://img.shields.io/badge/Grafikkarten-10B981?style=flat-square" alt="Grafikkarten"></picture> | Nach dem Wechsel auf eine andere Karte gilt diese nicht mehr als entfernt |
 | <picture><img src="https://img.shields.io/badge/Grafikkarten-10B981?style=flat-square" alt="Grafikkarten"></picture> | Bei zwei Karten landen Einstellungen nach Wechsel, Entfernen oder Anmelden nicht mehr auf der falschen |
 | <picture><img src="https://img.shields.io/badge/Grafikkarten-10B981?style=flat-square" alt="Grafikkarten"></picture> | Bei zwei gleichen Karten merkt sich das Programm wieder die richtige |
@@ -55,7 +60,7 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Nach geprüfter Kurve mit GPU-Offset in Bruchteilen wird eine alte Taktgrenze wieder gelöst |
 | <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Ein Profil ohne eigene Kurve löst die alte Kurve wieder |
 | <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Eine Sperre aufzuheben löscht keine eingetippten Kurvenpunkte mehr |
-| <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Ein leeres Feld „Exclude first“ wird gemeldet statt als alte Zahl verwendet |
+| <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Ein leeres Feld „Ohne erste“ wird gemeldet statt als alte Zahl verwendet |
 | <picture><img src="https://img.shields.io/badge/Kurve-22C55E?style=flat-square" alt="Kurve"></picture> | Eine umgesetzte Sperre nimmt den alten Takt nicht mehr mit |
 | <picture><img src="https://img.shields.io/badge/Anwenden-F59E0B?style=flat-square" alt="Anwenden"></picture> | Ist der Dienst nicht erreichbar, steht sofort da, dass nichts geändert wurde |
 | <picture><img src="https://img.shields.io/badge/Anwenden-F59E0B?style=flat-square" alt="Anwenden"></picture> | Eine verspätete Anmeldung überschreibt keine neueren Einstellungen mehr |
@@ -88,7 +93,7 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Ein Profilwechsel im Hintergrund verwirft keinen ungespeicherten Entwurf mehr |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Der Import nennt Profile, die er nicht lesen konnte |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Import und Export kommen mit langen Pfaden und Umlauten zurecht |
-| <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Ein ungespeicherter Entwurf wird immer in seinen eigenen Slot gespeichert |
+| <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Ein ungespeicherter Entwurf wird immer auf seinem eigenen Platz gespeichert |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Der Import fragt bei alten Dateien nach der Speichereinheit, wenn sie unklar ist |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Exportierte alte Profile enthalten genau das, was das Programm anwendet |
 | <picture><img src="https://img.shields.io/badge/Profile-8B5CF6?style=flat-square" alt="Profile"></picture> | Eine beschädigte Profildatei nennt den wahren Fehler |
@@ -112,6 +117,7 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Esc schließt zuerst die offene Auswahlliste, nicht den ganzen Dialog |
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Tastenkürzel bleiben aus, solange der Dialog offen ist |
 | <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Nach einem Lüfterstillstand ersetzt ein automatischer Profilwechsel wieder alle übrigen Werte |
+| <picture><img src="https://img.shields.io/badge/Automatik-6366F1?style=flat-square" alt="Automatik"></picture> | Anwenden oder Zurücksetzen im Fenster pausiert den automatischen Profilwechsel, statt gleich wieder überschrieben zu werden |
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Ein zweiter Start ohne Adminrechte holt das offene Fenster nach vorn oder sagt, warum nicht |
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Der Autostart funktioniert auch mit Umlauten im Namen oder Pfad |
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Eine kurz gesperrte Einstellungsdatei schaltet den Autostart nicht mehr ab |
@@ -123,6 +129,9 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Dialoge behalten nach einem Wechsel der Skalierung ihre Schriften |
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Der Hinweis „läuft bereits als Administrator“ passt zum dunklen Design |
 | <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Ein verspätet gelesenes Startprofil überschreibt keine neueren Eingaben |
+| <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Nach einem Tausch der Grafikkarte fragt Green Curve, bevor Profile der alten Karte von selbst laden |
+| <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Das Standardprofil für alle Konten gilt auch bei automatischer Anmeldung in einem Konto, das Green Curve nie geöffnet hat |
+| <picture><img src="https://img.shields.io/badge/Start-EC4899?style=flat-square" alt="Start"></picture> | Ein Kartentausch wird auch mit sehr alten Einstellungen erkannt |
 | <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Hängt der Treiber beim Lesen oder beim Beenden, bleibt der Dienst nicht mehr hängen |
 | <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Anwenden während einer Treiber-Wiederherstellung beendet den Dienst nicht mehr |
 | <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Eine nicht erreichbare Datei im Benutzerordner blockiert den Dienst nicht mehr |
@@ -158,7 +167,7 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Protokoll-64748B?style=flat-square" alt="Protokoll"></picture> | Ein Absturz der Terminal-Oberfläche hinterlässt einen Bericht |
 | <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | Unbekannte Schalter werden gemeldet statt übergangen |
 | <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | Umlaute in Pfaden erscheinen in der Konsole richtig |
-| <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | Ein leerer Slot wird abgelehnt statt durch ein anderes Profil ersetzt |
+| <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | Ein leerer Platz wird abgelehnt statt durch ein anderes Profil ersetzt |
 | <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | Widersprüchliche oder wirkungslose Angaben werden abgelehnt |
 | <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | GPU-Offset und ausgenommene Kurvenpunkte löschen sich nicht mehr gegenseitig |
 | <picture><img src="https://img.shields.io/badge/Kommandozeile-475569?style=flat-square" alt="Kommandozeile"></picture> | „--reset“ zusammen mit einzelnen Werten setzt auch die Leistungsgrenze zurück |
@@ -171,6 +180,9 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein gescheitertes Update wird gemeldet und nennt den Grund |
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Das Setup prüft sich selbst, bevor Fenster geschlossen werden, und öffnet sie danach wieder |
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein Stromausfall mitten im Update hinterlässt keine gemischte Installation mehr |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Updates werden auch dann gefunden, wenn die letzte Version länger als 30 Tage zurückliegt |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-22C55E?style=flat-square" alt="Oberfläche"></picture> | Auswahllisten sind dunkel wie der Rest, Eingabefelder haben einen Rahmen, die Texte sitzen mittig |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-22C55E?style=flat-square" alt="Oberfläche"></picture> | Die Zahlen an der Kurve sind größer, ein hohes Fenster gibt der Kurve mehr Platz |
 | <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Zurücksetzen beachtet die Vorgabe des Administrators zur GPU-Wahl |
 | <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Die Prüfung geschützter Ordner erkennt auch zugeordnete Laufwerke und Adminkonten ohne Freigabe |
 | <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Der angezeigte Befehl zum Schützen eines Ordners behebt das Problem jetzt wirklich |
@@ -226,7 +238,16 @@ Eine gründliche Prüfung des ganzen Programms: Lüfter, Profile und Dienst verh
 
 - Konfiguration und Profile bleiben kompatibel. App und Dienst gemeinsam aktualisieren.
 - Beim Import eines Profils ohne Herkunftsangabe wird nach der Einheit des Speichertakts gefragt.
-- **Linux:** `--save-config` mit eigenem `--config` ändert kein Startprofil mehr; dafür `--startup-profile N` angeben. Paket und Setup-Skript nicht zusammen verwenden: Die Installation per Skript einmal entfernen, die Einstellungen bleiben.
+- **Linux:** `--save-config` mit eigenem `--config` ändert kein Startprofil mehr; dafür `--startup-profile N` angeben.
+- **Linux:** Paket und Setup-Skript nicht zusammen verwenden. Die Installation per Skript einmal entfernen, die Einstellungen bleiben.
+
+### Downloads und Prüfung
+
+- **Windows:** Das Setup ausführen oder `.7z` als portable Kopie nutzen.
+- **Linux:** Das Paket der eigenen Distribution installieren oder `.tar.xz` entpacken und `greencurve-setup.sh` starten.
+- **Prüfung:** Mit den `.sha256`-Dateien vergleichen. Das Release ist lokal gebaut, ohne Herkunftsnachweis; die rpm-Pakete sind nicht signiert.
+
+**Alle Änderungen:** [0.35.0...1.0.0](https://github.com/Hiarni/Green-Curve/compare/0.35.0...1.0.0)
 
 ## 0.35.0
 

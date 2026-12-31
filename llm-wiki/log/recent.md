@@ -25,6 +25,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - German messages built from several parts: `text/de_curve.txt`, the most exact
   pattern wins, a value never swallows a following sentence (15419). Words of the
   profile windows without a German line fail `ui_text_build.py --check`.
+- `%.0s` in a German line only drops an English word ending and a value never
+  crosses a line break, so no part of a message gets lost (15419).
+- Version 1.0.0 prepared: changelog, both READMEs with pictures per language
+  (`docs/*-en.png` for English). Not published.
 
 ## 2026-12-31: German and English interface
 

@@ -18,29 +18,30 @@ VF-curve editing · clock, memory and power limit · fan curves · 5 profiles wi
 
 [**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
-<sub>GeForce cards from Pascal to Blackwell · Windows x64 and Linux x64 · needs the NVIDIA driver · English interface</sub>
+<sub>GeForce cards from Pascal to Blackwell · Windows x64 and Linux x64 · needs the NVIDIA driver · interface in English and German</sub>
 
 </div>
 
-<img width="883" alt="Green Curve on Windows: curve, live sensors, points and profiles" src="docs/windows-main.png">
+<img width="883" alt="Green Curve on Windows: curve, live sensors, points and profiles" src="docs/windows-main-en.png">
 
 <details>
-<summary>More windows on Windows: fan curve, more clock domains, automatic profile switching, updates</summary>
+<summary>More windows on Windows: fan curve, more clock domains, automatic profile switching, profile name, updates</summary>
 
-<img width="420" alt="Custom fan curve" src="docs/windows-fan.png">
-<img width="440" alt="More clock domains XBAR, SYS and VIDEO" src="docs/windows-advanced.png">
-<img width="560" alt="Rules and hotkeys for automatic profile switching" src="docs/windows-auto-profiles.png">
-<img width="400" alt="Updates window" src="docs/windows-updates.png">
+<img width="420" alt="Custom fan curve" src="docs/windows-fan-en.png">
+<img width="440" alt="More clock domains XBAR, SYS and VIDEO" src="docs/windows-advanced-en.png">
+<img width="560" alt="Rules and hotkeys for automatic profile switching" src="docs/windows-auto-profiles-en.png">
+<img width="360" alt="Name a profile" src="docs/windows-profile-name-en.png">
+<img width="400" alt="Updates window" src="docs/windows-updates-en.png">
 
 </details>
 
 <details>
 <summary>Linux terminal interface (works with the mouse too)</summary>
 
-<img width="883" alt="VF CURVE tab in the terminal" src="docs/linux-vf.png">
-<img width="883" alt="FAN CURVE tab in the terminal" src="docs/linux-fan.png">
-<img width="883" alt="PROFILES tab in the terminal" src="docs/linux-profiles.png">
-<img width="883" alt="ADVANCED tab in the terminal" src="docs/linux-advanced.png">
+<img width="883" alt="VF CURVE tab in the terminal" src="docs/linux-vf-en.png">
+<img width="883" alt="FAN CURVE tab in the terminal" src="docs/linux-fan-en.png">
+<img width="883" alt="PROFILES tab in the terminal" src="docs/linux-profiles-en.png">
+<img width="883" alt="ADVANCED tab in the terminal" src="docs/linux-advanced-en.png">
 
 </details>
 
@@ -51,7 +52,7 @@ VF-curve editing · clock, memory and power limit · fan curves · 5 profiles wi
 1. **Windows:** run `greencurve-<version>-windows-x64-setup.exe`. **Linux:** install the package for your distribution, or extract the `.tar.xz` and run `sudo ./greencurve-setup.sh install`.
 2. Before tuning a new card, driver or architecture for the first time, run the self-test. It changes nothing:
    `greencurve.exe --self-test` (Windows, as administrator) or `greencurve --self-test` (Linux).
-3. Start Green Curve, set the curve, clocks or fans, press **Apply** and save it to a profile.
+3. Start Green Curve, set the curve, clocks or fans, press **Apply Changes** and save it to a profile.
 
 > Green Curve changes clocks, voltage, power limit and fans. This can cause instability or damage hardware. Keep an eye on temperatures and stability, see [Safety warning](#safety-warning).
 
@@ -60,46 +61,71 @@ VF-curve editing · clock, memory and power limit · fan curves · 5 profiles wi
 | Area | What it does |
 |---|---|
 | **VF curve** | View the live curve and change single points, in a native window on Windows and in the terminal on Linux |
+| **Curve with the mouse** | On Windows the pointer shows the values at a point, a click jumps to the table, dragging changes the clock. A thin line shows the card's default |
+| **Undo** | On Windows a button and `Ctrl+Z` take back any input that has not been applied yet |
 | **Point locks** | Click 1: flatten the curve from that point on · click 2: pin the clock (via NVML) · click 3: release; right-click picks directly |
 | **Lock guidance** | Shows at the lock checkbox and on Apply which clocks work there and offers a fitting value, see [Locking points](#locking-points) |
 | **Live sensors** | Clocks, temperature, power, fan and estimated core voltage stay visible while tuning; can be turned off |
+| **Small history** | On Windows the corner of the chart shows temperature, clock and power of the last five minutes |
 | **Clocks and power** | GPU core and memory clock offset, power limit from 50 to 150% (as far as the card allows); the first curve points can be left out of the GPU offset (**Exclude first**) |
 | **More clock domains** | XBAR, SYS and VIDEO, plus XBAR voltage when the driver reports it |
 | **Fans** | Driver auto, fixed speed or a custom curve with up to 8 points, hysteresis (0–10 °C) and polling interval (250–5000 ms); zero-RPM idle with its own gap (2–30 °C) where the card supports it |
-| **Fan protection** | If a fan stops turning, Green Curve turns the custom curve off, hands the fan back to the driver and says so |
-| **Profiles** | 5 slots per user, switched by global hotkey (e.g. `Ctrl+Alt+F2`) |
+| **Fan protection** | If a fan stops turning, Green Curve turns the custom curve off, hands the fan back to the driver and says so. If the driver does not take it back, it runs at 100% |
+| **Rollback on errors** | When a change fails, Green Curve restores the previous values and says what really applies |
+| **Tidy window** | On Windows, profiles and startup have their own groups, and the Apply button stands out while changes are waiting |
+| **Profiles** | 5 slots per user, switched by global hotkey (e.g. `Ctrl+Alt+F2`); on Windows with names such as "Quiet", shown in the window, the tray and automation |
+| **Safety question** | After applying, Green Curve asks on Windows whether everything works; without an answer the old values return, see [Keep these settings?](#keep-these-settings) |
+| **New graphics cards** | Check list and careful write test for cards Green Curve does not know yet, see [New graphics cards](#new-graphics-cards) |
 | **Automation** | On Windows, switches profile by the foreground app, see [Automatic profile switching](#automatic-profile-switching) |
 | **Tray** | On Windows, minimizing sends Green Curve to the tray, where profiles can be switched directly; it can start minimized at logon |
 | **Background service** | A service (`LocalSystem` on Windows, root systemd service on Linux) controls the card, the interface runs without admin rights |
 | **Multiple users** | On Windows an administrator can share profiles with all accounts and restrict standard accounts to them |
 | **Import and export** | Save and load profiles as `.gcprofile` files, capture the card's current settings into a profile |
-| **Command line** | Probe, apply profiles, print live values |
+| **Language** | English and German, switchable in the window on Windows; setup and the Linux terminal follow the system |
+| **Command line** | Probe, apply profiles, print live values (output in English) |
 
 ### Locking points
 
 Not every card can hold every clock at every point. Green Curve tells you beforehand what works:
 
 - **Checkbox tooltip (Windows):** hovering a lock checkbox shows the clocks that point can be flattened or pinned at.
-- **Offer on Apply:** if a lock cannot hold, **Apply** names the working clock range and offers to set a fitting clock or switch to **Pin** (fixed clock). Suggestions leave room for temperature drift.
-- **Points beyond the limit:** if a curve point is further away than the driver allows, the message names each such point with the clock that works there, and **Apply** offers to move them.
+- **Offer on Apply:** if a lock cannot hold, **Apply Changes** names the working clock range and offers to set a fitting clock or switch to **Pin** (fixed clock). Suggestions leave room for temperature drift.
+- **Points beyond the limit:** if a curve point is further away than the driver allows, the message names each such point with the clock that works there, and **Apply Changes** offers to move them.
 - **Curve already tuned:** when a profile is active, suggestions are estimates. You can take them, apply as entered anyway, or cancel. If it does not work as entered, the card is left at default settings.
 
-<img width="560" alt="Lock checkbox tooltip with the possible clocks" src="docs/windows-lock-tooltip.png">
-<img width="500" alt="Offer to set a lock to a clock that works" src="docs/windows-lock-offer.png">
-<img width="500" alt="Offer to move curve points to clocks that work" src="docs/windows-curve-offer.png">
-<img width="500" alt="Offer on a tuned curve: adjust, apply as entered or cancel" src="docs/windows-tuned-offer.png">
+<img width="560" alt="Lock checkbox tooltip with the possible clocks" src="docs/windows-lock-tooltip-en.png">
+<img width="500" alt="Offer to set a lock to a clock that works" src="docs/windows-lock-offer-en.png">
+<img width="500" alt="Offer to move curve points to clocks that work" src="docs/windows-curve-offer-en.png">
+<img width="500" alt="Offer on a tuned curve: adjust, apply as entered or cancel" src="docs/windows-tuned-offer-en.png">
 
 On Windows, Green Curve asks before high values (GPU from +200 MHz, memory from +2000 MHz, XBAR voltage from +25 mV) and before a reset. Curve points below 700 mV can be edited where the card allows it.
+
+### Keep these settings?
+
+On Windows, Green Curve asks after every **Apply Changes** of curve, clocks, memory or voltage whether everything works. **Keep** leaves the new values in place. If there is no answer for 20 seconds, for example because the picture is frozen, the settings from before return. **Do not ask again** switches this off; right-click **Apply Changes** to switch it back on.
+
+<img width="440" alt="Question after applying, with the time running down" src="docs/windows-keep-en.png">
 
 ### Automatic profile switching
 
 **Configure Auto-Profiles** (Windows only) holds up to 8 rules, the first match wins. A rule recognizes programs by executable name, window title, window class or fullscreen. There is also a default profile, delays against constant switching and a pause while the Green Curve window is open. Hotkeys cover all 5 slots; pressing the same hotkey a second time returns to automatic.
 
+### New graphics cards
+
+When Green Curve on Windows finds a card it does not know yet, a window of its own opens:
+
+- **Check list:** it only reads curve, clocks, temperature, power and fans and shows which of them look right.
+- **Write test:** if you agree, the clock is lowered by 15 MHz for a moment and restored at once. After that it is clear whether changes arrive on this card.
+- **Report:** one click puts the results together as text for GitHub, without names, serial numbers or paths. It is only copied, never sent by itself.
+- **Card list:** a signed list can enable new cards between two versions. It arrives with the update check, is used from the next start and can only point to a data layout the program already knows.
+
+<img width="520" alt="Window for a new graphics card after a passed write test" src="docs/windows-new-card-en.png">
+
 ## What works and what doesn't
 
 - **Tested on real hardware:** Windows x64 and Linux x64 (curve writes, power, fans).
 - **Built but not yet tested on hardware:** Windows arm64 and Linux arm64.
-- **Cards:** GeForce with Pascal, Turing, Ampere, Lovelace and Blackwell. Newer architectures use a cautious fallback path.
+- **Cards:** GeForce with Pascal, Turing, Ampere, Lovelace and Blackwell. Newer ones use a cautious fallback path, see [New graphics cards](#new-graphics-cards).
 - **Grace/Blackwell parts (RTX Spark / GB10):** Green Curve probes each control domain read-only at startup and turns off what the platform does not offer (e.g. unified memory, platform-managed cooling).
 - **Laptops:** if the system manages fans or power limit itself, that stays so; everything else works.
 - **CMP cards (mining, e.g. 40HX):** experimental. They need a modified NVIDIA driver, and Green Curve points this out at startup.
@@ -109,10 +135,12 @@ On Windows, Green Curve asks before high values (GPU from +200 MHz, memory from 
 
 **Setup (recommended):** `greencurve-<version>-windows-<arch>-setup.exe` installs to `%ProgramFiles%\Green Curve`, sets up the background service with administrator-only permissions and adds shortcuts and an entry under *Apps*. On an update it saves the active settings, replaces the files, restarts the service and restores the settings.
 
+<img width="560" alt="Setup with the choice of shortcuts" src="docs/windows-setup-en.png">
+
 Unattended install:
 
 ```powershell
-greencurve-0.35.0-windows-x64-setup.exe /S
+greencurve-1.0.0-windows-x64-setup.exe /S
 ```
 
 More switches: `/D=<path>` (install folder), `--no-start-menu`, `--desktop`, `--launch`, `--uninstall`.
@@ -143,13 +171,13 @@ sudo ./greencurve-setup.sh uninstall           # remove, keep settings
 sudo ./greencurve-setup.sh uninstall --purge   # remove everything, including /var/lib/greencurve
 ```
 
-**Packages:** ready packages exist for Arch, Debian/Ubuntu, Fedora and openSUSE, with the distribution in the file name (ARM64: `aarch64`, `arm64` for the `.deb`). They install the same files as the script, under `/usr`.
+**Packages:** ready packages exist for Arch, Debian/Ubuntu, Fedora and openSUSE, with the distribution in the file name (ARM64: `aarch64`, `arm64` for the `.deb`). They install the same files as the script, under `/usr`. Do not combine package and setup script: remove the script installation once beforehand, the settings stay.
 
 ```bash
-sudo pacman -U greencurve-0.35.0-1-arch-x86_64.pkg.tar.zst     # Arch
-sudo apt install ./greencurve-0.35.0-1-debian-amd64.deb        # Debian / Ubuntu
-sudo dnf install ./greencurve-0.35.0-1-fedora-x86_64.rpm       # Fedora
-sudo zypper install ./greencurve-0.35.0-1-suse-x86_64.rpm      # openSUSE
+sudo pacman -U greencurve-1.0.0-1-arch-x86_64.pkg.tar.zst     # Arch
+sudo apt install ./greencurve-1.0.0-1-debian-amd64.deb        # Debian / Ubuntu
+sudo dnf install ./greencurve-1.0.0-1-fedora-x86_64.rpm       # Fedora
+sudo zypper install ./greencurve-1.0.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # then start the service
 sudo systemctl enable greencurve-resume.service                # settings after suspend as well
 ```
@@ -158,7 +186,7 @@ The NVIDIA driver must be installed separately. The Arch package may also end in
 
 ### Terminal controls
 
-`greencurve` (or `greencurve --tui`) starts the interface. Launched from a file manager, it opens itself in a terminal. The tabs are **VF CURVE**, **FAN CURVE**, **PROFILES** (**TOOLS** in narrow windows) and **ADVANCED**.
+`greencurve` (or `greencurve --tui`) starts the interface. Launched from a file manager, it opens itself in a terminal. The tabs are **VF CURVE**, **FAN CURVE**, **PROFILES** (**TOOLS** in narrow windows) and **ADVANCED**. The language follows `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
 | Key | Action |
 |---|---|
@@ -173,12 +201,12 @@ The NVIDIA driver must be installed separately. The Arch package may also end in
 
 The full view needs a 72x24 terminal. Down to 40x8 a mini view with state and sensors still lets you select, load and apply profiles.
 
-<img width="480" alt="Mini view in a small terminal" src="docs/linux-mini.png">
+<img width="480" alt="Mini view in a small terminal" src="docs/linux-mini-en.png">
 
 - **Select, load and apply are separate:** the arrows beside the slot in the footer only select, **L LOAD** loads into the editor, **G APPLY** applies. The footer names the slot that is in the editor.
 - **Save asks first:** if the selected slot already holds another profile, **S SAVE** asks before replacing it. The mini view does not save.
 
-<img width="883" alt="Question before replacing a saved profile" src="docs/linux-save.png">
+<img width="883" alt="Question before replacing a saved profile" src="docs/linux-save-en.png">
 
 ### Settings at boot
 
@@ -209,7 +237,7 @@ The background service (`greencurve-service.exe`) applies settings only on fixed
 
 **Multiple users:** because the service runs as `LocalSystem`, Green Curve belongs in a protected folder such as `%ProgramFiles%\Green Curve\`.
 
-- **Profiles for everyone:** as administrator, pick a profile and tick **Share slot N with all users** (asks via UAC). It is stored in `%ProgramData%\Green Curve\shared-profiles.ini` and serves as the logon profile for accounts without their own. Every account can load it from **Shared profiles…**.
+- **Profiles for everyone:** as administrator, pick a profile and tick **Share with all users** (asks via UAC). It is stored in `%ProgramData%\Green Curve\shared-profiles.ini` and serves as the logon profile for accounts without their own. Every account can load it from **Shared profiles…**.
 - **Restrict standard accounts:** right-click **Share with all users** → **Restrict standard users to shared profiles**, or run `greencurve.exe --set-restrict-shared 1` as administrator. The service then accepts only resets or shared profiles from standard accounts.
 
 ## Importing and exporting profiles
@@ -218,9 +246,9 @@ On Windows via **Profiles...**, in the Linux terminal via **FROM GPU** and **FIL
 
 - **Import current GPU settings** captures what is on the card right now (e.g. set by another program). It shows curve, core clock, memory clock, power limit and further clock domains; you choose what to keep, how the curve is saved (flat, pinned clock or every point exactly) and the slot. Saving does not change the card. If another program pins the clock and the driver does not report it, start a game or benchmark and use **Detect clock lock under load**.
 - **Export profiles to file** saves the ticked slots to a `.gcprofile` file, no graphics card needed.
-- **Import profiles from file** reads `.gcprofile` files and older Green Curve settings files, shows which slots get replaced and leaves the editor alone.
+- **Import profiles from file** reads `.gcprofile` files and older Green Curve settings files, shows which slots get replaced and leaves the editor alone. If a file does not say where it came from, it asks for the memory clock unit.
 
-<img width="560" alt="Exporting profiles to a file" src="docs/windows-export.png">
+<img width="560" alt="Exporting profiles to a file" src="docs/windows-export-en.png">
 
 ## Command line
 
@@ -246,7 +274,7 @@ sudo greencurve --service-remove    # remove the service
 - `--apply-config` applies the logon profile, `--reset` resets without a further switch.
 - `--share-slot N`, `--unshare-slot N` and `--set-machine-logon-slot N` manage shared profiles (as administrator).
 
-Single values work on both systems, e.g. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` or a curve point with `--point76 2850`: directly on Windows, together with `--apply-config` on Linux. `--save-config` saves to the selected profile. `--help` lists every switch.
+Single values work on both systems, e.g. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` or a curve point with `--point76 2850`: directly on Windows, together with `--apply-config` on Linux. `--save-config` saves to the selected profile; on Linux with a custom `--config` it does not change a startup profile, use `--startup-profile N` for that. `--help` lists every switch.
 
 Transfer and check profiles, also without a graphics card:
 
@@ -289,8 +317,8 @@ greencurve.exe --clk-domain-dump                    # Windows: saves clkdomains_
 ## What you can rely on
 
 - **No telemetry:** no analytics, no tracking, no remote error reporting.
-- **Network only for updates:** the update check is optional and asked about on first start. It only fetches version manifests from GitHub and never sends hardware data, profiles or settings.
-- **Signed updates:** every release carries an ECDSA P-256 signed manifest with the size and SHA-256 of each file. Without a valid signature nothing is downloaded. **Install** saves the active settings, replaces the files and restores them afterwards, never without your consent.
+- **Network only for updates:** the update check is optional and asked about on first start. It only fetches version manifests and the card list from GitHub and never sends hardware data, profiles or settings.
+- **Signed updates:** every release carries an ECDSA P-256 signed manifest with the size and SHA-256 of each file. Without a valid signature nothing is downloaded. **Install update** saves the active settings, replaces the files and restores them afterwards, never without your consent. The signature does not lapse: updates are found even when the last version is long ago.
 - **The driver stays the driver's:** NVAPI and NVML come from the installed NVIDIA driver; Green Curve ships no driver files.
 - **Separated privileges:** interface and service talk over a local named pipe (Windows) or a Unix socket with `0660 root:greencurve` (Linux).
 

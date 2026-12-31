@@ -29,19 +29,23 @@
 
 [Deutsch](CHANGELOG.md) · English
 
-## Unreleased
+## 1.0.0
 
-A thorough review of the whole program: fan, profiles and service behave predictably even when something goes wrong.
+Green Curve now speaks English and German, has a tidier interface and handles faults reliably.
 
-- **Fan:** If the driver does not take the fan back, it is tried again until the fan is regulated or runs at 100 %. After a stall, no automatic profile turns the custom curve on again while the service keeps running.
-- **Apply and Reset:** When a change fails, the previous values are restored, and the message says what really applies.
-- **Profiles:** Saving, importing and sharing no longer lose values and tell you when something cannot be stored.
-- **Automatic profiles:** Switching, sign-in and standby no longer overwrite newer input.
-- **Several GPUs:** Settings, limits and fan stay with the GPU they belong to.
-- **Linux:** If the GPU is ready later than the service, the saved settings follow. Packages and setup script recognise each other.
+- **English and German:** switch the language in the window. Setup and the Linux terminal follow the system.
+- **Tidier window:** profiles and startup have their own groups, the Apply button stands out, and setup shows the logo.
+- **Curve with the mouse:** pointing shows the values, a click jumps to the table, dragging changes the clock. A thin line shows the card's default.
+- **Undo:** a button and Ctrl+Z take input back.
+- **Small history:** the chart shows temperature, clock and power of the last five minutes.
+- **Profile names:** "Slot 2" becomes "Quiet", for example, in the tray and in automatic switching too.
+- **Keep these settings?** After applying, Green Curve asks whether everything works. Without an answer, the old values return after 20 seconds.
+- **New graphics cards:** unknown cards get a check list, a careful write test and a report. A signed list can enable new cards without a new version.
+- **Fan and Apply:** when something fails, the previous values return and the fan stays regulated or runs at 100%.
+- **Updates:** they are found even when the last version is long ago.
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-197.svg" alt="197 bug fixes – Show list"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-205.svg" alt="205 bug fixes – Show list"></picture></summary>
 
 <br>
 
@@ -62,6 +66,7 @@ A thorough review of the whole program: fan, profiles and service behave predict
 | <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | With two GPUs, an open fan stays tied to its own card, even after a crash |
 | <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Reset on a GPU without a fan works even after the other GPU was removed |
 | <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | After a fan stall, the 100 % duty also stays during automatic profile switches |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | A stalled fan is remembered until the next PC restart, even when the service restarts |
 | <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | After switching to another GPU it is no longer treated as removed |
 | <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | With two GPUs, settings no longer land on the wrong one after a switch, removal or sign-in |
 | <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | With two identical cards the right one is remembered again |
@@ -137,6 +142,7 @@ A thorough review of the whole program: fan, profiles and service behave predict
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Esc closes the open list first, not the whole dialog |
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Hotkeys stay off while the dialog is open |
 | <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | After a fan stall, an automatic profile switch replaces all other values again |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Apply or Reset in the window pauses automatic profile switching instead of being overwritten right away |
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A second start without admin rights brings up the open window or says why not |
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Start at logon works with special characters in the name or path |
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A settings file that is briefly locked no longer turns off start at logon |
@@ -148,6 +154,9 @@ A thorough review of the whole program: fan, profiles and service behave predict
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Dialogs keep their fonts after a scaling change |
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | The “already running as administrator” notice follows the dark theme |
 | <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A start profile that is read late no longer overwrites newer input |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | After a graphics card swap, Green Curve asks before profiles of the old card load by themselves |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | The default profile for all accounts also applies with automatic logon to an account that never opened Green Curve |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A graphics card swap is noticed with very old settings too |
 | <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service no longer hangs when the driver stalls while reading or stopping |
 | <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Apply during a driver recovery no longer ends the service |
 | <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | An unreachable file in a user's folder no longer blocks the service |
@@ -196,6 +205,9 @@ A thorough review of the whole program: fan, profiles and service behave predict
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A failed update is reported together with its reason |
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Setup checks itself before windows are closed and opens them again afterwards |
 | <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A power cut during an update no longer leaves a mixed installation |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Updates are found even when the last version is more than 30 days old |
+| <picture><img src="https://img.shields.io/badge/Interface-22C55E?style=flat-square" alt="Interface"></picture> | Drop-down lists are dark like the rest, input fields have a frame and centred text |
+| <picture><img src="https://img.shields.io/badge/Interface-22C55E?style=flat-square" alt="Interface"></picture> | The numbers on the curve are larger, a tall window gives the curve more room |
 | <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Reset follows the administrator's rule for choosing the GPU |
 | <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The protected-folder check also recognises mapped drives and admin accounts without elevation |
 | <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The command shown for protecting a folder now really fixes the problem |
@@ -251,7 +263,16 @@ A thorough review of the whole program: fan, profiles and service behave predict
 
 - Configuration and profiles stay compatible. Update app and service together.
 - Importing a profile that does not name its origin asks for the memory clock unit.
-- **Linux:** `--save-config` with a custom `--config` no longer changes a startup profile; use `--startup-profile N` for that. Do not combine package and setup script: remove the script installation once, the settings stay.
+- **Linux:** `--save-config` with a custom `--config` no longer changes a startup profile; use `--startup-profile N` for that.
+- **Linux:** do not combine package and setup script. Remove the script installation once, the settings stay.
+
+### Downloads and verification
+
+- **Windows:** run the setup, or use `.7z` for a portable copy.
+- **Linux:** install the package for your distribution, or extract `.tar.xz` and run `greencurve-setup.sh`.
+- **Verification:** compare with the `.sha256` files. The release is built locally, without build attestation; the rpm packages are unsigned.
+
+**Full changelog:** [0.35.0...1.0.0](https://github.com/Hiarni/Green-Curve/compare/0.35.0...1.0.0)
 
 ## 0.35.0
 
