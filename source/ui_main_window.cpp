@@ -713,6 +713,9 @@ static GC_NOINLINE void handle_main_window_app_message(HWND hwnd, UINT msg, WPAR
         case APP_WM_UPDATE_COMMAND_COMPLETE:
             gui_update_notify_command_complete((void*)lParam);
             return;
+        case APP_WM_UPDATE_RESTORE_COMPLETE:
+            gui_update_notify_restore_complete((unsigned long)wParam);
+            return;
         case APP_WM_SELECTED_GPU_PNP:
             gui_handle_selected_gpu_pnp_event((GuiSelectedGpuPnpEvent)wParam);
             return;
@@ -918,6 +921,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // destroyed or recycled HWND and the dialog may be closed freely while
         // a command is still on the wire.
         case APP_WM_UPDATE_COMMAND_COMPLETE:
+        case APP_WM_UPDATE_RESTORE_COMPLETE:
         case APP_WM_SELECTED_GPU_PNP:
         case APP_WM_ACTIVATE_EXISTING_INSTANCE:
         case APP_WM_SYNC_STARTUP:

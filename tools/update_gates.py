@@ -368,6 +368,10 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     handoff = _p(ctx, "gui_update_settings_handoff.cpp")
     require_text(handoff, "gc_update_restore_decide",
                  "a pending restore is only replayed for the exact update")
+    require_text(handoff, "RegisterWaitForSingleObject(&wait, pi.hProcess, gui_update_restore_exited,",
+                 "the outcome of the settings restore after an update is reported")
+    require_text(_p(ctx, "main_startup_profiles.cpp"), "startup_effective_app_launch_slot(",
+                 "the app-start profile stands back for a restore after an update")
     client = _p(ctx, "gui_update_client.cpp")
     require_text(client, "received.phase == SERVICE_UPDATE_PHASE_FAILED, false);",
                  "a failed install drops the settings captured for it")

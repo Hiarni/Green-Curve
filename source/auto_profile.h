@@ -64,6 +64,7 @@ void gui_update_notify_command_complete(void* completion);
 // the line above: entry.cpp calls it during startup and is compiled before
 // the shard that defines it.
 void gui_update_replay_pending_restore();
+void gui_update_notify_restore_complete(unsigned long exitCode);
 
 #endif // _WIN32
 

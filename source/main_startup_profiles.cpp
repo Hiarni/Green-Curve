@@ -50,7 +50,9 @@ static void show_live_gpu_state_for_disabled_app_launch() {
 }
 
 static void maybe_load_app_launch_profile_to_gui() {
-    int appLaunchSlot = get_config_int(g_app.configPath, "profiles", "app_launch_slot", 0);
+    int appLaunchSlot = startup_effective_app_launch_slot(
+        get_config_int(g_app.configPath, "profiles", "app_launch_slot", 0),
+        g_app.updateRestoreRunning);
     StartupEditorSource editorSource = startup_editor_source(
         g_app.launchedFromLogon, appLaunchSlot, CONFIG_NUM_SLOTS);
     if (editorSource == STARTUP_EDITOR_SOURCE_LOGON_SERVICE) {
@@ -69,6 +71,10 @@ static void maybe_load_app_launch_profile_to_gui() {
             return;
         }
         show_live_gpu_state_for_disabled_app_launch();
+        if (g_app.updateRestoreRunning) {
+            debug_log("app-start profile: skipped; the settings from before the update are being restored\n");
+            set_profile_status_text("Restoring the settings from before the update...");
+        }
         return;
     }
     // The saved GPU is about to be shown (gui_gpu_selection_sync.cpp): wait

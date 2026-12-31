@@ -248,6 +248,9 @@ void init_dpi();
 // the dialog so it can never land on a destroyed or recycled dialog HWND.
 #define APP_WM_UPDATE_COMMAND_COMPLETE (WM_APP + 10)
 #define APP_WM_PROFILE_TRANSFER_COMPLETE (WM_APP + 11)
+// The settings restore after an update ended; wParam is its exit code
+// (gui_update_settings_handoff.cpp).
+#define APP_WM_UPDATE_RESTORE_COMPLETE (WM_APP + 12)
 #define APP_SINGLE_INSTANCE_READY_NAME "Local\\GreenCurveMainWindowReady"
 #define APPLY_BTN_ID        2000
 #define REFRESH_BTN_ID      2001
@@ -762,6 +765,9 @@ struct AppData {
     bool trayWindowHiddenIntent;
     bool trayUsesNotificationVersion4;
     bool appLaunchEvaluationPending;
+    // The settings from before an in-app update are being re-applied, so the
+    // app-start profile must not write as well.
+    bool updateRestoreRunning;
     // A scheduled logon launch is only a tray/UI handoff.  The LocalSystem
     // service exclusively owns automatic profile application; the GUI keeps
     // this state only while waiting to display its first initialized service

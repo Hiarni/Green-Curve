@@ -2173,6 +2173,9 @@ static int run_all_tests(int argc, char** argv) {
     // Merely selecting a saved slot must not make saved OC intent look live on
     // the next GUI launch. Only explicit app-launch automation may source the
     // startup editor from a profile; disabled/invalid assignments show hardware.
+    // One writer per start: a restore after an update replaces the app-start slot.
+    if (startup_effective_app_launch_slot(3, true) != 0 ||
+        startup_effective_app_launch_slot(3, false) != 3) return 15143;
     if (startup_editor_source(false, 0, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 722;
     if (startup_editor_source(false, -1, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 723;
     if (startup_editor_source(false, 6, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 724;

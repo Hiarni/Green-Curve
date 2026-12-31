@@ -12,6 +12,13 @@ enum StartupEditorSource {
 // A selected profile slot is only a storage/UI selection. It must never decide
 // which values the editor presents at startup; loading saved intent requires an
 // explicit Load action or an enabled app-launch profile.
+// The app-start slot this start may apply.  None while the settings from before
+// an update are being restored: two writers would leave whichever came last.
+static inline int startup_effective_app_launch_slot(int configuredSlot,
+                                                    bool updateRestoreRunning) {
+    return updateRestoreRunning ? 0 : configuredSlot;
+}
+
 static inline StartupEditorSource startup_editor_source(bool launchedFromLogon,
                                                          int appLaunchSlot,
                                                          int maxProfileSlots) {

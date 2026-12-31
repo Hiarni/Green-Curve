@@ -148,6 +148,33 @@ static bool gui_update_pending_restore_age_seconds(const char* path,
     return true;
 }
 
+// The outcome of the replay below, on the message thread.  The capture is gone
+// either way, so a failure is said once and the user re-applies by hand.
+void gui_update_notify_restore_complete(unsigned long exitCode) {
+    g_app.updateRestoreRunning = false;
+    debug_log("update handoff: settings restore ended (exit=%lu)\n", exitCode);
+    if (exitCode == 0) {
+        set_profile_status_text("The settings from before the update are active again.");
+        return;
+    }
+    set_profile_status_text("The settings from before the update could not be restored; load a profile and press Apply.");
+    if (g_app.hMainWnd && IsWindowVisible(g_app.hMainWnd))
+        gc_message_box(g_app.hMainWnd,
+            "The update is installed, but the settings that were active before it could not be restored. "
+            "The GPU may run at stock settings.\n\nLoad a profile and press Apply to use it again.",
+            "Green Curve", MB_OK | MB_ICONWARNING);
+}
+
+static HANDLE g_guiUpdateRestoreProcess = nullptr;
+
+static void CALLBACK gui_update_restore_exited(PVOID, BOOLEAN) {
+    DWORD exitCode = 1;
+    if (!GetExitCodeProcess(g_guiUpdateRestoreProcess, &exitCode)) exitCode = 1;
+    PostMessageA(g_app.hMainWnd, APP_WM_UPDATE_RESTORE_COMPLETE, (WPARAM)exitCode, 0);
+}
+
+static bool gui_update_start_restore_helper(const char* applying);
+
 // On GUI start, replay a capture left by an update.
 //
 // The replay runs as a CHILD PROCESS on the existing `--apply-settings-file`
@@ -245,22 +272,30 @@ void gui_update_replay_pending_restore() {
         return;
     }
 
+    // Posted, so an early failure is reported like a late one: from the message
+    // loop, once the window is up.
+    g_app.updateRestoreRunning = true;
+    if (!gui_update_start_restore_helper(applying))
+        PostMessageA(g_app.hMainWnd, APP_WM_UPDATE_RESTORE_COMPLETE, 1, 0);
+}
+
+static bool gui_update_start_restore_helper(const char* applying) {
     char exePath[MAX_PATH] = {};
     if (!gc_GetModuleFileNameUtf8(nullptr, exePath, ARRAY_COUNT(exePath)) ||
         !exePath[0]) {
         debug_log("update handoff: cannot resolve our own path; restore skipped\n");
-        return;
+        return false;
     }
     char commandLine[MAX_PATH * 2 + 64] = {};
     if (FAILED(StringCchPrintfA(commandLine, sizeof(commandLine),
                                 "\"%s\" --apply-settings-file \"%s\"",
                                 exePath, applying))) {
         debug_log("update handoff: restore command line is too long\n");
-        return;
+        return false;
     }
 
     Win32Utf8Path wideCommand(commandLine);
-    if (!wideCommand.valid_for(commandLine)) return;
+    if (!wideCommand.valid_for(commandLine)) return false;
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
@@ -268,13 +303,22 @@ void gui_update_replay_pending_restore() {
                         CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
         debug_log("update handoff: could not start the restore helper (error %lu)\n",
                   GetLastError());
-        return;
+        return false;
     }
-    // Detached on purpose: the helper waits for the service to reach READY on
-    // its own deadline, and the window must not sit blank while it does.  Its
-    // outcome lands in greencurve_cli_log.txt.
+    // Never waited for here: the helper waits for the service to reach READY on
+    // its own deadline, and the window must not sit blank while it does.  A pool
+    // wait posts its outcome; details land in greencurve_cli_log.txt.  The
+    // handle stays open for that wait, once per process.
     CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    g_guiUpdateRestoreProcess = pi.hProcess;
+    HANDLE wait = nullptr;
+    if (!RegisterWaitForSingleObject(&wait, pi.hProcess, gui_update_restore_exited,
+                                     nullptr, INFINITE, WT_EXECUTEONLYONCE)) {
+        debug_log("update handoff: cannot watch the restore helper (error %lu); its result is only in the CLI log\n",
+                  GetLastError());
+        g_app.updateRestoreRunning = false;
+    }
     debug_log("update handoff: replaying settings after an update (pid=%lu)\n",
               (unsigned long)pi.dwProcessId);
+    return true;
 }
