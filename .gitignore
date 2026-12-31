@@ -36,6 +36,8 @@ audit/
 *.rpm
 # Interrupted toolchain download (build.py --fetch-toolchain).
 *.part
+# Interrupted toolchain extraction; the next run unpacks again.
+*.extracting
 *.png
 !packaging/arch/greencurve.png
 # README pictures: rendered from sample data only.  Never commit real captures.

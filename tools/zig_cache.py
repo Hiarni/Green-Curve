@@ -270,7 +270,8 @@ def run_zig_link(cmd, cwd, cache_roots, log=None, audit=None, runner=None):
     run = runner or subprocess.run
     lock = ZigLinkLock(lockfile_dir=_lockfile_dir(cache_roots))
     with lock:
-        result = run(cmd, cwd=cwd, text=True, capture_output=True)
+        utf8 = {"encoding": "utf-8", "errors": "replace"}
+        result = run(cmd, cwd=cwd, capture_output=True, **utf8)
         combined = (result.stdout or "") + (result.stderr or "")
         if combined:
             _log_text(log, combined)
@@ -289,7 +290,7 @@ def run_zig_link(cmd, cwd, cache_roots, log=None, audit=None, runner=None):
                 remove_cache_root(root, log=log)
             say = log or print
             say("Retrying the failed link once with a fresh cache root.")
-            result = run(cmd, cwd=cwd, text=True, capture_output=True)
+            result = run(cmd, cwd=cwd, capture_output=True, **utf8)
             combined = (result.stdout or "") + (result.stderr or "")
             if combined:
                 _log_text(log, combined)

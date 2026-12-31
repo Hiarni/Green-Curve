@@ -535,7 +535,19 @@ def run_profile_commands_fixture(ctx, built_exe, os_name, arch):
         raise RuntimeError(f"Offline profile CLI fixture failed: {exc}") from exc
 
 
-def run_cli_console_fixture(ctx, built_exe=None):
+def check_cli_console_source(ctx):
+    """The optional CLI log must never decide whether a command runs."""
+    with open(os.path.join(ctx.SOURCE_DIR, "entry.cpp"), "r", encoding="utf-8") as handle:
+        cli_entry = handle.read()
+    no_log = cli_entry.split('FILE* logf = gc_fopen_utf8(logPath, "a");', 1)[1].split(
+        "#define CLI_LOG", 1)[0]
+    if "return true;" in no_log or "g_cliExitCode = 1;" in no_log:
+        raise RuntimeError("CLI commands must continue when the optional log cannot open")
+    if re.search(r"(?<!if \(logf\) )fclose\(logf\);", cli_entry):
+        raise RuntimeError("CLI commands must close the optional log only when it exists")
+
+
+def run_cli_console_fixture(built_exe, arch):
     """Prove the built GUI-subsystem binary actually writes to its caller (F-01-001).
 
     This is the one check that could not be a source guard or a pure assertion:
@@ -549,44 +561,22 @@ def run_cli_console_fixture(ctx, built_exe=None):
     same time. The interactive CONOUT$ path cannot be driven from a test and is
     verified by hand; see llm-wiki/windows-architecture.md.
 
-    Skipped (not failed) when no built binary is present, because --test is
-    expected to run without a prior build.
+    Runs on every x64 build, on the binary that build just made; one left in
+    dist/ would answer for older source.
     """
-    with open(os.path.join(ctx.SOURCE_DIR, "entry.cpp"), "r", encoding="utf-8") as handle:
-        cli_entry = handle.read()
-    no_log = cli_entry.split('FILE* logf = gc_fopen_utf8(logPath, "a");', 1)[1].split(
-        "#define CLI_LOG", 1)[0]
-    if "return true;" in no_log or "g_cliExitCode = 1;" in no_log:
-        raise RuntimeError("CLI commands must continue when the optional log cannot open")
-    if re.search(r"(?<!if \(logf\) )fclose\(logf\);", cli_entry):
-        raise RuntimeError("CLI commands must close the optional log only when it exists")
-    if sys.platform != "win32":
-        return
-    if built_exe is None:
-        candidates = [
-            os.path.join(ctx.SCRIPT_DIR, "dist", "windows-x64", "msvc", "greencurve", "greencurve.exe"),
-            os.path.join(ctx.SCRIPT_DIR, "dist", "windows-x64", "release", "greencurve", "greencurve.exe"),
-            os.path.join(ctx.SCRIPT_DIR, "dist", "windows-x64", "greencurve", "greencurve.exe"),
-        ]
-        built_exe = next((path for path in candidates if os.path.exists(path)), candidates[0])
-    if not os.path.exists(built_exe):
-        print("Skipping CLI console fixture: no built greencurve.exe")
+    if sys.platform != "win32" or arch != "x64":
         return
     print("Running CLI console output fixture")
-    result = subprocess.run([built_exe, "--help"], cwd=ctx.SCRIPT_DIR,
-                            capture_output=True, text=True, timeout=60)
+    result = subprocess.run([os.path.abspath(built_exe), "--help"],
+                            capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     combined = (result.stdout or "") + (result.stderr or "")
     if not combined.strip():
-        print("CLI console fixture FAILED: --help wrote nothing to the caller's "
-              "stdout/stderr (F-01-001 regression)")
-        sys.exit(1)
+        raise RuntimeError("CLI console fixture: --help wrote nothing to the caller's stdout/stderr")
     for needle in ("NVIDIA VF Curve Editor", "--service-install", "--help"):
         if needle not in combined:
-            print(f"CLI console fixture FAILED: --help output is missing {needle!r}")
-            sys.exit(1)
+            raise RuntimeError(f"CLI console fixture: --help output is missing {needle!r}")
     if result.returncode != 0:
-        print(f"CLI console fixture FAILED: --help exited {result.returncode}")
-        sys.exit(1)
+        raise RuntimeError(f"CLI console fixture: --help exited {result.returncode}")
 
 
 def run_fuzz_targets(ctx, runs=None, target_filter=None):

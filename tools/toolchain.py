@@ -366,18 +366,42 @@ def safe_extract_target(base_dir, archive_name):
     return target
 
 
-def emptied(directory, override_env):
+def _extracting_marker(directory):
+    return os.path.abspath(directory) + ".extracting"
+
+
+def fully_extracted(directory):
+    """False when the last extraction into *directory* was cut off; what the
+    pinned digests cover can be complete while headers and libraries are not."""
+    if not os.path.exists(_extracting_marker(directory)):
+        return True
+    print(f"{directory} was only partly unpacked; unpacking it again")
+    return False
+
+
+def emptied(directory, override_env=None):
     """Empty a project-local toolchain folder before it is unpacked again.
 
     A file the archive does not contain must not survive from an older tree.  A
     folder the user chose through *override_env* is theirs and is left alone.
     """
+    os.makedirs(os.path.dirname(_extracting_marker(directory)), exist_ok=True)
+    with open(_extracting_marker(directory), "w", encoding="utf-8"):
+        pass
     if override_env not in os.environ:
         shutil.rmtree(directory, ignore_errors=True)
     return directory
 
 
 def extract_archive(archive_path, dest_dir, is_zip, materialize_links=False):
+    """Unpack a pinned toolchain archive; ends what emptied() has begun."""
+    _extract_archive(archive_path, dest_dir, is_zip, materialize_links)
+    marker = _extracting_marker(dest_dir)
+    if os.path.exists(marker):
+        os.remove(marker)
+
+
+def _extract_archive(archive_path, dest_dir, is_zip, materialize_links):
     """Unpack a pinned toolchain archive into *dest_dir*, root folder stripped.
 
     *materialize_links* recreates symlinks and hard links instead of dropping
@@ -639,6 +663,24 @@ def _test_emptied():
                 raise RuntimeError("toolchain folder refresh kept or removed the wrong tree")
 
 
+def _test_interrupted_extraction():
+    with tempfile.TemporaryDirectory(prefix="green-curve-toolchain-") as root:
+        archive_path = os.path.join(root, "tool.zip")
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("tool/bin/tool.exe", b"tool")
+            archive.writestr("tool/include/tool.h", b"header")
+        folder = os.path.join(root, "tree")
+        if not fully_extracted(folder):
+            raise RuntimeError("a toolchain folder without a marker was not accepted")
+        emptied(folder)
+        os.makedirs(os.path.join(folder, "bin"))  # cut off after bin/
+        if fully_extracted(folder):
+            raise RuntimeError("an interrupted toolchain extraction counts as complete")
+        extract_archive(archive_path, emptied(folder), is_zip=True)
+        if not fully_extracted(folder) or not os.path.isfile(os.path.join(folder, "include", "tool.h")):
+            raise RuntimeError("a finished toolchain extraction counts as interrupted")
+
+
 def run_self_tests():
     """Regression self-tests for verify_tree's symlink handling.
 
@@ -648,6 +690,7 @@ def run_self_tests():
     pinned must be rejected.
     """
     _test_emptied()
+    _test_interrupted_extraction()
     ci_workflow = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                ".github", "workflows", "ci.yml")
     if os.path.exists(ci_workflow):

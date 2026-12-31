@@ -1977,7 +1977,7 @@ static int run_ownership_handback_tests() {
     return 0;
 }
 
-int main(int argc, char** argv) {
+static int run_regression_harness(int argc, char** argv) {
     if (argc == 2 && strcmp(argv[1], "--client-identity-failure") == 0)
         return run_service_client_identity_failure_child();
     bool vehFaultChild = false;
@@ -2075,101 +2075,23 @@ int main(int argc, char** argv) {
         gc_rollback_can_reapply_settings(true, true, false, true) ||
         gc_rollback_can_reapply_settings(true, true, true, false)) return 6108;
     if (int transitionFailure = run_clock_transition_tests()) return transitionFailure;
-    if (int handbackFailure = run_ownership_handback_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", handbackFailure);
-#if !defined(_WIN32)
-        return handbackFailure > 0 && handbackFailure < 126 ? handbackFailure : 1;
-#endif
-        return handbackFailure;
-    }
-    if (int fanWorkerFailure = run_fan_worker_lifecycle_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", fanWorkerFailure);
-#if !defined(_WIN32)
-        return fanWorkerFailure > 0 && fanWorkerFailure < 126 ? fanWorkerFailure : 1;
-#endif
-        return fanWorkerFailure;
-    }
-    if (int followupFailure = run_audit_followup_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", followupFailure);
-#if !defined(_WIN32)
-        return followupFailure > 0 && followupFailure < 126 ? followupFailure : 1;
-#endif
-        return followupFailure;
-    }
-    if (int fanLockFailure = run_fan_worker_lock_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", fanLockFailure);
-        return fanLockFailure;
-    }
-    if (int vehFaultFailure = run_veh_driver_fault_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", vehFaultFailure);
-        return vehFaultFailure;
-    }
-    if (int noticeFailure = run_crash_dump_notice_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", noticeFailure);
-        return noticeFailure;
-    }
-    if (int moduleVersionFailure = run_module_version_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", moduleVersionFailure);
-        return moduleVersionFailure;
-    }
-    if (int cleanupFailure = run_restart_snapshot_cleanup_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", cleanupFailure);
-        return cleanupFailure;
-    }
-    if (int resetLockFailure = run_service_reset_lock_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", resetLockFailure);
-        return resetLockFailure;
-    }
-    if (int sequenceFailure = run_driver_recovery_sequence_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", sequenceFailure);
-        return sequenceFailure;
-    }
-    if (int stallFailure = run_peer_stall_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", stallFailure);
-        return stallFailure;
-    }
-    if (int correctionFailure = run_apply_correction_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", correctionFailure);
-#if !defined(_WIN32)
-        return correctionFailure > 0 && correctionFailure < 126 ? correctionFailure : 1;
-#endif
-        return correctionFailure;
-    }
-    if (int diagnosticsFailure = run_diagnostics_followup_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", diagnosticsFailure);
-#if !defined(_WIN32)
-        return diagnosticsFailure > 0 && diagnosticsFailure < 126 ? diagnosticsFailure : 1;
-#endif
-        return diagnosticsFailure;
-    }
-    if (int scalarShiftFailure = run_scalar_shift_retention_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", scalarShiftFailure);
-#if !defined(_WIN32)
-        return scalarShiftFailure > 0 && scalarShiftFailure < 126 ? scalarShiftFailure : 1;
-#endif
-        return scalarShiftFailure;
-    }
-    if (int offsetIntentFailure = run_offset_intent_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", offsetIntentFailure);
-#if !defined(_WIN32)
-        return offsetIntentFailure > 0 && offsetIntentFailure < 126 ? offsetIntentFailure : 1;
-#endif
-        return offsetIntentFailure;
-    }
-    if (int followup2Failure = run_apply_profile_followup_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", followup2Failure);
-#if !defined(_WIN32)
-        return followup2Failure > 0 && followup2Failure < 126 ? followup2Failure : 1;
-#endif
-        return followup2Failure;
-    }
-    if (int installFailure = run_service_install_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", installFailure);
-#if !defined(_WIN32)
-        return installFailure > 0 && installFailure < 126 ? installFailure : 1;
-#endif
-        return installFailure;
-    }
+    if (int handbackFailure = run_ownership_handback_tests()) return handbackFailure;
+    if (int fanWorkerFailure = run_fan_worker_lifecycle_tests()) return fanWorkerFailure;
+    if (int followupFailure = run_audit_followup_tests()) return followupFailure;
+    if (int fanLockFailure = run_fan_worker_lock_tests()) return fanLockFailure;
+    if (int vehFaultFailure = run_veh_driver_fault_tests()) return vehFaultFailure;
+    if (int noticeFailure = run_crash_dump_notice_tests()) return noticeFailure;
+    if (int moduleVersionFailure = run_module_version_tests()) return moduleVersionFailure;
+    if (int cleanupFailure = run_restart_snapshot_cleanup_tests()) return cleanupFailure;
+    if (int resetLockFailure = run_service_reset_lock_tests()) return resetLockFailure;
+    if (int sequenceFailure = run_driver_recovery_sequence_tests()) return sequenceFailure;
+    if (int stallFailure = run_peer_stall_tests()) return stallFailure;
+    if (int correctionFailure = run_apply_correction_tests()) return correctionFailure;
+    if (int diagnosticsFailure = run_diagnostics_followup_tests()) return diagnosticsFailure;
+    if (int scalarShiftFailure = run_scalar_shift_retention_tests()) return scalarShiftFailure;
+    if (int offsetIntentFailure = run_offset_intent_tests()) return offsetIntentFailure;
+    if (int followup2Failure = run_apply_profile_followup_tests()) return followup2Failure;
+    if (int installFailure = run_service_install_tests()) return installFailure;
 
     if (int advancedFailure = run_advanced_apply_tests()) return advancedFailure;
     if (int fanFailure = run_fan_runtime_followup_tests()) return fanFailure;
@@ -2184,18 +2106,21 @@ int main(int argc, char** argv) {
     if (int standbyFanStashFailure = run_standby_fan_stash_tests()) return standbyFanStashFailure;
     if (int linuxStandbyFanStashFailure = run_linux_standby_fan_stash_tests())
         return linuxStandbyFanStashFailure;
-    if (int logFailure = run_debug_log_identity_tests()) {
-        fprintf(stderr, "regression assertion failed: code %d\n", logFailure);
-        return logFailure;
-    }
-    int code = run_all_tests(argc, argv);
-    if (code != 0) {
-        fprintf(stderr, "regression assertion failed: code %d\n", code);
+    if (int logFailure = run_debug_log_identity_tests()) return logFailure;
+    return run_all_tests(argc, argv);
+}
+
+int main(int argc, char** argv) {
+    const int code = run_regression_harness(argc, argv);
+    // A child started with a switch reports by its exit code alone.
+    if (code == 0 || (argc == 2 && strncmp(argv[1], "--", 2) == 0)) return code;
+    fprintf(stderr, "regression assertion failed: code %d\n", code);
 #if !defined(_WIN32)
-        return code > 0 && code < 126 ? code : 1;
-#endif
-    }
+    // Only the low eight bits survive there: 12800 would read as success.
+    return code > 0 && code < 126 ? code : 1;
+#else
     return code;
+#endif
 }
 
 static int run_all_tests(int argc, char** argv) {

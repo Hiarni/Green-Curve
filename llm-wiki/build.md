@@ -539,8 +539,8 @@ canonical names never collide because each target lives in its own
 | `--check` | Build requested `--target`/`--arch` combinations into isolated `build-tmp/` directories |
 | `--test` | Run pure regression tests (no GPU hardware) |
 | `--lsp` | Regenerate `compile_commands.json` for clangd |
-| `--sanitizer` | Build with UBSan (now default in `--test`, kept for backward compat) |
-| `--asan` | Build with AddressSanitizer in addition to default UBSan |
+| `--sanitizer` | Build with UBSan (now default in `--test`, kept for backward compat); refused without `--test`, `--fuzz` or `--check` |
+| `--asan` | Build with AddressSanitizer in addition to default UBSan; refused without `--test` |
 | `--tidy` | Run host-correct clang-tidy and fail on findings outside the baseline |
 | `--tidy-baseline` | Merge current findings into `tidy-baseline.txt` (adds only; drops an entry solely when its source file is gone) |
 
@@ -667,6 +667,14 @@ headers themselves (gate in `tools/installer_build.py`, runs under `--test`;
 mutation-verified). **Local reproduction:** the default `auto` toolchain hides
 this — use `python build.py --target windows --toolchain llvm-mingw` for any
 installer change that adds includes.
+
+Switches (`tools/build_modes.py`): `--test`, `--fuzz` and `--check` stack;
+`--gates`, `--lsp` and `--tidy` end the run and are refused beside another mode
+instead of dropping it. `--test --check` covers the same Windows variants as
+`--check`. One run per checkout: a second one is refused at once by an OS lock in
+`build-tmp/`. A `--check` build keeps its symbols beside its own output, so
+`dist/symbols/` always belongs to the binaries in `dist/`. A toolchain folder
+with a `*.extracting` marker beside it was cut off and is unpacked again.
 
 `--sanitizer --check` intentionally avoids regenerating `compile_commands.json`, so sanitizer verification does not dirty the tracked LSP database.
 

@@ -419,7 +419,7 @@ def run_clang_tidy(ctx, write_baseline=False):
                 [tidy, f"-checks={TIDY_CHECKS}", "-quiet",
                  f"--header-filter={SHARD_HEADER_FILTER}",
                  f"-p={tidy_db}", *extra_args, source],
-                cwd=ctx.SCRIPT_DIR, text=True, capture_output=True)
+                cwd=ctx.SCRIPT_DIR, capture_output=True, encoding="utf-8", errors="replace")
             combined = "\n".join(
                 part for part in (result.stdout, result.stderr) if part)
             for line in combined.splitlines():

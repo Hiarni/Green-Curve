@@ -116,6 +116,7 @@ import driver_inspect  # noqa: E402  (same one-way dependency as security_gates)
 import gpu_support_gates  # noqa: E402  (same one-way dependency as security_gates)
 import static_analysis  # noqa: E402  (same one-way dependency as security_gates)
 import build_scheduler  # noqa: E402  (same one-way dependency as security_gates)
+import build_modes  # noqa: E402  (same one-way dependency as security_gates)
 import build_variants
 import build_state  # noqa: E402  (same one-way dependency as security_gates)
 import toolchain  # noqa: E402  (same one-way dependency as security_gates)
@@ -584,7 +585,7 @@ def download_zig():
         # reported zig/zig.exe healthy (it reads ZIG_DIR, not ZIG_EXE).
         toolchain.verify_pinned_executable("zig", ZIG_EXE, ZIG_EXE_SHA256)
         return
-    if os.path.exists(ZIG_EXE) and _verify_cached_tool_binary(ZIG_EXE, "zig", ZIG_EXE_SHA256):
+    if toolchain.fully_extracted(ZIG_DIR) and os.path.exists(ZIG_EXE) and _verify_cached_tool_binary(ZIG_EXE, "zig", ZIG_EXE_SHA256):
         print(f"Zig already present at {ZIG_EXE}")
         return
 
@@ -619,7 +620,7 @@ def download_llvm_mingw():
     # restored CI cache is far easier to tamper with than a pinned archive.  The
     # manifest covers every binary in bin/, so a swapped linker or resource
     # compiler is caught here instead of silently shaping a release artifact.
-    if (os.path.exists(LLVM_MINGW_CLANG)
+    if (toolchain.fully_extracted(LLVM_MINGW_DIR) and os.path.exists(LLVM_MINGW_CLANG)
             and _verify_cached_tool_binary(LLVM_MINGW_CLANG, "llvm-mingw", LLVM_MINGW_CLANG_SHA256)
             and toolchain.verify_tree("llvm-mingw", LLVM_MINGW_DIR, _llvm_mingw_manifest())):
         print(f"llvm-mingw already present at {LLVM_MINGW_CLANG}")
@@ -631,8 +632,7 @@ def download_llvm_mingw():
         LLVM_MINGW_URL, LLVM_MINGW_SHA256)
 
     print("Extracting llvm-mingw...")
-    shutil.rmtree(LLVM_MINGW_DIR, ignore_errors=True)
-    toolchain.extract_archive(archive_path, LLVM_MINGW_DIR,
+    toolchain.extract_archive(archive_path, toolchain.emptied(LLVM_MINGW_DIR),
                               is_zip=LLVM_MINGW_ARCHIVE_EXT == ".zip",
                               materialize_links=True)
     os.remove(archive_path)
@@ -783,7 +783,7 @@ def _run_compiler(cmd, cwd=SCRIPT_DIR):
     """Run a compiler with audited output and poisoned-cache diagnosis.
     Capturing output makes the broad linker allowance auditable instead of
     silently accepting unrelated duplicates."""
-    result = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace")
     combined = (result.stdout or "") + (result.stderr or "")
     if combined:
         print(combined, end="" if combined.endswith("\n") else "\n")
@@ -1165,6 +1165,7 @@ def _verify_windows_artifact(temp_output, pdb_path, arch, service):
     verify_windows_private_symbols(pdb_path, arch)
     if not service:
         security_gates.run_profile_commands_fixture(_gate_ctx(), temp_output, "windows", arch)
+        security_gates.run_cli_console_fixture(temp_output, arch)
 
 
 def compile_windows_binary(output_path=WINDOWS_OUTPUT_EXE, temp_output=WINDOWS_TEMP_OUTPUT_EXE, backup_path=WINDOWS_BACKUP_EXE, finalize=True, arch="x64", jobs=1, limiter=None, variant=None):
@@ -1623,6 +1624,7 @@ def run_build_script_regression_tests():
     """Delegate; security_gates owns the build-script self-tests and gates."""
     msvc_toolchain.run_self_tests()
     build_variants.run_self_tests()
+    build_modes.run_self_tests(_run_compiler)
     return security_gates.run_build_script_regression_tests(_gate_ctx())
 
 
@@ -1714,9 +1716,7 @@ def run_regression_tests(extra_flags=None):
         security_gates.check_fuzz_linux_link_lines(_gate_ctx(), tmp)
         # Native named-pipe incident regression; details live in security_gates.
         security_gates.run_windows_pipe_fixture(_gate_ctx(), tmp, extra_flags)
-        # F-01-001: the built GUI-subsystem binary must reach its caller's
-        # stdout. Only the real artifact can answer that.
-        security_gates.run_cli_console_fixture(_gate_ctx())
+        security_gates.check_cli_console_source(_gate_ctx())
         run_source_regression_checks()
         security_gates.finish_environment_blocked()
         print("Regression tests passed")
@@ -5048,6 +5048,8 @@ def parse_args():
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be >= 1")
+    if build_modes.problem(args):
+        parser.error(build_modes.problem(args))
     return args
 
 
@@ -5157,6 +5159,8 @@ def check_toolchain_pinning(build_script):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):  # quoted source may not fit the console's code page
+        stream.reconfigure(errors="backslashreplace")
     args = parse_args()
     if args.inspect_aarch64_driver:
         sys.exit(driver_inspect.inspect_aarch64_driver(
@@ -5173,11 +5177,9 @@ def main():
     _target_oses = resolve_targets(args.target or "all")
     args.target = "all" if len(_target_oses) > 1 else _target_oses[0]
     global MSVC_TOOLCHAIN, ACTIVE_WINDOWS_TOOLCHAIN
-    builds_windows_binaries = not (args.lsp or args.test or args.fuzz
-                                   or args.tidy or args.tidy_baseline)
+    builds_windows_binaries = build_modes.builds_windows_binaries(args)
     if args.sanitizer:
         print("Sanitizer build requested: using the llvm-mingw toolchain")
-        builds_windows_binaries = False
     selection_toolchain = build_variants.selected_toolchain(args.toolchain, args.sanitizer)
     resolve_windows = builds_windows_binaries and not args.fetch_toolchain
     selected_windows_variants = build_variants.windows_variants(
@@ -5193,7 +5195,7 @@ def main():
     if MSVC_TOOLCHAIN:
         MSVC_TOOLCHAIN.report()
     msvc_variant_toolchain = MSVC_TOOLCHAIN
-    include_windows_release = not resolve_windows or build_variants.needs_release_windows_toolchain(
+    include_windows_release = not resolve_windows or args.test or args.fuzz or build_variants.needs_release_windows_toolchain(
         selection_toolchain, args.target, sys.platform)
     if args.fetch_toolchain:
         sys.exit(fetch_toolchain(args.target, args.arch, include_windows_release))
@@ -5207,6 +5209,7 @@ def main():
     if args.gates:
         security_gates.run_source_gates(_gate_ctx())
         sys.exit(0)
+    build_modes.lock_checkout(BUILD_WORK_DIR)
     jobs = build_scheduler.resolve_jobs(args.jobs)
     limiter = build_scheduler.JobLimiter(jobs)
     print(f"Using {jobs} parallel build job(s)")

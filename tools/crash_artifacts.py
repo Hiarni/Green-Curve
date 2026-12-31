@@ -17,6 +17,8 @@ import os
 import re
 import subprocess
 
+import build_variants
+
 
 def _p(ctx, name):
     return os.path.join(ctx.SOURCE_DIR, name)
@@ -386,7 +388,8 @@ def linux_symbol_output_path(ctx, output_path, arch):
     if name.endswith(".new"):
         name = name[:-4]
     stem = os.path.splitext(name)[0]
-    return os.path.join(ctx.DIST_DIR, "symbols", f"linux-{arch}", stem + ".debug")
+    return os.path.join(build_variants.symbol_root(ctx.SCRIPT_DIR, output_path),
+                        f"linux-{arch}", stem + ".debug")
 
 
 def extract_linux_symbols(ctx, binary_path, arch):

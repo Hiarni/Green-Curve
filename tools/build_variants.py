@@ -82,12 +82,22 @@ def package_dir(script_dir, os_name, arch, variant=None):
 
 
 
-def symbol_dir(script_dir, arch, variant=None):
+def symbol_root(script_dir, output_path):
+    """dist/symbols belongs to the binaries in dist/.  A build that goes anywhere
+    else (--check) keeps its symbols beside its own output."""
+    dist = os.path.join(os.path.abspath(script_dir), "dist")
+    output = os.path.abspath(output_path)
+    if output.startswith(dist + os.sep):
+        return os.path.join(script_dir, "dist", "symbols")
+    return os.path.join(os.path.dirname(output), "symbols")
+
+
+def symbol_dir(script_dir, output_path, arch, variant=None):
     target = f"windows-{arch}"
     if variant is not None:
         _validate_variant(variant)
         target = os.path.join(target, variant)
-    return os.path.join(script_dir, "dist", "symbols", target)
+    return os.path.join(symbol_root(script_dir, output_path), target)
 
 
 def symbol_path(script_dir, output_path, arch, toolchain, variant=None):
@@ -96,7 +106,7 @@ def symbol_path(script_dir, output_path, arch, toolchain, variant=None):
         name = name[:-4]
     stem = os.path.splitext(name)[0]
     extension = ".debug" if arch == "arm64" and toolchain != "clang-cl" else ".pdb"
-    return os.path.join(symbol_dir(script_dir, arch, variant), stem + extension)
+    return os.path.join(symbol_dir(script_dir, output_path, arch, variant), stem + extension)
 
 
 def activate(ctx, variant, msvc_toolchain):
@@ -204,9 +214,15 @@ def run_self_tests():
         raise AssertionError("Linux ARM64 package directory changed")
     if payload_dir("repo", "windows", "x64") != os.path.join(root, "windows-x64", "greencurve"):
         raise AssertionError("host-independent Windows payload path changed")
-    if symbol_path("repo", "greencurve.exe", "x64", "clang-cl", MSVC_VARIANT) == \
-            symbol_path("repo", "greencurve.exe", "x64", "llvm-mingw", RELEASE_VARIANT):
+    shipped = os.path.join(msvc_payload, "greencurve.exe")
+    if symbol_path("repo", shipped, "x64", "clang-cl", MSVC_VARIANT) == \
+            symbol_path("repo", shipped, "x64", "llvm-mingw", RELEASE_VARIANT):
         raise AssertionError("variant symbol paths collide")
+    if symbol_root("repo", shipped) != os.path.join("repo", "dist", "symbols"):
+        raise AssertionError("release symbols left dist/symbols")
+    checked = os.path.join("repo", "build-tmp", "check", "greencurve.exe")
+    if symbol_root("repo", checked) != os.path.join(os.path.dirname(os.path.abspath(checked)), "symbols"):
+        raise AssertionError("a check build would replace the symbols of the last real build")
 
     class Scheduler:
         def run_parallel(self, specs, jobs):
