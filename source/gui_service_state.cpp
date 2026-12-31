@@ -239,12 +239,11 @@ static void gui_draft_discard() {
     gui_pending_changes_refresh();
 }
 
-// The one rule for the GPU selector: usable in READY, DEGRADED and
-// DEVICE_MISSING, so no draft or degraded target GPU traps the user.
+// Usable in READY, DEGRADED and DEVICE_MISSING, so no target GPU traps the user.
 static bool gui_gpu_selector_enabled(bool ready) {
     const GuiServicePhase phase = g_app.guiServiceModel.phase;
-    return gpu_selector_combo_enabled(ready, g_app.backgroundServiceAvailable,
-        phase == GUI_SERVICE_DEGRADED || phase == GUI_SERVICE_DEVICE_MISSING,
+    const bool reselect = phase == GUI_SERVICE_DEGRADED || phase == GUI_SERVICE_DEVICE_MISSING;
+    return gpu_selector_combo_enabled(ready, g_app.backgroundServiceAvailable, reselect,
         g_app.adapterCount, g_app.configuredGpuSelectionUnresolved);
 }
 
