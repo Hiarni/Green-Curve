@@ -86,6 +86,15 @@ int run_logon_retry() {
         previous = delay;
         total += delay;
     }
+    // 15382: a wake for a neighbouring file leaves the armed retry alone, its
+    // own time takes it once, and only an acted-on event starts over.
+    LogonReadRetry retry = {};
+    if (logon_read_retry_take_due(&retry, 100000) || logon_read_retry_arm(&retry, 100000) != 1000u ||
+        logon_read_retry_take_due(&retry, 100500) || retry.dueMs != 101000 ||
+        !logon_read_retry_take_due(&retry, 101000) || logon_read_retry_take_due(&retry, 101001) ||
+        logon_read_retry_arm(&retry, 101001) != 2000u) return 15382;
+    logon_read_retry_restart(&retry);
+    if (retry.dueMs || logon_read_retry_arm(&retry, 5) != 1000u) return 15382;
     return total <= 60000u && !logon_read_retry_delay_ms(LOGON_READ_RETRY_LIMIT) &&
         !logon_read_retry_delay_ms(~0u) ? 0 : 15364;
 }

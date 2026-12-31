@@ -2099,7 +2099,8 @@ exercised on a live service with a deliberately squatted folder.
   through `config_profile_text::read()`. A file that cannot be read keeps the
   logon pending and is asked again up to five times over about half a minute
   (`logon_read_retry_policy.h`, 15364), because the end of a sharing lock
-  changes no timestamp. A chosen slot that is provably gone ends the pending
+  changes no timestamp. Writes to neighbouring files leave that retry alone
+  (15382). A chosen slot that is provably gone ends the pending
   logon (`slot_absent()`, 15363), so sharing it hours later applies nothing.
 - **Single values** (`set_config_int()`, `set_config_string()`) go through the
   same whole-file replacement (`g_configSectionCommit`, 15362, 15366).

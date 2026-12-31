@@ -66,8 +66,8 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         }
         DWORD wait = WaitForMultipleObjects(waitCount, waits, FALSE, service_logon_read_retry_wait_ms());
         if (wait == WAIT_OBJECT_0) break;
-        service_logon_read_retry_consume(wait == WAIT_TIMEOUT);
-        bool lifecycleWake = wait == WAIT_OBJECT_0 + 1 || wait == WAIT_TIMEOUT;
+        const bool readRetryDue = logon_read_retry_take_due(&g_logonReadRetry, GetTickCount64());
+        bool lifecycleWake = wait == WAIT_OBJECT_0 + 1 || wait == WAIT_TIMEOUT || readRetryDue;
         bool configReadinessSignal = false;
         bool dxgiAdapterReadinessSignal = dxgiAdapterWait != MAXDWORD &&
             wait == WAIT_OBJECT_0 + dxgiAdapterWait;
@@ -257,6 +257,8 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         // pending-logon resolver.
         bool shouldAttemptLifecycle = lifecycleWake || configReadinessSignal ||
             dxgiAdapterReadinessSignal;
+        if (shouldAttemptLifecycle && !readRetryDue && wait != WAIT_TIMEOUT)
+            logon_read_retry_restart(&g_logonReadRetry);
         if (shouldAttemptLifecycle &&
             InterlockedExchangeAdd(&g_serviceRestartRequested, 0) == 0 &&
             InterlockedExchangeAdd(&g_serviceRestartPreparing, 0) == 0 &&

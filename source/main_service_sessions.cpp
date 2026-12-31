@@ -195,28 +195,18 @@ static bool service_enter_config_storage_lock_interruptible(
 #include "logon_read_retry_policy.h"
 
 // Lifecycle worker only.
-static ULONGLONG g_logonReadRetryDue = 0;
-static unsigned int g_logonReadRetries = 0;
+static LogonReadRetry g_logonReadRetry = {};
 
 static DWORD service_logon_read_retry_wait_ms() {
-    if (!g_logonReadRetryDue) return INFINITE;
+    if (!g_logonReadRetry.dueMs) return INFINITE;
     const ULONGLONG now = GetTickCount64();
-    return now >= g_logonReadRetryDue ? 0 : (DWORD)(g_logonReadRetryDue - now);
-}
-
-// `timedOut`: this wake is the retry itself.  Any real event starts over.
-static void service_logon_read_retry_consume(bool timedOut) {
-    g_logonReadRetryDue = 0;
-    if (!timedOut) g_logonReadRetries = 0;
+    return now >= g_logonReadRetry.dueMs ? 0 : (DWORD)(g_logonReadRetry.dueMs - now);
 }
 
 static void service_logon_read_retry_arm() {
-    const unsigned int delay = logon_read_retry_delay_ms(g_logonReadRetries);
+    const unsigned int delay = logon_read_retry_arm(&g_logonReadRetry, GetTickCount64());
     debug_log("logon profile context: not readable or not usable just now; own attempt %u in %u ms (0 = wait for an event)\n",
-        g_logonReadRetries + 1, delay);
-    if (!delay) return;
-    ++g_logonReadRetries;
-    g_logonReadRetryDue = GetTickCount64() + delay;
+        g_logonReadRetry.made, delay);
 }
 
 static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(

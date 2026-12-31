@@ -15,4 +15,31 @@ static inline unsigned int logon_read_retry_delay_ms(unsigned int attemptsMade) 
     return attemptsMade >= LOGON_READ_RETRY_LIMIT ? 0u : LOGON_READ_RETRY_FIRST_MS << attemptsMade;
 }
 
+struct LogonReadRetry {
+    unsigned long long dueMs;  // 0: none
+    unsigned int made;
+};
+
+static inline unsigned int logon_read_retry_arm(LogonReadRetry* retry, unsigned long long nowMs) {
+    const unsigned int delay = logon_read_retry_delay_ms(retry->made);
+    if (!delay) return 0u;
+    ++retry->made;
+    retry->dueMs = nowMs + delay;
+    return delay;
+}
+
+// Asked on every wake.  Only a due retry is taken; any other wake leaves it, for
+// the watched folder reports every write in it, our own log's included.
+static inline bool logon_read_retry_take_due(LogonReadRetry* retry, unsigned long long nowMs) {
+    if (!retry->dueMs || nowMs < retry->dueMs) return false;
+    retry->dueMs = 0;
+    return true;
+}
+
+// A real event is about to be acted on: it replaces the retry and starts over.
+static inline void logon_read_retry_restart(LogonReadRetry* retry) {
+    retry->dueMs = 0;
+    retry->made = 0;
+}
+
 #endif
