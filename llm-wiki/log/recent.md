@@ -19,6 +19,11 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   installer always replaces both.
 - **Departed pipe clients:** `ERROR_NO_DATA` from `ConnectNamedPipe` recycles the
   instance instead of ending the worker (tests 15020-15028).
+- **Logon handoffs** (`service_logon_handoff_policy.h`, tests 15030-15038): the
+  sender must be the session's own user when that user is resolvable, undrained
+  handoffs are kept per session, a handoff from an inactive session does not
+  replace the active session's pending logon (the WTS logon event still does),
+  and the reply carries status and message only.
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

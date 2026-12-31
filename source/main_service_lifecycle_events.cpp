@@ -24,8 +24,7 @@ struct ServiceLifecycleInbox {
     bool unresolvedLogonPending;
     DWORD unresolvedLogonSessionId;
     ServiceLifecycleTrigger unresolvedLogonTrigger;
-    bool taskHandoffPending;
-    ServiceLifecycleIdentity taskHandoffIdentity;
+    ServiceLogonHandoffQueue taskHandoffs;
     bool prerequisiteSignalPending;
     bool devnodesChangedPending;
     bool selectedGpuRemovalPending;
@@ -327,9 +326,8 @@ static bool service_lifecycle_post_logon_handoff(
     EnterCriticalSection(&g_appLock);
     if (!g_serviceLifecycleState.stopped &&
         service_lifecycle_worker_is_alive() && identity && identity->valid) {
-        g_serviceLifecycleInbox.taskHandoffPending = true;
-        g_serviceLifecycleInbox.taskHandoffIdentity = *identity;
-        accepted = true;
+        accepted = service_logon_handoff_queue_add(
+            &g_serviceLifecycleInbox.taskHandoffs, identity);
     }
     LeaveCriticalSection(&g_appLock);
     if (accepted) service_lifecycle_signal();
@@ -474,7 +472,7 @@ static bool service_has_pending_logon_apply() {
     EnterCriticalSection(&g_appLock);
     bool pending = g_serviceLifecycleState.logonPending ||
         g_serviceLifecycleInbox.unresolvedLogonPending ||
-        g_serviceLifecycleInbox.taskHandoffPending;
+        g_serviceLifecycleInbox.taskHandoffs.count != 0;
     LeaveCriticalSection(&g_appLock);
     return pending;
 }
@@ -551,7 +549,19 @@ static void service_lifecycle_worker_queue_logon(
         ? SERVICE_LIFECYCLE_EVENT_TASK_HANDOFF
         : SERVICE_LIFECYCLE_EVENT_WTS_LOGON;
     event.identity = *identity;
+    DWORD activeSessionId = (DWORD)-1;
+    const bool activeKnown =
+        trigger == SERVICE_LIFECYCLE_TRIGGER_TASK_HANDOFF &&
+        get_active_interactive_session_id(&activeSessionId);
     EnterCriticalSection(&g_appLock);
+    if (trigger == SERVICE_LIFECYCLE_TRIGGER_TASK_HANDOFF &&
+        service_logon_handoff_keeps_pending(&g_serviceLifecycleState, identity,
+            activeKnown, activeSessionId)) {
+        LeaveCriticalSection(&g_appLock);
+        debug_log("lifecycle logon: handoff from inactive session %lu ignored; active session %lu keeps its pending logon\n",
+            (unsigned long)identity->sessionId, (unsigned long)activeSessionId);
+        return;
+    }
     ServiceLifecycleDecision decision = service_lifecycle_reduce_locked(&event);
     LeaveCriticalSection(&g_appLock);
     char sidToken[32] = {};

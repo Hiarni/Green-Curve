@@ -39,6 +39,7 @@ Reliability and security fixes for the background service, the updater and the L
 ### Security
 
 - **Service connection:** programs that talk to the background service get only the pipe rights they need.
+- **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
 
 ## 0.34.0
 

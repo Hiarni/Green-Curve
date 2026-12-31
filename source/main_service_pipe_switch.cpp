@@ -22,6 +22,10 @@ switch (request->command) {
             response->status = SERVICE_STATUS_ERROR;
             StringCchCopyA(response->message, ARRAY_COUNT(response->message),
                 "Invalid logon handoff origin");
+        } else if (!service_logon_handoff_caller_owns_session(caller)) {
+            response->status = SERVICE_STATUS_ERROR;
+            StringCchCopyA(response->message, ARRAY_COUNT(response->message),
+                "A logon handoff must come from the user who owns the session");
         } else if (!service_lifecycle_post_logon_handoff(
                        &caller->lifecycle)) {
             response->status = SERVICE_STATUS_ERROR;
@@ -39,7 +43,6 @@ switch (request->command) {
                 (unsigned long)caller->pid, (unsigned long)caller->sessionId,
                 handoffUserToken);
         }
-        populate_service_snapshot(&response->snapshot);
         break;
     case SERVICE_CMD_GET_SNAPSHOT: {
         service_handle_snapshot_request(request, caller->isAdmin, response);

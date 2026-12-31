@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "log_redaction_policy.h"
+#include "service_logon_handoff_policy.h"
 
 // ============================================================================
 // Immutable interactive-session profile context

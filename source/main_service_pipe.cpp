@@ -23,6 +23,7 @@
 // hardware command.
 
 #include "log_redaction_policy.h"
+#include "service_logon_handoff_policy.h"
 #include "main_service_pipe_primitives.h"
 // F-03-002: the command -> authorization-tier table this file's gate consumes.
 #include "service_command_authority_policy.h"
@@ -222,6 +223,25 @@ static const char* service_ipc_class_name(ServiceIpcRequestClass c) {
     return "unknown";
 }
 
+// A handoff speaks for the session's logon, so only the session's own user may
+// send it (service_logon_handoff_policy.h).
+static bool service_logon_handoff_caller_owns_session(
+    const ServiceClientIdentity* caller) {
+    char sessionSid[184] = {};
+    char detail[128] = {};
+    const bool resolved = service_resolve_session_user_sid(caller->sessionId,
+        sessionSid, sizeof(sessionSid), detail, sizeof(detail));
+    const bool permitted = service_logon_handoff_user_permitted(
+        &caller->lifecycle, resolved ? sessionSid : nullptr);
+    if (!permitted || !resolved) {
+        debug_log("service logon handoff: session=%lu owner %s; caller %s (%s)\n",
+            (unsigned long)caller->sessionId,
+            resolved ? "resolved" : "not resolvable yet",
+            permitted ? "accepted" : "refused", detail);
+    }
+    return permitted;
+}
+
 // ---------------------------------------------------------------------------
 // Serialized command execution. This is the historical single-pipe-thread
 // dispatch body, extracted verbatim behind a lock. Behavior-preserving: same
@@ -283,7 +303,9 @@ static void service_execute_checked_request(ServiceRequest* request,
                 caller->isAdmin ? 1 : 0,
                 authorityRejection);
         } else {
-            stateEnvelopeAuthorized = true;
+            // The handoff is accepted from sessions that are not active, and its
+            // sender only reads status and message.
+            stateEnvelopeAuthorized = !settingsFreeHandoff;
             // A logon handoff is settings-free and resolves an immutable
             // per-session context in the lifecycle worker.  Do not mutate
             // process-global user/config paths as part of its authorization.

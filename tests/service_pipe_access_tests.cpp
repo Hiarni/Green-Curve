@@ -6,6 +6,7 @@
 #include <stdio.h>
 #ifdef _WIN32
 #include "app_shared.h"
+#include "service_logon_handoff_policy.h"
 #include "service_pipe_access_policy.h"
 #include <sddl.h>
 
@@ -116,9 +117,61 @@ int run_departed_client() {
     return 0;
 }
 
+ServiceLifecycleIdentity login(gc_u32 session, const char* sid, gc_u64 auth) {
+    ServiceLifecycleIdentity id = {};
+    id.valid = 1;
+    id.sessionId = session;
+    id.authenticationId = auth;
+    StringCchCopyA(id.sid, ARRAY_COUNT(id.sid), sid);
+    return id;
+}
+
+int run_logon_handoffs() {
+    const ServiceLifecycleIdentity a = login(1, "S-1-5-21-1", 10);
+    const ServiceLifecycleIdentity b = login(2, "S-1-5-21-2", 20);
+    if (!service_logon_handoff_user_permitted(&a, a.sid) ||
+        !service_logon_handoff_user_permitted(&a, nullptr) ||
+        !service_logon_handoff_user_permitted(&a, "")) return 15030;
+    if (service_logon_handoff_user_permitted(&a, b.sid) ||
+        service_logon_handoff_user_permitted(nullptr, a.sid)) return 15031;
+
+    ServiceLogonHandoffQueue queue = {};
+    ServiceLifecycleIdentity refreshed = a;
+    refreshed.authenticationId = 11;
+    if (!service_logon_handoff_queue_add(&queue, &a) ||
+        !service_logon_handoff_queue_add(&queue, &b) ||
+        !service_logon_handoff_queue_add(&queue, &refreshed)) return 15032;
+    // Both sessions survive; the same login only refreshes its own entry.
+    if (queue.count != 2 || queue.items[0].authenticationId != 11 ||
+        queue.items[1].sessionId != 2) return 15033;
+    for (gc_u32 s = 3; queue.count < ServiceLogonHandoffQueue::CAPACITY; ++s) {
+        const ServiceLifecycleIdentity other = login(s, "S-1-5-21-3", s);
+        if (!service_logon_handoff_queue_add(&queue, &other)) return 15034;
+    }
+    const ServiceLifecycleIdentity late = login(99, "S-1-5-21-9", 99);
+    if (service_logon_handoff_queue_add(&queue, &late) ||
+        !service_logon_handoff_queue_add(&queue, &b)) return 15035;
+
+    ServiceLifecycleState state = {};
+    ServiceLifecycleEvent event = {};
+    event.type = SERVICE_LIFECYCLE_EVENT_TASK_HANDOFF;
+    event.identity = a;
+    service_lifecycle_reduce(&state, &event);
+    if (!service_logon_handoff_keeps_pending(&state, &b, true, 1)) return 15036;
+    // The active session's own handoff, an unknown active session and a user
+    // switch that already happened all go through.
+    if (service_logon_handoff_keeps_pending(&state, &a, true, 1) ||
+        service_logon_handoff_keeps_pending(&state, &b, false, 1) ||
+        service_logon_handoff_keeps_pending(&state, &b, true, 2)) return 15037;
+    ServiceLifecycleState idle = {};
+    if (service_logon_handoff_keeps_pending(&idle, &b, true, 1)) return 15038;
+    return 0;
+}
+
 } // namespace
 
 int run_service_pipe_access_tests() {
+    if (int failure = run_logon_handoffs()) return failure;
     if (int failure = run_access_rights()) return failure;
     return run_departed_client();
 }

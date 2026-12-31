@@ -146,18 +146,18 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
             service_handle_session_change(inbox.sessionEventType,
                 inbox.sessionEventSessionId);
         }
-        if (inbox.taskHandoffPending) {
+        for (unsigned int i = 0; i < inbox.taskHandoffs.count; ++i) {
             // The pipe server captured SID + authentication LUID from the
             // authenticated task process before it exited. Queue that immutable
             // identity even if Windows has not marked the session ACTIVE yet;
             // final write authorization performs the active-session recheck.
             service_lifecycle_worker_queue_logon(
-                &inbox.taskHandoffIdentity,
+                &inbox.taskHandoffs.items[i],
                 SERVICE_LIFECYCLE_TRIGGER_TASK_HANDOFF,
                 "authenticated scheduled-task handoff");
         }
         if (inbox.unresolvedLogonPending &&
-            (inbox.prerequisiteSignalPending || inbox.taskHandoffPending ||
+            (inbox.prerequisiteSignalPending || inbox.taskHandoffs.count ||
              inbox.sessionEventPending ||
              inbox.logonSessionEventPending)) {
             service_lifecycle_process_unresolved_logon(
