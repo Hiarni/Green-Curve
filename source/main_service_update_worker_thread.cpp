@@ -24,6 +24,8 @@ static void service_update_record_check_result(bool succeeded) {
     {
         GcUpdateStateLock guard;
         g_updateState.lastCheckUnix = service_update_now_unix();
+        g_updateState.lastSuccessUnix = gc_update_channel_note_check(
+            g_updateState.lastSuccessUnix, g_updateState.lastCheckUnix, succeeded);
         if (succeeded) {
             g_updateState.consecutiveFailures = 0;
         } else if (g_updateState.consecutiveFailures < 1000) {
@@ -62,10 +64,17 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
                 currentManifestValid = g_updateState.manifestValid;
                 updateAvailable = g_updateState.decision == GC_UPDATE_DECISION_AVAILABLE;
             }
+            // Its own buffer: `err` still holds why the check failed.
+            char verifyErr[256] = {};
             bool stagedPackageMatches = stagedStillVerified &&
                 currentManifestValid &&
                 service_update_staged_package_matches_manifest(
-                    &currentManifest, err, sizeof(err));
+                    &currentManifest, verifyErr, sizeof(verifyErr));
+            if (stagedStillVerified && !stagedPackageMatches) {
+                debug_log("update check: the staged package is missing or no longer valid (%s); discarding it\n",
+                          verifyErr[0] ? verifyErr : "cannot open it");
+                service_update_clear_staging();
+            }
             if (gc_update_failed_check_recovery(
                     stagedStillVerified,
                     updateAvailable,
@@ -161,6 +170,15 @@ static bool service_update_start_worker(GcUpdateWorkKind kind, char* err, size_t
 // unless the user turned automatic checking ON AND the interval (or its backoff)
 // has elapsed.
 static void service_update_maybe_auto_check() {
+    // Settings that could not be read at service start are caught up here, at
+    // most once a minute because the config lock may be what is unavailable.
+    static ULONGLONG s_nextLoadAttempt = 0;
+    const ULONGLONG tick = GetTickCount64();
+    if (tick < s_nextLoadAttempt) return;
+    if (!service_update_ensure_settings_loaded()) {
+        s_nextLoadAttempt = tick + 60000;
+        return;
+    }
     GcUpdateAutoCheck setting;
     long long lastCheck;
     int interval, failures;

@@ -101,6 +101,13 @@ static inline bool gc_update_channel_note_version(const char* highestSeenText,
     return true;
 }
 
+// The new "last success" after one check.  A failure keeps the old one, so the
+// silence keeps growing; without any success yet it starts at the first attempt.
+static inline long long gc_update_channel_note_check(
+    long long lastSuccessUnix, long long nowUnix, bool succeeded) {
+    return succeeded || lastSuccessUnix <= 0 ? nowUnix : lastSuccessUnix;
+}
+
 // `lastSuccessUnix` is the last check that actually completed, not the last
 // attempt: an attempt that failed is precisely the condition being measured.
 static inline GcUpdateChannelState gc_update_channel_state(

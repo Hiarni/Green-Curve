@@ -47,6 +47,10 @@ static inline GcUpdateFreshStatus gc_update_fresh_time_status(
 static inline bool gc_update_fresh_time_valid(const GcUpdateFreshness* fresh, long long now) {
     return gc_update_fresh_time_status(fresh, now) == GC_UPDATE_FRESH_OK;
 }
+// Whether a refusal comes from this PC's clock rather than from the documents.
+static inline bool gc_update_fresh_status_blames_clock(GcUpdateFreshStatus status) {
+    return status == GC_UPDATE_FRESH_NO_CLOCK || status == GC_UPDATE_FRESH_FUTURE;
+}
 static inline const char* gc_update_fresh_status_text(GcUpdateFreshStatus status) {
     switch (status) {
         case GC_UPDATE_FRESH_OK:

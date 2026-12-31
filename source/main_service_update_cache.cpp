@@ -308,9 +308,12 @@ static void service_update_restore_from_cache() {
         gc_update_fresh_parse_status(manifestText, manifestLength, nowUnix, &freshness);
     if (freshStatus != GC_UPDATE_FRESH_OK) {
         debug_log("update cache: signed freshness refused status=%d issued=%lld expires=%lld "
-                  "now=%lld; discarding cached metadata\n",
-                  (int)freshStatus, freshness.issued, freshness.expires, nowUnix);
-        service_update_cache_clear();
+                  "now=%lld; cached metadata %s\n",
+                  (int)freshStatus, freshness.issued, freshness.expires, nowUnix,
+                  gc_update_fresh_status_blames_clock(freshStatus) ? "kept" : "discarded");
+        // A wrong clock says nothing about the documents: the next start with
+        // the right time can use them again.
+        if (!gc_update_fresh_status_blames_clock(freshStatus)) service_update_cache_clear();
         return;
     }
     GcUpdateManifest manifest;

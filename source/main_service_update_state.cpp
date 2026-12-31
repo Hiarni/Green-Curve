@@ -48,7 +48,8 @@ struct GcUpdateRuntimeState {
     int intervalSeconds;
     int consecutiveFailures;
     GcUpdateInstallRefusal lastRefusal;
-    long long lastCheckUnix;
+    long long lastCheckUnix;    // last attempt: decides when the next one is due
+    long long lastSuccessUnix;  // decides whether the channel went silent
 
     // The manifest from the last successful check.  Only ever written after its
     // signature verified; a failed check leaves the previous one alone rather
@@ -192,6 +193,9 @@ static bool service_update_load_settings() {
     // checking rather than failing anywhere visible.
     const int lastCheckHigh = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_high", 0);
     const int lastCheckLow = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_low", 0);
+    // A file from before this value existed starts from its last check.
+    const int lastSuccessHigh = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_success_high", lastCheckHigh);
+    const int lastSuccessLow = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_success_low", lastCheckLow);
     const int failures = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "consecutive_failures", 0);
     char highestSeen[GC_UPDATE_VERSION_MAX_CHARS] = {};
     get_config_string(path, GC_UPDATE_CONFIG_SECTION, "highest_seen_version", "",
@@ -207,6 +211,7 @@ static bool service_update_load_settings() {
                             : GC_UPDATE_AUTO_CHECK_UNSET;
     g_updateState.intervalSeconds = gc_update_clamp_interval(interval);
     g_updateState.lastCheckUnix = gc_update_join_timestamp(lastCheckHigh, lastCheckLow);
+    g_updateState.lastSuccessUnix = gc_update_join_timestamp(lastSuccessHigh, lastSuccessLow);
     g_updateState.consecutiveFailures = failures < 0 ? 0 : failures;
     StringCchCopyA(g_updateState.highestSeenVersion,
                    sizeof(g_updateState.highestSeenVersion), highestSeen);
@@ -252,7 +257,7 @@ static bool service_update_save_settings() {
     }
     // The snapshot is taken inside the config lock.  Taken before it, a save
     // that waited here would write older values over a newer save.
-    char section[384] = {};
+    char section[512] = {};
     bool ok = false, loaded = false;
     {
         GcUpdateStateLock guard;
@@ -260,7 +265,7 @@ static bool service_update_save_settings() {
         const GcUpdateSettings settings = {
             (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
             g_updateState.consecutiveFailures, g_updateState.lastCheckUnix,
-            g_updateState.highestSeenVersion};
+            g_updateState.lastSuccessUnix, g_updateState.highestSeenVersion};
         ok = gc_update_format_settings_section(settings, section, sizeof(section));
     }
     const char* replaced[] = {GC_UPDATE_CONFIG_SECTION};
@@ -500,7 +505,7 @@ static void service_update_populate_response(ServiceUpdateState* out) {
     // and an older peer reads it as the zero it always was.
     out->channelState = (gc_u8)gc_update_channel_state(
         (GcUpdateAutoCheck)g_updateState.autoCheck,
-        (long long)g_updateState.lastCheckUnix, service_update_now_unix(),
+        g_updateState.lastSuccessUnix, service_update_now_unix(),
         g_updateState.highestSeenVersion,
         g_updateState.manifestValid && g_updateState.manifest.valid
             ? g_updateState.manifest.version.text

@@ -25,4 +25,19 @@ static inline bool win32_paths_name_same_file(const WCHAR* a, const WCHAR* b) {
         info[0].nFileIndexLow == info[1].nFileIndexLow;
 }
 
+// Whether `file` is the file of its own name inside `directory`, whatever the
+// spelling of either.
+static inline bool win32_directory_holds_file(const WCHAR* directory, const WCHAR* file) {
+    const WCHAR* name = file;
+    for (const WCHAR* p = file; *p; ++p)
+        if (*p == L'\\' || *p == L'/') name = p + 1;
+    WCHAR inside[MAX_PATH] = {};
+    const int directoryLength = lstrlenW(directory), nameLength = lstrlenW(name);
+    if (!directoryLength || !nameLength || directoryLength + 1 + nameLength >= MAX_PATH) return false;
+    lstrcpyW(inside, directory);
+    inside[directoryLength] = L'\\';
+    lstrcpyW(inside + directoryLength + 1, name);
+    return win32_paths_name_same_file(inside, file);
+}
+
 #endif // GREEN_CURVE_WIN32_FILE_IDENTITY_H

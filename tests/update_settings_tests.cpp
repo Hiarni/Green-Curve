@@ -7,6 +7,8 @@
 #include <string.h>
 #include "installer_plan_policy.h"
 #include "update_settings_policy.h"
+#include "update_channel_policy.h"
+#include "update_freshness_policy.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <strsafe.h>
@@ -16,20 +18,43 @@
 namespace {
 
 int run_settings_text() {
-    char text[384];
+    char text[512];
     const long long when = (3LL << 32) | 0x80000001LL;
-    GcUpdateSettings s = {1, 86400, 2, when, "0.35.0"};
+    GcUpdateSettings s = {1, 86400, 2, when, 5, "0.35.0"};
     if (!gc_update_format_settings_section(s, text, sizeof(text))) return 15040;
     // One section, every value, and both halves of one timestamp.
     if (strcmp(text, "[updates]\r\nauto_check=1\r\ninterval_seconds=86400\r\n"
                      "consecutive_failures=2\r\nlast_check_high=3\r\n"
-                     "last_check_low=-2147483647\r\nhighest_seen_version=0.35.0\r\n\r\n")) return 15041;
+                     "last_check_low=-2147483647\r\nlast_success_high=0\r\n"
+                     "last_success_low=5\r\nhighest_seen_version=0.35.0\r\n\r\n")) return 15041;
     if (gc_update_join_timestamp(3, -2147483647) != when) return 15042;
     s.highestSeenVersion = "";
     if (!gc_update_format_settings_section(s, text, sizeof(text)) ||
         strstr(text, "highest_seen_version")) return 15043;
     char tiny[24];
     if (gc_update_format_settings_section(s, tiny, sizeof(tiny)) || tiny[0]) return 15044;
+    return 0;
+}
+
+int run_channel_silence() {
+    // Daily attempts that all fail: the silence grows from the last success.
+    const long long day = 86400, start = 1000 * day;
+    long long success = gc_update_channel_note_check(0, start, true), now = start;
+    for (int i = 1; i <= 31; ++i) {
+        now = start + i * day;
+        success = gc_update_channel_note_check(success, now, false);
+    }
+    if (success != start || gc_update_channel_state(GC_UPDATE_AUTO_CHECK_ON, success, now, "", "") !=
+        GC_UPDATE_CHANNEL_STALE) return 15105;
+    if (gc_update_channel_note_check(success, now, true) != now) return 15106;
+    // Never a success: counted from the first attempt.
+    if (gc_update_channel_note_check(0, start, false) != start) return 15107;
+    // A clock before the issue date keeps the cached documents.
+    const GcUpdateFreshStatus kept[] = {GC_UPDATE_FRESH_FUTURE, GC_UPDATE_FRESH_NO_CLOCK};
+    const GcUpdateFreshStatus dropped[] = {GC_UPDATE_FRESH_EXPIRED, GC_UPDATE_FRESH_MALFORMED,
+        GC_UPDATE_FRESH_BAD_LIFETIME, GC_UPDATE_FRESH_OK};
+    for (auto s : kept) if (!gc_update_fresh_status_blames_clock(s)) return 15108;
+    for (auto s : dropped) if (gc_update_fresh_status_blames_clock(s)) return 15109;
     return 0;
 }
 
@@ -72,6 +97,12 @@ int run_file_identity() {
     int result = 0;
     if (!win32_paths_name_same_file(one, slashed)) result = 15054;
     else if (win32_paths_name_same_file(one, two)) result = 15055;
+    // The temp folder ends in a backslash; a folder without the file is no match.
+    WCHAR windows[MAX_PATH] = {};
+    GetWindowsDirectoryW(windows, MAX_PATH);
+    if (!result && !win32_directory_holds_file(dir, slashed)) result = 15110;
+    if (!result && win32_directory_holds_file(windows, one)) result = 15111;
+    if (!result && win32_directory_holds_file(L"", one)) result = 15112;
     DeleteFileW(two);
     if (!result && win32_paths_name_same_file(one, two)) result = 15056;
     DeleteFileW(one);
@@ -83,6 +114,7 @@ int run_file_identity() {
 
 int run_update_settings_tests() {
     if (int failure = run_settings_text()) return failure;
+    if (int failure = run_channel_silence()) return failure;
     if (int failure = run_worker_claim()) return failure;
     if (int failure = run_folder_spelling()) return failure;
 #ifdef _WIN32

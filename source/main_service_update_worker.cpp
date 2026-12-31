@@ -84,6 +84,17 @@ static bool service_update_is_installed_copy(char* installDirOut, size_t install
     if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0) {
         return false;
     }
+    // A portable copy can run its own service next to a real installation.
+    // Only the copy this service runs from may be updated by it.
+    WCHAR self[MAX_PATH] = {};
+    const DWORD selfLength = GetModuleFileNameW(nullptr, self, ARRAY_COUNT(self));
+    if (!selfLength || selfLength >= ARRAY_COUNT(self) ||
+        !win32_directory_holds_file(value, self)) {
+        static volatile LONG s_logged = 0;
+        if (InterlockedExchange(&s_logged, 1) == 0)
+            debug_log("update: this service does not run from the installed copy; treated as portable\n");
+        return false;
+    }
     if (installDirOut && installDirSize) {
         if (!copy_wide_to_utf8(value, installDirOut, (int)installDirSize)) {
             installDirOut[0] = 0;
@@ -196,7 +207,7 @@ static bool service_update_run_check(char* err, size_t errSize) {
         // advertising something enormous once.
         channelRegressed =
             gc_update_channel_state((GcUpdateAutoCheck)g_updateState.autoCheck,
-                                    (long long)g_updateState.lastCheckUnix,
+                                    g_updateState.lastSuccessUnix,
                                     service_update_now_unix(),
                                     g_updateState.highestSeenVersion,
                                     manifest.version.text) ==

@@ -17,6 +17,7 @@ struct GcUpdateSettings {
     int intervalSeconds;
     int consecutiveFailures;
     long long lastCheckUnix;
+    long long lastSuccessUnix;
     const char* highestSeenVersion;  // "" while none was advertised
 };
 
@@ -27,11 +28,15 @@ static inline bool gc_update_format_settings_section(const GcUpdateSettings& s,
     if (!out || !outSize) return false;
     int high = 0, low = 0;
     gc_update_split_timestamp(s.lastCheckUnix, &high, &low);
+    int successHigh = 0, successLow = 0;
+    gc_update_split_timestamp(s.lastSuccessUnix, &successHigh, &successLow);
     const char* version = s.highestSeenVersion ? s.highestSeenVersion : "";
     const int written = snprintf(out, outSize,
         "[" GC_UPDATE_CONFIG_SECTION "]\r\nauto_check=%d\r\ninterval_seconds=%d\r\n"
-        "consecutive_failures=%d\r\nlast_check_high=%d\r\nlast_check_low=%d\r\n%s%s%s\r\n",
+        "consecutive_failures=%d\r\nlast_check_high=%d\r\nlast_check_low=%d\r\n"
+        "last_success_high=%d\r\nlast_success_low=%d\r\n%s%s%s\r\n",
         s.autoCheck, s.intervalSeconds, s.consecutiveFailures, high, low,
+        successHigh, successLow,
         version[0] ? "highest_seen_version=" : "", version, version[0] ? "\r\n" : "");
     if (written < 0 || (size_t)written >= outSize) {
         out[0] = 0;
