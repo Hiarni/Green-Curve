@@ -2188,6 +2188,11 @@ def check_editor_builds_on_its_base_record(ctx, require_text, forbid_text):
         capture, "static bool capture_gui_config_settings(",
         "gui_editor_base_overlay_request(guiDesired, current, desired, &onBase, \"save\", err, errSize)",
         "Save keeps the base record and overlays only the edits")
+    # A limit typed outside the range is refused; only one set elsewhere is left out.
+    ctx.require_order_in_operation(
+        capture, "static bool capture_gui_config_settings(",
+        "const int livePowerPct = full.powerLimitPct;", "merge_desired_settings(&full, &guiDesired);",
+        "the live power limit is read before the field replaces it")
     ctx.require_text_in_operation(
         _p(ctx, "gui_profile_commands.cpp"), "static void gui_profile_load_command(",
         "gui_editor_base_attach(&desired, slot, \"load\");",

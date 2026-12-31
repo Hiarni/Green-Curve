@@ -523,8 +523,9 @@ static bool capture_gui_config_settings(DesiredSettings* desired, char* err, siz
     DesiredSettings full = {};
     build_full_live_desired_settings(&full);
 
+    const int livePowerPct = full.powerLimitPct;  // the merge replaces it with what the field holds
     merge_desired_settings(&full, &guiDesired);
-    if (profile_save_leaves_power_out(guiDesired.hasPowerLimit, guiDesired.powerLimitPct, full.powerLimitPct)) {
+    if (profile_save_leaves_power_out(guiDesired.hasPowerLimit, guiDesired.powerLimitPct, livePowerPct)) {
         full.hasPowerLimit = false;
         debug_log("capture_gui_config_settings: power limit %d%% was not entered here and cannot be stored, left out\n",
             full.powerLimitPct);
