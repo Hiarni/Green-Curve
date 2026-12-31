@@ -33,6 +33,8 @@ from contextlib import redirect_stdout
 import urllib.request
 import zipfile
 
+import toolchain_cache_gate
+
 # Symlink chains in a real toolchain are two or three hops; ten leaves room
 # for an upstream layout change without leaving room for a cycle.
 _MAX_SYMLINK_HOPS = 10
@@ -364,6 +366,17 @@ def safe_extract_target(base_dir, archive_name):
     return target
 
 
+def emptied(directory, override_env):
+    """Empty a project-local toolchain folder before it is unpacked again.
+
+    A file the archive does not contain must not survive from an older tree.  A
+    folder the user chose through *override_env* is theirs and is left alone.
+    """
+    if override_env not in os.environ:
+        shutil.rmtree(directory, ignore_errors=True)
+    return directory
+
+
 def extract_archive(archive_path, dest_dir, is_zip, materialize_links=False):
     """Unpack a pinned toolchain archive into *dest_dir*, root folder stripped.
 
@@ -607,6 +620,25 @@ def report(compilers_dir, components, path=None):
     return doc
 
 
+def _test_emptied():
+    with tempfile.TemporaryDirectory(prefix="green-curve-toolchain-") as root:
+        for chosen_by_user in (False, True):
+            folder = os.path.join(root, "tree")
+            os.makedirs(folder, exist_ok=True)
+            stale = os.path.join(folder, "stale.h")
+            with open(stale, "w", encoding="utf-8") as handle:
+                handle.write("old")
+            name = "GREEN_CURVE_TOOLCHAIN_SELF_TEST_DIR"
+            if chosen_by_user:
+                os.environ[name] = folder
+            try:
+                emptied(folder, name)
+            finally:
+                os.environ.pop(name, None)
+            if os.path.exists(stale) != chosen_by_user:
+                raise RuntimeError("toolchain folder refresh kept or removed the wrong tree")
+
+
 def run_self_tests():
     """Regression self-tests for verify_tree's symlink handling.
 
@@ -615,6 +647,11 @@ def run_self_tests():
     type, and the target, and an ordinary file substituted where a symlink was
     pinned must be rejected.
     """
+    _test_emptied()
+    ci_workflow = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               ".github", "workflows", "ci.yml")
+    if os.path.exists(ci_workflow):
+        toolchain_cache_gate.check(ci_workflow)
     with tempfile.TemporaryDirectory(prefix="greencurve-toolchain-") as temp:
         root = os.path.join(temp, "root")
         os.makedirs(os.path.join(root, "bin"))
