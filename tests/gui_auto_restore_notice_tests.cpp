@@ -105,7 +105,7 @@ static int run_fan_fault_cases() {
     gui_announce_auto_restore_lockout();
     expectSound = true;
     gui_announce_fan_fault();
-    if (!strstr(status, "Fan 2 stopped turning") || balloonsShown != shown + 3) return 12884;
+    if (!strstr(status, "Fan 2 stopped turning") || balloonsShown != shown + 4) return 12884;
     expectSound = false;
     return 0;
 }
@@ -150,18 +150,22 @@ static int run() {
 
     g_app.serviceAutoRestoreLockoutReason = HANDBACK;
     announce();
-    if (!strstr(status, "Press Reset")) return 6846;
+    // The gravest lockout reaches a user running in the tray as well, once.
+    if (!strstr(status, "Press Reset") || balloonsShown != 3 ||
+        !strstr(g_guiAutoApplyBalloonBody, "press Reset")) return 6846;
+    announce();
+    if (balloonsShown != 3) return 15135;
     writes = statusWrites;
     g_app.serviceAutoRestoreLockoutReason = FAILED;
     announce();
-    if (statusWrites != writes || balloonsShown != 2) return 6847;
+    if (statusWrites != writes || balloonsShown != 3) return 6847;
 
     g_app.serviceAutoRestoreLockoutReason = NONE;
     announce();
     g_app.serviceAutoRestoreLockoutReason = FAILED;
     g_app.serviceAutoApplyFailure = ServiceAutoApplyFailure{};
     announce();
-    if (!strstr(status, "paused for safety") || balloonsShown != 3 ||
+    if (!strstr(status, "paused for safety") || balloonsShown != 4 ||
         strstr(g_guiAutoApplyBalloonTitle, "automatic apply failed") != nullptr ||
         strstr(g_guiAutoApplyBalloonBody, "automatic apply failed") != nullptr)
         return 6848;
@@ -169,7 +173,7 @@ static int run() {
     announce();
     g_app.serviceAutoRestoreLockoutReason = FAILED;
     announce();
-    if (balloonsShown != 3) return 6849;
+    if (balloonsShown != 4) return 6849;
 
     g_app.serviceAutoRestoreLockoutReason = NONE;
     announce();
@@ -182,7 +186,7 @@ static int run() {
     announce();
     g_app.trayIconAdded = true;
     announce();
-    if (g_guiAutoApplyBalloonPending || balloonsShown != 3) return 6851;
+    if (g_guiAutoApplyBalloonPending || balloonsShown != 4) return 6851;
     return run_fan_fault_cases();
 }
 } // namespace gui_notice_fixture
