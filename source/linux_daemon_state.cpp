@@ -4,6 +4,7 @@
 #include "linux_daemon_state.h"
 #include "platform.h"
 #include "record_read.h"
+#include "linux_daemon_state_files.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -88,7 +89,12 @@ int linux_daemon_lock_instance(const char* statePath, char* err, size_t errSize)
     do {
         locked = flock(dirfd, LOCK_EX | LOCK_NB);
     } while (locked != 0 && errno == EINTR);
-    if (locked == 0) return dirfd;
+    if (locked == 0) {
+        const int removed = linux_daemon_sweep_temporaries(dirfd);
+        if (removed > 0)
+            fprintf(stderr, "greencurve daemon: removed %d unfinished state file(s)\n", removed);
+        return dirfd;
+    }
     const int lockError = errno;
     close(dirfd);
     gc_snprintf(err, errSize, "cannot acquire daemon instance lock: %s",
@@ -153,8 +159,16 @@ LinuxDaemonStateLoadResult linux_daemon_state_load(const char* path,
     int fd = openat(dirfd, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
         int saved = errno;
+        if (saved == ENOENT) {
+            // A record set aside earlier still describes what the hardware may
+            // hold; a restart must not read its absence as "nothing applied".
+            const bool setAside = linux_daemon_record_was_set_aside(dirfd, name);
+            close(dirfd);
+            if (!setAside) return LINUX_DAEMON_STATE_MISSING;
+            gc_snprintf(err, errSize, "earlier daemon state was set aside as %s.rejected", name);
+            return LINUX_DAEMON_STATE_INVALID_SET_ASIDE;
+        }
         close(dirfd);
-        if (saved == ENOENT) return LINUX_DAEMON_STATE_MISSING;
         gc_snprintf(err, errSize, "cannot open daemon state: %s", strerror(saved));
         return LINUX_DAEMON_STATE_IO_ERROR;
     }
@@ -333,9 +347,10 @@ LinuxDaemonStateLoadResult linux_daemon_state_load(const char* path,
                 (unsigned int)record.state);
         }
         result = bareDesiredBlob
-            ? LINUX_DAEMON_STATE_LEGACY_REMOVED : LINUX_DAEMON_STATE_INVALID_REMOVED;
-        if (unlinkat(dirfd, name, 0) != 0 && errno != ENOENT) {
-            gc_snprintf(err, errSize, "cannot remove invalid daemon state: %s", strerror(errno));
+            ? LINUX_DAEMON_STATE_LEGACY_SET_ASIDE : LINUX_DAEMON_STATE_INVALID_SET_ASIDE;
+        // Kept: it may come from a newer version and is the only evidence left.
+        if (!linux_daemon_record_set_aside(dirfd, name)) {
+            gc_snprintf(err, errSize, "cannot set invalid daemon state aside: %s", strerror(errno));
             result = LINUX_DAEMON_STATE_IO_ERROR;
         } else {
             fsync(dirfd);
@@ -422,6 +437,8 @@ bool linux_daemon_state_remove(const char* path, char* err, size_t errSize) {
     int dirfd = open_state_directory(path, name, sizeof(name), err, errSize);
     if (dirfd < 0) return false;
     bool ok = unlinkat(dirfd, name, 0) == 0 || errno == ENOENT;
+    // The caller has settled the hardware; an older rejected record is moot.
+    if (ok) ok = linux_daemon_record_forget_set_aside(dirfd, name);
     if (ok) ok = fsync(dirfd) == 0;
     if (!ok) gc_snprintf(err, errSize, "cannot remove daemon state: %s", strerror(errno));
     close(dirfd);

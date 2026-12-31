@@ -39,6 +39,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   and are then counted (`linux_daemon_refusal_log.h`, 15070-15077); a failed
   accept that leaves the queue full pauses the listener instead of spinning
   (15078-15079). Only admitted peers reach the per-peer connection log.
+- **Linux state directory:** an unusable `active.bin` is set aside instead of
+  deleted and the uncertainty survives a restart; leftovers of interrupted
+  atomic writes are swept under the instance lock (daemon state fixture 12-16).
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

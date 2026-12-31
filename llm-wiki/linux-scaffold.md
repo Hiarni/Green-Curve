@@ -499,7 +499,10 @@ state, size, exact GPU identity, operation correlation, and desired settings.
 The current reader accepts the previous schema. Writes use same-directory
 temp + file fsync + atomic rename + directory fsync. `prepared`, corrupt, legacy,
 uncertain, or GPU-mismatched records never trigger startup writes; only an exact
-`active` record can replay. Reset removes the record only after every reset
+`active` record can replay. An unusable record is renamed to `active.bin.rejected`,
+never deleted, and keeps the daemon in recovery across restarts until a new
+record is stored or state is cleared. Taking the instance lock removes temporary
+files a killed writer left behind (`linux_daemon_state_files.h`). Reset removes the record only after every reset
 phase succeeds, and its in-memory merge clears prior curve/VF ownership before
 preserving unrelated power/fan domains or adding points from a downstream
 request.

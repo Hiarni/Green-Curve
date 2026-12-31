@@ -114,6 +114,8 @@ static int reset_memory_and_boot_cases() {
             saved) != LINUX_DAEMON_BOOT_RECOVERY) return 9207;
     if (linux_daemon_boot_action(SERVICE_STARTUP_POLICY_PROFILE, LINUX_DAEMON_STATE_IO_ERROR,
             saved) != LINUX_DAEMON_BOOT_RECOVERY ||
+        linux_daemon_boot_action(SERVICE_STARTUP_POLICY_PROFILE, LINUX_DAEMON_STATE_INVALID_SET_ASIDE,
+            saved) != LINUX_DAEMON_BOOT_RECOVERY ||
         linux_daemon_boot_action(SERVICE_STARTUP_POLICY_PROFILE, LINUX_DAEMON_STATE_MISSING,
             saved) != LINUX_DAEMON_BOOT_PROFILE) return 9208;
     return 0;

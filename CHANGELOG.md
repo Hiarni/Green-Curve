@@ -39,6 +39,7 @@ Reliability and security fixes for the background service, the updater and the L
 - **Saving profiles:** very large sections of other profiles are carried over completely, or the save stops with an error.
 - **Hand-edited profiles:** a lock point outside the curve is refused instead of being moved to the last point.
 - **Linux service:** a client that keeps connecting no longer floods the log, and a full system no longer drives the service to 100 % CPU.
+- **Linux saved state:** a state file the service cannot read, for example from a newer version, is kept aside instead of being deleted.
 - **Updating a custom folder:** installing with forward slashes in the path no longer makes a later update miss the running window.
 - **Second install request:** it no longer changes which user's window reopens after the running update.
 

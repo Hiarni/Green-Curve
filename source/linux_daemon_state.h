@@ -691,8 +691,9 @@ static inline void linux_daemon_guard_to_policy(
 enum LinuxDaemonStateLoadResult {
     LINUX_DAEMON_STATE_MISSING = 0,
     LINUX_DAEMON_STATE_LOADED = 1,
-    LINUX_DAEMON_STATE_LEGACY_REMOVED = 2,
-    LINUX_DAEMON_STATE_INVALID_REMOVED = 3,
+    // Unusable record, kept as <name>.rejected until state is cleared.
+    LINUX_DAEMON_STATE_LEGACY_SET_ASIDE = 2,
+    LINUX_DAEMON_STATE_INVALID_SET_ASIDE = 3,
     LINUX_DAEMON_STATE_IO_ERROR = 4,
 };
 

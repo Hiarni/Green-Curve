@@ -54,6 +54,23 @@ struct Scratch {
         if (*fixtureRoot) rmdir(fixtureRoot);
     }
 };
+template<class T> static bool write_fixture(const char* path, const T& value);
+// Leftovers of a killed writer go when the instance lock is taken; nothing else.
+static bool check_temp_sweep(const char* statePath) {
+    const char* const names[] = {".active.bin.tmp.4242.0", ".operation.bin.tmp.00ff12ab34cd56ef", "notes.txt"};
+    char paths[3][4300]{};
+    for (int i = 0; i < 3; ++i) {
+        snprintf(paths[i], sizeof(paths[i]), "%s/%s", fixtureRoot, names[i]);
+        if (!write_fixture(paths[i], i)) return false;
+    }
+    char why[256]{};
+    const int lock = linux_daemon_lock_instance(statePath, why, sizeof(why));
+    if (lock < 0) return false;
+    close(lock);
+    const bool ok = access(paths[0], F_OK) != 0 && access(paths[1], F_OK) != 0 && access(paths[2], F_OK) == 0;
+    for (const auto& path : paths) unlink(path);
+    return ok;
+}
 template<class T> static bool write_fixture(const char* path, const T& value) {
     const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0) return false;
@@ -210,11 +227,23 @@ int main() {
         !read_fixture(scratch.path, loaded) || memcmp(&loaded, &uncertain, sizeof(loaded))) return 8;
     loaded.checksum ^= 1;
     if (!write_fixture(scratch.path, loaded) ||
-        linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_REMOVED ||
+        linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_SET_ASIDE ||
         access(scratch.path, F_OK) == 0) return 9;
+    // The unusable record survives, and so does the uncertainty: a restart that
+    // finds no record must not treat the hardware as untouched.
+    char rejected[4200]{};
+    snprintf(rejected, sizeof(rejected), "%s.rejected", scratch.path);
+    LinuxDaemonStateRecord kept{};
+    if (!read_fixture(rejected, kept) || kept.magic != LINUX_DAEMON_RECORD_MAGIC) return 12;
+    if (linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_SET_ASIDE) return 13;
+    if (!linux_daemon_state_store(scratch.path, &uncertain, why, sizeof(why)) ||
+        linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_LOADED) return 14;
+    if (!linux_daemon_state_remove(scratch.path, why, sizeof(why)) || access(rejected, F_OK) == 0 ||
+        linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_MISSING) return 15;
     if (!write_fixture(scratch.path, old) || chmod(scratch.path, 0644)) return 10;
-    if (linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_REMOVED ||
+    if (linux_daemon_state_load(scratch.path, &loaded, why, sizeof(why), &migrated) != LINUX_DAEMON_STATE_INVALID_SET_ASIDE ||
         access(scratch.path, F_OK) == 0) return 11;
+    if (!linux_daemon_state_remove(scratch.path, why, sizeof(why)) || !check_temp_sweep(scratch.path)) return 16;
     puts("Linux daemon state files: instance lock, frozen migration, durable coverage and invalid-record rejection passed");
     return run_install_files_fixture(scratch.path);
 }
