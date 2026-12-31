@@ -269,7 +269,7 @@ static void service_update_adopt_staged_package(const GcUpdateManifest* manifest
 // 4 KB, the signature 256 bytes, and the only expensive step -- hashing the
 // staged installer, under a megabyte -- happens only when one is actually
 // there, which is the rare case.
-static void service_update_restore_from_cache() {
+static void service_update_adopt_cache() {
     char manifestPath[MAX_PATH] = {};
     char signaturePath[MAX_PATH] = {};
     if (!service_update_cache_path(GC_UPDATE_CACHE_MANIFEST_NAME, manifestPath,
@@ -358,4 +358,31 @@ static void service_update_restore_from_cache() {
     // version already running, or for a release this machine has no build for,
     // is dead weight in a directory the service launches things from.
     service_update_clear_staging();
+}
+
+#include "update_restore_policy.h"
+
+static void service_update_restore_from_cache() {
+    service_update_adopt_cache();
+    // An install that was started and did not put its version here failed, and
+    // nobody was left to say so: setup had stopped the service and the updater
+    // had closed the window.
+    char version[GC_UPDATE_VERSION_MAX_CHARS] = {};
+    bool ready = false;
+    {
+        GcUpdateStateLock guard;
+        StringCchCopyA(version, sizeof(version), g_updateState.installVersion);
+        ready = g_updateState.phase == SERVICE_UPDATE_PHASE_READY;
+    }
+    if (!version[0]) return;
+    const bool completed = gc_update_install_completed(version, APP_VERSION);
+    debug_log("update install: the recorded install of %s %s (running %s)\n", version,
+              completed ? "completed" : "did not complete", APP_VERSION);
+    if (completed) return;
+    service_update_record_install(false);
+    char detail[256] = {};
+    StringCchPrintfA(detail, sizeof(detail),
+        "The update to %s was not completed; %s is still installed and the GPU may run at stock settings.",
+        version, APP_VERSION);
+    service_update_set_phase(ready ? SERVICE_UPDATE_PHASE_READY : SERVICE_UPDATE_PHASE_FAILED, detail);
 }

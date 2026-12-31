@@ -19,6 +19,9 @@ struct GcUpdateSettings {
     long long lastCheckUnix;
     long long lastSuccessUnix;
     const char* highestSeenVersion;  // "" while none was advertised
+    // The install the service started last, "" when it did not complete.
+    const char* installVersion;
+    long long installUnix;
 };
 
 // The complete [updates] section.  It is replaced as a whole, so a reader never
@@ -31,13 +34,26 @@ static inline bool gc_update_format_settings_section(const GcUpdateSettings& s,
     int successHigh = 0, successLow = 0;
     gc_update_split_timestamp(s.lastSuccessUnix, &successHigh, &successLow);
     const char* version = s.highestSeenVersion ? s.highestSeenVersion : "";
+    const char* install = s.installVersion ? s.installVersion : "";
+    char record[128] = "";
+    if (install[0]) {
+        int installHigh = 0, installLow = 0;
+        gc_update_split_timestamp(s.installUnix, &installHigh, &installLow);
+        const int length = snprintf(record, sizeof(record),
+            "install_version=%s\r\ninstall_time_high=%d\r\ninstall_time_low=%d\r\n",
+            install, installHigh, installLow);
+        if (length < 0 || (size_t)length >= sizeof(record)) {
+            out[0] = 0;
+            return false;
+        }
+    }
     const int written = snprintf(out, outSize,
         "[" GC_UPDATE_CONFIG_SECTION "]\r\nauto_check=%d\r\ninterval_seconds=%d\r\n"
         "consecutive_failures=%d\r\nlast_check_high=%d\r\nlast_check_low=%d\r\n"
-        "last_success_high=%d\r\nlast_success_low=%d\r\n%s%s%s\r\n",
+        "last_success_high=%d\r\nlast_success_low=%d\r\n%s%s%s%s\r\n",
         s.autoCheck, s.intervalSeconds, s.consecutiveFailures, high, low,
         successHigh, successLow,
-        version[0] ? "highest_seen_version=" : "", version, version[0] ? "\r\n" : "");
+        version[0] ? "highest_seen_version=" : "", version, version[0] ? "\r\n" : "", record);
     if (written < 0 || (size_t)written >= outSize) {
         out[0] = 0;
         return false;

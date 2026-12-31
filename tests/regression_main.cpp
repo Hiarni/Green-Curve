@@ -3445,11 +3445,25 @@ static int run_all_tests(int argc, char** argv) {
     // still agree.  Asserted rather than assumed, because the spelling of
     // VERSION was an open question right up to the release commit.
     {
-        // The capture loses its use when its install fails or settings change.
-        if (!gc_update_capture_abandoned(true, true, false) ||
-            !gc_update_capture_abandoned(false, false, true)) return 15140;
-        if (gc_update_capture_abandoned(true, false, false) ||
-            gc_update_capture_abandoned(false, true, false)) return 15141;
+        // Only the install the service recorded gives a capture its use: not a
+        // failed one, not another version, not a capture from long before it.
+        const auto confirmed = gc_update_restore_install_confirmed;
+        if (!confirmed(true, "0.36.0", 5000, "0.36.0", 4990) ||
+            !confirmed(true, "0.36.0", 5000, "0.36.0", 5060) ||
+            !confirmed(false, "", 0, "0.36.0", 4990)) return 15140;
+        if (confirmed(true, "", 0, "0.36.0", 4990) || confirmed(true, nullptr, 5000, "0.36.0", 4990) ||
+            confirmed(true, "0.35.0", 5000, "0.36.0", 4990) ||
+            confirmed(true, "0.36.0", 5000, "0.36.0", 4399)) return 15141;
+        // A write during the install refreshes the capture instead of losing it.
+        const auto after = gc_update_capture_after_write;
+        if (after(true, true, true, true) != GC_UPDATE_CAPTURE_REWRITE ||
+            after(true, true, true, false) != GC_UPDATE_CAPTURE_DISCARD ||
+            after(true, true, false, false) != GC_UPDATE_CAPTURE_DISCARD) return 15150;
+        if (after(true, true, false, true) != GC_UPDATE_CAPTURE_KEEP ||
+            after(true, false, true, true) != GC_UPDATE_CAPTURE_KEEP ||
+            after(false, true, true, true) != GC_UPDATE_CAPTURE_KEEP) return 15151;
+        if (!gc_update_install_completed("0.36", "0.36.0") || gc_update_install_completed("0.36.0", "0.35.0") ||
+            gc_update_install_completed("", "0.35.0")) return 15152;
         // An accepted install keeps it, delivered answer or not.
         if (gc_update_capture_refused(true, true) || gc_update_capture_refused(false, false) ||
             !gc_update_capture_refused(true, false)) return 15142;

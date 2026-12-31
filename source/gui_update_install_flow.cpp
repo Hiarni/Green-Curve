@@ -70,6 +70,7 @@ static void gui_update_continue_install(const GuiUpdateCommandCompletion* comple
     const bool captured = capture == GC_SETTINGS_CAPTURE_SAVED;
     // The capture travels with the request: if the service refuses the install,
     // the completion handler discards it again.
-    if (!gui_update_request_install(captured) && captured)
+    g_guiUpdateInstallRequested = gui_update_request_install(captured);
+    if (!g_guiUpdateInstallRequested && captured)
         gui_update_discard_pending_restore();
 }

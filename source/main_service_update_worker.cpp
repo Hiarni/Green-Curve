@@ -635,6 +635,7 @@ static bool service_update_run_install(char* err, size_t errSize) {
         return false;
     }
 
+    service_update_record_install(true);
     // Close every GUI BEFORE setup starts.  Setup runs in session 0 (the
     // service launched it) and cannot see, let alone close, a window in the
     // user's session -- so left to itself it reports "no running Green Curve

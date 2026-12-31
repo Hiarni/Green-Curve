@@ -90,7 +90,9 @@ static void gui_update_command_release() {
 //
 // Blocking, and called only from the worker thread below.
 static bool gui_update_send(ServiceCommand command, gc_u32 autoCheck,
-                            gc_u32 intervalSeconds, char* err, size_t errSize) {
+                            gc_u32 intervalSeconds, bool* answeredOut,
+                            char* err, size_t errSize) {
+    *answeredOut = false;
     ServiceRequest request = {};
     request.magic = SERVICE_PROTOCOL_MAGIC;
     request.version = SERVICE_PROTOCOL_VERSION;
@@ -118,6 +120,7 @@ static bool gui_update_send(ServiceCommand command, gc_u32 autoCheck,
                   (unsigned)command, err && err[0] ? err : "unknown");
         return false;
     }
+    *answeredOut = true;
     if (response.status != SERVICE_STATUS_OK) {
         set_message(err, errSize, "%s",
                     response.message[0] ? response.message : "Update request failed");
@@ -171,14 +174,15 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
     completion->settingsCaptured = work.settingsCaptured;
 
     ULONGLONG started = GetTickCount64();
+    bool answered = false;
     completion->success = work.command == SERVICE_CMD_GET_SNAPSHOT
         ? gui_update_read_state(completion)
         : gui_update_send(work.command, work.autoCheck,
-              work.intervalSeconds, completion->err, sizeof(completion->err));
+              work.intervalSeconds, &answered, completion->err, sizeof(completion->err));
     completion->durationMs = GetTickCount64() - started;
-    if (completion->success && work.command == SERVICE_CMD_INSTALL_UPDATE &&
-        work.settingsCaptured)
-        InterlockedExchange(&g_guiUpdateCaptureArmed, 1);
+    // Without an answer the install may still be running, so its capture stays;
+    // without an install record nothing will ever replay it.
+    if (!answered) completion->settingsCaptured = false;
     debug_log("gui update: command %u finished off-thread durationMs=%llu success=%d error=%s\n",
               (unsigned int)work.command,
               (unsigned long long)completion->durationMs,
@@ -193,7 +197,7 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
         debug_log("gui update: command %u completion could not be posted; dropping it\n",
                   (unsigned int)work.command);
         if (work.command == SERVICE_CMD_INSTALL_UPDATE &&
-            gc_update_capture_refused(work.settingsCaptured, completion->success)) {
+            gc_update_capture_refused(completion->settingsCaptured, completion->success)) {
             gui_update_discard_pending_restore();
         }
         gui_update_completion_free(completion);

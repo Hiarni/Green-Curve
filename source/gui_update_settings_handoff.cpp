@@ -63,7 +63,9 @@
 // every future start.
 #define GC_UPDATE_PENDING_RESTORE_APPLYING "pending-update-restore.applying.ini"
 
+#include <time.h>
 #include "update_restore_policy.h"
+#include "update_settings_policy.h"
 
 static bool gui_update_pending_restore_path(const char* leaf, char* out, size_t outSize) {
     if (out && outSize) out[0] = 0;
@@ -111,7 +113,9 @@ static GcSettingsCaptureResult gui_update_capture_settings_for_restore(
     }
     if (!set_config_string(path, GC_UPDATE_RESTORE_SECTION,
                            GC_UPDATE_RESTORE_VERSION_KEY,
-                           update->availableVersion)) {
+                           update->availableVersion) ||
+        !set_config_int(path, GC_UPDATE_RESTORE_SECTION,
+                        GC_UPDATE_RESTORE_RECORD_KEY, 1)) {
         debug_log("update handoff: could not bind capture to the update version; discarding\n");
         gc_DeleteFileUtf8(path);
         return GC_SETTINGS_CAPTURE_FAILED;
@@ -130,6 +134,46 @@ static void gui_update_discard_pending_restore() {
     if (gc_DeleteFileUtf8(pending)) {
         debug_log("update handoff: discarded the pending restore\n");
     }
+}
+
+// An INSTALL was sent (message thread only): from here a changed state must
+// reach the capture, because the update takes over what is active at its end.
+static bool g_guiUpdateInstallRequested = false;
+
+static void gui_update_note_write_completed(const ServiceResponse* response,
+                                            bool answered, bool succeeded) {
+    if (succeeded) InterlockedIncrement(&g_guiUpdateWriteSerial);
+    const GcUpdateCaptureRefresh action = gc_update_capture_after_write(
+        g_guiUpdateInstallRequested, answered, succeeded,
+        answered && response->state.activeDesiredValid);
+    if (action == GC_UPDATE_CAPTURE_KEEP) return;
+    debug_log("update handoff: settings changed after the install was requested; capture %s\n",
+              action == GC_UPDATE_CAPTURE_REWRITE ? "rewritten" : "discarded");
+    if (action == GC_UPDATE_CAPTURE_REWRITE)
+        (void)gui_update_capture_settings_for_restore(response, nullptr);
+    else
+        gui_update_discard_pending_restore();
+}
+
+// The install the service recorded last; see gc_update_restore_install_confirmed.
+static bool gui_update_restore_install_confirmed(const char* pending, long long ageSeconds) {
+    const bool needsRecord = get_config_int(pending, GC_UPDATE_RESTORE_SECTION,
+                                            GC_UPDATE_RESTORE_RECORD_KEY, 0) != 0;
+    char machinePath[MAX_PATH] = {};
+    char version[GC_UPDATE_VERSION_MAX_CHARS] = {};
+    long long recordUnix = 0;
+    if (needsRecord && resolve_machine_config_path(machinePath, sizeof(machinePath))) {
+        get_config_string(machinePath, GC_UPDATE_CONFIG_SECTION, "install_version", "",
+                          version, sizeof(version));
+        recordUnix = gc_update_join_timestamp(
+            get_config_int(machinePath, GC_UPDATE_CONFIG_SECTION, "install_time_high", 0),
+            get_config_int(machinePath, GC_UPDATE_CONFIG_SECTION, "install_time_low", 0));
+    }
+    const bool confirmed = gc_update_restore_install_confirmed(needsRecord, version, recordUnix,
+        APP_VERSION, (long long)time(nullptr) - ageSeconds);
+    debug_log("update handoff: install record needed=%d version='%s' time=%lld confirmed=%d\n",
+              needsRecord ? 1 : 0, version, recordUnix, confirmed ? 1 : 0);
+    return confirmed;
 }
 
 static bool gui_update_pending_restore_age_seconds(const char* path,
@@ -245,7 +289,8 @@ void gui_update_replay_pending_restore() {
                   gc_log_path_token(pending, ageToken, sizeof(ageToken)), ageError);
     }
     if (!haveAge || gc_update_restore_decide(expectedVersion, APP_VERSION,
-                                             ageSeconds) != GC_UPDATE_RESTORE_APPLY) {
+                                             ageSeconds) != GC_UPDATE_RESTORE_APPLY ||
+        !gui_update_restore_install_confirmed(pending, ageSeconds)) {
         // Named in full, because this line is the answer to "the update ran and
         // my settings did not come back".  The common cause is not corruption:
         // it is an update that did NOT complete, leaving a capture bound to a

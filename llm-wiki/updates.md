@@ -345,11 +345,21 @@ now bound to the exact release version the service advertised
 (`[green_curve_update_restore] expected_version`), and replay is refused unless
 the running binary is exactly that version, the capture is under 24 hours old,
 and the capture still verifies. A failed command also discards the capture
-immediately, and so do a later `FAILED` phase of an accepted install and every
-completed Apply or Reset (`gc_update_capture_abandoned()`, 15140-15142): the same
-version installed by hand soon after would pass both other checks. The service
-leaves `FAILED` when it accepts an install, so a retry is not judged by the
-previous result.
+immediately.
+
+Version and age cannot tell an update from the same version installed by hand
+soon after, and the GUI is closed when an install fails late. The service
+therefore records the install it starts (`install_version`, `install_time_*` in
+the machine-scope `[updates]` section) before it closes a window, and removes the
+record when that install does not complete: on every failure path, or at its next
+start under another version, which then says so in the Updates dialog. A capture
+carries `needs_install_record` and is replayed only with a matching record
+(`gc_update_restore_install_confirmed()`, 15140, 15141, 15152). An unanswered
+install request keeps its capture for the same reason: it is inert without one.
+
+An Apply or Reset that completes after the install was requested rewrites the
+capture from its own answer (`gc_update_capture_after_write()`, 15150, 15151), so
+the update carries over what was active last.
 
 `gui_update_install_flow.cpp` owns the Install button: confirm, let the command
 worker read the READY state, then write the capture and request the install on

@@ -17,6 +17,8 @@
 
 #define GC_UPDATE_RESTORE_SECTION "green_curve_update_restore"
 #define GC_UPDATE_RESTORE_VERSION_KEY "expected_version"
+// Present in every capture whose service keeps an install record (below).
+#define GC_UPDATE_RESTORE_RECORD_KEY "needs_install_record"
 #define GC_UPDATE_RESTORE_MAX_AGE_SECONDS (24LL * 60LL * 60LL)
 
 // ## The legacy capture, and why it must be accepted
@@ -85,16 +87,53 @@ static inline GcUpdateRestoreDecision gc_update_restore_decide(
     return GC_UPDATE_RESTORE_APPLY;
 }
 
-// Whether a capture has lost the install it was made for.
+static inline bool gc_update_install_completed(const char* recordVersionText,
+                                               const char* runningVersionText) {
+    GcUpdateVersion record, running;
+    gc_update_version_parse(recordVersionText ? recordVersionText : "", &record);
+    gc_update_version_parse(runningVersionText, &running);
+    return record.valid && running.valid && gc_update_version_compare(&record, &running) == 0;
+}
+
+// How far before the install record a capture may have been written: the GUI
+// captures first, and the service proves the package before it records.
+#define GC_UPDATE_RESTORE_RECORD_SLACK_SECONDS (10LL * 60LL)
+
+// Whether the install a capture was made for is the one that put this build
+// here.
 //
-// The version and age gates above cannot see this: the same version installed
-// by hand an hour later passes both, and the capture would then replace what
-// the user has set since.  An accepted install that reports FAILED will not
-// consume its capture, and a completed hardware write makes it out of date.
-static inline bool gc_update_capture_abandoned(bool installAccepted,
-                                               bool updateFailed,
-                                               bool settingsWritten) {
-    return settingsWritten || (installAccepted && updateFailed);
+// The version and age gates above cannot tell: the same version installed by
+// hand after a failed update passes both, and the capture would then replace
+// what the user has set since.  Nobody can be relied on to delete the capture
+// at that moment, because the updater closed the GUI.  So the service records
+// the install it starts and removes the record when that install does not
+// complete, and a capture without its record is inert.
+//
+// `needsRecord` is false for captures from builds that knew no record.
+static inline bool gc_update_restore_install_confirmed(
+    bool needsRecord, const char* recordVersionText, long long recordUnix,
+    const char* runningVersionText, long long captureUnix) {
+    if (!needsRecord) return true;
+    GcUpdateVersion record, running;
+    gc_update_version_parse(recordVersionText ? recordVersionText : "", &record);
+    gc_update_version_parse(runningVersionText, &running);
+    if (!record.valid || !running.valid || recordUnix <= 0) return false;
+    return gc_update_version_compare(&record, &running) == 0 &&
+           captureUnix >= recordUnix - GC_UPDATE_RESTORE_RECORD_SLACK_SECONDS;
+}
+
+// What a finished Apply or Reset means for a capture whose install was already
+// requested.  The settings carried over must be the ones active at the end.
+enum GcUpdateCaptureRefresh {
+    GC_UPDATE_CAPTURE_KEEP = 0,     // nothing is known to have changed
+    GC_UPDATE_CAPTURE_REWRITE = 1,  // take the state the answer carries
+    GC_UPDATE_CAPTURE_DISCARD = 2,  // the service holds no settings any more
+};
+static inline GcUpdateCaptureRefresh gc_update_capture_after_write(
+    bool installRequested, bool answered, bool succeeded, bool intentActive) {
+    if (!installRequested || !answered) return GC_UPDATE_CAPTURE_KEEP;
+    if (!intentActive) return GC_UPDATE_CAPTURE_DISCARD;
+    return succeeded ? GC_UPDATE_CAPTURE_REWRITE : GC_UPDATE_CAPTURE_KEEP;
 }
 
 // Whether the end of one INSTALL request leaves its capture without a use.

@@ -62,6 +62,10 @@ struct GcUpdateRuntimeState {
     // Persisted, because the whole point is to notice a channel that goes
     // backwards across restarts. See update_channel_policy.h.
     char highestSeenVersion[GC_UPDATE_VERSION_MAX_CHARS];
+    // The install started last, kept on disk while it is running and after it
+    // completed; see gc_update_restore_install_confirmed().
+    char installVersion[GC_UPDATE_VERSION_MAX_CHARS];
+    long long installUnix;
     // False until the settings on disk were read.  Saving before that would
     // replace the stored policy and the highest seen version with defaults.
     bool settingsLoaded;
@@ -200,6 +204,12 @@ static bool service_update_load_settings() {
     char highestSeen[GC_UPDATE_VERSION_MAX_CHARS] = {};
     get_config_string(path, GC_UPDATE_CONFIG_SECTION, "highest_seen_version", "",
                       highestSeen, sizeof(highestSeen));
+    char installVersion[GC_UPDATE_VERSION_MAX_CHARS] = {};
+    get_config_string(path, GC_UPDATE_CONFIG_SECTION, "install_version", "",
+                      installVersion, sizeof(installVersion));
+    const long long installUnix = gc_update_join_timestamp(
+        get_config_int(path, GC_UPDATE_CONFIG_SECTION, "install_time_high", 0),
+        get_config_int(path, GC_UPDATE_CONFIG_SECTION, "install_time_low", 0));
     leave_config_storage_lock(configMutex);
 
     GcUpdateStateLock guard;
@@ -215,6 +225,9 @@ static bool service_update_load_settings() {
     g_updateState.consecutiveFailures = failures < 0 ? 0 : failures;
     StringCchCopyA(g_updateState.highestSeenVersion,
                    sizeof(g_updateState.highestSeenVersion), highestSeen);
+    StringCchCopyA(g_updateState.installVersion, sizeof(g_updateState.installVersion),
+                   installVersion);
+    g_updateState.installUnix = installUnix;
 
     debug_log("update settings: autoCheck=%d interval=%ds lastCheck=%lld failures=%d\n",
               (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
@@ -265,7 +278,8 @@ static bool service_update_save_settings() {
         const GcUpdateSettings settings = {
             (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
             g_updateState.consecutiveFailures, g_updateState.lastCheckUnix,
-            g_updateState.lastSuccessUnix, g_updateState.highestSeenVersion};
+            g_updateState.lastSuccessUnix, g_updateState.highestSeenVersion,
+            g_updateState.installVersion, g_updateState.installUnix};
         ok = gc_update_format_settings_section(settings, section, sizeof(section));
     }
     const char* replaced[] = {GC_UPDATE_CONFIG_SECTION};
@@ -296,6 +310,23 @@ static bool service_update_save_settings() {
     }
     leave_config_storage_lock(configMutex);
     return ok;
+}
+
+static long long service_update_now_unix();
+
+// Record the install about to start, or that it did not complete.  On disk,
+// because setup ends this process either way.
+static void service_update_record_install(bool starting) {
+    char version[GC_UPDATE_VERSION_MAX_CHARS] = {};
+    {
+        GcUpdateStateLock guard;
+        if (starting) StringCchCopyA(version, sizeof(version), g_updateState.manifest.version.text);
+        else if (!g_updateState.installVersion[0]) return;
+        StringCchCopyA(g_updateState.installVersion, sizeof(g_updateState.installVersion), version);
+        g_updateState.installUnix = version[0] ? service_update_now_unix() : 0;
+    }
+    const bool saved = service_update_save_settings();
+    debug_log("update install: record version='%s' saved=%d\n", version, saved ? 1 : 0);
 }
 
 // ---------------------------------------------------------------------------

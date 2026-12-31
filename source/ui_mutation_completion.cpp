@@ -107,8 +107,8 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
         completion->success, contextCurrent, sameAuthority,
         previewDecision, &previewModel);
 
-    // What an update captured before this write is out of date now.
-    if (completion->success) gui_update_drop_abandoned_capture(false, true);
+    // A running update must carry over what is active after this write.
+    gui_update_note_write_completed(&completion->response, hasEnvelope, completion->success);
 
     // Clear the draft only when a pure reducer preview proves that this
     // successful result belongs to the current presentation and the exact

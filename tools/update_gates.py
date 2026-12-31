@@ -385,11 +385,19 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     require_text(_p(ctx, "main_startup_profiles.cpp"), "startup_effective_app_launch_slot(",
                  "the app-start profile stands back for a restore after an update")
     client = _p(ctx, "gui_update_client.cpp")
-    require_text(client, "received.phase == SERVICE_UPDATE_PHASE_FAILED, false);",
-                 "a failed install drops the settings captured for it")
+    require_text(handoff, "!gui_update_restore_install_confirmed(pending, ageSeconds)",
+                 "settings captured for an update are replayed only by the install it was")
+    require_text(client, "gui_update_note_write_completed(", "the write serial is declared with the client")
+    require_text(_p(ctx, "main_service_update_worker.cpp"), "service_update_record_install(true);",
+                 "an install is recorded before the windows close")
+    require_text(_p(ctx, "main_service_update_worker_thread.cpp"),
+                 "if (!service_update_install_reserved()) service_update_record_install(false);",
+                 "a failed install removes its record")
+    require_text(_p(ctx, "main_service_update_cache.cpp"), "gc_update_install_completed(version, APP_VERSION)",
+                 "a start after an unfinished install says so")
     require_text(_p(ctx, "ui_mutation_completion.cpp"),
-                 "if (completion->success) gui_update_drop_abandoned_capture(false, true);",
-                 "a completed Apply or Reset drops an older update capture")
+                 "gui_update_note_write_completed(&completion->response, hasEnvelope, completion->success);",
+                 "a completed Apply or Reset refreshes the capture of a requested install")
     require_text(handoff, "gui_update_pending_restore_age_seconds",
                  "a stale capture is discarded instead of replayed")
 
@@ -475,11 +483,11 @@ def check_cache_is_reverified_not_trusted(ctx, require_text, forbid_text,
     """
     cache = _p(ctx, "main_service_update_cache.cpp")
     require_order(
-        cache, "service_update_restore_from_cache",
+        cache, "service_update_adopt_cache",
         "gc_update_verify_manifest_signature", "gc_update_manifest_parse",
         "a cached manifest's signature is verified before it is parsed")
     require_order(
-        cache, "service_update_restore_from_cache",
+        cache, "service_update_adopt_cache",
         "gc_update_manifest_parse", "gc_update_decide",
         "a cached manifest is parsed before a decision is derived from it")
     # The decision is RECOMPUTED against the running binary, never restored.
@@ -718,7 +726,7 @@ def check_all(ctx, require_text, forbid_text, require_order, harness_source_path
     check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     check_install_failure_recovery(ctx, require_text, forbid_text)
     for name in ("main_service_update_worker.cpp", "main_service_update_cache.cpp"):
-        require_order(_p(ctx, name), "service_update_run_check" if "worker" in name else "service_update_restore_from_cache",
+        require_order(_p(ctx, name), "service_update_run_check" if "worker" in name else "service_update_adopt_cache",
                       "gc_update_verify_manifest_signature", "gc_update_fresh_parse",
                       "signed freshness is checked after signature verification")
         require_text(_p(ctx, name), "gc_update_fresh_parse", "metadata freshness is mandatory")
