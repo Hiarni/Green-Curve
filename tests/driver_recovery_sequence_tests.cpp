@@ -322,6 +322,9 @@ int old_process_to_fresh_start() {
     ServiceLifecycleIdentity again = carried;
     again.authenticationId = 99;
     const ServiceLifecycleIdentity none = {};
+    // 15406: only a start at boot looks for a sign-in it could have missed.
+    if (!service_start_is_boot(true, 0x2) || !service_start_is_boot(true, 0x10) || service_start_is_boot(false, 0x2) ||
+        service_start_is_boot(true, 0x1) || service_start_is_boot(true, 0x4) || service_start_is_boot(true, 0x8)) return 15406;
     if (service_logon_may_cross_restart(&again, &carried, true) ||
         !service_logon_may_cross_restart(&again, &carried, false) ||
         !service_logon_may_cross_restart(&again, &other, true) ||

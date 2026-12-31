@@ -40,6 +40,14 @@ coalesced lifecycle event. Starting, installing, repairing, or unexpectedly
 restarting the service is never an automatic-apply event. A persisted settings
 snapshot is intent, not permission to write.
 
+One sign-in raises no event: the one that came before the service was running at
+boot (automatic logon). An account that never opened the app has no sign-in task
+to make up for it and missed the all-users default. When the SCM names the boot
+as the start reason, the service takes the identity of the active session as its
+logon, coalesced with task and event (`service_adopt_logon_from_before_boot_start()`,
+15406). A manual start, an installation or a restart after a failure adopts
+nothing. Not exercised with a real automatic logon.
+
 The service is the only automatic hardware writer. The per-user Task Scheduler
 job sends a settings-free logon handoff; it never supplies a profile or GPU
 settings. The service derives the caller's Windows login identity and resolves

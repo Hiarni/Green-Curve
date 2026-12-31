@@ -73,6 +73,42 @@ static void service_carry_pending_logon_over_restart(bool afterDriverFailure) {
         (unsigned long)identity.sessionId, (long)status);
 }
 
+static bool service_start_reason(DWORD* reason) {
+    typedef BOOL (WINAPI *QueryFn)(SERVICE_STATUS_HANDLE, DWORD, PVOID*);
+    const HMODULE library = GetModuleHandleW(L"advapi32.dll");
+    const QueryFn query = library ? reinterpret_cast<QueryFn>(reinterpret_cast<void*>(
+        GetProcAddress(library, "QueryServiceDynamicInformation"))) : nullptr;
+    PVOID info = nullptr;
+    const DWORD startReasonLevel = 1;  // SERVICE_DYNAMIC_INFORMATION_LEVEL_START_REASON
+    if (!query || !query(g_serviceStatusHandle, startReasonLevel, &info) || !info) return false;
+    *reason = *static_cast<const DWORD*>(info);  // SERVICE_START_REASON::dwReason
+    LocalFree(info);
+    return true;
+}
+
+// Called once RUNNING, so every later sign-in raises an event of its own; the
+// same one twice is coalesced by its identity.
+static void service_adopt_logon_from_before_boot_start() {
+    DWORD reason = 0;
+    const bool known = service_start_reason(&reason);
+    if (!service_start_is_boot(known, reason)) {
+        debug_log("logon before start: not a start at boot (known=%d reason=0x%lx); nothing adopted\n",
+            known ? 1 : 0, (unsigned long)reason);
+        return;
+    }
+    DWORD sessionId = (DWORD)-1;
+    ServiceLifecycleIdentity identity = {};
+    char why[160] = {};
+    if (!get_active_interactive_session_id(&sessionId) ||
+        !service_resolve_session_identity(sessionId, &identity, why, sizeof(why))) {
+        debug_log("logon before start: nobody is signed in yet%s%s\n", why[0] ? ": " : "", why);
+        return;
+    }
+    const bool queued = service_lifecycle_post_logon_handoff(&identity);
+    debug_log("logon before start: session %lu was signed in first; queued=%d\n",
+        (unsigned long)sessionId, queued ? 1 : 0);
+}
+
 static void service_resume_carried_logon() {
     HKEY key = nullptr;
     if (service_carried_logon_key(&key, false) != ERROR_SUCCESS) return;

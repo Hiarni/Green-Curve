@@ -448,6 +448,8 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     g_serviceStatus.dwWaitHint = 0;
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
 
+    service_adopt_logon_from_before_boot_start();
+
     // Diagnostic only, and deliberately AFTER RUNNING (see the note at
     // secure_shared_bank_at_startup above): a chain someone loosened since the
     // install must be visible in the support log, but gathering that fact
@@ -463,9 +465,9 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
 
     debug_log("service_main: running; hardware writes only on explicit client request, authenticated/WTS logon, standby resume, validated controlled recovery, or the once-per-crash ownership handback\n");
 
-    // No startup inference or persisted replay occurs here. Fast Startup and
-    // autologon are authorized only by a real authenticated scheduled-task
-    // handoff (coalesced with WTS logon). Controlled recovery validation, when
+    // No persisted replay occurs here. A sign-in from before RUNNING counts only
+    // when Windows started the service at boot; otherwise it takes a real
+    // scheduled-task handoff (coalesced with WTS logon). Controlled recovery validation, when
     // present, is completed synchronously before this RUNNING transition.
     // Main service loop: wait for stop event, but periodically check if the
     // fan runtime thread or pipe server thread needs restarting (e.g. after a

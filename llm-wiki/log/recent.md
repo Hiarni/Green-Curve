@@ -13,6 +13,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   (`auto-restore-policy.md`, 15402, 15403).
 - **Fan stall:** kept across a service restart until the PC restarts
   (`fan-control.md`, 15404, 15405).
+- **All-users default:** a sign-in from before the service start at boot counts
+  (`auto-restore-policy.md`, 15406).
 
 ## 2026-12-31: Whole flows from start to end
 

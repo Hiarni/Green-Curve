@@ -76,6 +76,14 @@ static inline ServiceLifecycleIdentity service_logon_to_carry(
 
 // A driver failure may be this very sign-in's doing.  One that already crossed
 // a restart is given up then; a restart for new driver files keeps it.
+// Whoever signed in before the service was running at boot raises no logon event
+// any more, and an account that never opened the app has no sign-in task either.
+// Only Windows' own start at boot counts: a manual start, an installation or a
+// restart after a failure is no sign-in.  Values as in winsvc.h.
+static inline bool service_start_is_boot(bool reasonKnown, unsigned long reason) {
+    return reasonKnown && (reason == 0x2ul || reason == 0x10ul);
+}
+
 static inline bool service_logon_may_cross_restart(const ServiceLifecycleIdentity* waiting,
     const ServiceLifecycleIdentity* arrivedWithTheLastRestart, bool afterDriverFailure) {
     if (!waiting || !waiting->valid) return false;

@@ -435,6 +435,8 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
                  "a Reset whose fan return is refused forces cooling like every other path")
     require_text(_p(ctx, "main_service_pipe_switch.cpp"), 'service_withhold_stalled_fan(&request->desired,',
                  "an automatic Apply leaves a stalled fan with the driver")
+    require_text(_p(ctx, "main_service_host.cpp"), "service_adopt_logon_from_before_boot_start();",
+                 "a sign-in from before the service start at boot is served")
     require_text(_p(ctx, "main_service_host.cpp"), "service_fan_stall_load_at_start();",
                  "a restarted service knows of a stalled fan")
     ctx.require_order_in_operation(
