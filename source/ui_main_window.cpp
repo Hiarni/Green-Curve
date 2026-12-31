@@ -990,6 +990,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (wParam) gui_activation_resync_on_app_activated();
             break;
 
+        case WM_ENABLE:
+            if (wParam && g_guiActivationResyncAfterModal) gui_activation_resync_on_app_activated();
+            break;
+
         case WM_HOTKEY:
             auto_profile_on_hotkey(hwnd, (int)wParam);
             return 0;

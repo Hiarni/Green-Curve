@@ -1587,6 +1587,16 @@ def check_manual_refresh_preserves_presentation(ctx, require_text, forbid_text):
                  "            // Event-driven, never timed: see gui_activation_resync_policy.h.\n"
                  "            if (wParam) gui_activation_resync_on_app_activated();",
                  "window activation triggers the live re-read")
+    require_text(_p(ctx, "ui_main_window.cpp"),
+                 "if (wParam && g_guiActivationResyncAfterModal) gui_activation_resync_on_app_activated();",
+                 "an activation behind a dialog is made up for when it closes")
+    require_text(_p(ctx, "gui_profile_transfer.cpp"),
+                 "if (d.hwnd && d.probeWaiting) gui_transfer_probe();",
+                 "a file waits for the earlier transfer instead of being given up")
+    ctx.require_order_in_operation(_p(ctx, "config_profiles_ui.cpp"),
+        "static void sync_applied_profile_from_service_metadata(", "if (!lock.locked())",
+        "load_profile_from_config(g_app.configPath",
+        "the active profile is judged on settings nobody is writing")
     ctx.require_order_in_operation(_p(ctx, "main_fan_runtime.cpp"),
         "static void show_main_window_from_tray(", "ShowWindow(g_app.hMainWnd, SW_SHOW);",
         "gui_activation_resync_on_app_activated();",

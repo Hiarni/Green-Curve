@@ -610,6 +610,15 @@ static void sync_applied_profile_from_service_metadata() {
         return;
     }
 
+    // Read under the lock every writer takes: a profile caught halfway through
+    // a save would look like another one and lose its tick.
+    ConfigStorageLockGuard lock;
+    if (!lock.locked()) {
+        debug_log_on_change("applied profile metadata sync: settings are busy; trying again later\n");
+        return;
+    }
+    inputs = current_applied_profile_sync_inputs();
+
     const bool configStampChanged = !g_appliedProfileSyncCache.valid ||
         g_appliedProfileSyncCache.configPresent != inputs.configPresent ||
         g_appliedProfileSyncCache.configSizeHigh != inputs.configSizeHigh ||

@@ -27,6 +27,8 @@ struct GuiTransferDialog {
     int rows = 0;
     std::string path;
     std::unique_ptr<ProfileEditorTransferProbe> probe;
+    // The file could not be read yet because an earlier transfer still ran.
+    bool probeWaiting = false;
 };
 static GuiTransferDialog g_transferDialog;
 static gc_u64 g_profileTransferToken = 0, g_profileTransferPendingToken = 0;
@@ -220,7 +222,8 @@ static void gui_transfer_probe() {
     }
     d.rows = 0;
     gui_transfer_status("Reading the file...");
-    if (gui_transfer_queue(std::move(work))) gui_transfer_project();
+    d.probeWaiting = !gui_transfer_queue(std::move(work));
+    if (!d.probeWaiting) gui_transfer_project();
 }
 static void gui_transfer_run() {
     auto& d = g_transferDialog;
@@ -261,7 +264,10 @@ static void gui_transfer_completed(std::unique_ptr<GuiProfileTransferWork> work)
     auto& d = g_transferDialog;
     if (!work) return;
     if (!d.hwnd || work->token != g_profileTransferPendingToken) {
-        debug_log("profile-transfer: stale result discarded token=%llu\n", (unsigned long long)work->token); return;
+        debug_log("profile-transfer: stale result discarded token=%llu waiting=%d\n",
+            (unsigned long long)work->token, d.probeWaiting ? 1 : 0);
+        if (d.hwnd && d.probeWaiting) gui_transfer_probe();
+        return;
     }
     g_profileTransferPendingToken = 0;
     d.busy = d.writing = false;

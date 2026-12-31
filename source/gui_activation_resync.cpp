@@ -11,6 +11,8 @@
 #include "gui_activation_resync_policy.h"
 
 static ULONGLONG g_guiActivationResyncLastQueuedMs = 0;
+// An activation that found a dialog open; made up for when the dialog closes.
+static bool g_guiActivationResyncAfterModal = false;
 
 static void gui_activation_resync_on_app_activated() {
     HWND hwnd = g_app.hMainWnd;
@@ -27,6 +29,7 @@ static void gui_activation_resync_on_app_activated() {
     in.nowMs = GetTickCount64();
     in.lastQueuedMs = g_guiActivationResyncLastQueuedMs;
     const GuiActivationResyncDecision decision = gui_activation_resync_decide(in);
+    g_guiActivationResyncAfterModal = decision == GUI_ACTIVATION_RESYNC_SKIP_MODAL;
     if (decision != GUI_ACTIVATION_RESYNC_QUEUE) {
         // Repeated identical skips (alt-tabbing while hidden or busy) log once.
         debug_log_on_change("GUI activation resync: %s (shown=%d modal=%d ready=%d"
