@@ -179,7 +179,10 @@ bool linux_daemon_state_store(const char*, const LinuxDaemonStateRecord* record,
     fixture.diskPresent = true;
     return true;
 }
-bool linux_daemon_state_remove(const char*, char* err, size_t errSize) {
+bool linux_fan_stall_record_store(const char*, const FanStallRecord*, char*, size_t) { return true; }
+int linux_fan_stall_record_load(const char*, FanStallRecord*, char*, size_t) { return 0; }
+bool linux_daemon_state_remove(const char* path, char* err, size_t errSize) {
+    if (strcmp(path, GC_DAEMON_FAN_STALL_FILE) == 0) return true;
     if (fixture.failStateRemove) {
         gc_strlcpy(err, errSize, "fixture: state not removed");
         return false;
