@@ -70,7 +70,9 @@ coalesced.
    slot via `ap_resolve_current_target()` → `resolve_auto_profile_slot()`.
 2. `ap_on_target_resolved()` arms the debounce (`switchDebounceMs`, default 800ms)
    only when the target differs from the applied slot — holding just the latest
-   pending target, so alt-tab bursts coalesce to at most one apply.
+   pending target, so alt-tab bursts coalesce to at most one apply. The same
+   target again leaves the running timer alone, so a debounce longer than the
+   backstop interval still ends (15240-15244).
 3. `ap_on_debounce_fire()` applies the freshly re-resolved target, or defers for
    the remaining cooldown (`minSwitchIntervalMs`, default 4000ms ≥ the ~3s
    single-apply floor).
@@ -82,7 +84,9 @@ coalesced.
 5. The queue permits one active and one latest pending request. Pending
    auto-profile work is superseded deterministically; Reset replaces pending
    Apply and cannot be overtaken. A completion re-resolves foreground state and
-   arms a follow-up if the target moved while hardware I/O was active.
+   arms a follow-up if the target moved while hardware I/O was active. A pick
+   made meanwhile waits for that completion; a manual Apply or Reset that takes
+   the queued write's place drops it (`auto_profile_on_mutation_superseded()`).
 6. **Failure backoff (2026-09-24).** `ap_do_apply_slot()` returns
    `ApApplyStart` (QUEUED / SKIPPED / ALREADY_APPLIED / FAILED). A FAILED start
    (empty slot, profile load error, unresolved GPU identity, queue refusal) and
@@ -115,7 +119,14 @@ coalesced.
   configuration dialog's checkbox (which reaches the driver through
   `auto_profile_reload_config()`) — go through `ap_apply_config_change()`, so
   they cannot disagree. An unchanged enable adopts the edited values and leaves a
-  deliberate pin alone.
+  deliberate pin alone. Disabled while a write runs, the revert waits in the
+  controller (`revertWhenIdle`, `ap_on_idle()`) and follows that write
+  (15245-15248).
+- **An empty slot pins nothing:** `ap_run_pick()` refuses it for hotkeys, the tray
+  and waiting picks alike, and the status line says so.
+- **Every change starts from the file:** the tray toggle and the dialog load the
+  stored rules first. A file that cannot be read is an error, never "no rules"
+  (`auto_profile_config_load()` returns false, 15250, 15251).
 
 ## Config (`%LOCALAPPDATA%\Green Curve\config.ini`, per-user)
 
@@ -234,6 +245,15 @@ title/class/fullscreen are foreground-by-nature.
   around its runtime lock. Supersession/generation invalidation is logged and
   clears the auto-profile in-flight state. Full sync coalesces and telemetry is
   dropped behind writes or full sync.
+- **Hotkeys while the dialog is open:** the global combinations are released so
+  the capture fields receive them, and registered again when it closes. All old
+  ones are released before new ones are registered, and one combination cannot be
+  saved for two slots. Tab moves through the dialog; a capture field takes every
+  other key (`auto_profile_dialog_route_message()`).
+- **Fullscreen** excludes maximized windows with a caption
+  (`auto_profile_covers_monitor()`, 15249): on a monitor without a taskbar they
+  cover every pixel too.
+- A rule set to "(disabled)" keeps its pattern and place (15252).
 - Hotkey `RegisterHotKey` failure (combo owned by another app) is non-fatal:
   logged, that slot stays unbound.
 

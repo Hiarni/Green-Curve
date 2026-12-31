@@ -803,6 +803,33 @@ def check_auto_profile_enable_is_a_transition(ctx, require_text, forbid_text):
                              "an enable-flipping surface must not sync config "
                              "values without the transition")
 
+    # The toggle changes one value of the stored file, never writes back what
+    # this process read at its start.
+    _require_in_operation(ctx, win32_cpp, "void auto_profile_toggle_enabled(",
+                          "auto_profile_config_load(g_app.configPath, &fresh)",
+                          "the tray toggle starts from the stored rules")
+    _forbid_in_operation(ctx, win32_cpp, "void auto_profile_toggle_enabled(",
+                         "auto_profile_config_save(g_app.configPath, &g_apConfig)",
+                         "the tray toggle never stores the rules held in memory")
+    _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_completed(",
+                          "ap_on_idle(&g_apCtrl)",
+                          "disabling during a write still returns to the default slot")
+    _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_superseded(",
+                          "ap_take_deferred_pick(",
+                          "a newer operation drops the picks that waited before it")
+    for surface in ("void auto_profile_on_hotkey(", "void auto_profile_pick_slot("):
+        _require_in_operation(ctx, win32_cpp, surface, "ap_run_pick(",
+                              "an empty slot is refused before it can pin anything")
+    _require_in_operation(ctx, win32_cpp, "static void ap_register_hotkeys(",
+                          "ap_unregister_hotkeys(hwnd);",
+                          "hotkeys that change slots are freed before they are registered")
+    dialog_cpp = _p(ctx, "auto_profile_dialog.cpp")
+    for state in ("true", "false"):
+        require_text(dialog_cpp, "auto_profile_hold_hotkeys(g_app.hMainWnd, %s);" % state,
+                     "the dialog frees the global hotkeys while they are edited and returns them")
+    require_text(_p(ctx, "entry.cpp"), "auto_profile_dialog_route_message(msg)",
+                 "Tab moves through the auto-profile dialog")
+
     # A pick while auto is off must not record a pin that outlives it.
     _require_in_operation(ctx, controller_cpp,
                           "AutoProfileAction ap_on_hotkey(",

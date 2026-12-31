@@ -64,8 +64,10 @@ static bool ap_window_is_fullscreen(HWND hwnd) {
     MONITORINFO mi;
     mi.cbSize = sizeof(mi);
     if (!GetMonitorInfo(mon, &mi)) return false;
-    return wr.left <= mi.rcMonitor.left && wr.top <= mi.rcMonitor.top &&
-           wr.right >= mi.rcMonitor.right && wr.bottom >= mi.rcMonitor.bottom;
+    const LONG style = GetWindowLongA(hwnd, GWL_STYLE);
+    return auto_profile_covers_monitor(wr.left, wr.top, wr.right, wr.bottom,
+        mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom,
+        IsZoomed(hwnd) && (style & WS_CAPTION) == WS_CAPTION);
 }
 
 bool auto_profile_get_foreground_info(HWND selfWnd, ForegroundInfo* out) {

@@ -88,6 +88,12 @@ struct ProcessPresence {
 // pattern is a misconfiguration, not a wildcard).
 bool auto_profile_text_contains_ci(const char* haystack, const char* needle);
 
+// Fullscreen = covers the whole monitor and is no ordinary maximized window: on
+// a monitor without a taskbar that one reaches past every edge as well.
+bool auto_profile_covers_monitor(long left, long top, long right, long bottom,
+                                 long monLeft, long monTop, long monRight, long monBottom,
+                                 bool maximizedWithCaption);
+
 const char* auto_profile_match_type_name(AutoProfileMatchType t);
 AutoProfileMatchType auto_profile_match_type_from_name(const char* s);
 
@@ -108,7 +114,9 @@ void auto_profile_config_set_defaults(AutoProfileConfig* cfg);
 
 #if defined(_WIN32)
 // INI persistence (Windows only; uses the get/set_config_* helpers).
-void auto_profile_config_load(const char* path, AutoProfileConfig* cfg);
+// False when the file could not be read; cfg then holds the defaults, which
+// must not be written back over the rules that are still in the file.
+bool auto_profile_config_load(const char* path, AutoProfileConfig* cfg);
 bool auto_profile_config_save(const char* path, const AutoProfileConfig* cfg,
     const char (*hotkeys)[64] = nullptr);
 #endif

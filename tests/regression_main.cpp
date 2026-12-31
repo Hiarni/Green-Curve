@@ -9751,6 +9751,57 @@ static int run_all_tests(int argc, char** argv) {
         if (ap_controller_is_driving(&k, false)) return 272;
     }
 
+    // 15240-15249: waiting, disabling during a write, and what counts as fullscreen.
+    {
+        AutoProfileConfig cfg = {};
+        auto_profile_config_set_defaults(&cfg);
+        cfg.enabled = true;
+        cfg.defaultSlot = 1;
+        cfg.switchDebounceMs = 5000;
+        AutoProfileController c = {};
+        ap_controller_init(&c, &cfg);
+        c.appliedSlot = 1;
+        // The 3 s backstop tick must not restart a 5 s wait.
+        AutoProfileAction a = ap_on_target_resolved(&c, 2, 0, false);
+        if (a.kind != AP_ACTION_ARM_DEBOUNCE || a.delayMs != 5000) return 15240;
+        if (ap_on_target_resolved(&c, 2, 3000, false).kind != AP_ACTION_NONE) return 15241;
+        a = ap_on_debounce_fire(&c, 2, 5000, false);
+        if (a.kind != AP_ACTION_APPLY_SLOT || a.slot != 2) return 15242;
+        // Another target, edited settings and a timer that did not start wait anew.
+        ap_on_target_resolved(&c, 2, 6000, false);
+        if (ap_on_target_resolved(&c, 3, 6100, false).kind != AP_ACTION_ARM_DEBOUNCE) return 15243;
+        ap_apply_config_change(&c, &cfg);
+        if (ap_on_target_resolved(&c, 3, 6200, false).kind != AP_ACTION_ARM_DEBOUNCE) return 15244;
+        ap_on_arm_failed(&c);
+        if (ap_on_target_resolved(&c, 3, 6300, false).kind != AP_ACTION_ARM_DEBOUNCE) return 15244;
+
+        // Disabled while slot 2 is written: the default slot follows the write,
+        // once, and not after a newer operation of the user's.
+        ap_controller_init(&c, &cfg);
+        c.appliedSlot = 1;
+        ap_on_apply_started(&c, 2);
+        if (ap_set_enabled(&c, false).kind != AP_ACTION_NONE) return 15245;
+        ap_on_applied(&c, 2, 100);
+        a = ap_on_idle(&c);
+        if (a.kind != AP_ACTION_APPLY_SLOT || a.slot != 1 ||
+            ap_on_idle(&c).kind != AP_ACTION_NONE) return 15246;
+        ap_on_apply_started(&c, 2);
+        ap_set_enabled(&c, false);
+        ap_on_apply_superseded(&c);
+        if (ap_on_idle(&c).kind != AP_ACTION_NONE) return 15247;
+        ap_on_apply_started(&c, 2);
+        ap_set_enabled(&c, false);
+        ap_set_enabled(&c, true);
+        ap_on_applied(&c, 2, 200);
+        if (ap_on_idle(&c).kind != AP_ACTION_NONE) return 15248;
+
+        // A maximized window reaches past every edge of a monitor without a taskbar.
+        if (auto_profile_covers_monitor(-8, -8, 1928, 1088, 0, 0, 1920, 1080, true) ||
+            !auto_profile_covers_monitor(-8, -8, 1928, 1088, 0, 0, 1920, 1080, false) ||
+            !auto_profile_covers_monitor(0, 0, 1920, 1080, 0, 0, 1920, 1080, false) ||
+            auto_profile_covers_monitor(0, 0, 1920, 1040, 0, 0, 1920, 1080, false)) return 15249;
+    }
+
     // Failure backoff (6410-6424).  A switch that fails used to leave
     // appliedSlot and lastApplyMs untouched, so the completion's re-resolve
     // armed the debounce again and the same failing apply ran every ~0.8 s for
@@ -9845,6 +9896,20 @@ static int run_all_tests(int argc, char** argv) {
                 hotkeyReadback, ARRAY_COUNT(hotkeyReadback)) ||
             strcmp(hotkeyReadback, "ctrl+alt+f3") != 0) return 607;
         if (config_section_has_keys(argv[1], "auto_rule3")) return 608;
+        // A file that cannot be read is not one without rules.
+        {
+            HANDLE held = CreateFileA(argv[1], GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (held == INVALID_HANDLE_VALUE) return 15250;
+            AutoProfileConfig unread = {};
+            const bool loaded = auto_profile_config_load(argv[1], &unread);
+            CloseHandle(held);
+            if (loaded || !auto_profile_config_load(argv[1], &unread) || unread.ruleCount != 2) return 15251;
+        }
+        // A rule that is only switched off keeps its pattern and its place.
+        w.rules[0].matchType = AUTO_MATCH_NONE;
+        if (!auto_profile_config_save(argv[1], &w, nullptr) || !auto_profile_config_load(argv[1], &r) ||
+            r.ruleCount != 2 || r.rules[0].matchType != AUTO_MATCH_NONE ||
+            strcmp(r.rules[0].pattern, "game.exe") != 0) return 15252;
         DeleteFileA(argv[1]);
     }
     // A non-ASCII pattern survives save -> load -> save -> load byte-exact

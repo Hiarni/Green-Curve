@@ -37,7 +37,9 @@ struct AutoProfileController {
     int mode;              // AutoProfileMode
     int pinnedSlot;        // slot pinned in MANUAL mode (0 = custom/unknown)
     int appliedSlot;       // slot we believe is currently applied (0 = unknown)
-    int pendingTarget;     // debounce-pending target slot (0 = none)
+    int pendingTarget;     // target the debounce timer is running for (0 = none)
+    int applyingSlot;      // slot being written right now (0 = none)
+    bool revertWhenIdle;   // disabled during that write: the default slot is still due
     long long lastApplyMs; // tick of the last apply we drove
     // Failure backoff.  A switch that failed is not retried until
     // retryNotBeforeMs; each consecutive failure of the same slot doubles the
@@ -74,6 +76,21 @@ AutoProfileAction ap_on_target_resolved(AutoProfileController* c, int targetSlot
 AutoProfileAction ap_on_debounce_fire(AutoProfileController* c, int currentTarget,
                                       long long nowMs, bool suppressed);
 
+// The driver could not start the timer ap_on_target_resolved() asked for.
+void ap_on_arm_failed(AutoProfileController* c);
+
+// The driver queued `slot` for writing.  Until ap_on_applied(), a failure or
+// ap_on_apply_superseded(), nothing else can be written.
+void ap_on_apply_started(AutoProfileController* c, int slot);
+
+// A newer operation of the user's (manual Apply, Reset) took the place of the
+// queued write; what was still due after it is dropped with it.
+void ap_on_apply_superseded(AutoProfileController* c);
+
+// Nothing is being written any more: the revert to the default slot that a
+// disable during the write could not do itself, or NONE.
+AutoProfileAction ap_on_idle(AutoProfileController* c);
+
 // The driver finished applying `slot` (auto or manual).  Records applied state
 // and clears any failure backoff.
 void ap_on_applied(AutoProfileController* c, int slot, long long nowMs);
@@ -100,7 +117,7 @@ AutoProfileAction ap_on_hotkey(AutoProfileController* c, int slot);
 void ap_enter_manual_custom(AutoProfileController* c);
 
 // Master enable/disable toggle.  Enabling resumes AUTO (re-resolve + converge);
-// disabling reverts to the default slot.
+// disabling reverts to the default slot, through ap_on_idle() if a write runs.
 AutoProfileAction ap_set_enabled(AutoProfileController* c, bool enabled);
 
 // Adopt a freshly loaded/edited configuration.  Values are always synced, and a

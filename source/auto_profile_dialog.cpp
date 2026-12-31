@@ -40,6 +40,7 @@ struct AutoProfileDialogState {
     UiCheckboxState enableState;
     UiCheckboxState suppressState;
     UiCheckboxState focusState[AUTO_PROFILE_MAX_RULES];
+    AutoProfileConfig loaded;   // read from the file as the dialog opens
 };
 static AutoProfileDialogState g_apDialog;
 
@@ -163,9 +164,9 @@ static bool apd_get_pattern_text(HWND edit, char* out, size_t outSize) {
     return true;
 }
 
-// Populate all controls from the current in-memory config + [hotkeys] section.
+// Populate all controls from the stored config + [hotkeys] section.
 static void apd_populate() {
-    const AutoProfileConfig* cfg = auto_profile_config();
+    const AutoProfileConfig* cfg = &g_apDialog.loaded;
     apd_check_set(g_apDialog.enableCheck, cfg->enabled);
     apd_combo_select(g_apDialog.defaultSlotCombo, cfg->defaultSlot);
     apd_set_edit_int(g_apDialog.debounceEdit, cfg->switchDebounceMs);
@@ -212,7 +213,6 @@ static bool apd_capture(AutoProfileConfig* out, char hotkeysOut[CONFIG_NUM_SLOTS
     int count = 0;
     for (int i = 0; i < AUTO_PROFILE_MAX_RULES; i++) {
         AutoProfileMatchType type = (AutoProfileMatchType)apd_combo_data(g_apDialog.typeCombo[i], AUTO_MATCH_NONE);
-        if (type == AUTO_MATCH_NONE) continue;   // skip empty rows (keeps order of the rest)
         char pattern[AUTO_PROFILE_PATTERN_MAX] = {};
         if (!apd_get_pattern_text(g_apDialog.patternEdit[i], pattern, sizeof(pattern))) {
             set_message(err, errSize,
@@ -220,6 +220,9 @@ static bool apd_capture(AutoProfileConfig* out, char hotkeysOut[CONFIG_NUM_SLOTS
             return false;
         }
         trim_ascii(pattern);
+        // Skip empty rows (keeps the order of the rest); a rule that is only
+        // switched off keeps its pattern.
+        if (type == AUTO_MATCH_NONE && !pattern[0]) continue;
         if ((type == AUTO_MATCH_EXE || type == AUTO_MATCH_TITLE || type == AUTO_MATCH_CLASS) && pattern[0] == 0) {
             set_message(err, errSize, "Rule %d needs a pattern for its match type.", i + 1);
             return false;
@@ -236,6 +239,7 @@ static bool apd_capture(AutoProfileConfig* out, char hotkeysOut[CONFIG_NUM_SLOTS
 
     // Hotkeys: each may be empty; a non-empty binding must parse and carry a
     // modifier (a bare key would hijack it system-wide).
+    HotkeyBinding used[CONFIG_NUM_SLOTS + 1] = {};
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         hotkeysOut[s][0] = 0;
         char val[64] = {};
@@ -247,6 +251,12 @@ static bool apd_capture(AutoProfileConfig* out, char hotkeysOut[CONFIG_NUM_SLOTS
             set_message(err, errSize, "Hotkey for slot %d must include a modifier, e.g. ctrl+alt+f%d.", s, s);
             return false;
         }
+        for (int other = 1; other < s; other++) {
+            if (used[other].vk != b.vk || used[other].mods != b.mods) continue;
+            set_message(err, errSize, "Slots %d and %d have the same hotkey; each needs its own.", other, s);
+            return false;
+        }
+        used[s] = b;
         char canon[64] = {};
         if (hotkey_format(&b, canon, sizeof(canon))) {
             StringCchCopyA(hotkeysOut[s], 64, canon);
@@ -534,6 +544,7 @@ static LRESULT CALLBACK AutoProfileDialogProc(HWND hwnd, UINT msg, WPARAM wParam
             if (g_apDialog.hBtnBrush) { DeleteObject(g_apDialog.hBtnBrush); g_apDialog.hBtnBrush = nullptr; }
             if (g_apDialog.hListBrush) { DeleteObject(g_apDialog.hListBrush); g_apDialog.hListBrush = nullptr; }
             if (g_app.hMainWnd) {
+                auto_profile_hold_hotkeys(g_app.hMainWnd, false);
                 EnableWindow(g_app.hMainWnd, TRUE);
                 SetForegroundWindow(g_app.hMainWnd);
             }
@@ -545,10 +556,37 @@ static LRESULT CALLBACK AutoProfileDialogProc(HWND hwnd, UINT msg, WPARAM wParam
     return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
+bool auto_profile_dialog_route_message(MSG& msg) {
+    const HWND dialog = g_apDialog.hwnd;
+    if (!dialog || (msg.hwnd != dialog && !IsChild(dialog, msg.hwnd))) return false;
+    const bool key = msg.message == WM_KEYDOWN;
+    // A hotkey field takes every key for itself except plain Tab.
+    for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
+        if (msg.hwnd == g_apDialog.hotkeyEdit[s] &&
+            !(key && msg.wParam == VK_TAB && !(GetKeyState(VK_CONTROL) & 0x8000))) return false;
+    }
+    if (key && msg.wParam == VK_ESCAPE) {
+        SendMessageA(dialog, WM_CLOSE, 0, 0);
+        return true;
+    }
+    if (key && msg.wParam == VK_RETURN &&
+        (msg.hwnd == g_apDialog.saveButton || msg.hwnd == g_apDialog.cancelButton)) {
+        SendMessageA(dialog, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(msg.hwnd), BN_CLICKED), (LPARAM)msg.hwnd);
+        return true;
+    }
+    return IsDialogMessageA(dialog, &msg) != FALSE;
+}
+
 void auto_profile_open_config_dialog(HWND parent) {
     if (g_apDialog.hwnd) {
         ShowWindow(g_apDialog.hwnd, SW_SHOW);
         SetForegroundWindow(g_apDialog.hwnd);
+        return;
+    }
+
+    if (!auto_profile_config_load(g_app.configPath, &g_apDialog.loaded)) {
+        gc_message_box(parent, "The auto-profile rules could not be read. Please try again.",
+            "Green Curve", MB_OK | MB_ICONERROR);
         return;
     }
 
@@ -593,6 +631,7 @@ void auto_profile_open_config_dialog(HWND parent) {
         target.bottom - target.top, owner, nullptr, g_app.hInst, nullptr);
     if (!g_apDialog.hwnd) return;
 
+    auto_profile_hold_hotkeys(g_app.hMainWnd, true);
     if (owner) EnableWindow(owner, FALSE);
     ShowWindow(g_apDialog.hwnd, SW_SHOW);
     UpdateWindow(g_apDialog.hwnd);

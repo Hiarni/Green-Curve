@@ -64,6 +64,7 @@ void ap_on_apply_failed(AutoProfileController* c, int slot, long long nowMs) {
     // cooldown like a successful one.
     c->lastApplyMs = nowMs;
     c->pendingTarget = 0;
+    c->applyingSlot = 0;
 }
 
 void ap_controller_sync_config(AutoProfileController* c, const AutoProfileConfig* cfg) {
@@ -80,6 +81,8 @@ void ap_controller_init(AutoProfileController* c, const AutoProfileConfig* cfg) 
     c->pinnedSlot = 0;
     c->appliedSlot = 0;      // unknown until the first apply/observation
     c->pendingTarget = 0;
+    c->applyingSlot = 0;
+    c->revertWhenIdle = false;
     // Far-past so the first switch is not gated by the cooldown.
     c->lastApplyMs = -1000000;
     c->autoEnabled = false;
@@ -103,6 +106,9 @@ AutoProfileAction ap_on_target_resolved(AutoProfileController* c, int targetSlot
         c->pendingTarget = 0;
         return ap_action_none();
     }
+    // The timer already runs for this target.  Arming it again would start the
+    // wait anew, and the backstop tick asks more often than a long debounce lasts.
+    if (c->pendingTarget == targetSlot) return ap_action_none();
     c->pendingTarget = targetSlot;
     // A target that just failed waits out its backoff instead of the debounce.
     long long backoff = ap_failure_backoff_remaining_ms(c, targetSlot, nowMs);
@@ -141,8 +147,31 @@ AutoProfileAction ap_on_debounce_fire(AutoProfileController* c, int currentTarge
     return ap_action_apply(currentTarget);
 }
 
+void ap_on_arm_failed(AutoProfileController* c) {
+    if (c) c->pendingTarget = 0;
+}
+
+void ap_on_apply_started(AutoProfileController* c, int slot) {
+    if (c) c->applyingSlot = slot;
+}
+
+void ap_on_apply_superseded(AutoProfileController* c) {
+    if (!c) return;
+    c->applyingSlot = 0;
+    c->revertWhenIdle = false;
+}
+
+AutoProfileAction ap_on_idle(AutoProfileController* c) {
+    if (!c || !c->revertWhenIdle) return ap_action_none();
+    c->revertWhenIdle = false;
+    if (c->autoEnabled || !ap_slot_valid(c->defaultSlot) || c->defaultSlot == c->appliedSlot)
+        return ap_action_none();
+    return ap_action_apply(c->defaultSlot);
+}
+
 void ap_on_applied(AutoProfileController* c, int slot, long long nowMs) {
     if (!c) return;
+    c->applyingSlot = 0;
     c->appliedSlot = slot;
     c->lastApplyMs = nowMs;
     c->pendingTarget = 0;
@@ -154,6 +183,7 @@ AutoProfileAction ap_on_hotkey(AutoProfileController* c, int slot) {
     // An explicit pick is the user retrying: no backoff applies to it, and a
     // later automatic switch starts clean.
     ap_clear_failure(c);
+    c->revertWhenIdle = false;
     if (!c->autoEnabled) {
         // Auto is off: a pick is simply "apply this profile now".  Pinning here
         // would be meaningless (nothing is switching to override) and actively
@@ -193,6 +223,7 @@ AutoProfileAction ap_set_enabled(AutoProfileController* c, bool enabled) {
     if (!c) return ap_action_none();
     c->autoEnabled = enabled;
     ap_clear_failure(c);
+    c->revertWhenIdle = false;
     if (enabled) {
         c->mode = AP_MODE_AUTO;
         c->pinnedSlot = 0;
@@ -206,6 +237,10 @@ AutoProfileAction ap_set_enabled(AutoProfileController* c, bool enabled) {
     c->mode = AP_MODE_AUTO;   // reset mode so a later re-enable starts clean
     c->pinnedSlot = 0;
     c->pendingTarget = 0;
+    if (c->applyingSlot != 0) {
+        c->revertWhenIdle = true;
+        return ap_action_none();
+    }
     if (ap_slot_valid(c->defaultSlot) && c->defaultSlot != c->appliedSlot) {
         return ap_action_apply(c->defaultSlot);
     }
@@ -219,8 +254,9 @@ AutoProfileAction ap_apply_config_change(AutoProfileController* c, const AutoPro
     // same edit that flips the enable may also have changed them, and
     // ap_set_enabled's revert-to-default must use the NEW default slot.
     ap_controller_sync_config(c, cfg);
-    // Edited rules or intervals deserve a fresh attempt.
+    // Edited rules or intervals deserve a fresh attempt, and a new wait.
     ap_clear_failure(c);
+    c->pendingTarget = 0;
     if (cfg->enabled == wasEnabled) return ap_action_none();
     return ap_set_enabled(c, cfg->enabled);
 }

@@ -28,12 +28,12 @@ void auto_profile_on_hotkey(HWND hwnd, int hotkeyId); // WM_HOTKEY (id -> slot)
 // Menu / tray actions.
 void auto_profile_pick_slot(HWND hwnd, int slot);     // profile pick (manual-pin semantics)
 void auto_profile_toggle_enabled(HWND hwnd);          // flip enabled + persist + revert/resume
+void auto_profile_hold_hotkeys(HWND hwnd, bool hold); // free the combinations while they are edited
 
 // Queries for menu rendering.
 bool auto_profile_is_enabled();
 bool auto_profile_is_manual_pinned();
 int  auto_profile_active_slot();                      // controller applied slot (0 = unknown)
-const AutoProfileConfig* auto_profile_config();
 
 // Detection helpers (auto_profile_detect.cpp).  Kept separate so the resolver is
 // fed the neutral ForegroundInfo/ProcessPresence structs.
@@ -42,6 +42,7 @@ void auto_profile_compute_presence(const AutoProfileConfig* cfg, ProcessPresence
 
 // Rule-editor dialog (auto_profile_dialog.cpp).
 void auto_profile_open_config_dialog(HWND parent);
+bool auto_profile_dialog_route_message(MSG& msg);     // Tab, Esc and Enter inside it
 
 // The Updates dialog (source/gui_update_dialog.cpp).  Declared here for the
 // same reason as the line above: ui_main_window.cpp opens it, and that shard

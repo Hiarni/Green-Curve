@@ -40,6 +40,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   `installer.md`, 15230-15239). On Linux a released GPU offset returns to the
   plain offset and lifts the curve ceiling (`service_scoped_apply_policy.h`,
   15233, 15234).
+- **Automatic profile switching:** a long wait is not restarted by the backstop,
+  disabling during a write still returns to the default profile, the toggle
+  changes the stored rules, and hotkeys can be captured in the dialog
+  (`auto-profiles.md`, 15240-15252).
 - **Update reservation:** its release signals the lifecycle worker, so work that
   was held back runs.
 

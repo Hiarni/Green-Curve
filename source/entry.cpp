@@ -869,7 +869,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     // Message loop
     MSG msg = {};
     while (GetMessageA(&msg, nullptr, 0, 0)) {
-        if (gui_profile_tools_route_message(msg)) continue;
+        if (gui_profile_tools_route_message(msg) || auto_profile_dialog_route_message(msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }

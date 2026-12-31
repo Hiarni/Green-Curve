@@ -124,6 +124,8 @@ static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
     char err[256] = {};
     if (!load_profile_from_config(g_app.configPath, slot, &desired, err, sizeof(err))) {
         debug_log("auto-profile: load slot %d failed: %s\n", slot, err);
+        if (service_apply_origin_is_explicit(origin))
+            set_profile_status_text("Profile %d could not be loaded: %s", slot, err);
         return AP_APPLY_FAILED;
     }
 
@@ -181,6 +183,7 @@ static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
     // reading.
     if (service_apply_origin_is_explicit(origin) && queueStatus[0])
         set_profile_status_text("%s", queueStatus);
+    ap_on_apply_started(&g_apCtrl, slot);
     debug_log("auto-profile: queued slot %d operation (%s)\n", slot,
         queueStatus[0] ? queueStatus : "started");
     return AP_APPLY_QUEUED;
@@ -199,15 +202,41 @@ static void ap_note_apply_failed(int slot, const char* why) {
 }
 
 static void ap_arm_debounce(HWND hwnd, int delayMs) {
-    SetTimer(hwnd, AUTO_PROFILE_DEBOUNCE_TIMER_ID, (UINT)(delayMs > 0 ? delayMs : 1), nullptr);
+    if (SetTimer(hwnd, AUTO_PROFILE_DEBOUNCE_TIMER_ID, (UINT)(delayMs > 0 ? delayMs : 1), nullptr)) return;
+    debug_log("auto-profile: debounce SetTimer FAILED (err=%lu)\n", (unsigned long)GetLastError());
+    ap_on_arm_failed(&g_apCtrl);
+}
+
+static void ap_execute(HWND hwnd, AutoProfileAction a,
+    ServiceApplyOrigin origin = SERVICE_APPLY_ORIGIN_FOREGROUND);
+
+// An explicit pick, from a hotkey, the tray or one that waited for a write.  An
+// empty slot is refused before it can pin anything and hold automatic switching.
+static void ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin) {
+    const bool releasesPin = g_apCtrl.mode == AP_MODE_MANUAL && g_apCtrl.pinnedSlot == slot;
+    if (!releasesPin && !is_profile_slot_saved(g_app.configPath, slot)) {
+        debug_log("auto-profile: pick of empty slot %d ignored\n", slot);
+        set_profile_status_text("Profile %d is empty; nothing was changed.", slot);
+        return;
+    }
+    ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot), origin);
+    update_tray_icon();
+}
+
+static int ap_take_deferred_pick(ServiceApplyOrigin* origin) {
+    const int slot = g_apPendingPickSlot;
+    const ServiceApplyOrigin waited = (ServiceApplyOrigin)InterlockedExchange(
+        &g_apPendingPickOrigin, SERVICE_APPLY_ORIGIN_UNSPECIFIED);
+    g_apPendingPickSlot = 0;
+    *origin = service_apply_origin_is_explicit(waited) ? waited : SERVICE_APPLY_ORIGIN_TRAY;
+    return slot;
 }
 
 // Dispatch a controller action.  Recursion is bounded: RESUME_AUTO re-resolves
 // and dispatches a follow-up action that is only ever ARM_DEBOUNCE or NONE.
 // The typed origin keeps hotkey and tray actions distinct while both remain
 // explicit user actions permitted to clear a sticky lockout after success.
-static void ap_execute(HWND hwnd, AutoProfileAction a,
-    ServiceApplyOrigin origin = SERVICE_APPLY_ORIGIN_FOREGROUND) {
+static void ap_execute(HWND hwnd, AutoProfileAction a, ServiceApplyOrigin origin) {
     switch (a.kind) {
         case AP_ACTION_ARM_DEBOUNCE:
             ap_arm_debounce(hwnd, a.delayMs);
@@ -215,25 +244,10 @@ static void ap_execute(HWND hwnd, AutoProfileAction a,
         case AP_ACTION_APPLY_SLOT: {
             KillTimer(hwnd, AUTO_PROFILE_DEBOUNCE_TIMER_ID);
             ApApplyStart started = ap_do_apply_slot(a.slot, origin);
-            if (started == AP_APPLY_QUEUED) break;
+            // While a write runs, its completion decides what is next; a pick
+            // that waits for it stays where it is.
+            if (started == AP_APPLY_QUEUED || started == AP_APPLY_SKIPPED) break;
             if (started == AP_APPLY_FAILED) ap_note_apply_failed(a.slot, "not started");
-            // Drain a hotkey/tray pick that arrived while the blocking apply
-            // was running (see auto_profile_pick_slot / auto_profile_on_hotkey).
-            // The full retry re-enters ap_execute with its explicit origin and
-            // does its own latest-wins foreground re-check below.
-            int pending = g_apPendingPickSlot;
-            ServiceApplyOrigin pendingOrigin =
-                (ServiceApplyOrigin)InterlockedExchange(
-                    &g_apPendingPickOrigin,
-                    SERVICE_APPLY_ORIGIN_UNSPECIFIED);
-            g_apPendingPickSlot = 0;
-            if (pending && pending != a.slot) {
-                debug_log("auto-profile: draining deferred pick of slot %d\n", pending);
-                ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, pending),
-                    service_apply_origin_is_explicit(pendingOrigin)
-                        ? pendingOrigin : SERVICE_APPLY_ORIGIN_TRAY);
-                return;  // the inner ap_execute already did the re-check
-            }
             // Latest-wins: the ~3s apply blocked the pump; re-check the current
             // foreground once and arm a follow-up switch if it moved on.
             int t = ap_resolve_current_target();
@@ -275,15 +289,19 @@ static void auto_profile_on_mutation_completed(int slot,
         ap_note_apply_failed(slot, "service reported failure");
     }
 
-    int pending = g_apPendingPickSlot;
-    ServiceApplyOrigin pendingOrigin = (ServiceApplyOrigin)InterlockedExchange(
-        &g_apPendingPickOrigin, SERVICE_APPLY_ORIGIN_UNSPECIFIED);
-    g_apPendingPickSlot = 0;
-    if (pending && pending != slot) {
+    ServiceApplyOrigin pendingOrigin = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
+    const int pending = ap_take_deferred_pick(&pendingOrigin);
+    // The same slot again still means something while automatic switching is on:
+    // it pins an automatic switch, or releases the pin it just set.
+    if (pending && (pending != slot || !success || g_apCtrl.autoEnabled)) {
         debug_log("auto-profile: draining deferred pick of slot %d\n", pending);
-        ap_execute(g_app.hMainWnd, ap_on_hotkey(&g_apCtrl, pending),
-            service_apply_origin_is_explicit(pendingOrigin)
-                ? pendingOrigin : SERVICE_APPLY_ORIGIN_TRAY);
+        ap_run_pick(g_app.hMainWnd, pending, pendingOrigin);
+        return;
+    }
+    const AutoProfileAction due = ap_on_idle(&g_apCtrl);
+    if (due.kind != AP_ACTION_NONE) {
+        debug_log("auto-profile: disabled during the write; returning to default slot %d\n", due.slot);
+        ap_execute(g_app.hMainWnd, due, SERVICE_APPLY_ORIGIN_FOREGROUND);
         return;
     }
     int target = ap_resolve_current_target();
@@ -295,6 +313,10 @@ static void auto_profile_on_mutation_completed(int slot,
 
 static void auto_profile_on_mutation_superseded(int slot) {
     g_apApplyInFlight = false;
+    // The user's newer operation replaces every wish that waited before it.
+    ServiceApplyOrigin ignored = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
+    (void)ap_take_deferred_pick(&ignored);
+    ap_on_apply_superseded(&g_apCtrl);
     debug_log("auto-profile: pending slot %d superseded before hardware dispatch\n",
         slot);
 }
@@ -339,9 +361,7 @@ void auto_profile_on_hotkey(HWND hwnd, int hotkeyId) {
         debug_log("auto-profile: deferred hotkey slot %d (apply in flight)\n", slot);
         return;
     }
-    ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot),
-        SERVICE_APPLY_ORIGIN_HOTKEY);
-    update_tray_icon();
+    ap_run_pick(hwnd, slot, SERVICE_APPLY_ORIGIN_HOTKEY);
 }
 
 void auto_profile_pick_slot(HWND hwnd, int slot) {
@@ -353,9 +373,7 @@ void auto_profile_pick_slot(HWND hwnd, int slot) {
         debug_log("auto-profile: deferred tray pick of slot %d (apply in flight)\n", slot);
         return;
     }
-    ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot),
-        SERVICE_APPLY_ORIGIN_TRAY);
-    update_tray_icon();
+    ap_run_pick(hwnd, slot, SERVICE_APPLY_ORIGIN_TRAY);
 }
 
 // ---- WinEvent foreground hook ---------------------------------------------
@@ -416,12 +434,19 @@ static void ap_load_hotkeys() {
     }
 }
 
-static void ap_register_hotkeys(HWND hwnd) {
+static void ap_unregister_hotkeys(HWND hwnd) {
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         if (g_apHotkeyRegistered[s]) {
             hotkey_unregister(hwnd, AUTO_PROFILE_HOTKEY_ID_BASE + s);
             g_apHotkeyRegistered[s] = false;
         }
+    }
+}
+
+static void ap_register_hotkeys(HWND hwnd) {
+    // All old ones first: a combination that moves to another slot is free then.
+    ap_unregister_hotkeys(hwnd);
+    for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         if (g_apHotkeys[s].vk) {
             if (hotkey_register(hwnd, AUTO_PROFILE_HOTKEY_ID_BASE + s, &g_apHotkeys[s])) {
                 g_apHotkeyRegistered[s] = true;
@@ -432,13 +457,12 @@ static void ap_register_hotkeys(HWND hwnd) {
     }
 }
 
-static void ap_unregister_hotkeys(HWND hwnd) {
-    for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-        if (g_apHotkeyRegistered[s]) {
-            hotkey_unregister(hwnd, AUTO_PROFILE_HOTKEY_ID_BASE + s);
-            g_apHotkeyRegistered[s] = false;
-        }
-    }
+// Windows hands a registered combination to the main window, never to the field
+// that is meant to capture it.
+void auto_profile_hold_hotkeys(HWND hwnd, bool hold) {
+    if (!g_apInitialized) return;
+    if (hold) ap_unregister_hotkeys(hwnd);
+    else ap_register_hotkeys(hwnd);
 }
 
 // ---- Lifecycle -------------------------------------------------------------
@@ -453,17 +477,17 @@ void auto_profile_init(HWND hwnd) {
     if (g_apInitialized) return;
     HANDLE configMutex = nullptr;
     bool configLocked = enter_config_storage_lock(&configMutex);
-    if (configLocked) {
-        auto_profile_config_load(g_app.configPath, &g_apConfig);
-        ap_load_hotkeys();
-        leave_config_storage_lock(configMutex);
-    } else {
+    const bool loaded = configLocked && auto_profile_config_load(g_app.configPath, &g_apConfig);
+    if (loaded) ap_load_hotkeys();
+    if (configLocked) leave_config_storage_lock(configMutex);
+    if (!loaded) {
         // A mixed-generation rules/hotkeys view could register a shortcut for
         // the wrong profile.  Initialization therefore fails closed to the
         // disabled defaults if the one coherent read transaction is unavailable.
         auto_profile_config_set_defaults(&g_apConfig);
         memset(g_apHotkeys, 0, sizeof(g_apHotkeys));
-        debug_log("auto-profile: coherent config lock unavailable during init; starting disabled\n");
+        debug_log("auto-profile: coherent config read unavailable during init (locked=%d); starting disabled\n",
+            configLocked ? 1 : 0);
     }
     ap_controller_init(&g_apCtrl, &g_apConfig);
     ap_register_hotkeys(hwnd);
@@ -499,7 +523,12 @@ void auto_profile_reload_config(HWND hwnd) {
         debug_log("auto-profile: coherent config lock unavailable during reload; preserving current runtime generation\n");
         return;
     }
-    auto_profile_config_load(g_app.configPath, &g_apConfig);
+    AutoProfileConfig fresh = {};
+    if (!auto_profile_config_load(g_app.configPath, &fresh)) {
+        leave_config_storage_lock(configMutex);
+        return;
+    }
+    g_apConfig = fresh;
     // The dialog's enable checkbox is the same master switch as the tray toggle
     // and must perform the same TRANSITION, not merely a value sync: a slot
     // picked from the tray/menu earlier could otherwise leave the controller
@@ -517,29 +546,38 @@ void auto_profile_reload_config(HWND hwnd) {
               g_apCtrl.mode == AP_MODE_MANUAL ? "manual-pin" : "auto",
               g_apCtrl.pinnedSlot, g_apCtrl.appliedSlot, (int)transition.kind);
     if (transition.kind != AP_ACTION_NONE) {
-        ap_execute(hwnd, transition);   // RESUME_AUTO re-resolves and converges itself
+        ap_execute(hwnd, transition, SERVICE_APPLY_ORIGIN_FOREGROUND);   // RESUME_AUTO re-resolves and converges itself
         return;
     }
     ap_converge_now(hwnd);
 }
 
 void auto_profile_toggle_enabled(HWND hwnd) {
-    bool newEnabled = !g_apConfig.enabled;
-    bool previousEnabled = g_apConfig.enabled;
-    g_apConfig.enabled = newEnabled;
-    if (!auto_profile_config_save(g_app.configPath, &g_apConfig)) {
-        g_apConfig.enabled = previousEnabled;
+    // The switch changes one value of what the file holds now, not of what this
+    // process read at its start.
+    const bool newEnabled = !g_apConfig.enabled;
+    AutoProfileConfig fresh = {};
+    HANDLE configMutex = nullptr;
+    const bool configLocked = enter_config_storage_lock(&configMutex);
+    bool saved = configLocked && auto_profile_config_load(g_app.configPath, &fresh);
+    fresh.enabled = newEnabled;
+    saved = saved && auto_profile_config_save(g_app.configPath, &fresh);
+    if (saved) ap_load_hotkeys();
+    if (configLocked) leave_config_storage_lock(configMutex);
+    if (!saved) {
         debug_log("auto-profile: failed to persist enabled=%d; runtime state unchanged\n",
             newEnabled ? 1 : 0);
         gc_message_box(hwnd, "Failed to save the auto-profile enabled state.",
             "Green Curve", MB_OK | MB_ICONERROR);
         return;
     }
+    g_apConfig = fresh;
+    ap_register_hotkeys(hwnd);
     // Same single entry point as the configuration dialog, so both surfaces
     // share one definition of what enabling and disabling mean.
     AutoProfileAction a = ap_apply_config_change(&g_apCtrl, &g_apConfig);
     ap_apply_runtime_state(hwnd);   // install/remove hook + backstop for the new state
-    ap_execute(hwnd, a);
+    ap_execute(hwnd, a, SERVICE_APPLY_ORIGIN_FOREGROUND);
     update_tray_icon();
     debug_log("auto-profile: %s by user\n", newEnabled ? "ENABLED" : "DISABLED");
 }
@@ -561,4 +599,4 @@ int auto_profile_active_slot() {
     if (applied >= 1 && applied <= CONFIG_NUM_SLOTS) return applied;
     return 0;
 }
-const AutoProfileConfig* auto_profile_config() { return &g_apConfig; }
+

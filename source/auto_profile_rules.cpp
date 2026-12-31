@@ -60,6 +60,13 @@ AutoProfileMatchType auto_profile_match_type_from_name(const char* s) {
     return AUTO_MATCH_NONE;
 }
 
+bool auto_profile_covers_monitor(long left, long top, long right, long bottom,
+                                 long monLeft, long monTop, long monRight, long monBottom,
+                                 bool maximizedWithCaption) {
+    return !maximizedWithCaption && left <= monLeft && top <= monTop &&
+           right >= monRight && bottom >= monBottom;
+}
+
 static bool ap_slot_in_range(int slot) {
     return slot >= 1 && slot <= CONFIG_NUM_SLOTS;
 }
@@ -148,6 +155,7 @@ void auto_profile_config_set_defaults(AutoProfileConfig* cfg) {
 
 #if defined(_WIN32)
 #include "app_shared.h"   // get/set_config_*, StringCch*, ARRAY_COUNT
+#include "config_profile_text.h"
 
 #define AUTO_PROFILE_SECTION "auto_profiles"
 
@@ -155,12 +163,20 @@ static void ap_rule_section(char* out, size_t outSize, int oneBasedIndex) {
     StringCchPrintfA(out, outSize, "auto_rule%d", oneBasedIndex);
 }
 
-void auto_profile_config_load(const char* path, AutoProfileConfig* cfg) {
-    if (!cfg) return;
+bool auto_profile_config_load(const char* path, AutoProfileConfig* cfg) {
+    if (!cfg) return false;
     auto_profile_config_set_defaults(cfg);
-    if (!path) return;
+    if (!path) return false;
     HANDLE configMutex = nullptr;
-    if (!enter_config_storage_lock(&configMutex)) return;
+    if (!enter_config_storage_lock(&configMutex)) return false;
+    // The profile API answers for an unreadable file like for an empty one.
+    std::string text;
+    char why[256] = {};
+    if (!config_profile_text::read(path, text, why, sizeof(why))) {
+        leave_config_storage_lock(configMutex);
+        debug_log("auto-profile: rules not loaded: %s\n", why);
+        return false;
+    }
 
     cfg->enabled = get_config_int(path, AUTO_PROFILE_SECTION, "enabled", 0) != 0;
     cfg->defaultSlot = get_config_int(path, AUTO_PROFILE_SECTION, "default_slot", CONFIG_DEFAULT_SLOT);
@@ -189,6 +205,7 @@ void auto_profile_config_load(const char* path, AutoProfileConfig* cfg) {
 
     auto_profile_config_normalize(cfg);
     leave_config_storage_lock(configMutex);
+    return true;
 }
 
 bool auto_profile_config_save(const char* path, const AutoProfileConfig* cfg,
