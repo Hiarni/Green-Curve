@@ -143,8 +143,8 @@ static bool service_update_run_check(char* err, size_t errSize) {
     const GcUpdateFreshStatus freshStatus =
         gc_update_fresh_parse_status(manifestText, manifestLength, nowUnix, &freshness);
     if (freshStatus != GC_UPDATE_FRESH_OK) {
-        // Telling "the publisher has not renewed it" apart from "this clock is
-        // wrong" is the whole point: they need opposite remedies.
+        // Telling "this clock is wrong" apart from "the published file is
+        // unusable" is the whole point: they need opposite remedies.
         set_message(err, errSize, "%s", gc_update_fresh_status_text(freshStatus));
         debug_log("update check: signed freshness refused status=%d issued=%lld expires=%lld now=%lld\n",
                   (int)freshStatus, freshness.issued, freshness.expires, nowUnix);
@@ -372,7 +372,7 @@ static GcUpdateStagedProof service_update_staged_package_proof(
     {
         GcUpdateStateLock guard;
         if (!gc_update_fresh_time_valid(&g_updateState.freshness, service_update_now_unix())) {
-            set_message(err, errSize, "Signed update metadata has expired; check for updates again");
+            set_message(err, errSize, "The update cannot be proven with this PC's date and time; check the clock");
             return GC_UPDATE_STAGED_UNPROVEN;
         }
     }
@@ -607,23 +607,21 @@ static bool service_update_run_install(char* err, size_t errSize) {
         return false;
     }
 
-    // The signed metadata must still be fresh -- checked here, the last step
-    // before the windows close, because a refusal after them would leave the
-    // user with no GUI.  Closing them takes seconds against a lifetime of
-    // days, so this is still the launch-time check in every sense that
-    // matters.
+    // The clock must still fit the signed metadata -- checked here, the last
+    // step before the windows close, because a refusal after them would leave
+    // the user with no GUI.
     bool freshAtLaunch = false;
     {
         GcUpdateStateLock guard;
         freshAtLaunch = gc_update_fresh_time_valid(&g_updateState.freshness, service_update_now_unix());
     }
     if (!freshAtLaunch) {
-        service_update_launch_dir_discard(&launch, "signed metadata expired before launch");
-        service_update_release_install_reservation("signed metadata expired before launch");
+        service_update_launch_dir_discard(&launch, "the clock no longer fits the signed metadata");
+        service_update_release_install_reservation("the clock no longer fits the signed metadata");
         GcUpdateStateLock guard;
         g_updateState.installRunning = false;
-        set_message(err, errSize, "Signed update metadata expired before launch; check for updates again");
-        debug_log("update install: REFUSED before closing any window; signed metadata expired\n");
+        set_message(err, errSize, "The update does not fit this PC's date and time; check the clock");
+        debug_log("update install: REFUSED before closing any window; the clock no longer fits the signed metadata\n");
         return false;
     }
 

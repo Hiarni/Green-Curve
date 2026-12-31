@@ -22,9 +22,11 @@ static int freshness_status_tests() {
 
     if (gc_update_fresh_parse_status(envelope, size, issued, &fresh) != GC_UPDATE_FRESH_OK ||
         fresh.manifestOffset == 0) return 6250;
-    // At and after expiry: the publisher's renewal is overdue, not this clock.
-    if (gc_update_fresh_parse_status(envelope, size, expires, &fresh) !=
-        GC_UPDATE_FRESH_EXPIRED || fresh.manifestOffset != 0) return 6251;
+    // At, after and years after the date in it: the signature stays valid.
+    for (long long later : {expires, expires + 1, expires + 5LL * 366 * 24 * 60 * 60}) {
+        if (gc_update_fresh_parse_status(envelope, size, later, &fresh) != GC_UPDATE_FRESH_OK ||
+            fresh.manifestOffset == 0 || !gc_update_fresh_time_valid(&fresh, later)) return 6251;
+    }
     // Beyond the skew allowance: this PC's clock is behind.
     if (gc_update_fresh_parse_status(envelope, size,
             issued - GC_UPDATE_FRESH_CLOCK_SKEW - 1, &fresh) != GC_UPDATE_FRESH_FUTURE)
@@ -41,13 +43,13 @@ static int freshness_status_tests() {
     // caller keeps its meaning.
     if (gc_update_fresh_time_valid(&fresh, issued) !=
         (gc_update_fresh_time_status(&fresh, issued) == GC_UPDATE_FRESH_OK)) return 6256;
-    // Expired and wrong-clock must not read the same: one says "wait", the
-    // other says "fix the clock", and that remedy is the reason they differ.
-    const char* expiredText = gc_update_fresh_status_text(GC_UPDATE_FRESH_EXPIRED);
+    // An unusable file and a wrong clock must not read the same: only one of
+    // them says "fix the clock", and that remedy is the reason they differ.
+    const char* unusableText = gc_update_fresh_status_text(GC_UPDATE_FRESH_MALFORMED);
     const char* futureText = gc_update_fresh_status_text(GC_UPDATE_FRESH_FUTURE);
-    if (!expiredText || !futureText || strcmp(expiredText, futureText) == 0 ||
-        strstr(expiredText, "clock") || !strstr(futureText, "date and time")) return 6257;
-    for (int status = GC_UPDATE_FRESH_OK; status <= GC_UPDATE_FRESH_EXPIRED; ++status) {
+    if (!unusableText || !futureText || strcmp(unusableText, futureText) == 0 ||
+        strstr(unusableText, "clock") || !strstr(futureText, "date and time")) return 6257;
+    for (int status = GC_UPDATE_FRESH_OK; status <= GC_UPDATE_FRESH_FUTURE; ++status) {
         const char* text = gc_update_fresh_status_text((GcUpdateFreshStatus)status);
         if (!text || !text[0] || strlen(text) >= 128) return 6258;
     }

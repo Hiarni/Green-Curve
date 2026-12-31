@@ -55,6 +55,7 @@ import subprocess
 import sys
 import tempfile
 
+import update_key_store
 import windows_key_acl
 
 # --------------------------------------------------------------------------
@@ -266,7 +267,8 @@ def generate_private_key():
             return candidate
 
 
-def write_private_key(path, private_key):
+def write_private_key(path, private_key, line=None):
+    """`line` replaces the plain hex form (see update_key_store.encrypt_line)."""
     if os.path.exists(path):
         raise SystemExit(
             f"refusing to overwrite an existing key file: {path}\n"
@@ -283,7 +285,7 @@ def write_private_key(path, private_key):
         raise
     with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(PRIVATE_KEY_HEADER)
-        handle.write(f"{private_key:064x}\n")
+        handle.write((line or f"{private_key:064x}") + "\n")
 
 
 def read_private_key(path):
@@ -293,6 +295,11 @@ def read_private_key(path):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
+            if line.startswith(update_key_store.DPAPI_PREFIX):
+                try:
+                    line = update_key_store.decrypt_line(line)
+                except (OSError, ValueError) as error:
+                    raise SystemExit(f"cannot read {path}: {error}") from None
             # Checked before int(): its error message would quote the line.
             if not re.fullmatch(r"[0-9a-fA-F]{%d}" % (KEY_BYTES * 2), line):
                 raise SystemExit(f"malformed private key in {path}")
@@ -307,6 +314,13 @@ def public_key_bytes(public_point):
     """X || Y, 64 bytes -- the tail of a BCRYPT_ECCKEY_BLOB."""
     x, y = public_point
     return x.to_bytes(KEY_BYTES, "big") + y.to_bytes(KEY_BYTES, "big")
+
+
+def point_from_hex(text):
+    raw = bytes.fromhex(text)
+    if len(raw) != 2 * KEY_BYTES:
+        raise SystemExit("public key must be 128 hex characters (X||Y)")
+    return int.from_bytes(raw[:KEY_BYTES], "big"), int.from_bytes(raw[KEY_BYTES:], "big")
 
 
 def format_public_key_c(public_point, name):
@@ -611,7 +625,8 @@ def main(argv=None):
     verify_parser.add_argument("manifest")
     verify_parser.add_argument("--sig", default=None)
     verify_parser.add_argument(
-        "--pubkey", required=True, help="128 hex characters (X||Y)"
+        "--pubkey", required=True, action="append",
+        help="128 hex characters (X||Y); may be given more than once"
     )
 
     prepare = subparsers.add_parser(
@@ -705,7 +720,6 @@ def main(argv=None):
                                base64.b64encode(fresh_signature) + b"\n")):
             with open(os.path.join(args.dir, name), "wb") as handle:
                 handle.write(content)
-        print("Freshness metadata expires after 30 days; re-sign it before expiry.")
         print(f"\nWrote {manifest_path}")
         print(f"Wrote {signature_path}")
         print(f"\nSigned with public key:\n  {public_key_bytes(public_point).hex()}")
@@ -739,7 +753,7 @@ def main(argv=None):
                                base64.b64encode(fresh_signature) + b"\n")):
             with open(os.path.join(args.dir, name), "wb") as handle:
                 handle.write(content)
-        print(f"Renewed {update_freshness.MANIFEST_ASSET}; it expires after 30 days.")
+        print(f"Renewed {update_freshness.MANIFEST_ASSET}.")
         print(f"Signed with public key:\n  {public_key_bytes(public_point).hex()}")
         return 0
 
@@ -765,14 +779,7 @@ def main(argv=None):
             signature = base64.b64decode(encoded, validate=True)
         except (binascii.Error, ValueError) as error:
             raise SystemExit(f"signature is not valid base64: {error}") from error
-        raw = bytes.fromhex(args.pubkey)
-        if len(raw) != SIGNATURE_BYTES:
-            raise SystemExit("public key must be 128 hex characters (X||Y)")
-        point = (
-            int.from_bytes(raw[:KEY_BYTES], "big"),
-            int.from_bytes(raw[KEY_BYTES:], "big"),
-        )
-        if verify(point, payload, signature):
+        if any(verify(point_from_hex(key), payload, signature) for key in args.pubkey):
             print("signature OK")
             return 0
         print("SIGNATURE INVALID")

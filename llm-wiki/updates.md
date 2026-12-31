@@ -86,7 +86,7 @@ Diagnostics: `machine config: directory claim=...` / `update staging: directory
 claim=...` (created/replaced once; failures rate-limited on powers of two),
 `update launch: prepared ...`, `update launch: REFUSED at launch; ...`,
 `update launch: discarded launch directory (...)`, `update install: REFUSED
-before closing any window; signed metadata expired`, `update staging: removed
+before closing any window; the clock no longer fits the signed metadata`, `update staging: removed
 N stale launch directory(ies)`.
 
 Regression anchors: `tests/security_audit_tests.cpp` 6221 (unproven bank set
@@ -115,16 +115,21 @@ refused, rather than grandfathered. No wire or persistence struct was widened.
 
 Signature verification precedes freshness parsing and v1 parsing on both
 fetch and cache restore. Issuance may be at most 300 seconds ahead of the
-client clock; expiry is strict (`now < expires`); maximum lifetime is 30 days.
-The download gate, staged-package re-adoption, install policy, response
-projection, and final launch gate all recheck time, so a once-fresh package
-cannot remain usable forever. MANUAL_REQUIRED also refuses installation of
-an already-staged package and greys the GUI's Install action. Failed checks
-may preserve a staged package only while its signed metadata remains fresh.
+client clock. **The signature does not lapse** (since the release after 0.35.0):
+`expires` is parsed and bounded to 30 days, but no longer refuses anything.
+Copies up to 0.35.0 do refuse it, which made every installation depend on
+somebody signing again each month; an updater that goes blind when nobody does
+is worse than what the date prevented. Against an older document stand the
+refusal to downgrade and the REGRESSED notice; one that was never seen newer
+cannot be told apart, exactly like withheld metadata. The time gates at download,
+adoption, install and launch now only catch a clock that does not fit (6250-6258).
+MANUAL_REQUIRED also refuses installation of an already-staged package and greys
+the GUI's Install action.
 
 Operational invariant: `prepare` and `release_post` generate/sign/publish BOTH
-formats. **Renew the v2 envelope before its 30-day expiry** for the latest
-release: `python tools/release_post.py --renew-freshness [--dry-run]`
+formats. While 0.35.0 is the latest release, renew its v2 envelope before the
+30 days are over; for later releases renewal only serves copies that are still on
+0.35.0: `python tools/release_post.py --renew-freshness [--dry-run]`
 (`tools/release_renew.py`, added 2026-10-01 after review found renewal was a
 manual multi-step ritual every 30 days). It refuses unless the version is
 `releases/latest` and its tag matches the reviewed commit, verifies the
@@ -143,29 +148,25 @@ did not sign or publish a release asset. The first live renewal ran on
 maintainer action.
 The prompt for it is `.github/workflows/freshness.yml` (2026-10-22): a daily
 run of `tools/freshness_watch.py` that anonymously fetches the latest v2 pair,
-verifies it against `GC_UPDATE_PUBLIC_KEY_ACTIVE`, and fails from
-`RENEW_AHEAD_DAYS` (10) before expiry, or when the pair is expired,
-future-dated, malformed or unverifiable (exit 1; 2 when it cannot check).
+verifies it against the embedded keys, and fails when the pair is future-dated,
+malformed or unverifiable (exit 1; 2 when it cannot check). Up to
+`LAST_REFUSING_EXPIRY` it also fails from `RENEW_AHEAD_DAYS` (10) before expiry.
 Self-tests run from `release_post.run_self_tests()`. Locally,
 `python tools/freshness_watch.py` prints the current expiry.
 
-Refusal reasons are classified (`GcUpdateFreshStatus`): EXPIRED ("waiting to
-be renewed"; the publisher's job, recovers on a later check), FUTURE/NO_CLOCK
+Refusal reasons are classified (`GcUpdateFreshStatus`): FUTURE/NO_CLOCK
 ("check this PC's date and time"), MALFORMED/BAD_LIFETIME (tooling produced
 something this build never accepts). Before 2026-10-01 every case told the
 user to check their clock. The service log line carries status, issued,
-expires and now. Residuals: replay remains possible INSIDE the signed 30-day window;
+expires and now. Residuals: an older signed document can be replayed;
 REGRESSED/STALE remain notices; an attacker may withhold metadata; client clock
 correctness and first-install/key trust remain required. Bootstrap freshness
 is not guaranteed for old v1 clients.
 
-No high-water mark of `issued` is persisted, deliberately: it would not
-shorten that window. Envelopes are issued in order, so the newest one a party
-in the delivery path holds is also the one that expires last, and serving it
-holds a client exactly as long as replaying an older one could. An older
-release's envelope is already surfaced by the REGRESSED notice through
-`highest_seen_version`. Shortening the window means a shorter
-`GC_UPDATE_FRESH_MAX_LIFETIME` (more frequent renewal), not client state.
+No high-water mark of `issued` is persisted, deliberately: an older release's
+envelope is already surfaced by the REGRESSED notice through
+`highest_seen_version`, and two envelopes of the same release offer the same
+installers.
 
 Regression anchors: `tests/security_audit_tests.cpp`,
 `tests/review_followup_tests.cpp` (6250-6258 status classification), the
@@ -249,6 +250,20 @@ that promotes NEXT to ACTIVE and adds a fresh NEXT → only once that build is
 broadly deployed, drop the old key. **Step three is the dangerous one.**
 Removing a key is what breaks clients, and a client that cannot verify cannot
 update itself out of the problem.
+
+The release tools follow the same rule (`tools/update_public_keys.py`): what is
+already published counts under any key in `GC_UPDATE_PUBLIC_KEYS`, and signing
+uses ACTIVE unless `--signing-slot next` is given (`release_post.py`,
+`--renew-freshness`, `release_prep.py`). NEXT is never picked silently, because
+copies from before a replaced standby key do not know it. After NEXT moved to
+ACTIVE, keep the old ACTIVE in the list under a third name.
+
+The private key file can be encrypted for the Windows user (DPAPI):
+`python tools/update_key_store.py protect <key> --backup <file>` first writes a
+password-protected backup, reads it back, and only then replaces the plain key.
+`restore` and `check` take the backup. Signing reads both forms. The backup is
+scrypt plus a one-time mask and an HMAC, so the signer stays standard library
+only; its self-tests run with `release_post`.
 
 Refreshing the standby slot while retaining ACTIVE preserves verification of
 ACTIVE-signed metadata on both existing and updated clients. Keep publication

@@ -133,8 +133,8 @@ int run_channel_silence() {
     if (gc_update_channel_note_check(0, start, false) != start) return 15107;
     // A clock before the issue date keeps the cached documents.
     const GcUpdateFreshStatus kept[] = {GC_UPDATE_FRESH_FUTURE, GC_UPDATE_FRESH_NO_CLOCK};
-    const GcUpdateFreshStatus dropped[] = {GC_UPDATE_FRESH_EXPIRED, GC_UPDATE_FRESH_MALFORMED,
-        GC_UPDATE_FRESH_BAD_LIFETIME, GC_UPDATE_FRESH_OK};
+    const GcUpdateFreshStatus dropped[] = {GC_UPDATE_FRESH_MALFORMED, GC_UPDATE_FRESH_BAD_LIFETIME,
+        GC_UPDATE_FRESH_OK};
     for (auto s : kept) if (!gc_update_fresh_status_blames_clock(s)) return 15108;
     for (auto s : dropped) if (gc_update_fresh_status_blames_clock(s)) return 15109;
     return 0;

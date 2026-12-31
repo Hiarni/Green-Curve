@@ -775,7 +775,9 @@ def check_all(ctx, require_text, forbid_text, require_order, harness_source_path
     require_text(_p(ctx, "main_service_update_worker.cpp"), "gate.updateAvailable",
                  "install enforces the latest update decision")
     require_text(_p(ctx, "main_service_update_worker.cpp"), "gc_update_fresh_time_valid",
-                 "staged packages do not outlive signed freshness")
+                 "a staged package needs signed metadata that fits the clock")
+    forbid_text(_p(ctx, "update_freshness_policy.h"), ">= fresh->expires",
+                "a signature that lapses strands every copy once nobody renews it")
     check_cache_is_reverified_not_trusted(ctx, require_text, forbid_text,
                                           require_order)
     check_update_is_actually_surfaced(ctx, require_text, require_order)

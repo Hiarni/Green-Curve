@@ -1,9 +1,9 @@
 name: Update freshness
 
-# Daily reminder to renew the signed v2 update-freshness envelope.  Clients
-# refuse update metadata once it expires, and renewal is a maintainer action
-# (release_post.py --renew-freshness).  This job fails ten days before expiry;
-# GitHub notifies the maintainer about a failed scheduled run.  It reads only
+# Daily check that installed copies can use the published update metadata.
+# Copies up to 0.35.0 refuse it once it expires, so while that is the latest
+# release this job fails ten days before (release_post.py --renew-freshness);
+# for later releases only unusable metadata fails it.  GitHub notifies the maintainer about a failed scheduled run.  It reads only
 # public release assets and needs no secrets.
 #
 # GitHub pauses scheduled workflows after 60 days without repository activity;

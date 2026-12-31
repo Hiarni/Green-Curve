@@ -871,7 +871,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     if (gc_update_fresh_parse((const char*)data, size, 2000000000LL, &fresh)) {
         GC_FUZZ_CHECK(fresh.manifestOffset < size, "freshness accepted an empty manifest");
         GC_FUZZ_CHECK(gc_update_fresh_time_valid(&fresh, 2000000000LL), "freshness escaped its time gate");
-        GC_FUZZ_CHECK(!gc_update_fresh_time_valid(&fresh, fresh.expires), "expiry boundary was accepted");
+        GC_FUZZ_CHECK(gc_update_fresh_time_valid(&fresh, fresh.expires), "accepted metadata lapsed with time");
         GcUpdateManifest enclosed;
         gc_update_manifest_parse((const char*)data + fresh.manifestOffset,
             size - fresh.manifestOffset, &enclosed);

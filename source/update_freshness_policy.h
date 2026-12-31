@@ -6,7 +6,11 @@
 #include "update_manifest_policy.h"
 
 // Additive signed envelope: fixed header followed by the unchanged v1 manifest.
-// No unsigned fallback. A channel attacker cannot renew an expired signature.
+// No unsigned fallback.  `expires` is no refusal: a signature stays valid, so an
+// installed copy keeps finding updates however long the last release is ago.
+// Copies up to 0.35.0 do refuse it, hence the field and its 30-day bound stay.
+// Against older documents stand the refusal to downgrade and the notice when
+// the channel goes backwards (update_channel_policy.h).
 #define GC_UPDATE_FRESH_MANIFEST_ASSET "greencurve-update-v2.txt"
 #define GC_UPDATE_FRESH_SIGNATURE_ASSET "greencurve-update-v2.sig"
 enum { GC_UPDATE_FRESH_MAX_BYTES = GC_UPDATE_MANIFEST_MAX_BYTES + 128,
@@ -19,17 +23,15 @@ struct GcUpdateFreshness {
 };
 
 // Why a signed envelope was refused.  The distinction is the user's remedy:
-// EXPIRED means the publisher has not renewed the metadata yet (nothing on
-// this PC is wrong, and a later check recovers), FUTURE and NO_CLOCK mean this
-// PC's clock is the problem, MALFORMED/BAD_LIFETIME mean the release tooling
-// produced something this build will never accept.
+// FUTURE and NO_CLOCK mean this PC's clock is the problem, MALFORMED and
+// BAD_LIFETIME mean the release tooling produced something this build will never
+// accept.
 enum GcUpdateFreshStatus {
     GC_UPDATE_FRESH_OK = 0,
     GC_UPDATE_FRESH_MALFORMED,
     GC_UPDATE_FRESH_BAD_LIFETIME,
     GC_UPDATE_FRESH_NO_CLOCK,
     GC_UPDATE_FRESH_FUTURE,
-    GC_UPDATE_FRESH_EXPIRED,
 };
 
 static inline GcUpdateFreshStatus gc_update_fresh_time_status(
@@ -41,7 +43,6 @@ static inline GcUpdateFreshStatus gc_update_fresh_time_status(
     if (now <= 0) return GC_UPDATE_FRESH_NO_CLOCK;
     if (fresh->issued > now && fresh->issued - now > GC_UPDATE_FRESH_CLOCK_SKEW)
         return GC_UPDATE_FRESH_FUTURE;
-    if (now >= fresh->expires) return GC_UPDATE_FRESH_EXPIRED;
     return GC_UPDATE_FRESH_OK;
 }
 static inline bool gc_update_fresh_time_valid(const GcUpdateFreshness* fresh, long long now) {
@@ -54,10 +55,7 @@ static inline bool gc_update_fresh_status_blames_clock(GcUpdateFreshStatus statu
 static inline const char* gc_update_fresh_status_text(GcUpdateFreshStatus status) {
     switch (status) {
         case GC_UPDATE_FRESH_OK:
-            return "Signed update metadata is current";
-        case GC_UPDATE_FRESH_EXPIRED:
-            return "The published update information has expired and is waiting to be "
-                   "renewed; Green Curve will check again later";
+            return "Signed update metadata is usable";
         case GC_UPDATE_FRESH_FUTURE:
             return "The published update information is dated in the future; check "
                    "this PC's date and time";

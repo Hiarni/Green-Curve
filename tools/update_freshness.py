@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 # SPDX-License-Identifier: MIT
-"""Additive signed metadata for clients requiring a bounded publication age."""
+"""Additive signed metadata; copies up to 0.35.0 refuse it after its lifetime."""
 import re
 import time
 

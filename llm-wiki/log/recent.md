@@ -15,6 +15,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   (`fan-control.md`, 15404, 15405).
 - **All-users default:** a sign-in from before the service start at boot counts
   (`auto-restore-policy.md`, 15406).
+- **Updates:** the signature no longer lapses; copies up to 0.35.0 still refuse it
+  after 30 days. Signing keys can be encrypted with a password backup, and the
+  release tools can sign with NEXT (`updates.md`, freshness and key rotation).
 
 ## 2026-12-31: Whole flows from start to end
 

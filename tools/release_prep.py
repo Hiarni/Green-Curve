@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 import update_manifest_tools
+import update_public_keys
 
 _RELEASE_HEADING = re.compile(r"^## (\d+\.\d+(?:\.\d+)?)$", re.MULTILINE)
 ALLOWED_CATEGORIES = frozenset(
@@ -111,16 +112,15 @@ def check_ssh_key_passphrase(key_path):
     return True, res.stdout.strip()
 
 
-def check_update_signing_key(root, key_path=None):
+def check_update_signing_key(root, key_path=None, slot="active"):
     """Validate offline update signing key existence, owner-only ACL, and public key match."""
     root = Path(root)
     if key_path:
         key = Path(key_path)
     else:
-        userprofile = os.environ.get("USERPROFILE") or os.environ.get("HOME")
-        if not userprofile:
+        key = update_public_keys.default_key_path(slot)
+        if not key:
             return False, "could not determine user profile directory"
-        key = Path(userprofile) / ".greencurve-keys" / "update-signing-key.txt"
     if not key.exists():
         return False, f"update signing key not found at {key}"
 
@@ -145,11 +145,10 @@ def check_update_signing_key(root, key_path=None):
         return False, "could not parse public key hex from update_signing.py"
     pubkey_hex = m_hex.group(1).lower()
 
-    header_text = (root / "source" / "update_verify_keys.h").read_text(encoding="utf-8")
-    m_head = re.search(r"GC_UPDATE_PUBLIC_KEY_ACTIVE\[[^\]]+\]\s*=\s*\{(.*?)\};", header_text, re.DOTALL)
-    if not m_head:
-        return False, "could not find GC_UPDATE_PUBLIC_KEY_ACTIVE in update_verify_keys.h"
-    expected_hex = bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", m_head.group(1))).hex().lower()
+    try:
+        expected_hex = update_public_keys.key_hex(root, slot)
+    except (OSError, ValueError) as exc:
+        return False, str(exc)
     if pubkey_hex != expected_hex:
         return False, f"public key mismatch: derived {pubkey_hex}, expected {expected_hex}"
 
@@ -174,7 +173,7 @@ def require_rpm_public_key(root):
                          "needs the public half of its rpm signing key (llm-wiki/linux-scaffold.md)")
 
 
-def run_preflight(root, key_path=None):
+def run_preflight(root, key_path=None, slot="active"):
     root = Path(root)
     print("=== Release preflight validation ===")
     check_repo(root)
@@ -182,10 +181,10 @@ def run_preflight(root, key_path=None):
     require_rpm_public_key(root)
 
     print("Checking offline update signing key...")
-    ok, detail = check_update_signing_key(root, key_path)
+    ok, detail = check_update_signing_key(root, key_path, slot)
     if not ok:
         raise ValueError(f"update signing key check failed: {detail}")
-    print(f"  Update signing key OK (matches GC_UPDATE_PUBLIC_KEY_ACTIVE): {detail[:16]}...{detail[-16:]}")
+    print(f"  Update signing key OK (matches the {slot} slot): {detail[:16]}...{detail[-16:]}")
 
     userprofile = os.environ.get("USERPROFILE") or os.environ.get("HOME")
     if userprofile:
@@ -289,11 +288,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preflight", action="store_true", help="Run full preflight checks including local signing keys")
     parser.add_argument("--key", help="Path to offline update signing private key")
+    update_public_keys.add_slot_argument(parser)
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
     if args.preflight:
-        run_preflight(root, args.key)
+        run_preflight(root, args.key, args.signing_slot)
     else:
         check_repo(root)
 

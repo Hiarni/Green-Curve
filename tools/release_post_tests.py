@@ -33,7 +33,9 @@ class ReleasePublicationTests(unittest.TestCase):
         (self.root / "source").mkdir()
         (self.root / "source" / "update_verify_keys.h").write_text(
             "unsigned char GC_UPDATE_PUBLIC_KEY_ACTIVE[64] = {" +
-            ", ".join(["0x01"] * 64) + "};", encoding="utf-8")
+            ", ".join(["0x01"] * 64) + "};\nunsigned char GC_UPDATE_PUBLIC_KEY_NEXT[64] = {" +
+            ", ".join(["0x02"] * 64) + "};\n*const GC_UPDATE_PUBLIC_KEYS[] = {"
+            "GC_UPDATE_PUBLIC_KEY_ACTIVE, GC_UPDATE_PUBLIC_KEY_NEXT};", encoding="utf-8")
         (self.root / "CHANGELOG.en.md").write_text(
             f"## {_VERSION}\nRelease fixture.\n", encoding="utf-8")
         self.key = self.root / "placeholder.txt"

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 # SPDX-License-Identifier: MIT
-"""Fail while the published update freshness envelope is close to expiry.
+"""Fail while the published update metadata is something clients refuse.
 
-Clients refuse update metadata once its signed v2 envelope expires, and
-renewing it (`release_post.py --renew-freshness`) is a maintainer action.
-`.github/workflows/freshness.yml` runs this every day, so a failing scheduled
-run is the reminder, RENEW_AHEAD_DAYS before clients would notice anything.
+Copies up to LAST_REFUSING_EXPIRY refuse the signed v2 envelope once it expires,
+and renewing it (`release_post.py --renew-freshness`) is a maintainer action.
+While such a release is the latest one, a failing scheduled run of
+`.github/workflows/freshness.yml` is the reminder, RENEW_AHEAD_DAYS before
+clients would notice anything.  From the next release on expiry is only reported:
+newer copies accept the envelope, and older ones had its 30 days to update.
 
 Reads only what an anonymous client reads (the v2 pair from
-releases/latest/download) plus the public key in source/update_verify_keys.h:
+releases/latest/download) plus the public keys in source/update_verify_keys.h:
 no credentials, no signing key, nothing written.
 
 Exit status: 0 current, 1 renew now (or expired/invalid), 2 could not check.
@@ -20,6 +22,7 @@ import base64
 import binascii
 import hashlib
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -28,6 +31,7 @@ from pathlib import Path
 
 import release_post
 import update_freshness
+import update_public_keys
 import update_signing
 
 RENEW_AHEAD_DAYS = 10
@@ -35,6 +39,7 @@ CLOCK_SKEW_SECONDS = 300  # GC_UPDATE_FRESH_CLOCK_SKEW in update_freshness_polic
 # The one release here that was published without signed update metadata.  While
 # it is the latest there is nothing to renew; any later one must carry the pair.
 RELEASE_WITHOUT_METADATA = "0.34.0"
+LAST_REFUSING_EXPIRY = "0.35.0"
 
 
 def nothing_to_renew(latest_url):
@@ -43,25 +48,35 @@ def nothing_to_renew(latest_url):
     return path.rstrip("/").endswith("/releases/tag/" + RELEASE_WITHOUT_METADATA)
 
 
-def assess(envelope, signature_text, pubkey_hex, now, renew_ahead_seconds):
+def expiry_matters(manifest):
+    """Whether the copies this release replaces include none that ignore expiry."""
+    match = re.search(rb"^version=([0-9.]+)$", manifest, re.MULTILINE)
+    if not match:
+        return True
+    parts = [[int(part) for part in text.split(".")]
+             for text in (match.group(1).decode("ascii").strip("."), LAST_REFUSING_EXPIRY)]
+    return parts[0] <= parts[1]
+
+
+def assess(envelope, signature_text, pubkeys_hex, now, renew_ahead_seconds):
     """(ok, message) for one delivered v2 pair.  Pure: no network, no clock."""
     try:
         signature = base64.b64decode(signature_text.strip(), validate=True)
     except (binascii.Error, ValueError):
         return False, "the delivered v2 signature is not valid base64"
-    raw = bytes.fromhex(pubkey_hex)
-    point = (int.from_bytes(raw[:update_signing.KEY_BYTES], "big"),
-             int.from_bytes(raw[update_signing.KEY_BYTES:], "big"))
-    if not update_signing.verify(point, envelope, signature):
-        return False, ("the delivered v2 envelope does not verify against "
-                       "GC_UPDATE_PUBLIC_KEY_ACTIVE")
+    if not any(update_signing.verify(update_signing.point_from_hex(key), envelope, signature)
+               for key in pubkeys_hex):
+        return False, "the delivered v2 envelope does not verify against any embedded key"
     try:
-        issued, expires, _ = update_freshness.read_header(envelope)
+        issued, expires, offset = update_freshness.read_header(envelope)
     except ValueError as error:
         return False, f"the delivered v2 envelope is malformed: {error}"
     when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(expires))
     if issued > now + CLOCK_SKEW_SECONDS:
         return False, "the v2 envelope is dated in the future; clients refuse it"
+    if not expiry_matters(envelope[offset:]):
+        return True, (f"the v2 envelope is valid; copies up to {LAST_REFUSING_EXPIRY} "
+                      f"accept it until {when}, newer ones without a limit")
     remaining = expires - now
     if remaining <= 0:
         return False, (f"the v2 envelope EXPIRED at {when}; clients refuse update "
@@ -91,12 +106,10 @@ def run_self_tests():
     # A throwaway key derived from a fixed label: no key material in the file.
     private_key = int.from_bytes(
         hashlib.sha256(b"freshness_watch self-test").digest(), "big") % (update_signing.N - 1) + 1
-    public = update_signing.public_key_bytes(
-        update_signing.public_key_from_private(private_key)).hex()
-    other = update_signing.public_key_bytes(
-        update_signing.public_key_from_private(private_key + 1)).hex()
+    public, other = ([update_signing.public_key_bytes(
+        update_signing.public_key_from_private(key)).hex()] for key in (private_key, private_key + 1))
     issued = 1_800_000_000
-    envelope = update_freshness.build_envelope(b"format=1\nversion=1.2.3\n", issued)
+    envelope = update_freshness.build_envelope(b"format=1\nversion=0.35.0\n", issued)
     expires = issued + update_freshness.MAX_LIFETIME
     signature = base64.b64encode(update_signing.sign(private_key, envelope)).decode()
     ahead = RENEW_AHEAD_DAYS * 86400
@@ -114,10 +127,19 @@ def run_self_tests():
     ok, message = assess(envelope, signature, public,
                          issued - CLOCK_SKEW_SECONDS - 1, ahead)
     assert not ok and "future" in message, message
-    tampered = envelope.replace(b"1.2.3", b"1.2.4")
+    tampered = envelope.replace(b"0.35.0", b"0.35.1")
     assert not assess(tampered, signature, public, issued, ahead)[0]
     assert not assess(envelope, signature, other, issued, ahead)[0]
     assert not assess(envelope, "not base64!", public, issued, ahead)[0]
+    # A key change: what any embedded key signed counts.
+    assert assess(envelope, signature, [other[0], public[0]], issued, ahead)[0]
+    # From the next release on, expiry is reported and fails nothing.
+    for version in (b"0.35.1", b"0.36", b"1.0.0", b"0.100.0"):
+        later = update_freshness.build_envelope(b"format=1\nversion=" + version + b"\n", issued)
+        signed = base64.b64encode(update_signing.sign(private_key, later)).decode()
+        ok, message = assess(later, signed, public, expires + 400 * 86400, ahead)
+        assert ok and "without a limit" in message, message
+    assert expiry_matters(b"version=0.34.9\n") and expiry_matters(b"format=1\n")
     unsigned_header = b"freshness=1\nissued=5\nexpires=4\n"
     bad = base64.b64encode(update_signing.sign(private_key, unsigned_header)).decode()
     ok, message = assess(unsigned_header, bad, public, 4, ahead)
@@ -163,11 +185,11 @@ def main(argv=None):
         signature, final_url = release_post.fetch_url(
             f"{base}/{update_freshness.SIGNATURE_ASSET}")
         _require_allowlisted_host(final_url)
-        pubkey_hex = release_post.extract_active_public_key_hex(root)
+        pubkeys_hex = update_public_keys.listed(root).values()
     except (OSError, ValueError) as error:
         _report_failure(f"could not check the published freshness envelope: {error}")
         return 2
-    ok, message = assess(envelope, signature.decode("ascii", "replace"), pubkey_hex,
+    ok, message = assess(envelope, signature.decode("ascii", "replace"), pubkeys_hex,
                          int(time.time()), args.renew_ahead_days * 86400)
     if not ok:
         _report_failure(message)

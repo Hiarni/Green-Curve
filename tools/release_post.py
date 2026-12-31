@@ -8,11 +8,12 @@ Implements sections 5.4, 5.5, and 5.6 of update-procedure.md:
 2. Requires both installers and checks their SHA-256 digests against release .sha256 assets.
 3. Verifies both installers' provenance against the reviewed release commit and workflow.
 4. Generates the floorless manifest and ECDSA signature via tools/update_signing.py prepare.
-5. Verifies the signature against GC_UPDATE_PUBLIC_KEY_ACTIVE in source/update_verify_keys.h.
+5. Verifies the signature against the signing slot's key in source/update_verify_keys.h
+   (ACTIVE, or NEXT with --signing-slot next during a key change).
 6. Uploads greencurve-update-manifest.txt and greencurve-update-manifest.sig.
 7. Performs anonymous post-publication checks:
    - Fetches manifest and signature from anonymous releases/latest/download URLs.
-   - Verifies signature over network bytes against GC_UPDATE_PUBLIC_KEY_ACTIVE.
+   - Verifies signature over network bytes against the same key.
    - Verifies byte equality between local and fetched manifest/sig.
    - Downloads setup executables from signed manifest URLs; verifies sizes, hashes, and allowlisted hosts.
    - Reports whether the release page body equals the CHANGELOG.en.md extraction.
@@ -24,6 +25,7 @@ the full reviewed SHA. GitHub's release tag must resolve to that same commit.
 import argparse
 import update_freshness
 import update_manifest_tools
+import update_public_keys
 import hashlib
 import json
 import os
@@ -47,25 +49,6 @@ ALLOWLISTED_REDIRECT_HOSTS = frozenset({
 INSTALLER_ARCHES = ("x64", "arm64")
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
 MAX_CLOCK_OFFSET = 120  # seconds; clients allow 300
-
-
-def get_default_key_path():
-    userprofile = os.environ.get("USERPROFILE") or os.environ.get("HOME")
-    if not userprofile:
-        return None
-    return Path(userprofile) / ".greencurve-keys" / "update-signing-key.txt"
-
-
-def extract_active_public_key_hex(root_dir):
-    header_path = Path(root_dir) / "source" / "update_verify_keys.h"
-    if not header_path.exists():
-        raise FileNotFoundError(f"missing public key header: {header_path}")
-    text = header_path.read_text(encoding="utf-8")
-    m = re.search(r"GC_UPDATE_PUBLIC_KEY_ACTIVE\[[^\]]+\]\s*=\s*\{(.*?)\};", text, re.DOTALL)
-    if not m:
-        raise ValueError("could not find GC_UPDATE_PUBLIC_KEY_ACTIVE in source/update_verify_keys.h")
-    raw_bytes = bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", m.group(1)))
-    return raw_bytes.hex()
 
 
 def sha256_file(filepath):
@@ -169,7 +152,8 @@ def require_latest_release(repo, version):
     print(f"Updater channel still targets release {version}")
 
 
-def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_commit=None):
+def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_commit=None,
+                     signing_slot="active"):
     root = Path(root_dir)
     update_manifest_tools.validate_version(version)
     if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+", repo):
@@ -202,10 +186,10 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
     if missing:
         raise ValueError("release is missing required installer assets: " + ", ".join(sorted(missing)))
 
-    active_pubkey_hex = extract_active_public_key_hex(root)
-    print(f"Active public key: {active_pubkey_hex[:16]}...{active_pubkey_hex[-16:]}")
+    signing_pubkey_hex = update_public_keys.key_hex(root, signing_slot)
+    print(f"Signing with the {signing_slot} key: {signing_pubkey_hex[:16]}...{signing_pubkey_hex[-16:]}")
 
-    key_file = Path(key_path) if key_path else get_default_key_path()
+    key_file = Path(key_path) if key_path else update_public_keys.default_key_path(signing_slot)
     if not key_file or not key_file.exists():
         raise FileNotFoundError(f"update signing key not found: {key_file}")
 
@@ -262,12 +246,12 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
             raise FileNotFoundError("update_signing.py prepare failed to emit manifest or signature")
 
         # 5. Verify locally before upload
-        print("Verifying manifest signature against active public key...")
+        print("Verifying manifest signature against the chosen public key...")
         run_command([
             sys.executable, str(root / "tools" / "update_signing.py"),
             "verify", str(manifest_file),
             "--sig", str(sig_file),
-            "--pubkey", active_pubkey_hex
+            "--pubkey", signing_pubkey_hex
         ])
         print("  Local signature verification passed.")
 
@@ -281,7 +265,7 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
             raise ValueError("freshness metadata is not bound to the prepared manifest")
         run_command([sys.executable, str(root / "tools" / "update_signing.py"),
                      "verify", str(fresh_manifest), "--sig", str(fresh_sig),
-                     "--pubkey", active_pubkey_hex])
+                     "--pubkey", signing_pubkey_hex])
         if dry_run:
             print("\n[DRY-RUN] Both installers' provenance and the local signature verified. "
                   "Skipping upload and anonymous delivery verification.")
@@ -322,7 +306,7 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
             sys.executable, str(root / "tools" / "update_signing.py"),
             "verify", str(verify_dir / "manifest.txt"),
             "--sig", str(verify_dir / "manifest.sig"),
-            "--pubkey", active_pubkey_hex
+            "--pubkey", signing_pubkey_hex
         ])
         print("  Anonymous manifest signature verified over network bytes.")
 
@@ -401,6 +385,8 @@ def run_self_tests():
     simulate_release_tests.run_tests()
     import freshness_watch
     freshness_watch.run_self_tests()
+    import update_key_store
+    update_key_store.run_self_tests()
 
     print("release_post self-tests passed")
     return True
@@ -411,11 +397,12 @@ def main():
     parser.add_argument("--version", help="Release version (defaults to VERSION file)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repository (default: {DEFAULT_REPO})")
     parser.add_argument("--key", help="Path to offline update signing private key")
+    update_public_keys.add_slot_argument(parser)
     parser.add_argument("--source-commit", help="Full reviewed release commit SHA (defaults to the local release tag)")
     parser.add_argument("--dry-run", action="store_true", help="Verify both installers' provenance and sign locally without uploading")
     parser.add_argument("--renew-freshness", action="store_true",
-                        help="Re-sign ONLY the 30-day v2 freshness pair of the latest release "
-                             "(see tools/release_renew.py); never touches v1 or installers")
+                        help="Re-sign ONLY the v2 pair of the latest release, for copies that still "
+                             "refuse it after 30 days (tools/release_renew.py)")
     parser.add_argument("--self-test", action="store_true", help="Run internal self-tests")
     args = parser.parse_args()
 
@@ -437,10 +424,12 @@ def main():
             import release_renew
             release_renew.run_renew_freshness(args.repo, version, args.key, root_dir,
                                               dry_run=args.dry_run,
-                                              source_commit=args.source_commit)
+                                              source_commit=args.source_commit,
+                                              signing_slot=args.signing_slot)
         else:
             run_post_release(args.repo, version, args.key, root_dir,
-                             dry_run=args.dry_run, source_commit=args.source_commit)
+                             dry_run=args.dry_run, source_commit=args.source_commit,
+                             signing_slot=args.signing_slot)
     except Exception as e:
         sys.exit(f"error: {e}")
 

@@ -30,7 +30,9 @@ class FreshnessRenewalTests(unittest.TestCase):
         (self.root / "source").mkdir()
         (self.root / "source" / "update_verify_keys.h").write_text(
             "unsigned char GC_UPDATE_PUBLIC_KEY_ACTIVE[64] = {" +
-            ", ".join(["0x01"] * 64) + "};", encoding="utf-8")
+            ", ".join(["0x01"] * 64) + "};\nunsigned char GC_UPDATE_PUBLIC_KEY_NEXT[64] = {" +
+            ", ".join(["0x02"] * 64) + "};\n*const GC_UPDATE_PUBLIC_KEYS[] = {"
+            "GC_UPDATE_PUBLIC_KEY_ACTIVE, GC_UPDATE_PUBLIC_KEY_NEXT};", encoding="utf-8")
         self.key = self.root / "placeholder.txt"
         self.key.write_text("placeholder; signing is mocked", encoding="utf-8")
         staging = self.root / "staging"
@@ -47,7 +49,7 @@ class FreshnessRenewalTests(unittest.TestCase):
             self.v1, _NOW - 40 * 24 * 3600)
         self.remote[update_freshness.SIGNATURE_ASSET] = b"old v2 signature\n"
         self.latest = _VERSION
-        self.events, self.uploads = [], []
+        self.events, self.uploads, self.pubkeys = [], [], {}
         self.failing_uploads = 0
         self.upload_error = RuntimeError("fixture connection lost")
         self.server_now = _NOW
@@ -97,6 +99,8 @@ class FreshnessRenewalTests(unittest.TestCase):
                 self.remote[Path(name).name] = Path(name).read_bytes()
             return ""
         if cmd[2] == "verify":
+            self.pubkeys.setdefault(Path(cmd[3]).name, []).append(
+                {cmd[i + 1][:2] for i, arg in enumerate(cmd) if arg == "--pubkey"})
             self.events.append("verify-" + Path(cmd[3]).name)
             if self.bad_signature and Path(cmd[3]).name == self.bad_signature:
                 raise RuntimeError("fixture signature rejected")
@@ -138,6 +142,16 @@ class FreshnessRenewalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "clock"):
             self.renew()
         self.assertNotIn("sign", self.events)
+
+    def test_a_key_change_signs_with_next_and_accepts_what_clients_accept(self):
+        for slot, used in (("active", "01"), ("next", "02")):
+            self.pubkeys.clear()
+            self.renew(signing_slot=slot)
+            self.assertEqual(self.pubkeys[release_renew.V1_MANIFEST][0], {"01", "02"})
+            for keys in self.pubkeys[update_freshness.MANIFEST_ASSET]:
+                self.assertEqual(keys, {used})
+        with self.assertRaisesRegex(ValueError, "slot"):
+            self.renew(signing_slot="previous")
 
     def renew(self, **kwargs):
         with contextlib.redirect_stdout(self.output):

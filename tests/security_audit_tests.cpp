@@ -351,7 +351,7 @@ int run_security_audit_tests() {
     GcUpdateFreshness fresh = {};
     if (!gc_update_fresh_parse(envelope, sizeof(envelope)-1, now, &fresh)) return 6201;
     if (strcmp(envelope + fresh.manifestOffset, "format=1\n")) return 6202;
-    if (gc_update_fresh_parse(envelope, sizeof(envelope)-1, now+100, &fresh)) return 6203;
+    if (!gc_update_fresh_parse(envelope, sizeof(envelope)-1, now+100, &fresh)) return 6203;
     if (gc_update_fresh_parse(envelope, sizeof(envelope)-1, now-301, &fresh)) return 6204;
     if (!gc_update_fresh_parse(envelope, sizeof(envelope)-1, now-300, &fresh)) return 6205;
     const char legacy[] = "format=1\nversion=1.2.3\n";

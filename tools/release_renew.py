@@ -2,17 +2,17 @@
 # SPDX-License-Identifier: MIT
 """Renew ONLY the signed freshness envelope of the latest published release.
 
-New updater clients refuse update metadata older than 30 days
-(tools/update_freshness.py, source/update_freshness_policy.h), so the latest
-release's `greencurve-update-v2.txt`/`.sig` must be re-signed before then or
-every such client stops seeing updates.  This is the automated form of the
+Copies up to 0.35.0 refuse update metadata older than 30 days, so while such a
+copy should still find the latest release its `greencurve-update-v2.txt`/`.sig`
+must be re-signed before then.  Later copies accept it without a limit
+(source/update_freshness_policy.h).  This is the automated form of the
 renewal runbook, with the same gates as initial publication:
 
 1. The GitHub tag resolves to the reviewed commit, and the release is the
    current `releases/latest` (renewing anything else changes nothing clients
    fetch).
-2. The PUBLISHED v1 manifest's signature verifies against the compiled active
-   key, and it names exactly the published installers by size and SHA-256,
+2. The PUBLISHED v1 manifest's signature verifies against one of the
+   embedded keys, and it names exactly the published installers by size and SHA-256,
    both of which carry release-workflow provenance for that commit.
 3. A new envelope is signed over those EXACT v1 bytes; the v1 pair and the
    installers are never regenerated or uploaded.
@@ -31,6 +31,7 @@ from pathlib import Path
 import release_post
 import update_freshness
 import update_manifest_tools
+import update_public_keys
 
 V1_MANIFEST = "greencurve-update-manifest.txt"
 V1_SIGNATURE = "greencurve-update-manifest.sig"
@@ -40,10 +41,11 @@ def _manifest_entries(payload):
     return update_manifest_tools.parse_manifest(payload)
 
 
-def _verify_signature(root, manifest, signature, pubkey_hex):
+def _verify_signature(root, manifest, signature, pubkey_hex=None):
+    """Against the given key, or like a client against every accepted one."""
+    keys = ["--pubkey", pubkey_hex] if pubkey_hex else update_public_keys.verify_arguments(root)
     release_post.run_command([sys.executable, str(root / "tools" / "update_signing.py"),
-                              "verify", str(manifest), "--sig", str(signature),
-                              "--pubkey", pubkey_hex])
+                              "verify", str(manifest), "--sig", str(signature), *keys])
 
 
 def _check_published_installers(entries, version, directory):
@@ -140,7 +142,7 @@ def publish_metadata(repo, version, work, info, v1_pair, v2_pair):
 
 
 def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
-                        source_commit=None, now=None):
+                        source_commit=None, now=None, signing_slot="active"):
     root = Path(root_dir)
     update_manifest_tools.validate_version(version)
     if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+", repo):
@@ -166,8 +168,8 @@ def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
     if missing:
         raise ValueError("release is missing assets needed for renewal: " + ", ".join(sorted(missing)))
 
-    pubkey_hex = release_post.extract_active_public_key_hex(root)
-    key_file = Path(key_path) if key_path else release_post.get_default_key_path()
+    pubkey_hex = update_public_keys.key_hex(root, signing_slot)
+    key_file = Path(key_path) if key_path else update_public_keys.default_key_path(signing_slot)
     if not key_file or not key_file.exists():
         raise FileNotFoundError(f"update signing key not found: {key_file}")
 
@@ -184,7 +186,7 @@ def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
         if not v1_manifest.is_file() or not v1_signature.is_file():
             raise FileNotFoundError("published v1 manifest or signature did not download")
         print("Verifying the published v1 manifest signature...")
-        _verify_signature(root, v1_manifest, v1_signature, pubkey_hex)
+        _verify_signature(root, v1_manifest, v1_signature)
         v1_bytes = v1_manifest.read_bytes()
         installers = _check_published_installers(_manifest_entries(v1_bytes), version, work)
         print("Verifying both installers' provenance before using the key...")
