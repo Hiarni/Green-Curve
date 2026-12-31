@@ -136,7 +136,7 @@ static bool gc_update_http_open(const char* url, GcUpdateHttpHandles* handles,
     tls13 = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
 #endif
     bool tls12Only = false;
-    const DWORD error = gc_update_apply_tls_policy(
+    const DWORD tlsError = gc_update_apply_tls_policy(
         WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2, tls13, ERROR_INVALID_PARAMETER,
         [&](unsigned long mask) -> unsigned long {
             DWORD protocols = mask;
@@ -144,10 +144,10 @@ static bool gc_update_http_open(const char* url, GcUpdateHttpHandles* handles,
                                     &protocols, sizeof(protocols)) ? 0 : GetLastError();
         }, &tls12Only);
     if (tls12Only)
-        debug_log("update fetch: this Windows has no TLS 1.3; using TLS 1.2 only (error=%lu)\n", error);
-    if (error) {
+        debug_log("update fetch: this Windows has no TLS 1.3; using TLS 1.2 only (error=%lu)\n", tlsError);
+    if (tlsError) {
         StringCchPrintfA(err, errSize,
-                         "cannot enforce updater TLS policy (error %lu)", error);
+                         "cannot enforce updater TLS policy (error %lu)", tlsError);
         gc_update_http_close(handles);
         return false;
     }

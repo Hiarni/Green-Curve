@@ -34,9 +34,9 @@ static inline bool win32_directory_holds_file(const WCHAR* directory, const WCHA
     WCHAR inside[MAX_PATH] = {};
     const int directoryLength = lstrlenW(directory), nameLength = lstrlenW(name);
     if (!directoryLength || !nameLength || directoryLength + 1 + nameLength >= MAX_PATH) return false;
-    lstrcpyW(inside, directory);
+    CopyMemory(inside, directory, (SIZE_T)directoryLength * sizeof(WCHAR));
     inside[directoryLength] = L'\\';
-    lstrcpyW(inside + directoryLength + 1, name);
+    CopyMemory(inside + directoryLength + 1, name, (SIZE_T)(nameLength + 1) * sizeof(WCHAR));
     return win32_paths_name_same_file(inside, file);
 }
 
