@@ -85,4 +85,23 @@ static inline GcUpdateRestoreDecision gc_update_restore_decide(
     return GC_UPDATE_RESTORE_APPLY;
 }
 
+// Whether a capture has lost the install it was made for.
+//
+// The version and age gates above cannot see this: the same version installed
+// by hand an hour later passes both, and the capture would then replace what
+// the user has set since.  An accepted install that reports FAILED will not
+// consume its capture, and a completed hardware write makes it out of date.
+static inline bool gc_update_capture_abandoned(bool installAccepted,
+                                               bool updateFailed,
+                                               bool settingsWritten) {
+    return settingsWritten || (installAccepted && updateFailed);
+}
+
+// Whether the end of one INSTALL request leaves its capture without a use.
+// Only the service's answer counts; an answer that could not be delivered to a
+// closing window belongs to an install that is running.
+static inline bool gc_update_capture_refused(bool captured, bool accepted) {
+    return captured && !accepted;
+}
+
 #endif  // GREEN_CURVE_UPDATE_RESTORE_POLICY_H

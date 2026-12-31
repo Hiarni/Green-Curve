@@ -165,12 +165,19 @@ static bool service_update_start_worker(GcUpdateWorkKind kind, char* err, size_t
             set_message(err, errSize, "An update operation is already running");
             return false;
         }
+        // Installing again after a failure: the answer to this request must not
+        // carry the old FAILED, which clients read as this install's result.
+        if (kind == GC_UPDATE_WORK_INSTALL) {
+            g_updateState.phase = SERVICE_UPDATE_PHASE_VERIFYING;
+            g_updateState.detail[0] = 0;
+        }
     }
     HANDLE thread = CreateThread(nullptr, 0, service_update_worker_thread,
                                  (LPVOID)(uintptr_t)kind, 0, nullptr);
     if (!thread) {
         GcUpdateStateLock guard;
         g_updateState.workerRunning = false;
+        if (kind == GC_UPDATE_WORK_INSTALL) g_updateState.phase = SERVICE_UPDATE_PHASE_FAILED;
         set_message(err, errSize, "Cannot start the update worker (error %lu)",
                     GetLastError());
         return false;

@@ -3442,6 +3442,14 @@ static int run_all_tests(int argc, char** argv) {
     // still agree.  Asserted rather than assumed, because the spelling of
     // VERSION was an open question right up to the release commit.
     {
+        // The capture loses its use when its install fails or settings change.
+        if (!gc_update_capture_abandoned(true, true, false) ||
+            !gc_update_capture_abandoned(false, false, true)) return 15140;
+        if (gc_update_capture_abandoned(true, false, false) ||
+            gc_update_capture_abandoned(false, true, false)) return 15141;
+        // An accepted install keeps it, delivered answer or not.
+        if (gc_update_capture_refused(true, true) || gc_update_capture_refused(false, false) ||
+            !gc_update_capture_refused(true, false)) return 15142;
         if (gc_update_restore_decide("0.26.0", "0.26.0", 30) !=
             GC_UPDATE_RESTORE_APPLY) return 5217;
         if (gc_update_restore_decide("0.26.0", "0.26", 30) !=

@@ -38,6 +38,24 @@ struct GuiUpdateCache {
 static GuiUpdateCache g_guiUpdate = {};
 static SRWLOCK g_guiUpdateLock = SRWLOCK_INIT;
 
+#ifndef GREEN_CURVE_SERVICE_BINARY
+#include "update_restore_policy.h"
+// Set once the service accepted an INSTALL that has a settings capture.
+static volatile LONG g_guiUpdateCaptureArmed = 0;
+// gui_update_settings_handoff.cpp, compiled after this shard.
+static void gui_update_discard_pending_restore();
+
+// Called for every response and for every completed Apply/Reset, on any thread.
+static void gui_update_drop_abandoned_capture(bool updateFailed, bool settingsWritten) {
+    const bool armed = InterlockedExchangeAdd(&g_guiUpdateCaptureArmed, 0) != 0;
+    if (!gc_update_capture_abandoned(armed, updateFailed, settingsWritten)) return;
+    InterlockedExchange(&g_guiUpdateCaptureArmed, 0);
+    if (armed) debug_log("update handoff: the install no longer needs its capture (failed=%d written=%d)\n",
+                         updateFailed ? 1 : 0, settingsWritten ? 1 : 0);
+    gui_update_discard_pending_restore();
+}
+#endif
+
 // Called for every successful service response.  Deliberately does not filter
 // by command: the state is stamped on all of them, and filtering would mean the
 // tray only refreshed when something happened to ask about updates.
@@ -57,6 +75,8 @@ static void gui_update_note_response(const ServiceResponse* response) {
     }
 
 #ifndef GREEN_CURVE_SERVICE_BINARY
+    gui_update_drop_abandoned_capture(
+        received.phase == SERVICE_UPDATE_PHASE_FAILED, false);
     // The service is about to run setup and cannot reach across sessions to
     // close us, so it asks here instead.  Run the app's own Exit path rather
     // than exiting abruptly: it releases the tray icon, the single-instance

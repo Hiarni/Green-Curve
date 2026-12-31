@@ -406,7 +406,7 @@ static void gui_update_dialog_apply_command_completion(
         // A refused install must not leave the pre-capture behind: nothing will
         // ever replay it, and a stale capture is restored by the NEXT update.
         if (completion->command == SERVICE_CMD_INSTALL_UPDATE &&
-            completion->settingsCaptured) {
+            gc_update_capture_refused(completion->settingsCaptured, false)) {
             gui_update_discard_pending_restore();
         }
         // The preference toggle is optimistic, so a refusal has to put the

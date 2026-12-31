@@ -368,6 +368,12 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     handoff = _p(ctx, "gui_update_settings_handoff.cpp")
     require_text(handoff, "gc_update_restore_decide",
                  "a pending restore is only replayed for the exact update")
+    client = _p(ctx, "gui_update_client.cpp")
+    require_text(client, "received.phase == SERVICE_UPDATE_PHASE_FAILED, false);",
+                 "a failed install drops the settings captured for it")
+    require_text(_p(ctx, "ui_mutation_completion.cpp"),
+                 "if (completion->success) gui_update_drop_abandoned_capture(false, true);",
+                 "a completed Apply or Reset drops an older update capture")
     require_text(handoff, "gui_update_pending_restore_age_seconds",
                  "a stale capture is discarded instead of replayed")
 

@@ -144,6 +144,9 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
     completion->success = gui_update_send(work.command, work.autoCheck,
         work.intervalSeconds, completion->err, sizeof(completion->err));
     completion->durationMs = GetTickCount64() - started;
+    if (completion->success && work.command == SERVICE_CMD_INSTALL_UPDATE &&
+        work.settingsCaptured)
+        InterlockedExchange(&g_guiUpdateCaptureArmed, 1);
     debug_log("gui update: command %u finished off-thread durationMs=%llu success=%d error=%s\n",
               (unsigned int)work.command,
               (unsigned long long)completion->durationMs,
@@ -157,7 +160,8 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
                                  (LPARAM)completion)) {
         debug_log("gui update: command %u completion could not be posted; dropping it\n",
                   (unsigned int)work.command);
-        if (work.command == SERVICE_CMD_INSTALL_UPDATE && work.settingsCaptured) {
+        if (work.command == SERVICE_CMD_INSTALL_UPDATE &&
+            gc_update_capture_refused(work.settingsCaptured, completion->success)) {
             gui_update_discard_pending_restore();
         }
         HeapFree(GetProcessHeap(), 0, completion);

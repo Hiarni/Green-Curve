@@ -107,6 +107,9 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
         completion->success, contextCurrent, sameAuthority,
         previewDecision, &previewModel);
 
+    // What an update captured before this write is out of date now.
+    if (completion->success) gui_update_drop_abandoned_capture(false, true);
+
     // Clear the draft only when a pure reducer preview proves that this
     // successful result belongs to the current presentation and the exact
     // service/GPU generation that authorized the mutation.  A PnP/tray/service
