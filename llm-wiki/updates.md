@@ -444,6 +444,10 @@ Last verified: 2026-09-27 review follow-up. Pure/parser cases 6474-6479 and
 focused manual-launch probe failed before the fix and passes after it. A live
 elevated updater/SCM launch has not been replayed for this follow-up.
 
+The capture states what is applied, with the complete lock information, and
+never a lock that is only ticked in the editor (`settings_transfer_same_domains()`,
+15295).
+
 ### Wire, crypto, and key-storage hardening
 
 - `ServiceUpdateState` is now validated like every other wire block: enum

@@ -6,7 +6,8 @@
 // Profile I/O
 static bool load_desired_settings_from_ini(const char* path, DesiredSettings* desired, char* err, size_t errSize);
 static bool load_profile_from_config(const char* path, int slot, DesiredSettings* desired, char* err, size_t errSize, ProfileReadMode mode = PROFILE_READ_FOR_EDITOR);
-static bool save_profile_to_config(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize);
+// onlyDesired stores the given settings alone and never fills gaps from the editor or the GPU.
+static bool save_profile_to_config(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize, bool onlyDesired = false);
 static bool clear_profile_from_config(const char* path, int slot, char* err, size_t errSize);
 static bool is_profile_slot_saved(const char* path, int slot);
 static void refresh_profile_controls_from_config();

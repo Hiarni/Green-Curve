@@ -173,7 +173,7 @@ static void gui_transfer_fill_import_rows() {
     std::vector<int> assignedSlots;
     for (int i = 0; i < d.rows; ++i) {
         const auto& document = d.probe->documents[(size_t)i];
-        std::string caption = "Profile " + std::to_string(i + 1);
+        std::string caption = "Profile " + std::to_string(d.probe->legacyFile && preferred ? preferred[i] : i + 1);
         gui_profile_dialog_set_text(d.rowCheck[i], caption.c_str());
         std::string text = document.displayName[0] ? std::string(document.displayName) + ": " : std::string();
         text += profile_document_summary(document);
@@ -277,11 +277,14 @@ static void gui_transfer_completed(std::unique_ptr<GuiProfileTransferWork> work)
         if (d.probe->legacyFile && !gui_profile_dialog_combo_data(d.origin, PROFILE_LEGACY_NONE))
             gui_profile_dialog_combo_select(d.origin, d.probe->legacy.format);
         gui_transfer_fill_import_rows();
-        if (d.probe->ok) gui_transfer_status(d.probe->legacyFile ? "Older Green Curve settings file. Choose where each profile goes." :
+        if (d.probe->ok && !d.probe->skipped.empty())
+            gui_transfer_status(("Not readable and left out: " + d.probe->skipped + ".").c_str());
+        else if (d.probe->ok) gui_transfer_status(d.probe->legacyFile ? "Older Green Curve settings file. Choose where each profile goes." :
             "Choose where each profile goes.");
         else if (d.probe->needsMemoryUnit || d.probe->needsCurveMeaning)
             gui_transfer_status("This older file does not say how some values were saved. Answer the question above.");
         else gui_transfer_status((std::string("Cannot import this file: ") + d.probe->error + ".").c_str());
+        if (!d.probe->skipped.empty()) debug_log("profile-transfer: skipped %.300s\n", d.probe->skipped.c_str());
         debug_log("profile-transfer: probe ok=%d legacy=%d records=%u askMemory=%d askCurve=%d\n", d.probe->ok ? 1 : 0,
             d.probe->legacyFile ? 1 : 0, (unsigned)d.probe->documents.size(), d.probe->needsMemoryUnit ? 1 : 0,
             d.probe->needsCurveMeaning ? 1 : 0);

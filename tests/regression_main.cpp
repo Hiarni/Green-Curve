@@ -6198,6 +6198,11 @@ static int run_all_tests(int argc, char** argv) {
                 GUI_SERVICE_DISCONNECTED, false,
                 false, false, false, false, false, false, false)) return 1147;
         if (!gui_service_failure_requires_render(
+        // Clean editor, own request, input typed meanwhile, foreground rule.
+        if (!gui_mutation_may_replace_draft(false, 3, 5, true) ||
+            !gui_mutation_may_replace_draft(true, 3, 3, false) ||
+            gui_mutation_may_replace_draft(true, 3, 4, false) ||
+            gui_mutation_may_replace_draft(true, 3, 3, true)) return 15297;
                 GUI_SERVICE_SYNCING, false,
                 false, false, false, false, false, false, false) ||
             !gui_service_failure_requires_render(
@@ -14390,6 +14395,20 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
     {
         const char* defaultDirectory = "C:\\Program Files\\Green Curve";
         GcInstallerOptions options = {};
+        // A stored snapshot that adds or changes a domain is refused.
+        DesiredSettings active = {}, stored = {};
+        active.hasGpuOffset = stored.hasGpuOffset = true;
+        if (!settings_transfer_same_domains(active, stored)) return 15296;
+        stored.hasLock = true;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
+        active.hasLock = true;
+        active.lockCi = stored.lockCi = 80;
+        active.lockMHz = 2500;
+        stored.lockMHz = 2400;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
+        stored.lockMHz = 2500;
+        stored.hasFan = true;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
         {
             // Registered by an older setup under a name Windows shortens.
             GcPriorInstall dotted = {};

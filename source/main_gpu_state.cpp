@@ -339,6 +339,7 @@ static void set_gui_state_dirty(bool dirty) {
 #ifndef GREEN_CURVE_SERVICE_BINARY
     if (dirty && !g_app.guiStateDirty) gui_draft_begin_user_edit();
 #endif
+    if (dirty) ++g_app.guiDraftEdits;
     g_app.guiStateDirty = dirty;
 }
 

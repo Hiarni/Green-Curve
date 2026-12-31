@@ -21,6 +21,7 @@ struct GuiMutationWork {
     LONG presentationEpoch;
     DWORD sessionId;
     ULONGLONG queuedTickMs;
+    unsigned int draftEdits;
     HWND notifyWindow;
 };
 

@@ -26,11 +26,13 @@ struct WindowsProfileSlotIO {
         return ok;
     }
     bool distinct(const std::string& config, const std::string& file, ProfileCodecError& error) {
-        char a[MAX_PATH]{}, b[MAX_PATH]{};
+        char a[MAX_PATH * 3]{}, b[MAX_PATH * 3]{};  // UTF-8 needs up to three bytes a character
         const DWORD na = gc_GetFullPathNameUtf8(config.c_str(), sizeof(a), a, nullptr);
         const DWORD nb = gc_GetFullPathNameUtf8(file.c_str(), sizeof(b), b, nullptr);
+        if (na >= sizeof(a) || nb >= sizeof(b) || (na && !a[0]) || (nb && !b[0]))
+            return profile_codec::fail(&error, 0, "the path of the profile file is too long");
         GcWideUtf8Arg wa(a), wb(b);
-        if (!na || na >= sizeof(a) || !nb || nb >= sizeof(b) || !wa.valid_for(a) || !wb.valid_for(b) ||
+        if (!na || !nb || !wa.valid_for(a) || !wb.valid_for(b) ||
             CompareStringOrdinal(wa.value, -1, wb.value, -1, TRUE) == CSTR_EQUAL)
             return profile_codec::fail(&error, 0, "profile file must have a distinct valid destination path");
         return true;

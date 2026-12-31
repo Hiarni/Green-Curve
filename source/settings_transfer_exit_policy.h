@@ -14,6 +14,16 @@ enum GcSettingsCaptureResult {
     GC_SETTINGS_CAPTURE_FAILED,
 };
 
+// Does the stored snapshot name the same settings as the active ones? A domain
+// it adds or drops would be restored after the update as if the user had set it.
+template <class D> static inline bool settings_transfer_same_domains(const D& active, const D& stored) {
+    if (active.hasLock != stored.hasLock || active.hasGpuOffset != stored.hasGpuOffset ||
+        active.hasMemOffset != stored.hasMemOffset || active.hasPowerLimit != stored.hasPowerLimit ||
+        active.hasFan != stored.hasFan) return false;
+    return !active.hasLock || (active.lockCi == stored.lockCi && active.lockMode == stored.lockMode &&
+        (!active.lockMHz || active.lockMHz == stored.lockMHz));
+}
+
 static inline GcSettingsCaptureResult gc_settings_capture_attempt_result(
     bool ran, unsigned long exitCode, bool snapshotReadable) {
     if (ran && exitCode == 0 && snapshotReadable) return GC_SETTINGS_CAPTURE_SAVED;

@@ -129,6 +129,24 @@ def check_high_overclock_confirmation(ctx, require_text, forbid_text):
                 "logon/app-launch applies never raise the high-overclock dialog")
 
 
+def check_confirmed_operations(ctx, require_text):
+    """A confirmed Reset runs: not held up by a result window, not dropped on exit."""
+    completion_cpp = _p(ctx, "ui_mutation_completion.cpp")
+    window_cpp = _p(ctx, "ui_main_window.cpp")
+    ctx.require_order_in_operation(
+        completion_cpp, "static void handle_gui_mutation_completion(",
+        "if (manual) gui_mutation_acknowledge_and_dispatch_next();",
+        "present_manual_mutation_result(&work, completion,",
+        "the next operation starts before a result window waits for OK")
+    require_text(window_cpp, "if (!gui_main_window_can_close()) return 0;",
+                 "closing the window waits for confirmed GPU operations")
+    require_text(window_cpp, "if (gui_main_window_can_close()) DestroyWindow(hwnd);",
+                 "the tray's Exit waits for confirmed GPU operations")
+    require_text(_p(ctx, "main_settings_transfer.cpp"),
+                 "SETTINGS_TRANSFER_SLOT, &active, err, sizeof(err), true)",
+                 "the update snapshot holds the active settings, never editor input")
+
+
 def check_fan_dialog_sync(ctx, require_text):
     """Writing the fields of the curve dialog never reads them back half done."""
     require_text(_p(ctx, "fan_curve_dialog.cpp"), "if (g_fanCurveDialogSyncing) return;",
@@ -2024,6 +2042,7 @@ def check_all(ctx, require_text, forbid_text):
     check_manual_refresh_preserves_presentation(ctx, require_text, forbid_text)
     check_manual_apply_origin(ctx, require_text)
     check_fan_dialog_sync(ctx, require_text)
+    check_confirmed_operations(ctx, require_text)
     check_auto_profile_log_privacy(ctx)
     check_owner_draw_checkbox_repaint(ctx, require_text, forbid_text)
     check_right_anchored_controls(ctx, require_text, forbid_text)

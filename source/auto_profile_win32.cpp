@@ -144,8 +144,11 @@ static ApApplyStart ap_do_apply_slot(int slot, ServiceApplyOrigin origin) {
             // answer: the user asked for slot N and nothing visibly happened.
             if (service_apply_origin_is_explicit(origin))
                 set_profile_status_text("Profile %d is already applied.", slot);
-            populate_desired_into_gui(&desired);
-            gui_editor_base_attach(&desired, slot, "tray pick already active");
+            if (gui_mutation_may_replace_draft(gui_state_dirty(), g_app.guiDraftEdits,
+                    g_app.guiDraftEdits, !service_apply_origin_is_explicit(origin))) {
+                populate_desired_into_gui(&desired);
+                gui_editor_base_attach(&desired, slot, "tray pick already active");
+            }
             if (!set_config_int(g_app.configPath, "profiles", "selected_slot", slot)) {
                 debug_log("auto-profile: slot %d already active but selected_slot persistence failed\n",
                     slot);

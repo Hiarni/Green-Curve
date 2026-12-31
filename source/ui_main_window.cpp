@@ -586,7 +586,7 @@ static GC_NOINLINE bool handle_main_window_command(HWND hwnd, WPARAM wParam) {
     } else if (LOWORD(wParam) == TRAY_MENU_SHOW_ID) {
         show_main_window_from_tray();
     } else if (LOWORD(wParam) == TRAY_MENU_EXIT_ID) {
-        if (gui_profile_tools_can_exit()) DestroyWindow(hwnd);
+        if (gui_main_window_can_close()) DestroyWindow(hwnd);
     } else if (LOWORD(wParam) == AUTO_PROFILE_BTN_ID && HIWORD(wParam) == BN_CLICKED) {
         show_profiles_popup(hwnd);
     } else if (LOWORD(wParam) == PROFILE_CAPTURE_ID) {
@@ -929,7 +929,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
 
         case WM_CLOSE:
-            if (!gui_profile_tools_can_exit()) return 0;
+            if (!gui_main_window_can_close()) return 0;
             break;
 
         case WM_SYSCOMMAND:

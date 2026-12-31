@@ -217,6 +217,14 @@ title/class/fullscreen are foreground-by-nature.
   coalescing/cooldown/manual-pin, the enable transition, config round-trip,
   hotkey parse/format.
 
+- A completed switch replaces the editor's draft only when nothing was edited
+  since it was requested (`gui_mutation_may_replace_draft()`, 15296, 15297).
+- The main window does not close while an operation it must still confirm is
+  running; the close is carried out afterwards (`gui_main_window_can_close()`).
+- A queued operation is acknowledged before its result window opens, so an open
+  message cannot hold up the next one (`tools/ui_gates.py`,
+  `check_confirmed_operations()`).
+
 ## Diagnostics / failure modes
 
 - All decisions log at `debug_log` (`auto-profile: ...`): init params, resolved

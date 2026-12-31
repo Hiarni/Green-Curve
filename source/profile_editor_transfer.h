@@ -20,6 +20,7 @@ struct ProfileEditorTransferProbe {
     ProfileLegacyOptions legacy{};        // interpretation that decoded the file
     bool ok = false, legacyFile = false, needsMemoryUnit = false, needsCurveMeaning = false;
     std::string error, sourceBytes;
+    std::string skipped;                  // profiles an older file holds but that cannot be read
 };
 static inline std::string profile_editor_transfer_list(const std::vector<int>& values) {
     std::string text;
@@ -94,6 +95,7 @@ template<class IO> static inline bool profile_editor_transfer_probe(const std::s
         if (message.find("source-unit choice") != std::string::npos) { probe.needsMemoryUnit = true; continue; }
         if (message.find("curve-semantics choice") != std::string::npos) { probe.needsCurveMeaning = true; continue; }
         if (firstError.empty()) firstError = message;
+        probe.skipped += (probe.skipped.empty() ? "Profile " : "; profile ") + std::to_string(slot) + ": " + message;
     }
     if (probe.needsMemoryUnit || probe.needsCurveMeaning) { probe.documents.clear(); probe.sources.clear(); return false; }
     probe.ok = !probe.documents.empty();

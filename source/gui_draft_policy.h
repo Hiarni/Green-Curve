@@ -17,4 +17,12 @@ static inline GuiDraftReconcileDecision gui_draft_reconcile_decide(
         ? GUI_DRAFT_ATTACH_DIRTY : GUI_DRAFT_DETACH_DIRTY;
 }
 
+// May a finished GPU operation replace what the editor shows? Unsaved input is
+// kept when it was typed after the operation was started, and always when a
+// foreground rule (not the user) picked the profile.
+static inline bool gui_mutation_may_replace_draft(bool dirty, unsigned int editsWhenQueued,
+    unsigned int editsNow, bool automaticSwitch) {
+    return !dirty || (editsWhenQueued == editsNow && !automaticSwitch);
+}
+
 #endif // GREEN_CURVE_GUI_DRAFT_POLICY_H

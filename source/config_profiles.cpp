@@ -461,7 +461,8 @@ static bool replace_profile_slot_config_sections(const char* path, int slot,
     return ok;
 }
 
-static bool save_profile_to_config(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize) {
+static bool save_profile_to_config(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize,
+    bool onlyDesired) {
     if (!path || !desired || slot < 1 || slot > CONFIG_NUM_SLOTS) {
         set_message(err, errSize, "Invalid profile save arguments");
         return false;
@@ -503,7 +504,8 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         desired->curvePointMHz[127],
         g_app.usingBackgroundService ? 1 : 0,
         gui_state_dirty() ? 1 : 0);
-    debug_log("save_profile_to_config: lock writing ci=%d mhz=%u mode=%s tracksAnchor=%d (desiredHasLock=%d)\n",
+    if (onlyDesired) debug_log("save_profile_to_config: storing the given settings only, not the editor\n");
+    else debug_log("save_profile_to_config: lock writing ci=%d mhz=%u mode=%s tracksAnchor=%d (desiredHasLock=%d)\n",
         desired->hasLock ? desired->lockCi : (g_app.lockedCi >= 0 ? g_app.lockedCi : -1),
         desired->hasLock ? desired->lockMHz : g_app.lockedFreq,
         lock_mode_name(desired->hasLock ? desired->lockMode : g_app.lockMode),
@@ -571,7 +573,8 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
     appendf("\r\n");
 
     auto append_runtime_sections = [&](const char* controlsSection, const char* curveSection, const char* fanCurveSection) {
-        const bool emitAll = desired_ini_should_emit_all_domains(desired);
+        const bool legacyShape = desired_ini_should_emit_all_domains(desired);
+        const bool emitAll = legacyShape && !onlyDesired;
         int profileGpuOffsetMHz = 0;
         int profileExcludeLowCount = 0;
         resolve_profile_gpu_offset_state_for_save(desired, &profileGpuOffsetMHz, &profileExcludeLowCount);
@@ -591,6 +594,9 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
             appendf("lock_mhz=%u\r\n", desired->hasLock ? desired->lockMHz : g_app.lockedFreq);
             appendf("lock_tracks_anchor=%d\r\n", writeLock ? (desired->hasLock ? (desired->lockTracksAnchor ? 1 : 0) : (g_app.guiLockTracksAnchor ? 1 : 0)) : 0);
             appendf("lock_mode=%d\r\n", desired->hasLock ? (int)desired->lockMode : (int)g_app.lockMode);
+        } else if (legacyShape) {
+            // Said out loud, or loading would infer a lock from a flat curve end.
+            appendf("lock_ci=-1\r\nlock_mhz=0\r\n");
         }
         if (emitAll || desired->hasMemOffset)
             appendf("mem_offset_mhz=%d\r\n", desired->hasMemOffset ? desired->memOffsetMHz : mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz));
@@ -643,7 +649,7 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
             appendf("point%d_mhz=%u\r\n", i, point.mhz);
             appendf("point%d_mv=%u\r\n", i, point.voltMv);
             appendf("point%d_offset_khz=%d\r\n", i, point.offsetKHz);
-            appendf("point%d_visible=%d\r\n", i, (point.visible || !emitAll) ? 1 : 0);
+            appendf("point%d_visible=%d\r\n", i, (point.visible || !legacyShape) ? 1 : 0);
             if (point.fromGpuOffset) {
                 appendf("point%d_%s=1\r\n", i, PROFILE_CURVE_POINT_ORIGIN_SUFFIX);
                 savedProjectedPoints++;

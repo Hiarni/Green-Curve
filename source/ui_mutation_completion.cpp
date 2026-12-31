@@ -1,6 +1,35 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 
+// Closing waits for GPU operations that were already confirmed: ending now would
+// drop a queued Reset and leave the overclock it was meant to remove.
+static bool g_guiCloseWhenIdle = false;
+
+static bool gui_mutation_queue_busy() {
+    if (!g_guiMutationLockReady) return false;
+    EnterCriticalSection(&g_guiMutationLock);
+    const bool busy = g_guiMutationActive || g_guiMutationPending;
+    LeaveCriticalSection(&g_guiMutationLock);
+    return busy;
+}
+
+static bool gui_main_window_can_close() {
+    if (gui_mutation_queue_busy()) {
+        if (!g_guiCloseWhenIdle)
+            debug_log("GUI close: waiting for the GPU operations that are still queued\n");
+        g_guiCloseWhenIdle = true;
+        set_profile_status_text("Green Curve closes as soon as the GPU operation is finished.");
+        return false;
+    }
+    return gui_profile_tools_can_exit();
+}
+
+static void gui_finish_deferred_close() {
+    if (!g_guiCloseWhenIdle || gui_mutation_queue_busy()) return;
+    g_guiCloseWhenIdle = false;
+    PostMessageW(g_app.hMainWnd, WM_CLOSE, 0, 0);
+}
+
 // Write the outcome of a finished mutation onto the profile status line, and
 // return the severity it was presented at so the caller can decide whether that
 // line is enough.  Setting a resident child label is NOT a presentation
@@ -37,9 +66,9 @@ static gc_u32 set_mutation_result_status_line(const GuiMutationWork* work,
 // and in the auto-profile apply driver.
 static void handle_auto_profile_mutation_completion_presentation_silent(
     const GuiMutationWork* work, const GuiMutationCompletion* completion,
-    bool successForUi) {
+    bool successForUi, bool mayReplaceDraft) {
     if (!work || !completion) return;
-    if (successForUi) {
+    if (successForUi && mayReplaceDraft) {
         populate_desired_into_gui(&work->desired);
         gui_draft_mark_clean();
     }
@@ -68,6 +97,10 @@ static void present_manual_mutation_result(const GuiMutationWork* work,
     gc_u32 severity = set_mutation_result_status_line(work, completion,
         successForUi);
     if (!gui_mutation_result_needs_prompt(severity)) return;
+    if (g_guiCloseWhenIdle) {
+        debug_log("mutation result: no window, Green Curve is closing: %s\n", completion->result);
+        return;
+    }
     if (!successForUi && !completion->success &&
         work->kind == GUI_MUTATION_APPLY &&
         work->context == GUI_MUTATION_CONTEXT_MANUAL_APPLY &&
@@ -115,7 +148,14 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     // service/GPU generation that authorized the mutation.  A PnP/tray/service
     // transition can otherwise deliver an old successful completion after live
     // authority was invalidated, silently destroying the preserved draft.
-    if (canCommitSuccess) {
+    // Input typed while the operation ran is newer than the operation.
+    const bool mayReplaceDraft = gui_mutation_may_replace_draft(gui_state_dirty(),
+        work.draftEdits, g_app.guiDraftEdits, work.context == GUI_MUTATION_CONTEXT_AUTO_PROFILE &&
+            !service_apply_origin_is_explicit(work.origin));
+    if (canCommitSuccess && !mayReplaceDraft)
+        debug_log("GUI draft: kept unsaved input over a finished operation=%llu context=%d edits=%u/%u\n",
+            (unsigned long long)work.request.operationId, (int)work.context, work.draftEdits, g_app.guiDraftEdits);
+    if (canCommitSuccess && mayReplaceDraft) {
         set_gui_state_dirty(false);
         if (work.kind == GUI_MUTATION_RESET) {
             g_app.guiFanMode = FAN_MODE_AUTO;
@@ -157,7 +197,7 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             (gc_u64)gui_service_presentation_epoch()) &&
         gui_service_model_ready(&g_app.guiServiceModel);
     if (successForUi) {
-        gui_draft_mark_clean();
+        if (mayReplaceDraft) gui_draft_mark_clean();
     } else if (completion->success) {
         set_message(completion->result, sizeof(completion->result),
             "GPU operation completed, but the service or selected-GPU presentation changed before its result could be adopted. Unsaved draft preserved; synchronizing current state.");
@@ -173,6 +213,12 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     // performs the opposite transition when the mutation lane actually drains.
     gui_pending_changes_refresh();
 
+    // Hand the queue on before a result window may wait for a click: a Reset
+    // behind this operation starts now, not after OK.
+    const bool manual = work.context == GUI_MUTATION_CONTEXT_MANUAL_APPLY ||
+        work.context == GUI_MUTATION_CONTEXT_MANUAL_RESET;
+    if (manual) gui_mutation_acknowledge_and_dispatch_next();
+
     if (work.context == GUI_MUTATION_CONTEXT_MANUAL_APPLY) {
         if (successForUi) {
             if (work.profileSource == SERVICE_PROFILE_SOURCE_SHARED_SLOT)
@@ -186,9 +232,9 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             envelopeAccepted, contextCurrent);
     } else if (work.context == GUI_MUTATION_CONTEXT_AUTO_PROFILE) {
         handle_auto_profile_mutation_completion_presentation_silent(
-            &work, completion, successForUi);
+            &work, completion, successForUi, mayReplaceDraft);
     } else if (work.context == GUI_MUTATION_CONTEXT_APP_LAUNCH) {
-        if (successForUi) {
+        if (successForUi && mayReplaceDraft) {
             populate_desired_into_gui(&work.desired);
             gui_draft_mark_clean();
         }
@@ -197,7 +243,8 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     }
 
     HeapFree(GetProcessHeap(), 0, completion);
-    gui_mutation_acknowledge_and_dispatch_next();
+    if (!manual) gui_mutation_acknowledge_and_dispatch_next();
+    gui_finish_deferred_close();
 }
 
 static void gui_mutation_pending_was_superseded(

@@ -115,6 +115,11 @@ int run_profile_tools_tests() {
         probe->legacy.format != PROFILE_LEGACY_WINDOWS_INI || probe->sources != std::vector<int>({2, 5}) ||
         probe->documents[0].memoryOffsetHz != 700000000LL)
         return 9977;
+    // 15295: a profile an older file holds but that cannot be read is named, not just missing.
+    io.files["partly.ini"] = "[profile1]\nmem_offset_mhz=700\n[profile3]\nmem_offset_mhz=abc\n";
+    if (!probe->skipped.empty() || !profile_editor_transfer_probe("partly.ini", {}, io, *probe) ||
+        probe->sources != std::vector<int>({1}) || probe->skipped.find("Profile 3: ") != 0)
+        return 15295;
     // 9978: an unmarked Linux file asks how memory was written, never guesses.
     ProfileLegacyOptions linux{};
     linux.format = PROFILE_LEGACY_LINUX_INI;

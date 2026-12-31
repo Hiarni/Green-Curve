@@ -109,7 +109,7 @@ static bool settings_transfer_write(const char* path, const DesiredSettings& act
         active.hasFan ? active.fanMode : -1,
         path);
 
-    if (!save_profile_to_config(path, SETTINGS_TRANSFER_SLOT, &active, err, sizeof(err))) {
+    if (!save_profile_to_config(path, SETTINGS_TRANSFER_SLOT, &active, err, sizeof(err), true)) {
         set_message(result, resultSize, "%s", err[0] ? err : "Failed writing the settings snapshot");
         return false;
     }
@@ -136,6 +136,14 @@ static bool settings_transfer_write(const char* path, const DesiredSettings& act
             err, sizeof(err), PROFILE_READ_FOR_OWNERSHIP)) {
         set_message(result, resultSize,
             "The settings snapshot could not be read back: %s", err[0] ? err : "unknown error");
+        return false;
+    }
+    if (!settings_transfer_same_domains(active, verify)) {
+        debug_log("settings transfer: export readback differs lock=%d/%d ci=%d/%d mhz=%u/%u gpu=%d/%d mem=%d/%d power=%d/%d fan=%d/%d\n",
+            active.hasLock ? 1 : 0, verify.hasLock ? 1 : 0, active.lockCi, verify.lockCi, active.lockMHz, verify.lockMHz,
+            active.hasGpuOffset ? 1 : 0, verify.hasGpuOffset ? 1 : 0, active.hasMemOffset ? 1 : 0, verify.hasMemOffset ? 1 : 0,
+            active.hasPowerLimit ? 1 : 0, verify.hasPowerLimit ? 1 : 0, active.hasFan ? 1 : 0, verify.hasFan ? 1 : 0);
+        set_message(result, resultSize, "The settings snapshot does not match the active settings");
         return false;
     }
     int verifyCurvePoints = 0;
@@ -239,10 +247,10 @@ static bool settings_transfer_apply(const char* path, char* result, size_t resul
         set_message(result, resultSize, "%s", err[0] ? err : "Failed reading the settings file");
         return false;
     }
-    // The exported intent legitimately has no curve when the user only changed
-    // power or fan settings, so a curve is not required here — unlike a logon
-    // profile, which must be complete before it is applied unattended.
-    if (!desired_settings_have_explicit_state(&desired, false, err, sizeof(err))) {
+    // The snapshot names only what was active: a domain it leaves out was not
+    // set by Green Curve. A logon profile, by contrast, must be complete.
+    if (desired.applicationScope == DESIRED_SCOPE_LEGACY ? !service_scoped_has_owned_intent(desired) :
+            !desired_settings_have_explicit_state(&desired, false, err, sizeof(err))) {
         set_message(result, resultSize, "%s", err[0] ? err : "The settings file is incomplete");
         return false;
     }
