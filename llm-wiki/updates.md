@@ -1529,7 +1529,7 @@ with the window closed. The menu entry — the one surface that did carry it —
 requires a right-click nobody has a reason to perform.
 
 `gc_update_should_notify()` + `gc_update_compose_notification()` raise a silent
-balloon on the NONE→alerting edge, once per process, and only once a tray icon
+balloon while an alert stands, once per process, and only once a tray icon
 exists to carry it (refused *without* consuming the one-shot otherwise, so it is
 deferred rather than spent). Per process rather than persisted: a machine
 rebooted daily should be told again, because the update is still waiting.

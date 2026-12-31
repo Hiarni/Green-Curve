@@ -57,7 +57,19 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Machine-scoped writes:** the file is protected before it replaces the bank
   (6927), a section is never glued to an unterminated last line (15100-15103),
   and update settings are saved only after the stored ones were read. A refused
-  policy change leaves the running service on the old value.
+  policy change leaves the running service on the old value. Both writers
+  protect the file, the elevated window and command line included; a bank that
+  cannot be proven is kept beside it as `*.unproven-*`.
+- **GPU switch:** the VF point mask and the curve offset range are dropped with
+  the other per-GPU evidence (15121); a choice is refused while an Apply or
+  Reset runs or waits (15126).
+- **VF curve writer:** the final readback alone decides; a refused batch only
+  selects the per-point path (15122-15125).
+- **Tray:** opening the window runs the activation re-read itself, because the
+  tray menu already activated the process while the window was hidden.
+- **Updater:** TLS 1.2 alone when Windows does not know TLS 1.3 (15127-15130,
+  not run on such a Windows); a failed download backs off like a failed check
+  (15131-15133); the tray notice needs no edge, its one-shot flag suffices.
 - **Fan ownership after a failed write:** an Apply refused before its rollback
   keeps the live fan runtime (and only the fan intent), the update handback
   forces 100% when Auto is not confirmed, and long failure reasons are shortened

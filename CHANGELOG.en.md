@@ -42,15 +42,19 @@ Reliability and security fixes for the background service, the updater and the L
 
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.
 - **Fan after a refused Apply:** a running fan curve keeps regulating when an Apply stops before it changes anything, and during an update the fan runs at 100% if the driver does not take it back.
+- **Several GPUs:** after switching, the curve points and limits of the chosen GPU are used, and a waiting Reset is no longer dropped.
+- **Apply:** no failure is reported any more when the driver accepted the curve only point by point.
+- **Shared profiles:** publishing a profile no longer costs all shared profiles at the next service start.
+- **Opening from the tray:** the window shows the current GPU state, including changes made by other tools.
 - **Service availability:** a program that connects and leaves at once no longer costs the service a connection slot.
-- **Update settings:** they are written in one step, so an interruption cannot leave them half saved or cost the shared profiles, and a failed save is reported.
+- **Update settings:** they are written in one step, so an interruption cannot leave them half saved, and a failed save is reported.
 - **Saving profiles:** very large sections of other profiles are carried over completely, or the save stops with an error.
 - **Hand-edited profiles:** a lock point outside the curve is refused instead of being moved to the last point.
 - **Linux service:** a client that keeps connecting no longer floods the log, and a full system no longer drives the service to 100 % CPU.
 - **Linux saved state:** a state file the service cannot read, for example from a newer version, is kept aside instead of being deleted.
 - **Updating a custom folder:** installing with forward slashes in the path no longer makes a later update miss the running window.
 - **Second install request:** it no longer changes which user's window reopens after the running update.
-- **Updates:** a month without a successful check is now reported; a portable copy no longer updates a separate installation.
+- **Updates:** they also work on Windows without TLS 1.3, failed downloads are retried soon, a month without a successful check is reported, and a portable copy no longer updates a separate installation.
 - **Saved files:** configuration and exported profiles are no longer marked temporary, so backup tools include them.
 - **Linux:** removing the service reports what is left behind, and a reinstall starts even after the old version crashed repeatedly.
 
