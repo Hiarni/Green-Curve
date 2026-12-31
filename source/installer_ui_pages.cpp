@@ -45,6 +45,20 @@ static void gc_show_control(HWND control, int controlId, GcWizardPage page) {
     ShowWindow(control, gc_page_is_visible(page, controlId) ? SW_SHOW : SW_HIDE);
 }
 
+#if !defined(GREEN_CURVE_UNINSTALLER)
+// Space above and below a line of body text in a 28 px high field.
+static int gc_field_text_inset(const GcWizard* wizard) {
+    TEXTMETRICW metrics = {};
+    HDC dc = GetDC(wizard->hwnd);
+    HGDIOBJ old = SelectObject(dc, wizard->fonts.body);
+    GetTextMetricsW(dc, &metrics);
+    SelectObject(dc, old);
+    ReleaseDC(wizard->hwnd, dc);
+    const int inset = (gc_dp(28) - (int)metrics.tmHeight) / 2;
+    return inset > gc_dp(2) ? inset : gc_dp(2);
+}
+#endif
+
 void gc_layout(GcWizard* wizard) {
     if (!wizard->hwnd) return;
     RECT client = {};
@@ -75,8 +89,11 @@ void gc_layout(GcWizard* wizard) {
     if (wizard->pathEdit) {
         int top = contentTop + gc_dp(58);
         int browseWidth = gc_dp(96);
-        MoveWindow(wizard->pathEdit, margin + gc_dp(2), top + gc_dp(2),
-                   contentWidth - browseWidth - gc_dp(12) - gc_dp(4), gc_dp(28) - gc_dp(4), TRUE);
+        // A one-line edit starts its text at the top, so it is as high as the
+        // text and sits in the middle of the frame gc_paint draws around it.
+        const int inset = gc_field_text_inset(wizard);
+        MoveWindow(wizard->pathEdit, margin + gc_dp(8), top + inset,
+                   contentWidth - browseWidth - gc_dp(12) - gc_dp(16), gc_dp(28) - 2 * inset, TRUE);
         MoveWindow(wizard->browseButton, margin + contentWidth - browseWidth, top,
                    browseWidth, gc_dp(28), TRUE);
     }
@@ -165,12 +182,12 @@ static void gc_draw_text(HDC dc, HFONT font, COLORREF colour, const char* text,
     SelectObject(dc, oldFont);
 }
 
-static void gc_draw_field_frame(HDC dc, HWND control) {
+static void gc_draw_field_frame(HDC dc, HWND control, int insetX = gc_dp(2), int insetY = gc_dp(2)) {
     if (!control) return;
     RECT rect = {};
     GetWindowRect(control, &rect);
     MapWindowPoints(nullptr, GetParent(control), (POINT*)&rect, 2);
-    InflateRect(&rect, gc_dp(2), gc_dp(2));
+    InflateRect(&rect, insetX, insetY);
     HBRUSH fill = CreateSolidBrush(COL_INPUT);
     FillRect(dc, &rect, fill);
     DeleteObject(fill);
@@ -199,8 +216,21 @@ void gc_paint(GcWizard* wizard, HDC dc, const RECT* client) {
     FillRect(dc, &rule, ruleBrush);
     DeleteObject(ruleBrush);
 
+    // Loaded for each paint: the size follows the monitor's scaling.
+    int titleLeft = margin;
+    const int logoSize = gc_dp(48);
+    HICON logo = (HICON)LoadImageW(wizard->instance, MAKEINTRESOURCEW(GC_SETUP_ICON_ID), IMAGE_ICON,
+                                   logoSize, logoSize, LR_DEFAULTCOLOR);
+    if (logo) {
+        DrawIconEx(dc, margin, (headerHeight - logoSize) / 2, logo, logoSize, logoSize, 0, nullptr, DI_NORMAL);
+        DestroyIcon(logo);
+        titleLeft += logoSize + gc_dp(14);
+    } else {
+        gc_log_step("ui: logo %d missing at %dpx (error %lu)", GC_SETUP_ICON_ID, logoSize, GetLastError());
+    }
+    const int titleWidth = client->right - titleLeft - margin;
     gc_draw_text(dc, wizard->fonts.heading, COL_TEXT, GC_SETUP_PRODUCT_NAME,
-                 margin, gc_dp(14), contentWidth, gc_dp(28), DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+                 titleLeft, gc_dp(14), titleWidth, gc_dp(28), DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
     char versionLine[128] = {};
 #if defined(GREEN_CURVE_UNINSTALLER)
     snprintf(versionLine, sizeof(versionLine), "Uninstall version %s", APP_VERSION);
@@ -209,7 +239,7 @@ void gc_paint(GcWizard* wizard, HDC dc, const RECT* client) {
              wizard->uninstallMode ? "Uninstall version %s" : "Version %s", APP_VERSION);
 #endif
     gc_draw_text(dc, wizard->fonts.body, COL_CURVE, versionLine,
-                 margin, gc_dp(44), contentWidth, gc_dp(20), DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+                 titleLeft, gc_dp(44), titleWidth, gc_dp(20), DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
 
     switch (wizard->page) {
 #if !defined(GREEN_CURVE_UNINSTALLER)
@@ -242,7 +272,7 @@ void gc_paint(GcWizard* wizard, HDC dc, const RECT* client) {
                              margin, contentTop + gc_dp(102), contentWidth, gc_dp(52),
                              DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
             }
-            gc_draw_field_frame(dc, wizard->pathEdit);
+            gc_draw_field_frame(dc, wizard->pathEdit, gc_dp(8), gc_field_text_inset(wizard));
             // Extra warnings and the (never applied) remediation line for the
             // exact folder at fault.
             // Sized for the longest thing that can land here: the create
