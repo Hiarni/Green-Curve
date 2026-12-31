@@ -10,6 +10,8 @@
 #include "gui_profile_dialog_kit.h"
 
 static bool gui_profile_transfer_active();
+static bool gui_keep_settings_enabled();
+static bool gui_keep_settings_route_message(MSG& message);
 #include "gui_profile_capture.cpp"
 #include "gui_profile_transfer.cpp"
 #include "gui_profile_name_dialog.cpp"
@@ -18,7 +20,7 @@ static void gui_profile_tools_service_changed() { gui_profile_capture_service_ch
 static bool gui_profile_tools_route_message(MSG& message) {
     gui_profile_transfer_drain();
     return gui_profile_dialog_route(g_transferDialog.hwnd, message) || gui_profile_dialog_route(g_captureDialog.hwnd, message) ||
-        gui_profile_dialog_route(g_profileNameDialog.hwnd, message);
+        gui_profile_dialog_route(g_profileNameDialog.hwnd, message) || gui_keep_settings_route_message(message);
 }
 // Closing the app closes the tool dialogs; only a file write in progress waits.
 static bool gui_profile_tools_can_exit() {
@@ -38,4 +40,7 @@ static void gui_profile_tools_append_menu(HMENU menu) {
         PROFILE_CAPTURE_ID, "Import current GPU settings...");
     ui_append_menu(menu, MF_STRING | (busy ? MF_GRAYED : 0), PROFILE_IMPORT_ID, "Import profiles from file...");
     ui_append_menu(menu, MF_STRING | (busy || !anySaved ? MF_GRAYED : 0), PROFILE_EXPORT_ID, "Export profiles to file...");
+    ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
+    ui_append_menu(menu, MF_STRING | (gui_keep_settings_enabled() ? MF_CHECKED : 0),
+        KEEP_SETTINGS_MENU_ID, "Ask after applying whether to keep the settings");
 }

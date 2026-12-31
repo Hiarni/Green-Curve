@@ -438,8 +438,18 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "a failed operation is shown before a deferred close")
     ctx.require_order_in_operation(
         _p(ctx, "ui_mutation_completion.cpp"), "static void present_manual_mutation_result(",
-        "if (gc_message_box_open()) {", "gui_curve_offer_after_apply_failure(",
+        "if (gc_message_box_open() || gui_keep_settings_open()) {", "gui_curve_offer_after_apply_failure(",
         "a result never opens a second window over the one that is open")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_main_apply_dispatch.h"), "static void apply_changes()",
+        "gui_keep_settings_note_before();", "gui_mutation_queue_apply(",
+        "what was active is noted before an Apply is sent")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_mutation_completion.cpp"), "static void handle_gui_mutation_completion(",
+        "gui_keep_settings_on_write(work, successForUi)", "present_manual_mutation_result(",
+        "the question whether to keep the settings comes before any other window")
+    require_text(_p(ctx, "gui_keep_settings.cpp"), "gui_profile_dialog_show(d.hwnd, revert);",
+                 "a blind Enter never keeps settings that broke the picture")
     for name in ("ui_main_apply.cpp", "ui_main_apply_dispatch.h", "auto_profile_win32.cpp"):
         require_text(_p(ctx, name), "g_app.appLaunchEvaluationPending = false;",
                      "a start profile that is still waiting does not follow the user's own Apply, Reset or pick")

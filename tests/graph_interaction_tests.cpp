@@ -5,14 +5,48 @@
 // for whole clock steps that lead back to the start clock.
 // 15412: one field or one drag is one undo step, the oldest goes first.
 // 15414: names of the profile slots.
+// 15415: the question whether to keep applied settings.
 // 15413: five minutes of values, no line across a gap, noise does not fill the row.
 
 #include "editor_undo_policy.h"
 #include "graph_interaction_policy.h"
+#include "keep_settings_policy.h"
 #include "profile_name_policy.h"
 #include "sensor_history_policy.h"
 
+namespace {
+struct KeepDesired {
+    bool hasFan = false, fanAuto = false, resetOcBeforeApply = false;
+    int fanMode = 0, fanPercent = 0, fanCurve = 0, applicationScope = 0, memory = 0;
+};
+bool keep_equal(const KeepDesired* a, const KeepDesired* b) {
+    return a->hasFan == b->hasFan && a->fanAuto == b->fanAuto && a->fanMode == b->fanMode && a->fanPercent == b->fanPercent &&
+        a->fanCurve == b->fanCurve && a->applicationScope == b->applicationScope && a->memory == b->memory &&
+        a->resetOcBeforeApply == b->resetOcBeforeApply;
+}
+int run_keep_settings_tests() {
+    if (keep_settings_seconds_left(0) != KEEP_SETTINGS_SECONDS || keep_settings_seconds_left(19001) != 1 ||
+        keep_settings_seconds_left(20000) != 0 || keep_settings_seconds_left(9000000) != 0) return 15415;
+    // No answer in time goes back; a restarting card or a running write only delays it.
+    if (keep_settings_step(false, true, true, false) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, true, true, false) != KEEP_SETTINGS_REVERT ||
+        keep_settings_step(true, true, false, false) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, true, true, true) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, false, true, false) != KEEP_SETTINGS_DROP) return 15415;
+    KeepDesired before, now;
+    before.memory = now.memory = 500;
+    now.hasFan = true; now.fanPercent = 60; now.resetOcBeforeApply = true;
+    if (keep_settings_worth_asking(&before, now, true, keep_equal)) return 15415;  // only the fan changed
+    now.memory = 1000;
+    if (!keep_settings_worth_asking(&before, now, true, keep_equal)) return 15415;
+    const KeepDesired* none = nullptr;
+    if (!keep_settings_worth_asking(none, now, true, keep_equal) || keep_settings_worth_asking(none, now, false, keep_equal)) return 15415;
+    return 0;
+}
+}  // namespace
+
 int run_graph_interaction_tests() {
+    if (run_keep_settings_tests()) return 15415;
     const GraphView view = { true, 70, 66, 1080, 400, 700, 1250, 0, 3500 };
     if (graph_view_x(view, 700) != 70 || graph_view_x(view, 1250) != 1150 || graph_view_x(view, 2000) != 1150 ||
         graph_view_y(view, 0) != 466 || graph_view_y(view, 3500) != 66) return 15411;

@@ -19,7 +19,10 @@ static bool gui_mutation_queue_busy() {
     return busy;
 }
 
+#include "gui_keep_settings.cpp"
+
 static bool gui_main_window_can_close() {
+    gui_keep_settings_on_close();
     if (gui_mutation_queue_busy()) {
         if (!g_guiCloseWhenIdle)
             debug_log("GUI close: waiting for the GPU operations that are still queued\n");
@@ -39,7 +42,7 @@ static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const 
 
 static void gui_finish_deferred_close() {
     if (!gui_deferred_close_due(g_guiCloseWhenIdle, gui_mutation_queue_busy(),
-            g_guiDroppedOperationShown || gc_message_box_open(),
+            g_guiDroppedOperationShown || gc_message_box_open() || gui_keep_settings_open(),
             g_guiDroppedOperation != GUI_MUTATION_CONTEXT_NONE || !g_guiWaitingResult.empty())) return;
     g_guiCloseWhenIdle = false;
     PostMessageW(g_app.hMainWnd, WM_CLOSE, 0, 0);
@@ -49,7 +52,8 @@ static void gui_finish_deferred_close() {
 // behind another window.  Waits until none is open and no completion is on the
 // stack; the last window to close calls again.
 static void gui_present_dropped_operation() {
-    if (g_guiCompletionDepth > 0 || g_guiDroppedOperationShown || gc_message_box_open()) return;
+    if (g_guiCompletionDepth > 0 || g_guiDroppedOperationShown || gc_message_box_open() ||
+        gui_keep_settings_open()) return;
     // Another one may be lost, and the window may be told to close, meanwhile.
     for (;;) {
         std::string waited;
@@ -152,7 +156,7 @@ static void present_manual_mutation_result(const GuiMutationWork* work,
         debug_log("mutation result: no window, Green Curve is closing: %s\n", completion->result);
         return;
     }
-    if (gc_message_box_open()) {
+    if (gc_message_box_open() || gui_keep_settings_open()) {
         debug_log("mutation result: waits for the window that is open: %s\n", completion->result);
         if (!g_guiWaitingResult.empty()) g_guiWaitingResult += "\n\n";
         g_guiWaitingResult += completion->result;
@@ -296,6 +300,11 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
         auto_profile_on_manual_write(work.kind == GUI_MUTATION_APPLY &&
             work.profileSource == SERVICE_PROFILE_SOURCE_USER_SLOT ? work.profileSlot : 0);
     if (manual) gui_mutation_acknowledge_and_dispatch_next();
+    const bool wayBack = gui_keep_settings_on_write(work, successForUi);
+    if (wayBack && successForUi && mayReplaceDraft && work.kind == GUI_MUTATION_APPLY) {
+        populate_desired_into_gui(&work.desired);
+        gui_draft_mark_clean();
+    }
 
     if (work.context == GUI_MUTATION_CONTEXT_MANUAL_APPLY) {
         if (successForUi) {
@@ -320,6 +329,7 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
             successForUi, completion->result, mayReplaceDraft);
     }
 
+    if (wayBack && successForUi) set_profile_status_text("The settings from before apply again.");
     HeapFree(GetProcessHeap(), 0, completion);
     if (!manual) gui_mutation_acknowledge_and_dispatch_next();
     --g_guiCompletionDepth;

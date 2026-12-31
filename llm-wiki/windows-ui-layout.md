@@ -1138,6 +1138,22 @@ covers. The real dialog flow has not been exercised on a window.
 - Lines longer than the VF table are drawn straight: the curve smoothing has a
   buffer for `VF_NUM_POINTS`.
 
+## "Keep these settings?" (2026-12-31)
+
+- `gui_keep_settings.cpp`, rules in `keep_settings_policy.h`. Asked after a
+  successful Apply from the window when more than the fan changed; never for
+  tray, hotkey, automatic, start or logon applies.
+- What was active is noted when Apply is pressed. No answer in 20 s, Esc, closing
+  the question or leaving the program all mean no: the noted settings go through
+  the ordinary queue as an absolute request with their slot, or Reset runs when
+  nothing was active.
+- Going back waits for a restarting card and a running write. Another selected
+  card or a newer write ends the question. A warning about the same Apply is
+  shown after the answer. "Take back" has the focus, so a blind Enter is safe.
+- `[ui] confirm_apply`; "Do not ask again" switches it off, the Profiles menu
+  switches it on again. The countdown lives in the window: if the window's
+  process dies, nothing goes back.
+
 ## Service status notices live in a tooltip (2026-09-23)
 
 The background-service status label is one clipped 18 px line, but up to four

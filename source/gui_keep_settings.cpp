@@ -1,0 +1,240 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
+// SPDX-License-Identifier: MIT
+#include "keep_settings_policy.h"
+
+// The question after an Apply from the window.  What was active before is
+// noted when Apply is pressed; the answer "no", or none in time, applies it
+// again through the ordinary queue (or resets when nothing was active).
+
+struct GuiKeepSettings {
+    HWND hwnd = nullptr, bar = nullptr, text = nullptr, never = nullptr;
+    HFONT heading = nullptr;
+    ULONGLONG since = 0;
+    bool refused = false, disabledOwner = false;
+    int shownSeconds = -1;
+    UiCheckboxState neverState = {};
+    GuiProfileDialogBrushes brushes;
+};
+static GuiKeepSettings g_keepSettings;
+static std::unique_ptr<DesiredSettings> g_keepSettingsBefore;
+static ServiceProfileSource g_keepSettingsBeforeSource = SERVICE_PROFILE_SOURCE_NONE;
+static int g_keepSettingsBeforeSlot = 0;
+static GpuAdapterInfo g_keepSettingsGpu = {};
+static bool g_keepSettingsReverting = false;
+enum { KEEP_DLG_HEADING = 100, KEEP_DLG_TEXT, KEEP_DLG_BAR, KEEP_DLG_KEEP, KEEP_DLG_REVERT, KEEP_DLG_NEVER, KEEP_DLG_TIMER = 1 };
+
+static bool gui_keep_settings_open() { return g_keepSettings.hwnd != nullptr; }
+
+static bool gui_keep_settings_route_message(MSG& message) {
+    return gui_profile_dialog_route(g_keepSettings.hwnd, message);
+}
+
+static bool gui_keep_settings_enabled() {
+    return get_config_int(g_app.configPath, "ui", "confirm_apply", 1) != 0;
+}
+
+static void gui_keep_settings_set_enabled(bool enabled) {
+    const bool saved = set_config_int(g_app.configPath, "ui", "confirm_apply", enabled ? 1 : 0);
+    debug_log("keep settings: question enabled=%d saved=%d\n", enabled ? 1 : 0, saved ? 1 : 0);
+}
+
+// Called when Apply is pressed, before anything is sent.
+static void gui_keep_settings_note_before() {
+    g_keepSettingsBefore.reset(g_app.serviceActiveDesiredValid
+        ? new DesiredSettings(g_app.serviceActiveDesired) : nullptr);
+    g_keepSettingsBeforeSource = g_app.serviceActiveProfileSource;
+    g_keepSettingsBeforeSlot = (int)g_app.serviceActiveProfileSlot;
+    g_keepSettingsGpu = g_app.selectedGpu;
+}
+
+static void gui_keep_settings_close(const char* why) {
+    if (!g_keepSettings.hwnd) return;
+    debug_log("keep settings: %s after %llu ms\n", why, GetTickCount64() - g_keepSettings.since);
+    DestroyWindow(g_keepSettings.hwnd);
+}
+
+static void gui_keep_settings_revert() {
+    char status[512] = {};
+    bool queued = false;
+    if (!g_keepSettingsBefore) {
+        queued = gui_mutation_queue_reset(status, sizeof(status));
+    } else {
+        // The way an update brings the settings back: absolute, with the slot
+        // they came from, which the service checks against its own record.
+        auto desired = std::make_unique<DesiredSettings>(*g_keepSettingsBefore);
+        desired_prepare_replacement_request(desired.get());
+        const bool slot = service_profile_metadata_claims_slot((unsigned int)g_keepSettingsBeforeSource,
+            g_keepSettingsBeforeSlot, CONFIG_NUM_SLOTS);
+        g_app.loadedSharedSlot = 0;  // it named the settings that are taken back
+        queued = gui_mutation_queue_apply(desired.get(), true, SERVICE_APPLY_ORIGIN_GUI,
+            slot ? g_keepSettingsBeforeSource : SERVICE_PROFILE_SOURCE_AD_HOC, slot ? g_keepSettingsBeforeSlot : 0,
+            GUI_MUTATION_CONTEXT_MANUAL_APPLY, "keep settings: back", status, sizeof(status));
+    }
+    g_keepSettingsReverting = queued;
+    debug_log("keep settings: going back source=%u slot=%d reset=%d queued=%d %s\n", (unsigned)g_keepSettingsBeforeSource,
+        g_keepSettingsBeforeSlot, g_keepSettingsBefore ? 0 : 1, queued ? 1 : 0, status);
+    gui_keep_settings_close(queued ? "taken back" : "going back was refused");
+    if (queued) set_profile_status_text("Going back to the settings from before...");
+    else gc_message_box(g_app.hMainWnd, status, "Green Curve", MB_OK | MB_ICONWARNING);
+}
+
+static void gui_keep_settings_tick() {
+    auto& d = g_keepSettings;
+    // Another window that closed meanwhile switched the main window on again.
+    if (g_app.hMainWnd && IsWindowEnabled(g_app.hMainWnd) && !gc_message_box_open()) {
+        EnableWindow(g_app.hMainWnd, FALSE);
+        d.disabledOwner = true;
+    }
+    const ULONGLONG elapsed = GetTickCount64() - d.since;
+    const int seconds = d.refused ? 0 : keep_settings_seconds_left(elapsed);
+    switch (keep_settings_step(seconds == 0, gui_gpu_identity_equal(&g_keepSettingsGpu, &g_app.selectedGpu),
+            gui_service_model_ready(&g_app.guiServiceModel), gui_mutation_queue_busy())) {
+        case KEEP_SETTINGS_REVERT: gui_keep_settings_revert(); return;
+        case KEEP_SETTINGS_DROP: gui_keep_settings_close("another card is selected"); return;
+        case KEEP_SETTINGS_WAIT: break;
+    }
+    if (seconds != d.shownSeconds) {
+        d.shownSeconds = seconds;
+        char text[160] = {};
+        if (!seconds) StringCchCopyA(text, ARRAY_COUNT(text), "Waiting for the graphics card to go back...");
+        else StringCchPrintfA(text, ARRAY_COUNT(text), g_keepSettingsBefore
+            ? (seconds == 1 ? "Without an answer, the settings from before apply again in %d second."
+                            : "Without an answer, the settings from before apply again in %d seconds.")
+            : (seconds == 1 ? "Without an answer, the card returns to its default values in %d second."
+                            : "Without an answer, the card returns to its default values in %d seconds."), seconds);
+        gui_profile_dialog_set_text(d.text, text);
+    }
+    InvalidateRect(d.bar, nullptr, FALSE);
+}
+
+static void gui_keep_settings_draw_bar(const DRAWITEMSTRUCT* dis) {
+    const ULONGLONG total = KEEP_SETTINGS_SECONDS * 1000ull, elapsed = GetTickCount64() - g_keepSettings.since;
+    const ULONGLONG left = g_keepSettings.refused || elapsed >= total ? 0 : total - elapsed;
+    RECT rc = dis->rcItem;
+    HBRUSH background = CreateSolidBrush(COL_BG);
+    FillRect(dis->hDC, &rc, background);
+    DeleteObject(background);
+    const int width = (int)((rc.right - rc.left) * left / total), round = rc.bottom - rc.top;
+    HGDIOBJ pen = SelectObject(dis->hDC, GetStockObject(NULL_PEN));
+    for (int part = 0; part < 2; ++part) {
+        const int w = part ? width : rc.right - rc.left;
+        if (w < round) continue;
+        HBRUSH fill = CreateSolidBrush(part ? COL_PENDING : COL_INPUT);
+        HGDIOBJ old = SelectObject(dis->hDC, fill);
+        RoundRect(dis->hDC, rc.left, rc.top, rc.left + w + 1, rc.bottom + 1, round, round);
+        SelectObject(dis->hDC, old);
+        DeleteObject(fill);
+    }
+    SelectObject(dis->hDC, pen);
+}
+
+static LRESULT CALLBACK gui_keep_settings_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto& d = g_keepSettings;
+    switch (msg) {
+        case WM_TIMER: gui_keep_settings_tick(); return 0;
+        case WM_COMMAND:
+            if (LOWORD(wParam) == KEEP_DLG_NEVER) {
+                ui_checkbox_state_toggle(&d.neverState);
+                InvalidateRect(d.never, nullptr, FALSE);
+                return 0;
+            }
+            if (LOWORD(wParam) == KEEP_DLG_KEEP) {
+                if (ui_checkbox_state_get(&d.neverState)) gui_keep_settings_set_enabled(false);
+                gui_keep_settings_close("kept");
+                return 0;
+            }
+            if (LOWORD(wParam) != KEEP_DLG_REVERT && LOWORD(wParam) != IDCANCEL) break;
+            [[fallthrough]];
+        case WM_CLOSE:
+            d.refused = true;
+            gui_keep_settings_tick();
+            return 0;
+        case WM_DRAWITEM: {
+            const auto* dis = (const DRAWITEMSTRUCT*)lParam;
+            if (!dis) return TRUE;
+            if (dis->CtlID == KEEP_DLG_BAR) gui_keep_settings_draw_bar(dis);
+            else if (dis->CtlID == KEEP_DLG_NEVER) draw_themed_checkbox_control(dis, ui_checkbox_state_get(&d.neverState), true);
+            else draw_themed_button(dis);
+            return TRUE;
+        }
+        case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN:
+            return gui_profile_dialog_color(d.brushes, msg, (HDC)wParam, (HWND)lParam, true);
+        case WM_ERASEBKGND: gui_profile_dialog_paint_background(hwnd, (HDC)wParam); return 1;
+        case WM_THEMECHANGED: case WM_SETTINGCHANGE: apply_system_titlebar_theme(hwnd); allow_dark_mode_for_window(hwnd); break;
+        case WM_DESTROY: {
+            KillTimer(hwnd, KEEP_DLG_TIMER);
+            gui_profile_dialog_release(d.brushes);
+            if (d.heading) DeleteObject(d.heading);
+            const bool restore = d.disabledOwner && !gc_message_box_open();
+            d = GuiKeepSettings{};
+            if (restore) gui_profile_dialog_restore_owner();
+            // A warning about the same Apply waited for the answer.
+            if (g_app.hMainWnd) PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static void gui_keep_settings_ask() {
+    auto& d = g_keepSettings;
+    d.since = GetTickCount64();
+    d.disabledOwner = g_app.hMainWnd && IsWindowEnabled(g_app.hMainWnd);
+    d.hwnd = gui_profile_dialog_create(L"GreenCurveKeepSettingsDialog", "Keep these settings?", gui_keep_settings_proc, 440, 204);
+    if (!d.hwnd) {
+        debug_log("keep settings: the question could not be shown, error=%lu\n", GetLastError());
+        return;
+    }
+    HWND heading = gui_profile_dialog_label(d.hwnd, "Is everything working normally?", KEEP_DLG_HEADING);
+    d.text = gui_profile_dialog_label(d.hwnd, "", KEEP_DLG_TEXT);
+    d.bar = gui_profile_dialog_label(d.hwnd, "", KEEP_DLG_BAR, SS_OWNERDRAW);
+    HWND keep = gui_profile_dialog_button(d.hwnd, "Keep", KEEP_DLG_KEEP);
+    HWND revert = gui_profile_dialog_button(d.hwnd, "Take back", KEEP_DLG_REVERT);
+    d.never = gui_profile_dialog_button(d.hwnd, "Do not ask again", KEEP_DLG_NEVER);
+    gui_profile_dialog_place(heading, 20, 16, 400, 24);
+    gui_profile_dialog_place(d.text, 20, 46, 400, 38);
+    gui_profile_dialog_place(d.bar, 20, 90, 400, 8);
+    gui_profile_dialog_place(keep, 20, 114, 130, 30);
+    gui_profile_dialog_place(revert, 160, 114, 130, 30);
+    gui_profile_dialog_place(d.never, 20, 162, 200, 20);
+    gui_keep_settings_tick();
+    if (!d.hwnd) return;
+    // "Take back" has the focus: a blind Enter on a broken picture must not keep it.
+    gui_profile_dialog_show(d.hwnd, revert);
+    LOGFONTW font = {};
+    if (GetObjectW(get_ui_font(), sizeof(font), &font)) {
+        font.lfWeight = FW_SEMIBOLD;
+        font.lfHeight = font.lfHeight * 5 / 4;
+        d.heading = CreateFontIndirectW(&font);
+        if (d.heading) SendMessageW(heading, WM_SETFONT, (WPARAM)d.heading, TRUE);
+    }
+    fit_themed_checkbox_to_label(d.never);
+    SetTimer(d.hwnd, KEEP_DLG_TIMER, 200, nullptr);
+    debug_log("keep settings: asked, before=%d source=%u slot=%d\n", g_keepSettingsBefore ? 1 : 0,
+        (unsigned)g_keepSettingsBeforeSource, g_keepSettingsBeforeSlot);
+}
+
+// Every finished write passes here once.  Returns true for the way back.
+static bool gui_keep_settings_on_write(const GuiMutationWork& work, bool successForUi) {
+    const bool wayBack = g_keepSettingsReverting && work.context != GUI_MUTATION_CONTEXT_AUTO_PROFILE;
+    if (wayBack) g_keepSettingsReverting = false;
+    // A newer pick beside the clock is an answer of its own.
+    if (successForUi) gui_keep_settings_close("a newer write finished");
+    if (wayBack || !successForUi || work.context != GUI_MUTATION_CONTEXT_MANUAL_APPLY || !gui_keep_settings_enabled() ||
+        !g_app.serviceActiveDesiredValid || g_guiCloseWhenIdle ||
+        !gui_gpu_identity_equal(&g_keepSettingsGpu, &g_app.selectedGpu)) return wayBack;
+    const bool tunes = (service_desired_mutation_domains(&g_app.serviceActiveDesired) &
+        ~(gc_u32)(SERVICE_MUTATION_DOMAIN_FAN | SERVICE_MUTATION_DOMAIN_RESET_BASELINE)) != 0;
+    if (keep_settings_worth_asking(g_keepSettingsBefore.get(), g_app.serviceActiveDesired, tunes, desired_settings_equal))
+        gui_keep_settings_ask();
+    return false;
+}
+
+// Closing Green Curve with the question open is no answer either.
+static void gui_keep_settings_on_close() {
+    if (!g_keepSettings.hwnd) return;
+    g_keepSettings.refused = true;
+    gui_keep_settings_tick();
+    // Without the service nothing can go back, and the window must still close.
+    if (g_keepSettings.hwnd && !gui_mutation_queue_busy()) gui_keep_settings_close("Green Curve closes without the service");
+}

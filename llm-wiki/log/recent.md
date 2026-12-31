@@ -13,6 +13,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   Checked with example data only, not with a card.
 - Profile slots can carry a name (`config-profiles.md`, 15414). The language list
   had the command number of a menu entry; numbers are now checked for doubles.
+- An Apply from the window asks whether to keep the settings and goes back after
+  20 s without an answer (`windows-ui-layout.md`, 15415). Seen in the example
+  build with a simulated service, not on a card.
 
 ## 2026-12-31: German and English interface
 

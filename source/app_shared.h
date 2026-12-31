@@ -276,6 +276,7 @@ void init_dpi();
 #define PROFILE_CAPTURE_ID 2048
 #define PROFILE_IMPORT_ID 2049
 #define PROFILE_EXPORT_ID 2050
+#define KEEP_SETTINGS_MENU_ID 2058
 #define LIVE_SENSORS_CHECK_ID 2053
 #define MACHINE_LOGON_MENU_RESTRICT_ID 2045
 // Base for the per-slot items in the "Shared profiles" popup menu (BASE+slot).

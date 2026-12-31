@@ -1152,7 +1152,7 @@ int run_live_sensor_tests();
 int run_ui_text_tests();
 // The German terminal interface fits (tests/tui_translation_tests.cpp, 15409).
 int run_tui_translation_tests();
-// Mouse on the VF graph undo steps and sensor history (tests/graph_interaction_tests.cpp, 15411-15414).
+// Mouse on the VF graph undo steps and sensor history (tests/graph_interaction_tests.cpp, 15411-15415).
 int run_graph_interaction_tests();
 // Measured flatten-tail depth, the planner's clock window, its offers and the
 // v41 record (tests/vf_tail_floor_tests.cpp, 14630-14689).
