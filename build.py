@@ -2160,7 +2160,7 @@ def run_source_regression_checks():
     require_text(service_ipc_cpp, "backgroundServiceError", "service ping failures are surfaced to the GUI")
     require_text(service_ipc_cpp, "GetNamedPipeServerProcessId", "GUI verifies service pipe server PID")
     require_text(service_ipc_cpp, "SetNamedPipeHandleState", "service pipe message mode is checked")
-    require_text(service_ipc_cpp, "Service response protocol mismatch", "service responses are validated before use")
+    require_text(service_ipc_cpp, "if (response->magic != SERVICE_PROTOCOL_MAGIC || response->version != SERVICE_PROTOCOL_VERSION) {", "service responses are validated before use")
     require_text(service_ipc_cpp, "WaitNamedPipeW(pipeName, waitSlice)", "service pipe connect retries on ERROR_PIPE_BUSY")
     require_text(service_ipc_cpp, "service_install_prepare_target", "service install judges and pins its folder before touching anything")
     require_text(service_ipc_cpp, "get_current_executable_directory_w", "service install resolves the current executable directory")
