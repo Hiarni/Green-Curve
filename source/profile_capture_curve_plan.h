@@ -53,6 +53,8 @@ static inline bool profile_capture_curve_plan_input(const HardwareCaptureObserva
             // The shared planner models a leading bound floor. Other read-only
             // arrangements need an explicit backend model, never a guess.
             if (seenWritable) return false;
+            if (!floor.floorRun)
+                floor.floorMHz = vf_point_base_mhz(storage.curve[ci].freq_kHz, storage.offsetsKHz[ci]);
             ++floor.floorRun;
         }
         const bool vfComponent = desired.hasGpuOffset && desired.authoring.graphicsPrecise &&
@@ -74,7 +76,9 @@ static inline bool profile_capture_curve_plan_input(const HardwareCaptureObserva
     in.range = {(int)(o.vfLimits.minimumHz / 1000), (int)(o.vfLimits.maximumHz / 1000),
         (CurvePlanRangeSource)o.vfLimits.rangeSource};
     in.desired = &desired; in.lockMode = desired.hasLock ? desired.lockMode : LOCK_MODE_NONE;
-    in.tailStrategy = in.lockMode == LOCK_MODE_HARD ? CURVE_PLAN_TAIL_ABSOLUTE_TARGET : CURVE_PLAN_TAIL_UNIFORM_MIN_OFFSET;
+    // On Windows the driver's clock pin holds the tail; Linux writes it.
+    in.tailStrategy = in.lockMode != LOCK_MODE_HARD ? CURVE_PLAN_TAIL_UNIFORM_MIN_OFFSET :
+        o.osFamily == PROFILE_SOURCE_OS_WINDOWS ? CURVE_PLAN_TAIL_ANCHOR_ONLY : CURVE_PLAN_TAIL_ABSOLUTE_TARGET;
     in.provenanceMode = APPLY_LOCK_PRETAIL_PROVENANCE_STORED; // Bound authoring projections have their own evidence rule.
     in.prefixAppliesToHardLock = o.osFamily == PROFILE_SOURCE_OS_WINDOWS;
     in.offsetGridHz = (int)o.vfLimits.gridHz; in.lockGridHz = 1000000;

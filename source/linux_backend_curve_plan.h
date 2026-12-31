@@ -41,7 +41,8 @@ static CurvePlanRange linux_curve_plan_range(LinuxGpuState* g) {
 // intent for a replacement), `targets`/`mask` the transaction's own build.
 static CurvePlanInput linux_backend_curve_plan_input(LinuxGpuState* g,
     const DesiredSettings* planned, const LinuxHardwareSnapshot* snapshot,
-    const int* targets, const bool* mask, int* componentKHz, gc_i64* componentHz, bool* stockMask) {
+    const int* targets, const bool* mask, int* componentKHz, gc_i64* componentHz, bool* stockMask,
+    bool resetsWholeCurve, bool resetsShapedPoints) {
     if (vf_floor_binding_update(&g->vfFloor, g->curve, g->freqOffsets,
                                 VF_NUM_POINTS, 0)) {
         const VfFloorTopology& floor = g->vfFloor.floor;
@@ -66,8 +67,12 @@ static CurvePlanInput linux_backend_curve_plan_input(LinuxGpuState* g,
         if (planned->hasGpuOffset && !excluded && !independentScalar) componentHz[ci] = desired_graphics_hz(*planned);
         ++ordinal;
         // A point the request does not own keeps its live offset, unless the
-        // transaction releases it with a zero offset (replacement cleanup).
-        stockMask[ci] = mask && targets && mask[ci] && targets[ci] == 0;
+        // transaction releases it with a zero offset (replacement cleanup) or
+        // resets the curve first.  A scoped reset zeroes only its own points;
+        // one without an offset then loses just the shift its neighbours gave it.
+        stockMask[ci] = resetsWholeCurve ||
+            (resetsShapedPoints && g->freqOffsets[ci] == 0) ||
+            (mask && targets && mask[ci] && targets[ci] == 0);
     }
     const bool scalarKnownZero = snapshot && snapshot->gpuOffsetValid &&
         snapshot->gpuOffsetMHz == 0;
@@ -101,12 +106,12 @@ static CurvePlanInput linux_backend_curve_plan_input(LinuxGpuState* g,
 
 static CurvePlanResult linux_backend_curve_plan(LinuxGpuState* g,
     const DesiredSettings* planned, const LinuxHardwareSnapshot* snapshot,
-    const int* targets, const bool* mask) {
+    const int* targets, const bool* mask, bool resetsWholeCurve, bool resetsShapedPoints) {
     int componentKHz[VF_NUM_POINTS]{};
     gc_i64 componentHz[VF_NUM_POINTS]{};
     bool stockMask[VF_NUM_POINTS]{};
     const CurvePlanInput in = linux_backend_curve_plan_input(g, planned, snapshot,
-        targets, mask, componentKHz, componentHz, stockMask);
+        targets, mask, componentKHz, componentHz, stockMask, resetsWholeCurve, resetsShapedPoints);
     CurvePlanResult plan = curve_plan_evaluate(in);
     curve_plan_log(plan, "pre-write", linux_curve_plan_log_line);
     return plan;

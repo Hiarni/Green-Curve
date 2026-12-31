@@ -251,7 +251,8 @@ static inline void curve_plan_describe_issue(const CurvePlanResult& r,
         case CURVE_PLAN_REASON_PREFIX_ABOVE_PLATEAU: {
             const char* how = i.kind == CURVE_PLAN_POINT_ABSOLUTE ? "is set to"
                 : i.inferredFromProgrammed ? "keeps an offset programmed on the GPU and lands at"
-                : i.kind == CURVE_PLAN_POINT_PROJECTED ? "lands at"
+                : i.kind == CURVE_PLAN_POINT_PROJECTED || i.kind == CURVE_PLAN_POINT_CAPTURED ||
+                  curve_plan_display_hz(i.baseHz) != i.targetMHz ? "lands at"
                 : "stays at its stock";
             curve_plan_appendf(out, outSize,
                 "The %u MHz %s at %u mV (point %d) is below point %d at %u mV, which %s %u MHz.",

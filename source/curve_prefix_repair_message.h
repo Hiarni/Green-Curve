@@ -58,6 +58,12 @@ static inline void curve_prefix_repair_format_refusal(const CurvePrefixRepair& r
     if (!out || outSize == 0) return;
     out[0] = 0;
     const unsigned int mv = r.limitingVoltUv / 1000u;
+    bool captured = false, absent = true;
+    for (int k = 0; k < r.changedCount; ++k) {
+        if (r.points[k].ci != r.limitingCi) continue;
+        captured = r.points[k].oldKind == CURVE_PLAN_POINT_CAPTURED;
+        absent = r.points[k].wasAbsent;
+    }
     switch (r.status) {
         case CURVE_PREFIX_REPAIR_LIMITED:
             if (r.limitingFloor)
@@ -75,14 +81,26 @@ static inline void curve_prefix_repair_format_refusal(const CurvePrefixRepair& r
                     curve_plan_range_source_name(r.rangeSource));
             break;
         case CURVE_PREFIX_REPAIR_CONVERSION_REQUIRED:
-            curve_plan_appendf(out, outSize,
+            if (captured)
+                curve_plan_appendf(out, outSize,
+                    "Prepare compatible curve cannot fix this automatically: %u mV (point %d)"
+                    " keeps a captured offset instead of a typed value, and lowering it would"
+                    " turn it into one. Type a value of at most %u MHz for it.",
+                    mv, r.limitingCi, r.limitingNeededMHz);
+            else curve_plan_appendf(out, outSize,
                 "Prepare compatible curve cannot fix this automatically: %u mV (point %d)"
                 " follows the GPU offset instead of a typed value, and lowering it would turn"
                 " it into one. Type a value of at most %u MHz for it, or lower the GPU offset.",
                 mv, r.limitingCi, r.limitingNeededMHz);
             break;
         case CURVE_PREFIX_REPAIR_BASELINE_REQUIRED:
-            curve_plan_appendf(out, outSize,
+            if (!absent)
+                curve_plan_appendf(out, outSize,
+                    "Prepare compatible curve cannot prepare a proven fix yet: %u mV (point %d)"
+                    " %s, and the clock it lands at cannot be read while the current curve"
+                    " carries programmed offsets. Reset to stock, then try again.",
+                    mv, r.limitingCi, captured ? "keeps a captured offset" : "follows the GPU offset");
+            else curve_plan_appendf(out, outSize,
                 "Prepare compatible curve cannot prepare a proven fix yet: %u mV (point %d) is"
                 " not part of this draft, and its stock value cannot be read while the current"
                 " curve carries programmed offsets. Reset to stock, then try again.",

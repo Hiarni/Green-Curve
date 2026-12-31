@@ -266,11 +266,16 @@ GC_NOINLINE static bool gui_curve_window_intercept(const DesiredSettings* desire
 // Over the GUI's stock estimate, a request that clearly misses gets the same
 // offer with the estimate's headroom, beside "apply as asked".  Returns true
 // when this Apply must stop here.
+static int gui_curve_separate_scalar_khz() {
+    return curve_plan_separate_scalar_khz(vf_curve_global_gpu_offset_supported(),
+        g_app.gpuClockOffsetkHz, g_app.freqOffsets);
+}
+
 GC_NOINLINE static bool gui_curve_estimate_intercept(const DesiredSettings* desired,
                                                      const CurvePlanInput& live) {
     auto est = std::make_unique<CurvePlanStockEstimate>();
     curve_plan_stock_estimate_build(g_app.stockBaseEstimate, g_app.curve,
-        g_app.vfFloorBinding.floor.graphicsEnd, g_app.gpuClockOffsetkHz, est.get());
+        g_app.vfFloorBinding.floor.graphicsEnd, gui_curve_separate_scalar_khz(), est.get());
     debug_log("curve-estimate: status=%s ci=%d cachedStock=%d aligned=%d thermalDelta=%lld kHz"
               " refs=%d scalar=%d kHz\n", curve_plan_estimate_status_name(est->status),
         est->guessedCi, g_app.stockBaseEstimate.usedCachedStock ? 1 : 0,
@@ -348,9 +353,18 @@ GC_NOINLINE static bool gui_curve_estimate_intercept(const DesiredSettings* desi
 // Offer the nearest clock with headroom; "No" applies the request as asked.
 // Returns true when this Apply must stop here.
 GC_NOINLINE static bool gui_curve_edge_intercept(const DesiredSettings* desired,
+                                                 const CurvePlanInput& input,
                                                  const CurvePlanResult& plan) {
-    const CurvePlanEdgeOffer o = curve_plan_edge_offer(plan);
+    CurvePlanEdgeOffer o = curve_plan_edge_offer(plan);
     if (o.edge == 0) return false;
+    if (o.clockMHz) {
+        // A typed point before the lock can sit above the moved clock.
+        CurvePlanSuggestion moved = {};
+        moved.setClock = true;
+        moved.clockMHz = o.clockMHz;
+        gui_curve_window_verify(input, &moved);
+        o.clockMHz = moved.clockMHz;
+    }
     debug_log("curve-window: phase=gui-draft edge=%s lockCi=%d lockMHz=%u limit=%u offer=%u"
               " evidence=%s lockedVi=%d\n", o.edge > 0 ? "high" : "low", plan.lockCi,
         plan.lockMHz, o.limitMHz, o.clockMHz, curve_plan_evidence_name(plan.evidence),
@@ -467,7 +481,7 @@ GC_NOINLINE static bool gui_curve_prepare_intercept_apply(const DesiredSettings*
         // estimate instead, for an offer only.
         if (route.evidence == CURVE_PLAN_EVIDENCE_LIVE_SHAPED_ESTIMATE)
             return gui_curve_estimate_intercept(desired, input);
-        return gui_curve_edge_intercept(desired, plan);
+        return gui_curve_edge_intercept(desired, input, plan);
     }
     bool provenPrefix = false;
     for (int k = 0; k < plan.issueCount; ++k) {
@@ -603,7 +617,7 @@ GC_NOINLINE static bool gui_curve_offer_after_apply_failure(
     if (plan.disposition != CURVE_PLAN_REFUSED) {
         if (route.evidence != CURVE_PLAN_EVIDENCE_LIVE_SHAPED_ESTIMATE) return false;
         curve_plan_stock_estimate_build(g_app.stockBaseEstimate, g_app.curve,
-            g_app.vfFloorBinding.floor.graphicsEnd, g_app.gpuClockOffsetkHz, estStorage.get());
+            g_app.vfFloorBinding.floor.graphicsEnd, gui_curve_separate_scalar_khz(), estStorage.get());
         debug_log("curve-estimate: phase=post-refusal status=%s ci=%d scalar=%d kHz\n",
             curve_plan_estimate_status_name(estStorage->status), estStorage->guessedCi,
             g_app.gpuClockOffsetkHz);

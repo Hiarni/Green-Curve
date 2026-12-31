@@ -138,7 +138,10 @@ static inline CurvePrefixRepair curve_prefix_repair_prepare(const CurvePlanInput
             continue;
         }
         // Quantize downward onto the active grid when exact Hz precision is used.
-        long long desiredTargetHz = boundHz;
+        // The point may go no higher than its own offset range reaches either.
+        const long long reachHz = baseHz + maxHz;
+        const long long capHz = boundHz < reachHz ? boundHz : reachHz;
+        long long desiredTargetHz = capHz;
         long long neededHz = desiredTargetHz - baseHz;
         if (precise) {
             long long rem = neededHz % gridHz;
@@ -146,7 +149,7 @@ static inline CurvePrefixRepair curve_prefix_repair_prepare(const CurvePlanInput
             neededHz -= rem;
             desiredTargetHz = baseHz + neededHz;
         } else {
-            desiredTargetHz = (boundHz / 1000000LL) * 1000000LL;
+            desiredTargetHz = (capHz / 1000000LL) * 1000000LL;
             neededHz = desiredTargetHz - baseHz;
         }
         const unsigned int newMHz = precise ? curve_plan_display_hz(desiredTargetHz) : (unsigned int)(desiredTargetHz / 1000000LL);

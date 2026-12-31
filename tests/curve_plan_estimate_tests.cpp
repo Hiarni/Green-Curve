@@ -168,6 +168,11 @@ int estimate_cases() {
     curve_anchor_window_describe(w, c.live.curve[56].volt_uV, text, sizeof(text));
     if (strlen(text) + 1 >= sizeof(text) || !strstr(text, "no flat tail is possible"))
         return 14796;
+    // 15279: a GPU offset that is stored in the curve is no second offset; one
+    // the curve does not show still is.
+    if (curve_plan_separate_scalar_khz(true, 985000, c.live.offsets) != 0 ||
+        curve_plan_separate_scalar_khz(true, 100000, c.live.offsets) != 100000 ||
+        curve_plan_separate_scalar_khz(false, 985000, c.live.offsets) != 985000) return 15279;
     // 14797: in a service-sized buffer the further issue is counted instead,
     // and the estimate sentence still ends the message whole.
     char small[512];

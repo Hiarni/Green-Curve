@@ -56,6 +56,16 @@ struct CurvePlanStockEstimate {
     long long offsetsHz[VF_NUM_POINTS];
 };
 
+// The scalar offset the VF table does not show.  Where the GPU offset lives in
+// that table, the detected scalar is only its reading and is no second offset.
+static inline int curve_plan_separate_scalar_khz(bool offsetLivesInCurve, int scalarKHz,
+                                                 const int* offsetsKHz) {
+    if (!offsetLivesInCurve || scalarKHz == 0 || !offsetsKHz) return scalarKHz;
+    for (int ci = 0; ci < VF_NUM_POINTS; ++ci)
+        if (offsetsKHz[ci] == scalarKHz) return 0;
+    return scalarKHz;
+}
+
 static inline void curve_plan_stock_estimate_build(const VfStockBaseEstimate& est,
     const VFCurvePoint* live, int graphicsEnd, int scalarOffsetKHz,
     CurvePlanStockEstimate* out) {

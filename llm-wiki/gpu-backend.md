@@ -2235,6 +2235,28 @@ implementation contract.
 
 When a GPU device is physically disconnected (e.g., eGPU unplugged, device removed via driver), calling `nvmlDeviceGetTemperature` on the stale device handle causes an **access violation inside nvml.dll**. This occurs despite the handle seemingly being valid at the API boundary — the internal driver state is corrupt/revoked while the library surface is still loaded.
 
+### What the planner judges and names
+
+- A point outside the request counts at stock only where this Apply resets it
+  first. A full reset covers every point. A scoped Linux reset zeroes its own
+  write set; a point without an offset then loses only the shift its neighbours
+  gave it, and one that keeps a foreign offset stays at its live clock
+  (`linux_backend_curve_plan_input()`, 15277).
+- A captured point stores an offset, not a clock. Range and grid issues name
+  `base + offset`. "Stays at its stock" is said only for a point that does not
+  move (15281, 15282).
+- On Windows the driver's pin holds the tail of a hard lock, so neither the
+  profile plan nor the closest-target search bounds it by the tail. Linux
+  writes the tail and stays bounded (15283).
+- The prefix repair caps a point at the plateau and at its own range maximum,
+  and its refusal names captured, projected and absent points apart (15284,
+  15285). The flat floor's clock comes from its first read-only point (15286).
+- An unmeasured tail depth is a model: the hover text offers no low end for a
+  flat tail unless the anchor's own range sets it (15278).
+- Where the GPU offset lives in the VF table, the detected scalar is a reading
+  of that table and not a second offset for the stock estimate (15279).
+- An edge offer is planned again before it is made, like every other offer.
+
 ### NVML DLL lifecycle
 
 - `nvml.dll` is loaded once with `LoadLibrary` at service startup.

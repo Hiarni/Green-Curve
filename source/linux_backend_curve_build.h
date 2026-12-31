@@ -5,7 +5,8 @@
 // range helpers. Shared exact compilation retains its Hz authority channels.
 #include "linux_curve_authoring_targets.h"
 static CurvePlanInput linux_backend_curve_plan_input(LinuxGpuState*, const DesiredSettings*,
-    const LinuxHardwareSnapshot*, const int*, const bool*, int*, gc_i64*, bool*);
+    const LinuxHardwareSnapshot*, const int*, const bool*, int*, gc_i64*, bool*,
+    bool resetsWholeCurve = false, bool resetsShapedPoints = false);
 
 // Authoring requests retain physical Hz; older requests keep their existing
 // kHz builder. Both use the established uniform-floor flatten strategy.

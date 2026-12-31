@@ -332,6 +332,13 @@ int window_helper_cases() {
     if (strcmp(text, "At 825 mV a flat tail holds from 2197 to 2494 MHz (measured driver limit)."
                      " A pin holds up to 2494 MHz. These clocks keep 15 MHz inside the limits,"
                      " since the stock clock drifts with temperature.") != 0) return 14683;
+    // 15278: unmeasured with a reachable pin minimum, the tail that cannot get
+    // that low is neither offered down to it nor said to share the pin's range.
+    w = curve_anchor_window_khz(base, t.curve, 127, 56, -1000000, 1000000, 0);
+    curve_anchor_window_describe(w, t.curve[56].volt_uV, text, sizeof(text));
+    if (w.tailMeasured || w.flattenLowKnown || w.flattenLowKHz != 2187000 ||
+        !strstr(text, "At 800 mV a flat tail holds up to 2147 MHz. A pin holds from 177 to 2147 MHz."))
+        return 15278;
     // Unmeasured: the tail bound is only a model and is not shown.
     w = curve_anchor_window_khz(base, t.curve, 127, 56, -2500000, 1000000, 0);
     curve_anchor_window_describe(w, t.curve[56].volt_uV, text, sizeof(text));

@@ -189,6 +189,32 @@ int run_decision_cases() {
     r = repair_windows(p, covered, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE, range, component);
     if (r.status != CURVE_PREFIX_REPAIR_CONVERSION_REQUIRED || r.limitingCi != 66) return 7922;
 
+    // 15284: the point right before the anchor starts lower, so its own range
+    // may end below the plateau; it is then lowered to what it can reach.
+    DesiredSettings adjacent = flatten_request(67, 2900);
+    adjacent.hasCurvePoint[66] = true;
+    adjacent.curvePointMHz[66] = 2970;
+    r = repair_windows(p, adjacent, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE, nvml_range(-1000, 930));
+    if (r.status != CURVE_PREFIX_REPAIR_PREPARED || r.changedCount != 1 ||
+        !find_point(r, 66) || find_point(r, 66)->newMHz != 2885) return 15284;
+
+    // 15285: a captured point is named as one, with advice that fits it.
+    DesiredSettings caught = flatten_request(67, 1000);
+    caught.curvePointCaptured[30] = true;
+    caught.curvePointCapturedOffsetHz[30] = 300000000LL;
+    r = repair_windows(p, caught, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE, range);
+    curve_prefix_repair_format_refusal(r, message, sizeof(message));
+    if (r.status != CURVE_PREFIX_REPAIR_CONVERSION_REQUIRED || r.limitingCi != 30 ||
+        !strstr(message, "keeps a captured offset") || strstr(message, "GPU offset")) return 15285;
+    caught.curvePointCaptured[66] = true;
+    caught.curvePointCapturedOffsetHz[66] = 0;
+    r = curve_prefix_repair_prepare(
+        plan_input_windows(p, caught, CURVE_PLAN_EVIDENCE_LIVE_SHAPED_ESTIMATE, range), true);
+    curve_prefix_repair_format_refusal(r, message, sizeof(message));
+    if (r.status != CURVE_PREFIX_REPAIR_BASELINE_REQUIRED || r.limitingCi != 66 ||
+        !strstr(message, "keeps a captured offset, and the clock it lands at") ||
+        strstr(message, "not part of this draft")) return 15285;
+
     // 7925-7926: over a shaped estimate an unowned point's stock value is
     // not known, so no proven repair is prepared; a typed point still proves
     // the refusal itself.

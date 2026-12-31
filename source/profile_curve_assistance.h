@@ -356,7 +356,9 @@ static inline void profile_curve_assistance_prepare(
     if (baselineProves) {
         hi = std::min(hi, anchorBaseHz + maxHz);
         lo = std::max(lo, anchorBaseHz + minHz);
-        for (int ci = anchorCi + 1; ci < in.floor.graphicsEnd && ci < VF_NUM_POINTS; ++ci) {
+        // A tail the driver's own pin holds is never written and bounds nothing.
+        const int tailEnd = in.tailStrategy == CURVE_PLAN_TAIL_ANCHOR_ONLY ? 0 : in.floor.graphicsEnd;
+        for (int ci = anchorCi + 1; ci < tailEnd && ci < VF_NUM_POINTS; ++ci) {
             if (!in.curve[ci].freq_kHz) continue;
             const gc_i64 tb = curve_plan_base_hz(in, ci);
             lo = std::max(lo, tb + minHz);
@@ -370,7 +372,7 @@ static inline void profile_curve_assistance_prepare(
                     lo = std::max(lo, t.targetHz);
                 } else {
                     if (vf_point_in_flat_floor(in.floor, in.curve, ci) || !vf_point_listed(in.floor, in.curve, ci))
-                        lo = std::max(lo, (gc_i64)in.floor.floorMHz * 1000LL);
+                        lo = std::max(lo, (gc_i64)curve_plan_base_hz(in, ci));
                     else lo = std::max(lo, curve_plan_base_hz(in, ci) + minHz);
                 }
             }

@@ -531,7 +531,7 @@ LinuxMutationResult linux_backend_apply(LinuxGpuState* g, LinuxApplyCeilingTrans
         LinuxMutationResult mutation{};
         const DesiredSettings* planned = context.transitionBuild ? committedIntent : d;
         const CurvePlanResult plan = linux_backend_curve_plan(g, planned,
-            &snapshot, context.curveTargets, context.curveMask);
+            &snapshot, context.curveTargets, context.curveMask, d->resetOcBeforeApply, vfBaselineReset);
         if (result) {
             if (curve_plan_lead_issue(plan))
                 curve_plan_format_message(plan, true, result, resultSize);
@@ -550,7 +550,7 @@ LinuxMutationResult linux_backend_apply(LinuxGpuState* g, LinuxApplyCeilingTrans
             (planned->hasLock && planned->lockMHz > 0);
         if (curveWork) {
             const CurvePlanResult plan = linux_backend_curve_plan(g, planned,
-                &snapshot, context.curveTargets, context.curveMask);
+                &snapshot, context.curveTargets, context.curveMask, d->resetOcBeforeApply, vfBaselineReset);
             if (plan.disposition == CURVE_PLAN_REFUSED) {
                 LinuxMutationResult mutation = {};
                 if (result) curve_plan_format_message(plan, true, result, resultSize);

@@ -194,5 +194,34 @@ int run_profile_curve_assistance_tests() {
         bank->documents[0].lock.targetFrequencyHz != 2162000000LL ||
         !profile_document_semantically_equal(bank->documents[0], *derived)) return 9824;
 
+    // 15283: on Windows the driver's pin holds the tail, so a tail no offset
+    // could bring down limits neither the plan nor the search; Linux writes it.
+    HardwareCaptureObservation pinned = assist_fixture_capture(false, 1000, 1150000000LL, 3000000000LL);
+    pinned.osFamily = PROFILE_SOURCE_OS_WINDOWS;
+    ProfileDestinationTopology pinnedDest{};
+    if (!profile_destination_from_capture(pinned, pinnedDest, why, sizeof(why))) return 15283;
+    ProfileDocument pin = assist_base_doc(pinned, LOCK_MODE_HARD, 1150000000LL);
+    profile_curve_assistance_prepare(pin, pinned, pinnedDest, 10, {}, PROFILE_ASSIST_CLOSEST_TARGET, *assist);
+    if (assist->status != PROFILE_ASSIST_NOT_NEEDED) return 15283;
+    pin.lock.targetFrequencyHz = 2300000000LL;
+    profile_curve_assistance_prepare(pin, pinned, pinnedDest, 10, {}, PROFILE_ASSIST_CLOSEST_TARGET, *assist);
+    if (assist->status != PROFILE_ASSIST_PREPARED || assist->suggestedLockHz != 2150000000LL) return 15283;
+    pinned.osFamily = PROFILE_SOURCE_OS_LINUX;
+    if (!profile_destination_from_capture(pinned, pinnedDest, why, sizeof(why))) return 15283;
+    profile_curve_assistance_prepare(pin, pinned, pinnedDest, 10, {}, PROFILE_ASSIST_CLOSEST_TARGET, *assist);
+    if (assist->status != PROFILE_ASSIST_NO_COMPATIBLE_TARGET) return 15283;
+
+    // 15286: the driver's flat floor has its clock, in the text and as the
+    // lowest target the search tries.
+    HardwareCaptureObservation floored = assist_fixture_capture(false, 1000, 1000000000LL, 1300000000LL);
+    floored.vfLimits.minimumHz = -1000000000LL;
+    ProfileDestinationTopology flooredDest{};
+    if (!profile_destination_from_capture(floored, flooredDest, why, sizeof(why))) return 15286;
+    ProfileDocument under = assist_base_doc(floored, LOCK_MODE_FLATTEN, 250000000LL);
+    profile_curve_assistance_prepare(under, floored, flooredDest, 10, {}, PROFILE_ASSIST_PREFIX, *assist);
+    if (assist->status != PROFILE_ASSIST_LIMITED || !strstr(assist->explanation, "(300 MHz)")) return 15286;
+    profile_curve_assistance_prepare(under, floored, flooredDest, 10, {}, PROFILE_ASSIST_COMBINED, *assist);
+    if (assist->status != PROFILE_ASSIST_NO_COMPATIBLE_TARGET || assist->candidatesEvaluated) return 15286;
+
     return 0;
 }

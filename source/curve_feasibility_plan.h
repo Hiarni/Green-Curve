@@ -446,7 +446,6 @@ static inline CurvePlanPrefixTarget curve_plan_prefix_point_target(
         t.targetHz = baseTargetHz;
         t.kind = CURVE_PLAN_POINT_PROJECTED;
         t.proven = baselineProves;
-        t.inferred = componentHz == 0;
     } else if (requested && !fromOffset) {
         t.targetHz = curve_plan_absolute_hz(d, ci);
         t.kind = CURVE_PLAN_POINT_ABSOLUTE;
@@ -462,12 +461,10 @@ static inline CurvePlanPrefixTarget curve_plan_prefix_point_target(
         t.targetHz = storedHz < baseTargetHz ? storedHz : baseTargetHz;
         t.kind = CURVE_PLAN_POINT_PROJECTED;
         t.proven = true;
-        t.inferred = componentHz == 0;
     } else if (offsetIntent || (d->hasGpuOffset && componentHz != 0)) {
         t.targetHz = baseTargetHz;
         t.kind = offsetIntent ? CURVE_PLAN_POINT_PROJECTED : CURVE_PLAN_POINT_ABSENT;
         t.proven = baselineProves;
-        t.inferred = offsetIntent && componentHz == 0;
     } else if (in.unownedStockMask ? in.unownedStockMask[ci] : in.unownedAtStock) {
         t.targetHz = baseHz;
         t.proven = baselineProves;
@@ -603,7 +600,7 @@ static inline CurvePlanResult curve_plan_evaluate(const CurvePlanInput& in) {
     for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
         if (!desired_curve_point_has_target(d, ci)) continue;
         if (lockUsable && ci >= d->lockCi) continue;
-        const long long targetHz = curve_plan_absolute_hz(d, ci);
+        long long targetHz = curve_plan_absolute_hz(d, ci);
         if (!curve_plan_check_point_topology(&r, in, ci, curve_plan_display_hz(targetHz))) continue;
         long long adjustmentHz = 0;
         if (!desired_curve_point_offset_from_base_hz(d, ci, baseHz[ci], curve_plan_component_hz(in, ci), &adjustmentHz)) {
@@ -614,6 +611,9 @@ static inline CurvePlanResult curve_plan_evaluate(const CurvePlanInput& in) {
             continue;
         }
         const bool offsetIntent = d->curvePointCaptured[ci] || d->curvePointFromGpuOffset[ci];
+        // A captured point stores no clock of its own: name where it lands.
+        if (d->curvePointCaptured[ci] || (offsetIntent && d->authoring.topologyBound))
+            targetHz = baseHz[ci] + adjustmentHz > 0 ? baseHz[ci] + adjustmentHz : 0;
         if (adjustmentHz % gridHz) {
             curve_plan_grid_issue(&r, in, ci, targetHz, adjustmentHz, gridHz, offsetIntent || baselineProves);
             continue;

@@ -61,6 +61,25 @@ static int run() {
     if (release.failed || release.deferred || cleanup != 3 || release.pointCount != 3 || mask[0] ||
         !release.pointExactOffset[1] || !release.pointExactOffset[2] || !release.pointExactOffset[3] ||
         release.pointExactOffsetHz[1] || release.pointExactOffsetHz[2] || release.pointExactOffsetHz[3] || writes) return 8803;
+    // 15277: a point outside the request counts at stock only when this Apply
+    // resets it first: every point on a full reset, on a scoped one those that
+    // carry no offset of their own.
+    LinuxGpuState shaped{};
+    shaped.backend = &g_vfBackendPascal; shaped.vfMask[0] = 15;
+    for (int i = 0; i < 4; ++i)
+        shaped.curve[i] = {(unsigned)(600000 + i * 100000), (unsigned)(650000 + i * 10000)};
+    shaped.curve[1].freq_kHz = 1200000; shaped.freqOffsets[1] = 500000;
+    DesiredSettings lock{};
+    lock.hasLock = 1; lock.lockCi = 3; lock.lockMHz = 900; lock.lockMode = LOCK_MODE_FLATTEN;
+    if (linux_backend_curve_plan(&shaped, &lock, &snapshot, nullptr, nullptr, false, false).disposition !=
+            CURVE_PLAN_REFUSED ||
+        linux_backend_curve_plan(&shaped, &lock, &snapshot, nullptr, nullptr, false, true).disposition !=
+            CURVE_PLAN_REFUSED ||
+        linux_backend_curve_plan(&shaped, &lock, &snapshot, nullptr, nullptr, true, false).disposition ==
+            CURVE_PLAN_REFUSED) return 15277;
+    shaped.freqOffsets[1] = 0; shaped.freqOffsets[2] = 50000;
+    if (linux_backend_curve_plan(&shaped, &lock, &snapshot, nullptr, nullptr, false, true).disposition ==
+            CURVE_PLAN_REFUSED) return 15277;
     return 0;
 }
 }

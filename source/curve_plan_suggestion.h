@@ -349,14 +349,14 @@ static inline CurveAnchorWindow curve_anchor_window_khz(const long long* baseKHz
     const long long floorKHz = vf_tail_floor_effective_khz(rangeMinKHz, measuredTailFloorKHz);
     w.tailMeasured = floorKHz != rangeMinKHz;
     long long low = w.pinLowKHz;
-    if (w.tailMeasured) {
-        for (int ci = anchorCi + 1; ci < graphicsEnd && ci < VF_NUM_POINTS; ++ci) {
-            if (!curve[ci].freq_kHz || baseKHz[ci] <= 0) continue;
-            if (baseKHz[ci] + floorKHz > low) low = baseKHz[ci] + floorKHz;
-        }
+    for (int ci = anchorCi + 1; ci < graphicsEnd && ci < VF_NUM_POINTS; ++ci) {
+        if (!curve[ci].freq_kHz || baseKHz[ci] <= 0) continue;
+        if (baseKHz[ci] + floorKHz > low) low = baseKHz[ci] + floorKHz;
     }
     w.flattenLowKHz = low > 0 ? low : 0;
-    w.flattenLowKnown = low > 0;
+    // How deep the tail really goes is not known before it was measured, so
+    // then only the anchor's own limit is a clock to name.
+    w.flattenLowKnown = low > 0 && (w.tailMeasured || low == w.pinLowKHz);
     return w;
 }
 
@@ -396,6 +396,8 @@ static inline void curve_anchor_window_describe(const CurveAnchorWindow& w,
         snprintf(out, outSize,
             "At %u mV a flat tail fits only from %u to %u MHz%s, too narrow to hold through"
             " temperature drift.%s", mv, flatLow, high, measured, pin);
+    } else if (holdHigh > 0 && holdPinLow > 0 && holdPinLow <= holdHigh) {
+        snprintf(out, outSize, "At %u mV a flat tail holds up to %u MHz.%s", mv, holdHigh, pin);
     } else if (holdHigh > 0) {
         snprintf(out, outSize, "At %u mV a flat tail or a pin holds up to %u MHz.", mv, holdHigh);
     } else {

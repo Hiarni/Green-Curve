@@ -267,6 +267,31 @@ int run_planner_cases() {
     curve_plan_format_message(r, true, message, sizeof(message));
     if (!strstr(message, "point 22 at 662 mV, which stays at its stock 1050 MHz") ||
         !strstr(message, "Points below 700 mV are listed")) return 7855;
+    // 15281: a captured point outside the range is named with the clock it
+    // lands at, not with a clock it never stored.
+    DesiredSettings caught = flatten_request(67, 1974);
+    caught.curvePointCaptured[30] = true;
+    caught.curvePointCapturedOffsetHz[30] = 1200000000LL;
+    r = plan_windows(p, caught, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE, nvml_range(-1000, 1000));
+    if (r.pointLimitCount != 1 || r.pointLimits[0].ci != 30 || r.pointLimits[0].targetMHz != 2483 ||
+        r.pointLimits[0].kind != CURVE_PLAN_POINT_CAPTURED) return 15281;
+    // 15282: only an unmoved point "stays at its stock".
+    caught.curvePointCapturedOffsetHz[30] = 900000000LL;
+    r = plan_windows(p, caught, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE, nvml_range(-1000, 1000));
+    curve_plan_format_message(r, true, message, sizeof(message));
+    if (!strstr(message, "which lands at 2183 MHz") || strstr(message, "keeps an offset programmed"))
+        return 15282;
+    DesiredSettings raised = flatten_request(67, 1974);
+    raised.hasGpuOffset = true;
+    raised.gpuOffsetMHz = 100;
+    int raisedKHz[VF_NUM_POINTS] = {};
+    raisedKHz[66] = 100000;
+    CurvePlanInput raisedIn = plan_input_windows(p, raised, CURVE_PLAN_EVIDENCE_UNSHAPED_LIVE,
+                                                 nvml_range(-1000, 1000));
+    raisedIn.gpuComponentKHz = raisedKHz;
+    r = curve_plan_evaluate(raisedIn);
+    curve_plan_format_message(r, true, message, sizeof(message));
+    if (!strstr(message, "which lands at 2055 MHz")) return 15282;
     // A typed prefix point above the plateau is proven even over a shaped curve.
     DesiredSettings typed = flatten_request(40, 1300);
     typed.hasCurvePoint[30] = true;
