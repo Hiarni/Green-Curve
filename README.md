@@ -22,14 +22,29 @@ VF-Kurve bearbeiten · Takt, Speicher und Powerlimit · Lüfterkurven · 5 Profi
 
 </div>
 
-<img width="883" alt="Green Curve unter Windows" src="https://github.com/user-attachments/assets/0f3ef4c0-7962-406c-b439-783aa5c3349b" />
+<img width="883" alt="Green Curve unter Windows: Kurve, Live-Sensoren, Punkte und Profile" src="docs/windows-main.png">
+
+<details>
+<summary>Weitere Fenster unter Windows: Lüfterkurve, weitere Taktbereiche, automatischer Profilwechsel, Updates</summary>
+
+<img width="420" alt="Eigene Lüfterkurve" src="docs/windows-fan.png">
+<img width="440" alt="Weitere Taktbereiche XBAR, SYS und VIDEO" src="docs/windows-advanced.png">
+<img width="560" alt="Regeln und Hotkeys für den automatischen Profilwechsel" src="docs/windows-auto-profiles.png">
+<img width="400" alt="Update-Fenster" src="docs/windows-updates.png">
+
+</details>
 
 <details>
 <summary>Linux-Oberfläche im Terminal (auch mit der Maus bedienbar)</summary>
 
-<img width="1669" alt="Green Curve unter Linux" src="https://github.com/user-attachments/assets/ff2e28dd-523d-4c3d-ab9f-05838a387e4f" />
+<img width="883" alt="Reiter VF CURVE im Terminal" src="docs/linux-vf.png">
+<img width="883" alt="Reiter FAN CURVE im Terminal" src="docs/linux-fan.png">
+<img width="883" alt="Reiter PROFILES im Terminal" src="docs/linux-profiles.png">
+<img width="883" alt="Reiter ADVANCED im Terminal" src="docs/linux-advanced.png">
 
 </details>
+
+<sub>Alle Bilder zeigen Beispieldaten, keine Empfehlung für eine echte Karte.</sub>
 
 ## Schnellstart
 
@@ -46,15 +61,39 @@ VF-Kurve bearbeiten · Takt, Speicher und Powerlimit · Lüfterkurven · 5 Profi
 |---|---|
 | **VF-Kurve** | Live-Kurve ansehen und einzelne Punkte ändern, unter Windows in einem eigenen Fenster, unter Linux im Terminal |
 | **Punkte sperren** | 1. Klick: Kurve ab dem Punkt flach abschneiden · 2. Klick: Takt fest einstellen (über NVML) · 3. Klick: wieder lösen; Rechtsklick wählt direkt |
-| **Takt und Leistung** | Versatz für GPU-Takt und Speicher, Powerlimit |
+| **Hilfe bei Sperren** | Zeigt am Sperr-Haken und beim Anwenden, welche Takte dort gehen, und bietet einen passenden Wert an, siehe [Punkte sperren](#punkte-sperren) |
+| **Live-Sensoren** | Takt, Temperatur, Leistung, Lüfter und geschätzte Kernspannung bleiben beim Einstellen sichtbar; abschaltbar |
+| **Takt und Leistung** | Versatz für GPU-Takt und Speicher, Powerlimit von 50 bis 150 % (soweit die Karte es zulässt); die ersten Kurvenpunkte lassen sich vom GPU-Versatz ausnehmen (**Exclude first**) |
 | **Weitere Taktbereiche** | XBAR, SYS und VIDEO, dazu die XBAR-Spannung, wenn der Treiber sie meldet |
-| **Lüfter** | Treiber-Automatik, fester Wert oder eigene Kurve mit bis zu 8 Punkten, Hysterese und Abfrage-Intervall; Lüfter-Stopp im Leerlauf, wo die Karte das kann |
+| **Lüfter** | Treiber-Automatik, fester Wert oder eigene Kurve mit bis zu 8 Punkten, Hysterese (0–10 °C) und Abfrage-Intervall (250–5000 ms); Lüfter-Stopp im Leerlauf mit eigenem Abstand (2–30 °C), wo die Karte das kann |
+| **Lüfterschutz** | Bleibt ein Lüfter stehen, schaltet Green Curve die eigene Kurve ab, gibt ihn an den Treiber zurück und meldet es |
 | **Profile** | 5 Plätze je Benutzer, Wechsel per globalem Hotkey (z. B. `Strg+Alt+F2`) |
-| **Automatik** | Wechselt das Profil nach dem Programm im Vordergrund (Dateiname, Fenstertitel oder Vollbild) |
+| **Automatik** | Wechselt unter Windows das Profil nach dem Programm im Vordergrund, siehe [Automatischer Profilwechsel](#automatischer-profilwechsel) |
+| **Infobereich** | Minimieren legt Green Curve unter Windows in den Infobereich, Profile lassen sich dort direkt wechseln; auf Wunsch startet es bei der Anmeldung schon minimiert |
 | **Hintergrunddienst** | Ein Dienst (`LocalSystem` unter Windows, systemd-Dienst als root unter Linux) steuert die Karte, die Oberfläche läuft ohne Adminrechte |
 | **Mehrere Benutzer** | Unter Windows kann ein Administrator Profile für alle Konten freigeben und Standardkonten darauf beschränken |
 | **Import und Export** | Profile als `.gcprofile`-Datei sichern und laden, aktuelle Einstellungen der Karte in ein Profil übernehmen |
-| **Befehlszeile** | Abfragen, Profile anwenden, Live-Werte ausgeben (`--dump-live`, `--json-live`) |
+| **Befehlszeile** | Abfragen, Profile anwenden, Live-Werte ausgeben |
+
+### Punkte sperren
+
+Nicht jede Karte kann an jedem Punkt jeden Takt halten. Green Curve sagt vorher, was geht:
+
+- **Hinweis am Haken (Windows):** Mit der Maus über einem Sperr-Haken stehen die Takte, die sich an diesem Punkt flach abschneiden oder fest einstellen lassen.
+- **Angebot beim Anwenden:** Kann eine Sperre nicht halten, nennt **Apply** den möglichen Taktbereich und bietet an, einen passenden Takt zu setzen oder auf **Pin** (fester Takt) zu wechseln. Die Vorschläge lassen Luft für Temperaturschwankungen.
+- **Punkte über der Grenze:** Liegt ein Kurvenpunkt weiter weg, als der Treiber erlaubt, nennt die Meldung jeden solchen Punkt mit dem Takt, der dort geht, und **Apply** bietet an, sie dorthin zu verschieben.
+- **Schon getunte Kurve:** Ist bereits ein Profil aktiv, sind die Vorschläge geschätzt. Du kannst sie annehmen, trotzdem wie eingegeben anwenden oder abbrechen. Klappt es wie eingegeben nicht, steht die Karte danach auf den Standardwerten.
+
+<img width="560" alt="Hinweis am Sperr-Haken mit den möglichen Takten" src="docs/windows-lock-tooltip.png">
+<img width="500" alt="Angebot, eine Sperre auf einen möglichen Takt zu setzen" src="docs/windows-lock-offer.png">
+<img width="500" alt="Angebot, Kurvenpunkte auf mögliche Takte zu verschieben" src="docs/windows-curve-offer.png">
+<img width="500" alt="Angebot bei schon getunter Kurve: anpassen, wie eingegeben anwenden oder abbrechen" src="docs/windows-tuned-offer.png">
+
+Bei hohen Werten (GPU ab +200 MHz, Speicher ab +2000 MHz, XBAR-Spannung ab +25 mV) und vor dem Zurücksetzen fragt Green Curve unter Windows nach. Kurvenpunkte unter 700 mV lassen sich bearbeiten, wo die Karte es zulässt.
+
+### Automatischer Profilwechsel
+
+Unter **Configure Auto-Profiles** (nur Windows) stehen bis zu 8 Regeln, die erste passende gilt. Eine Regel erkennt Programme an Dateiname, Fenstertitel, Fensterklasse oder Vollbild. Dazu gibt es ein Standardprofil, Wartezeiten gegen ständiges Umschalten und eine Pause, solange das Green-Curve-Fenster offen ist. Hotkeys gelten für alle 5 Plätze; derselbe Hotkey ein zweites Mal schaltet zurück auf Automatik.
 
 ## Was geht und was nicht
 
@@ -62,6 +101,8 @@ VF-Kurve bearbeiten · Takt, Speicher und Powerlimit · Lüfterkurven · 5 Profi
 - **Nur gebaut, noch nicht auf Hardware geprüft:** Windows arm64 und Linux arm64.
 - **Karten:** GeForce mit Pascal, Turing, Ampere, Lovelace und Blackwell. Neuere Architekturen laufen über einen vorsichtigen Ersatzweg.
 - **Grace/Blackwell-Chips (RTX Spark / GB10):** Green Curve prüft beim Start jeden Steuerbereich nur lesend und schaltet ab, was die Plattform nicht anbietet (z. B. gemeinsamer Speicher, plattformgesteuerte Kühlung).
+- **Notebooks:** Regelt das System Lüfter oder Powerlimit selbst, bleibt das so; der Rest funktioniert.
+- **CMP-Karten (Mining, z. B. 40HX):** nur ein Versuch. Sie brauchen einen veränderten NVIDIA-Treiber, Green Curve weist beim Start darauf hin.
 - **Nicht unterstützte Karten** werden trotzdem gelesen und beschrieben. Vorher den Selbsttest laufen lassen.
 
 ## Installation unter Windows
@@ -76,7 +117,7 @@ greencurve-0.34.0-windows-x64-setup.exe /S
 
 Weitere Schalter: `/D=<Pfad>` (Zielordner), `--no-start-menu`, `--desktop`, `--launch`, `--uninstall`.
 
-**Portable:** Das `.7z` in einen Ordner entpacken, den nur Administratoren ändern dürfen (z. B. `C:\Program Files\Green Curve`), nicht in den Benutzerordner oder *Downloads*. Dann in einer Eingabeaufforderung als Administrator den Dienst einrichten:
+**Portable:** Das `.7z` in einen Ordner entpacken, den nur Administratoren ändern dürfen (z. B. `C:\Program Files\Green Curve`), nicht in den Benutzerordner oder *Downloads*. Updates zeigt diese Version nur an, einspielen musst du sie selbst. Dann in einer Eingabeaufforderung als Administrator den Dienst einrichten:
 
 ```powershell
 greencurve.exe --service-install
@@ -115,7 +156,7 @@ Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete des Original-P
 
 ### Bedienung im Terminal
 
-`greencurve` (oder `greencurve --tui`) startet die Oberfläche. Aus dem Dateimanager gestartet, öffnet sie sich selbst in einem Terminal.
+`greencurve` (oder `greencurve --tui`) startet die Oberfläche. Aus dem Dateimanager gestartet, öffnet sie sich selbst in einem Terminal. Es gibt die Reiter **VF CURVE**, **FAN CURVE**, **PROFILES** (in schmalen Fenstern **TOOLS**) und **ADVANCED**.
 
 | Taste | Wirkung |
 |---|---|
@@ -123,15 +164,23 @@ Der NVIDIA-Treiber muss getrennt installiert sein. Die rpm-Pakete des Original-P
 | `Enter` | Schaltfläche auslösen oder Zahl bearbeiten |
 | `Strg+Bild auf` / `Strg+Bild ab` | Reiter wechseln |
 | `Pos1` / `Ende` | durch die VF-Kurve springen |
-| `[` / `]`, `1`–`5` | Profil auswählen (ändert noch nichts) |
+| `[` / `]` | voriges / nächstes gespeichertes Profil auswählen (ändert noch nichts) |
+| `1`–`5` | Profilplatz direkt auswählen |
 | `L` / `G` / `S` | Profil in den Editor laden / auf die Karte anwenden / Editor im Profil speichern |
 | `R` / `I` / `F1` / `Q` | neu einlesen / Live-Sensoren / Tastenhilfe / beenden |
 
-Die volle Ansicht braucht ein Terminal mit 72x24 Zeichen. Bis hinunter auf 40x8 bleibt eine Mini-Ansicht, in der sich Profile auswählen, laden und anwenden lassen.
+Die volle Ansicht braucht ein Terminal mit 72x24 Zeichen. Bis hinunter auf 40x8 bleibt eine Mini-Ansicht mit Zustand und Sensoren, in der sich Profile auswählen, laden und anwenden lassen.
+
+<img width="480" alt="Mini-Ansicht in einem kleinen Terminal" src="docs/linux-mini.png">
+
+- **Auswählen, laden, anwenden sind getrennt:** Die Pfeile neben dem Platz in der Fußzeile wählen nur aus, **L LOAD** lädt in den Editor, **G APPLY** wendet an. Die Fußzeile nennt den Platz, der gerade im Editor steht.
+- **Speichern fragt nach:** Liegt im gewählten Platz schon ein anderes Profil, fragt **S SAVE** vor dem Ersetzen. In der Mini-Ansicht wird nicht gespeichert.
+
+<img width="883" alt="Nachfrage vor dem Ersetzen eines gespeicherten Profils" src="docs/linux-save.png">
 
 ### Einstellungen beim Systemstart
 
-Der Linux-Dienst wendet beim Start die zuletzt aktiven Einstellungen an. In der Oberfläche unter **Profiles & Tools → Startup apply** lässt sich ein Profil, **Last applied** oder **Nothing** wählen, oder per Befehl:
+Der Linux-Dienst wendet beim Start die zuletzt aktiven Einstellungen an. In der Oberfläche unter **PROFILES → Startup apply** lässt sich ein Profil, die zuletzt angewendeten Einstellungen oder nichts wählen, oder per Befehl:
 
 ```bash
 greencurve --show-startup            # eingestellte Startaktion und Zustand
@@ -146,11 +195,13 @@ Schreiben ist unter Linux abgesichert: Der Dienst hält die Einstellungen vorher
 
 Der Hintergrunddienst (`greencurve-service.exe`) wendet Einstellungen nur zu festen Anlässen an:
 
-- **Anmeldung:** das Anmelde-Profil des Kontos.
+- **Anmeldung:** das Profil aus **Apply profile at Windows logon**. Auf Wunsch wendet auch der Start der Oberfläche eines an (**Apply profile on GUI start**).
 - **Aufwachen aus dem Standby:** einmal Kurve, Versatz, Leistung und Lüfter.
 - **Treiber-Neustart:** einmal nach einem bestätigten Neustart des Treibers (auch nach einem Treiber-Update), wenn das System seit dem Anwenden mindestens 10 Minuten stabil lief; nach einem Treiber-Update auch früher. Nach wiederholten Abstürzen oder TDR-Fehlern bleibt das automatische Anwenden gesperrt, bis du selbst neu anwendest, und Green Curve sagt das.
 - **Dienst-Neustart:** wendet nichts an, damit nach einem Notstopp keine Schleife entsteht.
 - Normale Boost- und Temperaturschwankungen werden nie überschrieben.
+- **Nur, was im Profil steht:** Was ein Profil nicht enthält, bleibt unverändert.
+- **Wenn es nicht klappt:** Schlägt das automatische Anwenden fehl, steht der Grund im Fenster und im Infobereich.
 
 **Mehrere Benutzer:** Weil der Dienst als `LocalSystem` läuft, gehört Green Curve in einen geschützten Ordner wie `%ProgramFiles%\Green Curve\`.
 
@@ -165,9 +216,11 @@ Unter Windows über **Profiles...**, im Linux-Terminal über **FROM GPU** und **
 - **Export profiles to file** speichert die gewählten Plätze in eine `.gcprofile`-Datei, auch ohne Grafikkarte.
 - **Import profiles from file** liest `.gcprofile`-Dateien und ältere Green-Curve-Einstellungsdateien, zeigt, welche Plätze ersetzt werden, und ändert den Editor nicht.
 
+<img width="560" alt="Profile in eine Datei exportieren" src="docs/windows-export.png">
+
 ## Befehlszeile
 
-Unter Windows dieselben Befehle mit `greencurve.exe`.
+Die Beispiele gelten für Linux. Unter Windows heißt das Programm `greencurve.exe`; was dort anders ist, steht darunter.
 
 ```bash
 greencurve --probe                  # NVAPI/NVML, Architektur und Taktbereiche prüfen
@@ -176,11 +229,20 @@ greencurve --gpu 0000:01:00.0 --tui # Karte bei mehreren GPUs wählen
 greencurve --tui                    # Terminal-Oberfläche starten
 greencurve --dump-live              # alle 128 Punkte der Kurve (live, Basis, Ziel)
 greencurve --json-live              # aktuellen Zustand als JSON
-greencurve --apply-config           # aktives Profil anwenden
+greencurve --apply-config --profile 2  # Profil 2 anwenden (ohne --profile das gewählte)
 greencurve --reset --apply-config   # Takt und Spannung auf Treiber-Standard
 sudo ./greencurve --service-install # Dienst einrichten und prüfen
 sudo greencurve --service-remove    # Dienst entfernen
 ```
+
+**Unter Windows anders:**
+
+- `--tui`, `--gpu`, `--dump-live`, `--json-live`, `--show-startup` und `--startup-profile` gibt es nur unter Linux.
+- `--dump` und `--json` speichern die Kurve in `greencurve_vf_dump.txt` und `greencurve_curve.json`.
+- `--apply-config` wendet das Anmelde-Profil an, `--reset` setzt ohne weiteren Schalter zurück.
+- `--share-slot N`, `--unshare-slot N` und `--set-machine-logon-slot N` verwalten freigegebene Profile (als Administrator).
+
+Einzelne Werte gehen auf beiden Systemen direkt, z. B. `--gpu-offset 100 --mem-offset 500 --power-limit 90 --fan auto` oder ein Kurvenpunkt mit `--point76 2850`; `--save-config` speichert in das gewählte Profil. Alle Schalter zeigt `--help`.
 
 Profile übertragen und prüfen, auch ohne Grafikkarte:
 
@@ -216,7 +278,7 @@ greencurve.exe --clk-domain-dump                    # Windows: speichert clkdoma
 
 - **Probe-Bericht** (unter Windows muss der Dienst laufen): NVAPI- und PCI-Kennungen, gewählter Kurven-Weg, NVML-Zustand und Rohdaten. Vor dem Weitergeben auf Hostdaten durchsehen.
 - **Taktbereich-Mitschnitt:** nur lesend, ohne Dienst und Neustart, höchstens 1 MiB, ohne GPU-UUID, Hostname, Umgebungsvariablen und Pfade. Windows legt ihn in `%LOCALAPPDATA%\Green Curve` ab. Bei Code 2 (Treiber verweigert) bleibt ein Teilbericht.
-- **Protokoll:** `%LOCALAPPDATA%\Green Curve\greencurve_debug.txt` (Windows), `/var/lib/greencurve/` oder der Konfigurationsordner (Linux). Größenbegrenzt, rotiert, ohne Kontonamen und Pfade. Abschalten mit `[debug] enabled=0` in `config.ini` oder `GREEN_CURVE_DEBUG=0`.
+- **Protokoll:** `%LOCALAPPDATA%\Green Curve\greencurve_debug.txt` (Windows), `/var/lib/greencurve/` oder der Konfigurationsordner (Linux). Größenbegrenzt, rotiert, ohne Kontonamen und Pfade. Wiederkehrendes wird alle 10 Minuten zusammengefasst; jede Einzelheit gibt es mit `GREEN_CURVE_DEBUG=verbose`. Abschalten mit `[debug] enabled=0` in `config.ini` oder `GREEN_CURVE_DEBUG=0`.
 - **Absturzabbilder (Windows):** liegen neben der Konfiguration, die des Dienstes in einem Ordner nur für Administratoren; `greencurve_service_crash_dumps.txt` nennt den Ort. Abbilder können auch bei Treiber-Neustarts entstehen, die Green Curve sauber abfängt. Den Dienst **Windows-Fehlerberichterstattung** (`WerSvc`) auf *Manuell* lassen: Er sichert lokale Abbilder, auch wenn das Senden an Microsoft aus ist ([Microsoft-Doku](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps)).
 - **Linux:** Absturzspuren stehen im Protokoll und auf stderr, Core-Dumps regelt das System (`core_pattern`).
 

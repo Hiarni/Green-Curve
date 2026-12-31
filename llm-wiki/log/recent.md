@@ -5,6 +5,22 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
+
+- Both README pages were compared with the sources, the UI labels and every
+  changelog section. Added: lock guidance and offers, live sensors, fan
+  protection, automatic switching rules, tray, laptop and CMP notes, terminal
+  mini view and save question, differences of the Windows command line.
+- Corrected: the Linux tab is PROFILES (TOOLS in narrow windows); `--tui`,
+  `--gpu`, `--dump-live`, `--json-live`, `--show-startup` and
+  `--startup-profile` are Linux only; `--apply-config` applies the logon slot
+  on Windows and the selected slot on Linux.
+- The two old screenshots were replaced by `docs/*.png`. They are rendered from
+  the 0.34.0 UI code with invented sample data, not captured on hardware, and
+  show the version number: refresh them with every release.
+- `docs/` is not part of the archives or packages, so the shipped `README.md`
+  shows no images offline.
+
 ## 2026-12-21: README split into German and English
 
 - `README.md` is now German and `README.en.md` English, with the same section

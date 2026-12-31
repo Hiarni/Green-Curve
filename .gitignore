@@ -38,6 +38,8 @@ audit/
 *.part
 *.png
 !packaging/arch/greencurve.png
+# README pictures: rendered from sample data only.  Never commit real captures.
+!docs/*.png
 *.res
 *.rc
 *.nsh
