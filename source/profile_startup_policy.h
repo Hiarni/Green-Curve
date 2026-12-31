@@ -35,6 +35,13 @@ static inline bool startup_app_launch_due_after_restore(int updateRestoreState,
     return stoodBack && updateRestoreState == UPDATE_RESTORE_FAILED;
 }
 
+// A start profile that could not be read is tried again only while the user has
+// left the editor alone: whatever they entered since is newer.
+static inline bool startup_app_launch_retry_due(unsigned int failures, unsigned int editsAtFailure,
+                                                unsigned int editsNow) {
+    return !failures || editsAtFailure == editsNow;
+}
+
 static inline StartupEditorSource startup_editor_source(bool launchedFromLogon,
                                                          int appLaunchSlot,
                                                          int maxProfileSlots) {

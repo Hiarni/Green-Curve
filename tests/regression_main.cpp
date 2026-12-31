@@ -12445,6 +12445,16 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
     // tick disappears.
     {
         if (profile_save_uses_gui_capture(false, false, false)) return 1360;
+        // 15391: a power limit of 40% that is only live is left out, a typed one refused.
+        if (!profile_save_leaves_power_out(true, 40, 40) || profile_save_leaves_power_out(true, 40, 100) ||
+            profile_save_leaves_power_out(true, 90, 90) || profile_save_leaves_power_out(false, 40, 40)) return 15391;
+        // 15392: a deferred close waits for an open question and for what is still to be said.
+        if (gui_deferred_close_due(true, false, true, false) || gui_deferred_close_due(true, false, false, true) ||
+            gui_deferred_close_due(true, true, false, false) || gui_deferred_close_due(false, false, false, false) ||
+            !gui_deferred_close_due(true, false, false, false)) return 15392;
+        // 15393: input after the failed first attempt ends the start profile's retries.
+        if (!startup_app_launch_retry_due(0, 0, 7) || !startup_app_launch_retry_due(2, 7, 7) ||
+            startup_app_launch_retry_due(1, 7, 8)) return 15393;
         if (!profile_save_uses_gui_capture(true, false, false)) return 1361;
         if (!profile_save_uses_gui_capture(false, true, false)) return 1362;
         if (!profile_save_uses_gui_capture(false, false, true)) return 1363;

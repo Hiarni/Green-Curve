@@ -67,6 +67,7 @@ GC_NOINLINE static void apply_changes() {
         requestedSlot = captureResult.loadedSlotApplied;
     }
     char queueStatus[512] = {};
+    g_app.appLaunchEvaluationPending = false;  // the user decided by now
     if (!gui_mutation_queue_apply(&desired, true, SERVICE_APPLY_ORIGIN_GUI,
             requestedSource, requestedSlot, GUI_MUTATION_CONTEXT_MANUAL_APPLY,
             "GUI apply", queueStatus, sizeof(queueStatus), controlRevision)) {

@@ -106,6 +106,12 @@ static inline int profile_save_count_unsaved_pre_anchor_points(
     return count;
 }
 
+// A power limit set elsewhere can lie outside what a profile can be loaded
+// with.  Nobody entered it here, so it is left out instead of refusing the save.
+static inline bool profile_save_leaves_power_out(bool hasPowerLimit, int powerLimitPct, int livePct) {
+    return hasPowerLimit && powerLimitPct == livePct && powerLimitPct != clamp_power_limit_pct(powerLimitPct);
+}
+
 enum ProfileSaveNotice {
     PROFILE_SAVE_NOTICE_NONE = 0,
     // Save without curve intent over a curve Green Curve did not set: the slot

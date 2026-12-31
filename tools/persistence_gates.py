@@ -434,6 +434,13 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
         "a Reset goes to the GPU the question was about")
     require_text(_p(ctx, "ui_mutation_completion.cpp"), "if (g_guiCloseWhenIdle && (successForUi || gui_mutation_queue_busy()))",
                  "a failed operation is shown before a deferred close")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_mutation_completion.cpp"), "static void present_manual_mutation_result(",
+        "if (gc_message_box_open()) {", "gui_curve_offer_after_apply_failure(",
+        "a result never opens a second window over the one that is open")
+    for name in ("ui_main_apply.cpp", "ui_main_apply_dispatch.h", "auto_profile_win32.cpp"):
+        require_text(_p(ctx, name), "g_app.appLaunchEvaluationPending = false;",
+                     "a start profile that is still waiting does not follow the user's own Apply, Reset or pick")
     for user in ("auto_profile_win32.cpp", "main_startup_profiles.cpp"):
         require_text(_p(ctx, user), "gui_selected_slot_follow_editor(slot,",
                      "a kept draft keeps the slot it is saved to")

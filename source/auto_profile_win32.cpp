@@ -225,6 +225,7 @@ static bool ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin,
         set_profile_status_text("Profile %d is empty; nothing was changed.", slot);
         return false;
     }
+    g_app.appLaunchEvaluationPending = false;  // the user decided by now
     ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot), origin, draftEditsAtPick);
     update_tray_icon();
     return true;

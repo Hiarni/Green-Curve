@@ -731,6 +731,10 @@ as "nothing happened".
   restart, GPU change) drops what waits behind the running write;
   `gui_present_dropped_operation()` then names the Reset or Apply that did not
   run, once no other completion has a window open and before a deferred close.
+- **One window at a time.** `gc_message_box_open()` says whether a themed box is
+  up. A result that arrives then waits in `g_guiWaitingResult`, and a deferred
+  close waits too; the last box to close posts `APP_WM_OPERATION_DROPPED`,
+  which shows what waited (15392).
 - **An answer without state is not a lost service.** `gui_mutation_answer()`
   separates refused, still busy and lost; only lost disconnects the model. A
   request whose result nobody knows reads "result unknown", never "not applied"

@@ -164,6 +164,12 @@ static inline GuiMutationAnswer gui_mutation_answer(bool validResponse,
     return serviceStillReachable ? GUI_MUTATION_ANSWER_SLOW : GUI_MUTATION_ANSWER_LOST;
 }
 
+// A close that waited for the GPU operations goes ahead only when nothing is
+// open or still to be said: it would take the window or the question along.
+static inline bool gui_deferred_close_due(bool requested, bool queueBusy, bool windowOpen, bool somethingToSay) {
+    return requested && !queueBusy && !windowOpen && !somethingToSay;
+}
+
 // A confirmed operation that waited behind another one and lost its turn: the
 // service restarted or the GPU changed.  Nothing for operations the user did
 // not confirm in the window; those have their own handling.

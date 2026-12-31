@@ -337,8 +337,23 @@ struct GcMessageBoxFont {
     GcMessageBoxFont& operator=(const GcMessageBoxFont&) = delete;
 };
 
+// Results and a close that came while a window was open wait for it: a second
+// window would hold up the first, and closing would take an open question along.
+static int g_gcMessageBoxDepth = 0;
+static bool gc_message_box_open() { return g_gcMessageBoxDepth > 0; }
+struct GcMessageBoxOpen {
+    GcMessageBoxOpen() { ++g_gcMessageBoxDepth; }
+    ~GcMessageBoxOpen() {
+        if (!--g_gcMessageBoxDepth && g_app.hMainWnd)
+            PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
+    }
+    GcMessageBoxOpen(const GcMessageBoxOpen&) = delete;
+    GcMessageBoxOpen& operator=(const GcMessageBoxOpen&) = delete;
+};
+
 int gc_message_box(HWND owner, const char* text, const char* caption,
                    unsigned int type) {
+    const GcMessageBoxOpen open;
     const GcMessageBoxFont ownFont;  // outlives the window below
     GcMessageBoxState state = {};
     state.buttons = message_box_button_set(type);

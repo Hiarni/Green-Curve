@@ -102,15 +102,23 @@ static bool read_app_launch_assignment(int* slot, char* err, size_t errSize) {
     return false;
 }
 
-// The assignment stays.  The next complete GPU state tries again.
+static unsigned int g_appLaunchUnreadable = 0;  // failed attempts in this run
+static unsigned int g_appLaunchUnreadableEdits = 0;  // guiDraftEdits at the first
+
+// The assignment stays.  The next complete GPU state tries again, unless the
+// user has pressed Apply or Reset by then.
 static void app_launch_unreadable(const char* what, const char* err) {
-    static int s_unreadable = 0;
-    g_app.appLaunchEvaluationPending = ++s_unreadable < 5;
-    debug_log("app-start profile: %s not readable just now, attempt %d: %s\n", what, s_unreadable, err);
+    if (!g_appLaunchUnreadable) g_appLaunchUnreadableEdits = g_app.guiDraftEdits;
+    g_app.appLaunchEvaluationPending = ++g_appLaunchUnreadable < 5;
+    debug_log("app-start profile: %s not readable just now, attempt %u: %s\n", what, g_appLaunchUnreadable, err);
     set_profile_status_text("The app-start profile could not be read and was not applied: %s", err);
 }
 
 static void maybe_load_app_launch_profile_to_gui() {
+    if (!startup_app_launch_retry_due(g_appLaunchUnreadable, g_appLaunchUnreadableEdits, g_app.guiDraftEdits)) {
+        debug_log("app-start profile: not tried again, the editor holds newer input\n");
+        return;
+    }
     int configuredSlot = 0;
     char assignmentErr[256] = {};
     if (g_app.configPath[0] &&

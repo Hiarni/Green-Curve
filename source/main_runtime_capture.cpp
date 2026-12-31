@@ -1,3 +1,4 @@
+#include "profile_save_policy.h"
 #include "gui_apply_shape_policy.h"
 #include "gui_applied_curve_baseline_policy.h"
 
@@ -523,6 +524,11 @@ static bool capture_gui_config_settings(DesiredSettings* desired, char* err, siz
     build_full_live_desired_settings(&full);
 
     merge_desired_settings(&full, &guiDesired);
+    if (profile_save_leaves_power_out(guiDesired.hasPowerLimit, guiDesired.powerLimitPct, full.powerLimitPct)) {
+        full.hasPowerLimit = false;
+        debug_log("capture_gui_config_settings: power limit %d%% was not entered here and cannot be stored, left out\n",
+            full.powerLimitPct);
+    }
     if (guiDesired.hasLock) {
         full.hasLock = true;
         full.lockCi = guiDesired.lockCi;

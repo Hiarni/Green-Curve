@@ -123,7 +123,10 @@ GC_NOINLINE static void gui_profile_save_command() {
         gui_editor_base_attach(&desired, slot, "save");
         sync_applied_profile_from_service_metadata();
         refresh_profile_controls_from_config();
-        const char* note = profile_saved_shared_copy_note(machine_profile_copy_differs(g_app.configPath, slot));
+        std::string notes = profile_saved_shared_copy_note(machine_profile_copy_differs(g_app.configPath, slot));
+        if (!desired.hasPowerLimit && desired.powerLimitPct != clamp_power_limit_pct(desired.powerLimitPct))
+            notes += " The power limit set elsewhere cannot be stored and was left out.";
+        const char* note = notes.c_str();
         if (saveNotice == PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE)
             set_profile_status_text("Saved slot %d without the GPU's current VF curve (not set by Green Curve).%s", slot, note);
         else if (saveNotice == PROFILE_SAVE_NOTICE_OBSERVED_FLATTEN)

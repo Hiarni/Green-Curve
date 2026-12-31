@@ -198,6 +198,7 @@ GC_NOINLINE static void reset_curve() {
 
     if (g_app.usingBackgroundService && !app_is_service_process()) {
         char queueStatus[512] = {};
+        g_app.appLaunchEvaluationPending = false;  // the user decided by now
         if (!gui_mutation_queue_reset(queueStatus, sizeof(queueStatus))) {
             gc_message_box(g_app.hMainWnd, queueStatus, "Green Curve",
                 MB_OK | MB_ICONWARNING);
