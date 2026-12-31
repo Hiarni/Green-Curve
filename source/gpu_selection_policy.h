@@ -129,6 +129,15 @@ static inline GpuLocationRole configured_gpu_location_role_for_selection(
     return models == 1 ? GPU_LOCATION_ROLE_ADVISORY : GPU_LOCATION_ROLE_REQUIRED;
 }
 
+// A record that says less than the live adapters show is written again: a twin
+// that was added makes the location part of the identity.  Never the other way
+// round, or removing the twin would let the selection wander to it later.
+static inline bool configured_gpu_location_role_refresh_due(
+    GpuLocationRole stored, GpuLocationRole live) {
+    return stored == GPU_LOCATION_ROLE_UNRECORDED ||
+        (stored == GPU_LOCATION_ROLE_ADVISORY && live == GPU_LOCATION_ROLE_REQUIRED);
+}
+
 // Whether the selected model may be followed away from a stored location that
 // no longer holds it. A required location IS the identity, so it never moves.
 // A record that predates the role moves only while exactly one adapter is

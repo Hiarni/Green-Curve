@@ -12,6 +12,7 @@
 #include "auto_profile.h"
 #include "hotkeys.h"
 #include "ui_checkbox_state.h"
+#include "gui_combo_escape.h"
 
 // Dialog-local control ids (its own WndProc, so no clash with main-window ids).
 #define APD_ENABLE_CHECK_ID    4000
@@ -566,6 +567,7 @@ bool auto_profile_dialog_route_message(MSG& msg) {
             !(key && msg.wParam == VK_TAB && !(GetKeyState(VK_CONTROL) & 0x8000))) return false;
     }
     if (key && msg.wParam == VK_ESCAPE) {
+        if (gui_escape_closes_open_combo(msg.hwnd)) return false;  // the list takes it
         SendMessageA(dialog, WM_CLOSE, 0, 0);
         return true;
     }

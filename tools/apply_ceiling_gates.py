@@ -1254,8 +1254,27 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                     "a removal is asked for together with the GPU it was reported for")
     require_order_in_operation(_p(ctx, "main_service_ownership_handback.cpp"),
                                "static bool service_ownership_handback_before_write_locked(",
-                               "service_gpu_switched_from(&target)", "if (ok || !attempted) return true;",
+                               "service_gpu_switched_from(&target)", "if (!otherGpu && (ok || !attempted)) return true;",
                                "a handback that selected another GPU stops the write that waited for it")
+    require_text(_p(ctx, "main_fan_runtime.cpp"), "if (!fan_fixed_tick_writes(firstTick, matches)) {",
+                 "a new fixed duty is written even inside the readback tolerance")
+    require_text(_p(ctx, "main_service_ownership_handback.cpp"), "*writeFailedOut = attempted && !ok;",
+                 "a handback that worked never counts as a failed write of the caller")
+    require_order_in_operation(_p(ctx, "main_service_logon_coordinator.cpp"),
+                               "static bool service_start_lifecycle_worker(",
+                               "ServiceStopGuard guard(ServiceStopGuard::STARTUP_PROBE);",
+                               "service_start_dxgi_adapter_readiness(dxgiErr",
+                               "the display stack is asked under a watch before RUNNING")
+    require_order_in_operation(_p(ctx, "main_service_selected_gpu_pnp.cpp"),
+                               "static bool service_register_selected_gpu_notification(",
+                               'service_report_selected_gpu_removed("selected GPU left',
+                               "if (service_devinst_is_present(selected.instanceId))",
+                               "presence is asked again after a missed removal was reported")
+    for shard, reader in (("main_gpu_state.cpp", "static bool load_runtime_selective_gpu_offset_request("),
+                          ("gpu_selection_config.cpp", "static bool load_selected_gpu_from_config(")):
+        require_order_in_operation(_p(ctx, shard), reader, "service_user_path_is_resting(g_app.configPath)",
+                                   "service_user_path_did_not_answer(g_app.configPath);",
+                                   "a folder that did not answer is left alone by every state read")
     require_order_in_operation(service_host_cpp, "static void WINAPI service_main(",
                                "ServiceStopGuard stopGuard;", "service_shutdown_owned_fan();",
                                "the driver calls of a stop are watched by another thread")

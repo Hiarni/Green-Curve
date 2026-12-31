@@ -512,7 +512,9 @@ target is held until temperature crosses the configured hysteresis threshold.
 On Windows `fan_curve_target_with_downshift()` answers for that threshold; the
 fixed mode reads the temperature too, so the display does not go stale, and a
 stored 0 % stays 0 %. A fixed profile without a duty loads as 50 %, never 0.
-A duty inside the readback tolerance is still another setting and is written.
+A duty inside the readback tolerance is still another setting: the first tick of
+a fixed runtime always writes (`fan_fixed_tick_writes()`, 15274), later ones only
+when the readback left the tolerance.
 The Linux daemon computes the initial percentage during Apply, waits
 interruptibly for the normalized `pollIntervalMs`, and wakes immediately on new
 desired state, reset, shutdown, or repeated NVML failure. After repeated

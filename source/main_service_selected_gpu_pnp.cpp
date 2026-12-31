@@ -275,6 +275,14 @@ static bool service_find_selected_gpu_devinst(
     return true;
 }
 
+static void service_report_selected_gpu_arrived(const char* reason) {
+    InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
+    InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
+    if (service_notification_is_for_selected_gpu())
+        service_mark_selected_gpu_recovering(reason);
+    service_lifecycle_post_selected_gpu_arrival();
+}
+
 static DWORD CALLBACK service_selected_gpu_notification_callback(
     HCMNOTIFICATION, PVOID context, CM_NOTIFY_ACTION action,
     PCM_NOTIFY_EVENT_DATA eventData, DWORD eventDataSize)
@@ -305,11 +313,7 @@ static DWORD CALLBACK service_selected_gpu_notification_callback(
             service_report_selected_gpu_removed("exact selected GPU removed");
             break;
         case CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED:
-            InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
-            InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
-            if (service_notification_is_for_selected_gpu())
-                service_mark_selected_gpu_recovering("exact selected GPU arrived");
-            service_lifecycle_post_selected_gpu_arrival();
+            service_report_selected_gpu_arrived("exact selected GPU arrived");
             break;
         default:
             break;
@@ -417,15 +421,7 @@ static bool service_register_selected_gpu_notification(
     }
     g_serviceSelectedGpuNotification = notification;
     // One that left between the search above and the registration is not reported.
-    bool leftUnnoticed = !service_devinst_is_present(selected.instanceId);
-    if (leftUnnoticed) {
-        InterlockedExchange(&g_serviceSelectedGpuRemoved, 1);
-        InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
-        if (service_devinst_is_present(selected.instanceId)) {
-            InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
-            leftUnnoticed = false;
-        }
-    }
+    const bool leftUnnoticed = !service_devinst_is_present(selected.instanceId);
     debug_log("selected_gpu_pnp: registration generation=%lld present=%d\n",
         (long long)InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0),
         leftUnnoticed ? 0 : 1);
@@ -436,7 +432,13 @@ static bool service_register_selected_gpu_notification(
         debug_log("selected_gpu_pnp: registered exact display DEVINST by unique full hardware ID (BDF unavailable)\n");
     }
     ReleaseSRWLockExclusive(&g_serviceSelectedGpuNotificationLock);
-    if (leftUnnoticed) service_report_selected_gpu_removed("selected GPU left during its registration");
+    if (leftUnnoticed) {
+        service_report_selected_gpu_removed("selected GPU left during its registration");
+        // Asked after the report, so one that came back in between is seen here
+        // and a later arrival comes through the callback.
+        if (service_devinst_is_present(selected.instanceId))
+            service_report_selected_gpu_arrived("selected GPU came back during its registration");
+    }
     return true;
 }
 

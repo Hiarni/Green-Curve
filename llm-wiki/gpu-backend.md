@@ -816,6 +816,10 @@ checks, and full build 433; RTX 5080 hardware acceptance remains pending.
 - PCI identity predicates (`gpu_adapter_has_same_pci_identity()`, BDF as a strengthening field, base-identity uniqueness, and `gpu_adapter_is_same_write_target()` with its one-adapter ordinal fallback) live in the pure `gpu_adapter_identity.h` since 2026-11-19, executed by `tests/gpu_intent_owner_tests.cpp` (7060-7062).
 - Client/service selection agreement (2026-11-19): a Windows full state read names the GPU the client wants, as on Linux; see windows-architecture.md, "Client/service GPU selection agreement". Before, state reads carried no target and `apply_service_snapshot_to_app()` adopted the service's `selectedAdapterIndex`. A selector choice was saved but snapped back to the service's GPU. Config-driven actions then resolved the saved GPU: their stamped Applies were refused as stale, and shared-profile publication bound a slot to a GPU other than the one its values came from.
 - Open question (2026-11-19): the fan runtime has no per-tick owner check. After the retarget guard, a drift away from the intent owner remains possible only through re-enumeration after an NvAPI reload, until driver recovery reselects the owner. Nothing here has run on a multi-GPU Windows machine.
+- The location role only ever rises: an identical card that is added later makes
+  a stored `advisory` record `required` on both platforms
+  (`configured_gpu_location_role_refresh_due()`, 15273), so the twin is never
+  mistaken for the selected card once that one is missing.
 - Config persistence stores the selected GPU under `[gpu]` with its stable PCI identity and location role; `selected_index` remains the legacy ordinal (see config-profiles.md and persistence-schema.md).
 
 ## VF curve data model

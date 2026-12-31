@@ -213,15 +213,16 @@ void linux_configured_gpu_resolve_against(const char* configPath,
         return;
     }
     const GpuAdapterInfo& live = gpu->target;
-    const bool refresh = moved || gpu->role == GPU_LOCATION_ROLE_UNRECORDED;
+    const GpuLocationRole liveRole = linux_gpu_location_role_for_selection(
+        &live, adapters, count);
+    const bool refresh = moved ||
+        configured_gpu_location_role_refresh_due(gpu->role, liveRole);
     if (refresh && geteuid() == 0) {
         // An unasked rewrite as root could hand a user's config.ini to root
         // (sudo -E, portable mode). The request still uses the live adapter.
         linux_debug_logf("gpu selection: config.ini refresh skipped as root "
                          "moved=%d (%s)", moved ? 1 : 0, detail);
     } else if (refresh && linux_gpu_bdf_valid(&live) && live.pciInfoValid) {
-        GpuLocationRole liveRole = linux_gpu_location_role_for_selection(
-            &live, adapters, count);
         char saveErr[256] = {};
         if (save_linux_gpu_selection(configPath, &live, liveRole, saveErr,
                                      sizeof(saveErr))) {

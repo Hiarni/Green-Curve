@@ -247,7 +247,8 @@ struct GcInstallTransaction {
         gc_log_step("transaction: file in use; service running again=%d, stopped=%d",
                     running ? 1 : 0, stopped ? 1 : 0);
         serviceWasRunning |= running;
-        if (!stopped || !running) {
+        // One that has already ended again held the file just as well.
+        if (!stopped) {
             StringCchCopyA(context->error, GC_ARRAY_COUNT(context->error), original);
             return false;
         }

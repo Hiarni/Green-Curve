@@ -422,8 +422,11 @@ static bool service_ownership_handback_run_locked(const char* origin,
 
 // The pre-write hook for every other hardware write: a dead instance's state
 // is returned before anything is layered over it.  Runtime lock held.
+// `writeFailedOut`: a write to a GPU was refused.  A handback that worked and
+// only sends the caller back is no failure, and must not stop the automation.
 static bool service_ownership_handback_before_write_locked(const char* origin,
-    char* result, size_t resultSize) {
+    char* result, size_t resultSize, bool* writeFailedOut) {
+    if (writeFailedOut) *writeFailedOut = false;
     if (InterlockedExchangeAdd(&g_serviceHandbackPending, 0) == 0 ||
         g_serviceHandbackRunning) return true;
     char detail[512] = {};
@@ -431,18 +434,28 @@ static bool service_ownership_handback_before_write_locked(const char* origin,
     const GpuAdapterInfo target = g_app.selectedGpu;
     bool ok = service_ownership_handback_run_locked(origin, detail, sizeof(detail),
         &attempted);
-    if (service_gpu_switched_from(&target)) {
+    const char* reason = detail[0] ? detail : "unknown error";
+    if (writeFailedOut) *writeFailedOut = attempted && !ok;
+    const bool otherGpu = service_gpu_switched_from(&target);
+    if (otherGpu && (ok || !attempted)) {
         // The state to return was another GPU's, which is the selected one now.
         // The caller's settings were prepared for the one before.
         debug_log("ownership handback (%s): it selected another GPU; the write that waited is refused\n", origin);
-        set_message(result, resultSize,
-            "Settings left on another GPU were returned first; nothing else was written. Please try again.");
+        if (ok) {
+            set_message(result, resultSize,
+                "Settings left on another GPU were returned first; nothing else was written. Please try again.");
+            service_lifecycle_signal();  // a waiting sign-in profile gets its turn
+        } else {
+            set_message(result, resultSize,
+                "Settings left on another GPU could not be returned yet, so nothing was written: %s. Please try again.",
+                reason);
+        }
         return false;
     }
-    if (ok || !attempted) return true;  // not ready: the write's own init decides
+    if (!otherGpu && (ok || !attempted)) return true;  // not ready: the write's own init decides
     set_message(result, resultSize,
         "Returning the GPU to stock after the service's unexpected stop failed,"
-        " so nothing else was written: %s", detail[0] ? detail : "unknown error");
+        " so nothing else was written: %s", reason);
     return false;
 }
 

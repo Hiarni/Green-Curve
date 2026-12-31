@@ -439,14 +439,22 @@ static void show_profiles_popup(HWND hwnd) {
 static bool acquire_single_instance_mutex() {
     if (g_singleInstanceMutex) return true;
     g_singleInstanceMutex = CreateMutexA(nullptr, TRUE, APP_SINGLE_INSTANCE_MUTEX_NAME);
-    if (!g_singleInstanceMutex) return false;
-    if (GetLastError() != ERROR_ALREADY_EXISTS) return true;
-    CloseHandle(g_singleInstanceMutex);
-    g_singleInstanceMutex = nullptr;
+    const DWORD mutexError = GetLastError();
+    // Access denied: it exists, created by an instance with administrator rights.
+    if (!g_singleInstanceMutex && mutexError != ERROR_ACCESS_DENIED) {
+        debug_log("single instance: mutex unavailable (error %lu)\n", mutexError);
+        return false;
+    }
+    if (g_singleInstanceMutex) {
+        if (mutexError != ERROR_ALREADY_EXISTS) return true;
+        CloseHandle(g_singleInstanceMutex);
+        g_singleInstanceMutex = nullptr;
+    }
     if (g_app.startHiddenToTray) {
         debug_log("single instance: duplicate tray-autostart process exited without reopening the resident window\n");
-    } else {
-        activate_existing_instance_window();
+    } else if (!activate_existing_instance_window() && mutexError == ERROR_ACCESS_DENIED) {
+        MessageBoxA(nullptr, "Green Curve is already running as administrator. Open it from its tray icon.",
+            "Green Curve", MB_OK | MB_ICONINFORMATION);
     }
     return false;
 }
@@ -577,13 +585,14 @@ static void apply_fan_curve_tick_once() {
         // A fixed duty does not depend on the temperature, but the display and
         // the log do; a failed read marks it unknown and changes nothing else.
         (void)nvml_read_temperature(nullptr, nullptr, 0);
-        bool needsReapply = (g_app.fanRuntimeLastApplyTickMs == 0) ||
+        const bool firstTick = g_app.fanRuntimeLastApplyTickMs == 0;
+        bool needsReapply = firstTick ||
             ((now - g_app.fanRuntimeLastApplyTickMs) >= backoffMs);
         bool matches = false;
         char detail[128] = {};
         // nvml_manual_fan_matches_target can crash in nvml.dll — NO CS held.
         if (nvml_manual_fan_matches_target(fixedTargetPercent, &matches, detail, sizeof(detail))) {
-            if (matches) {
+            if (!fan_fixed_tick_writes(firstTick, matches)) {
                 EnterCriticalSection(&g_appLock);
                 if (needsReapply) {
                     mark_fan_runtime_success(now);

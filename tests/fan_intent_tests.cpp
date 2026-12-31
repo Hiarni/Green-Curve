@@ -393,10 +393,14 @@ static int run() {
             SERVICE_FAN_INTENT_HELD || fixedStarts) return 12767;
 
     // 60% to 62% is within the readback tolerance and still another duty.
+    g_app.fanIsAuto = false;
     g_serviceActiveDesired.fanPercent = 62;
     g_app.fanPercent[0] = g_app.fanPercent[1] = 62;
     if (service_enforce_fan_runtime_matches_intent("test", note, sizeof(note)) !=
             SERVICE_FAN_INTENT_REPAIRED || fixedStarts != 1 || g_app.activeFanFixedPercent != 62) return 15260;
+    // The new runtime's first tick writes it although the readback "matches".
+    if (!fan_manual_write_confirmed(62, 60, 60, true) || !fan_fixed_tick_writes(true, true) ||
+        fan_fixed_tick_writes(false, true) || !fan_fixed_tick_writes(false, false)) return 15274;
 
     // A repair that cannot take effect is reported, never hidden.
     reset_gpu();

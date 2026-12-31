@@ -14,7 +14,7 @@
 static bool service_ownership_marker_ensure_before_write(bool forReset = false);
 static bool service_ownership_marker_clear(const char* reason);
 static bool service_ownership_handback_before_write_locked(const char* origin,
-    char* result, size_t resultSize);
+    char* result, size_t resultSize, bool* writeFailedOut);
 static bool service_ownership_handback_superseded_by_reset_locked();
 
 static bool service_desired_has_owned_intent(const DesiredSettings* desired) {
@@ -132,8 +132,7 @@ static bool service_apply_desired_settings(const DesiredSettings* desired, bool 
     // before anything is layered over it (ownership_handback_policy.h).
     set_last_apply_phase("service apply: ownership handback");
     if (!service_ownership_handback_before_write_locked("before apply",
-            result, resultSize)) {
-        if (writeAttemptedOut) *writeAttemptedOut = true;
+            result, resultSize, writeAttemptedOut)) {
         set_last_apply_phase("service apply: ownership handback failed");
         return false;
     }

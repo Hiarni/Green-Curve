@@ -78,6 +78,13 @@ static inline bool fan_manual_write_confirmed(int wantPercent,
     return fan_percent_within_readback_tolerance(wantPercent, measuredPercent);
 }
 
+// Whether a tick of the fixed mode writes.  The readback tolerance only answers
+// "does the duty still hold": the first tick of a new setting always writes, or
+// a change of one or two percent would be reported and never carried out.
+static inline bool fan_fixed_tick_writes(bool firstTick, bool readbackMatches) {
+    return firstTick || !readbackMatches;
+}
+
 // Why a shared reducer: the runtime holds the fan at a manual duty.  Every path
 // that stops tracking temperature — a refused write *or* a refused temperature
 // read — leaves that duty pinned, so both must escalate identically.  Windows

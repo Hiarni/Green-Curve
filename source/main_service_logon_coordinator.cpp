@@ -296,7 +296,14 @@ static bool service_start_lifecycle_worker(char* err, size_t errSize) {
     memset(&g_serviceLifecycleState, 0, sizeof(g_serviceLifecycleState));
     memset(&g_serviceLifecycleInbox, 0, sizeof(g_serviceLifecycleInbox));
     char dxgiErr[256] = {};
-    if (!service_start_dxgi_adapter_readiness(dxgiErr, sizeof(dxgiErr))) {
+    bool dxgiReady = false;
+    {
+        // The watchdog starts after RUNNING; until then this thread has none.
+        ServiceStopGuard guard(ServiceStopGuard::STARTUP_PROBE);
+        ServiceHardwareWorkScope displayWork("display adapter notification");
+        dxgiReady = service_start_dxgi_adapter_readiness(dxgiErr, sizeof(dxgiErr));
+    }
+    if (!dxgiReady) {
         debug_log("lifecycle DXGI readiness: unavailable; PnP/client readiness remains active (%s)\n",
             dxgiErr[0] ? dxgiErr : "unknown error");
     }

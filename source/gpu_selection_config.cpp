@@ -11,13 +11,20 @@ static bool load_selected_gpu_from_config(ConfiguredGpuSelection* configured) {
         configured->legacyIndex = g_app.selectedGpuIndex;
         return true;
     }
+    if (service_user_path_is_resting(g_app.configPath)) {
+        g_app.configuredGpuSelectionUnresolved = true;
+        return false;
+    }
     char err[256] = {};
     ServiceUserFileAccess userFile("gpu selection");
     const bool loaded = load_configured_gpu_selection(g_app.configPath, configured, err, sizeof(err));
     // Read again next time instead of taking the first GPU for the chosen one.
     const bool cutShort = userFile.finish();
     if (!loaded || cutShort) {
-        if (cutShort) memset(configured, 0, sizeof(*configured));
+        if (cutShort) {
+            memset(configured, 0, sizeof(*configured));
+            service_user_path_did_not_answer(g_app.configPath);
+        }
         debug_log("gpu selection: config is %s: %s\n",
             cutShort ? "not answering" : "incoherent", err[0] ? err : "unknown error");
         g_app.configuredGpuSelectionUnresolved = true;
@@ -274,7 +281,9 @@ static void maintain_configured_gpu_selection_record(bool fromFullSync) {
     }
     const bool moved = configured_gpu_selection_location_moved(
         &configured, &g_app.adapters[resolved]);
-    if (!moved && configured.locationRole != GPU_LOCATION_ROLE_UNRECORDED) {
+    if (!moved && !configured_gpu_location_role_refresh_due(configured.locationRole,
+            configured_gpu_location_role_for_selection(&g_app.adapters[resolved],
+                g_app.adapters, g_app.adapterCount))) {
         settle();
         return;
     }

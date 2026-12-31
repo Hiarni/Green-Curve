@@ -152,6 +152,7 @@ static void gui_profile_dialog_paint_background(HWND hwnd, HDC dc) {
 static bool gui_profile_dialog_route(HWND dialog, MSG& message) {
     if (!dialog || (message.hwnd != dialog && !IsChild(dialog, message.hwnd))) return false;
     if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE) {
+        if (gui_escape_closes_open_combo(message.hwnd)) return false;  // the list takes it
         SendMessageW(dialog, WM_CLOSE, 0, 0); return true;
     }
     if (message.message == WM_KEYDOWN && message.wParam == VK_RETURN) {

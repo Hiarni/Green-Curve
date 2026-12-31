@@ -164,7 +164,9 @@ static bool live_selective_gpu_offset_matches_requested_shape(int gpuOffsetMHz, 
 static bool load_runtime_selective_gpu_offset_request(int* gpuOffsetMHzOut, int* excludeLowCountOut) {
     if (gpuOffsetMHzOut) *gpuOffsetMHzOut = 0;
     if (excludeLowCountOut) *excludeLowCountOut = 0;
-    if (!g_app.configPath[0]) return false;
+    // Every state read of every user gets here: a folder that did not answer
+    // is left alone for a while, like in the tail floor.
+    if (!g_app.configPath[0] || service_user_path_is_resting(g_app.configPath)) return false;
 
     char buf[32] = {};
     HANDLE configMutex = nullptr;
@@ -174,6 +176,8 @@ static bool load_runtime_selective_gpu_offset_request(int* gpuOffsetMHzOut, int*
     trim_ascii(buf);
     if (!buf[0]) {
         leave_config_storage_lock(configMutex);
+        // A read that was cut short looks just like a missing key.
+        if (userFile.finish()) service_user_path_did_not_answer(g_app.configPath);
         return false;
     }
 
@@ -200,7 +204,10 @@ static bool load_runtime_selective_gpu_offset_request(int* gpuOffsetMHzOut, int*
         gc_GetPrivateProfileStringUtf8("runtime", "selective_gpu_offset_exclude_low_70", "", excludeBuf, sizeof(excludeBuf), g_app.configPath);
     }
     leave_config_storage_lock(configMutex);
-    if (userFile.finish()) return false;
+    if (userFile.finish()) {
+        service_user_path_did_not_answer(g_app.configPath);
+        return false;
+    }
 
     int excludeLowCount = 0;
     trim_ascii(excludeBuf);
@@ -507,10 +514,11 @@ static void build_full_live_desired_settings(DesiredSettings* desired) {
     desired->memOffsetMHz = haveControlState && control_state_has_meaningful_mem(&control)
         ? control.memOffsetMHz
         : mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz);
-    desired->hasPowerLimit = true;
     desired->powerLimitPct = haveControlState && control_state_has_meaningful_power(&control)
         ? control.powerLimitPct
         : g_app.powerLimitPct;
+    // One set elsewhere can lie outside what a profile can be loaded with.
+    desired->hasPowerLimit = desired->powerLimitPct == clamp_power_limit_pct(desired->powerLimitPct);
     desired->hasXbarOffsetKhz = g_app.xbarProbeValid &&
         haveControlState && control.hasXbarOffset;
     desired->xbarOffsetKhz = desired->hasXbarOffsetKhz

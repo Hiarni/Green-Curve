@@ -211,16 +211,18 @@ static void ap_execute(HWND hwnd, AutoProfileAction a,
     ServiceApplyOrigin origin = SERVICE_APPLY_ORIGIN_FOREGROUND);
 
 // An explicit pick, from a hotkey, the tray or one that waited for a write.  An
-// empty slot is refused before it can pin anything and hold automatic switching.
-static void ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin) {
+// empty slot is refused before it can pin anything and hold automatic switching;
+// false then, and whatever was due before the pick is still due.
+static bool ap_run_pick(HWND hwnd, int slot, ServiceApplyOrigin origin) {
     const bool releasesPin = g_apCtrl.mode == AP_MODE_MANUAL && g_apCtrl.pinnedSlot == slot;
     if (!releasesPin && !is_profile_slot_saved(g_app.configPath, slot)) {
         debug_log("auto-profile: pick of empty slot %d ignored\n", slot);
         set_profile_status_text("Profile %d is empty; nothing was changed.", slot);
-        return;
+        return false;
     }
     ap_execute(hwnd, ap_on_hotkey(&g_apCtrl, slot), origin);
     update_tray_icon();
+    return true;
 }
 
 static int ap_take_deferred_pick(ServiceApplyOrigin* origin) {
@@ -230,6 +232,13 @@ static int ap_take_deferred_pick(ServiceApplyOrigin* origin) {
     g_apPendingPickSlot = 0;
     *origin = service_apply_origin_is_explicit(waited) ? waited : SERVICE_APPLY_ORIGIN_TRAY;
     return slot;
+}
+
+// Turning automatic switching on or off is the newer wish.
+static void ap_drop_deferred_pick(const char* why) {
+    ServiceApplyOrigin ignored = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
+    if (const int slot = ap_take_deferred_pick(&ignored))
+        debug_log("auto-profile: dropped the waiting pick of slot %d (%s)\n", slot, why);
 }
 
 // Dispatch a controller action.  Recursion is bounded: RESUME_AUTO re-resolves
@@ -295,8 +304,7 @@ static void auto_profile_on_mutation_completed(int slot,
     // it pins an automatic switch, or releases the pin it just set.
     if (pending && (pending != slot || !success || g_apCtrl.autoEnabled)) {
         debug_log("auto-profile: draining deferred pick of slot %d\n", pending);
-        ap_run_pick(g_app.hMainWnd, pending, pendingOrigin);
-        return;
+        if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin)) return;
     }
     const AutoProfileAction due = ap_on_idle(&g_apCtrl);
     if (due.kind != AP_ACTION_NONE) {
@@ -314,8 +322,7 @@ static void auto_profile_on_mutation_completed(int slot,
 static void auto_profile_on_mutation_superseded(int slot) {
     g_apApplyInFlight = false;
     // The user's newer operation replaces every wish that waited before it.
-    ServiceApplyOrigin ignored = SERVICE_APPLY_ORIGIN_UNSPECIFIED;
-    (void)ap_take_deferred_pick(&ignored);
+    ap_drop_deferred_pick("a newer operation");
     ap_on_apply_superseded(&g_apCtrl);
     debug_log("auto-profile: pending slot %d superseded before hardware dispatch\n",
         slot);
@@ -443,9 +450,13 @@ static void ap_unregister_hotkeys(HWND hwnd) {
     }
 }
 
+// While the dialog edits them, nothing may register them again.
+static bool g_apHotkeysHeld = false;
+
 static void ap_register_hotkeys(HWND hwnd) {
     // All old ones first: a combination that moves to another slot is free then.
     ap_unregister_hotkeys(hwnd);
+    if (g_apHotkeysHeld) return;
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         if (g_apHotkeys[s].vk) {
             if (hotkey_register(hwnd, AUTO_PROFILE_HOTKEY_ID_BASE + s, &g_apHotkeys[s])) {
@@ -461,8 +472,8 @@ static void ap_register_hotkeys(HWND hwnd) {
 // that is meant to capture it.
 void auto_profile_hold_hotkeys(HWND hwnd, bool hold) {
     if (!g_apInitialized) return;
-    if (hold) ap_unregister_hotkeys(hwnd);
-    else ap_register_hotkeys(hwnd);
+    g_apHotkeysHeld = hold;
+    ap_register_hotkeys(hwnd);
 }
 
 // ---- Lifecycle -------------------------------------------------------------
@@ -528,6 +539,7 @@ void auto_profile_reload_config(HWND hwnd) {
         leave_config_storage_lock(configMutex);
         return;
     }
+    if (fresh.enabled != g_apConfig.enabled) ap_drop_deferred_pick("automatic switching changed");
     g_apConfig = fresh;
     // The dialog's enable checkbox is the same master switch as the tray toggle
     // and must perform the same TRANSITION, not merely a value sync: a slot
@@ -571,6 +583,7 @@ void auto_profile_toggle_enabled(HWND hwnd) {
             "Green Curve", MB_OK | MB_ICONERROR);
         return;
     }
+    ap_drop_deferred_pick("automatic switching changed");
     g_apConfig = fresh;
     ap_register_hotkeys(hwnd);
     // Same single entry point as the configuration dialog, so both surfaces

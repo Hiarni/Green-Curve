@@ -102,6 +102,17 @@ int resolver_tests() {
             GPU_LOCATION_ROLE_ADVISORY);
         if (resolve(stored, live, 2, &index) != CONFIGURED_GPU_RESOLVE_STABLE ||
             index != 1) return 7307;
+        // The record then says the location matters, and never the reverse: with
+        // the original gone the remaining twin is not mistaken for it.
+        const GpuLocationRole role = configured_gpu_location_role_for_selection(&live[1], live, 2);
+        if (!configured_gpu_location_role_refresh_due(stored.locationRole, role) ||
+            configured_gpu_location_role_refresh_due(GPU_LOCATION_ROLE_REQUIRED, GPU_LOCATION_ROLE_ADVISORY) ||
+            configured_gpu_location_role_refresh_due(GPU_LOCATION_ROLE_ADVISORY, GPU_LOCATION_ROLE_ADVISORY) ||
+            !configured_gpu_location_role_refresh_due(GPU_LOCATION_ROLE_UNRECORDED, GPU_LOCATION_ROLE_ADVISORY))
+            return 15273;
+        ConfiguredGpuSelection raised = stored;
+        raised.locationRole = role;
+        if (resolve(raised, live, 1, &index) != CONFIGURED_GPU_RESOLVE_NOT_FOUND) return 15273;
         // 7308: neither identical card sits at the stored location: which one
         // moved is unknowable, so nothing is chosen.
         live[1].pciBus = 8;

@@ -183,6 +183,12 @@ title/class/fullscreen are foreground-by-nature.
   enable-flipping surface must contain `ap_apply_config_change(&g_apCtrl,
   &g_apConfig)` and must **not** call `ap_controller_sync_config()` directly —
   the value-only sync is exactly the regression that shipped.
+- **A waiting pick yields to the newer wish:** turning automatic switching on or
+  off drops a pick that waits for a running write. A pick that is refused
+  because its slot is empty leaves what was due before it.
+- **Hotkeys stay free while they are edited:** `g_apHotkeysHeld` keeps every
+  path from registering them until the dialog closes. Esc closes an open list
+  first, then the dialog (`gui_combo_escape.h`).
 - **Don't needlessly re-apply**: the idempotency skip means switching to an
   already-active profile is a GUI-only no-op (no reset+reapply). An explicit
   tray/hotkey pick that hits this skip now says `Profile N is already applied.`

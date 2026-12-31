@@ -7,6 +7,11 @@
 #define GREEN_CURVE_SINGLE_INSTANCE_READY_H
 
 static void signal_single_instance_window_ready() {
+    // A second start without administrator rights may ask an elevated window to
+    // come to the front, and nothing else.
+    if (g_app.hMainWnd && !ChangeWindowMessageFilterEx(g_app.hMainWnd,
+            APP_WM_ACTIVATE_EXISTING_INSTANCE, MSGFLT_ALLOW, nullptr))
+        debug_log("single instance: activation by a normal start not allowed (error %lu)\n", GetLastError());
     HANDLE ready = OpenEventA(EVENT_MODIFY_STATE, FALSE,
                               APP_SINGLE_INSTANCE_READY_NAME);
     if (!ready) return;

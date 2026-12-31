@@ -29,7 +29,11 @@ static bool activate_existing_instance_window() {
         // Route main-window activation back through its own GUI thread so
         // hidden-to-tray state, reconnect sync, and GDI retirement remain one
         // transaction.
-        PostMessageA(existing, APP_WM_ACTIVATE_EXISTING_INSTANCE, 0, 0);
+        if (!PostMessageA(existing, APP_WM_ACTIVATE_EXISTING_INSTANCE, 0, 0)) {
+            debug_log("single instance: the running window did not take the request (error %lu)\n",
+                GetLastError());
+            return false;
+        }
     }
     return true;
 }

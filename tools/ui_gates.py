@@ -814,9 +814,19 @@ def check_auto_profile_enable_is_a_transition(ctx, require_text, forbid_text):
     _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_completed(",
                           "ap_on_idle(&g_apCtrl)",
                           "disabling during a write still returns to the default slot")
-    _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_superseded(",
-                          "ap_take_deferred_pick(",
-                          "a newer operation drops the picks that waited before it")
+    for newer in ("static void auto_profile_on_mutation_superseded(",
+                  "void auto_profile_reload_config(", "void auto_profile_toggle_enabled("):
+        _require_in_operation(ctx, win32_cpp, newer, "ap_drop_deferred_pick(",
+                              "a newer operation drops the picks that waited before it")
+    _require_in_operation(ctx, win32_cpp, "static void auto_profile_on_mutation_completed(",
+                          "if (ap_run_pick(g_app.hMainWnd, pending, pendingOrigin)) return;",
+                          "a refused pick leaves what was due before it")
+    _require_in_operation(ctx, win32_cpp, "static void ap_register_hotkeys(",
+                          "if (g_apHotkeysHeld) return;",
+                          "hotkeys stay free while the dialog edits them")
+    for route_file in ("auto_profile_dialog.cpp", "gui_profile_dialog_kit.h"):
+        require_text(_p(ctx, route_file), "if (gui_escape_closes_open_combo(",
+                     "Esc closes an open list before it closes the dialog")
     for surface in ("void auto_profile_on_hotkey(", "void auto_profile_pick_slot("):
         _require_in_operation(ctx, win32_cpp, surface, "ap_run_pick(",
                               "an empty slot is refused before it can pin anything")

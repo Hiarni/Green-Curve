@@ -6,6 +6,7 @@
 #include "profile_slot_io_windows.h"
 #include "profile_document_slot.h"
 #include "profile_legacy_ini.h"
+#include "gui_combo_escape.h"
 #include "gui_profile_dialog_kit.h"
 
 static bool gui_profile_transfer_active();
