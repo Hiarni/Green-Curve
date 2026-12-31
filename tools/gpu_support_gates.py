@@ -124,6 +124,9 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         "gpu_selection_sync_accepted(&completion->requestedTarget, shown,",
         "save_configured_gpu_selection_atomic(",
         "a selector choice is saved only once the service shows that GPU")
+    for name in ("gui_service_state.cpp", "ui_main.cpp"):
+        require_text(os.path.join(src, name), "EnableWindow(g_app.hGpuSelectCombo, gui_gpu_selector_enabled(",
+                     f"{name}: the GPU selector is enabled by the one shared rule")
     require_text(os.path.join(src, "gui_service_state.cpp"),
                  "gpu_selector_combo_enabled(",
                  "the GPU selector stays reachable in DEGRADED/DEVICE_MISSING states")
