@@ -318,7 +318,10 @@ staged folder is deliberate: an archive and an installed copy are the same bits.
 - The program is stopped through a handle opened before its window is asked to
   close. The service stop follows the SCM state and checkpoint; a service that
   was asked to stop and does not finish is left alone and nothing is replaced.
-- Files are replaced only when no process runs from the folder.
+- Files are replaced only when no process runs from the folder. If Windows starts
+  the service again in between, setup stops it once more and retries the
+  replacement (`gc_replace_failure_may_be_the_service()`, 15231); the stop follows
+  a changed process id.
 - Deletions an earlier uninstall scheduled for the next restart are cancelled
   after the commit (`installer_after_commit_policy.h`), and an autostart entry of
   a moved installation is pointed at the new folder.

@@ -233,6 +233,26 @@ int run_plan_tests() {
         if (run.outcome.verified || !run.outcome.fixedPoint ||
             run.outcome.passesRun != 2 || d.writes != 2) return 6503;
     }
+    // 15232: errors that change places are not a fixed point: one point became
+    // exact, another was pushed off.  Standing still afterwards is one.
+    {
+        SimDriver d; sim_init(&d); sim_refresh(&d);
+        Request r; request_init(&r);
+        request_point(&r, 3, 1700);
+        request_point(&r, 4, 1740);
+        unsigned int freq[N] = {}; int prog[N] = {};
+        const ApplyCorrectionReadback rb = {freq, prog};
+        const VfOffsetRange wide = {INT_MIN, INT_MAX, true};
+        int prevError[N];
+        apply_correction_reset_history(N, prevError);
+        freq[3] = 1730000; freq[4] = 1740000;
+        const ApplyCorrectionPassStats s0 = apply_correction_classify_pass(r.q, rb, wide, 0, prevError, nullptr);
+        freq[3] = 1700000; freq[4] = 1770000;
+        const ApplyCorrectionPassStats s1 = apply_correction_classify_pass(r.q, rb, wide, 1, prevError, nullptr);
+        const ApplyCorrectionPassStats s2 = apply_correction_classify_pass(r.q, rb, wide, 2, prevError, nullptr);
+        if (s0.fixedPoint || s1.fixedPoint || s1.changed != 2 || s1.unconverged != 1 ||
+            prevError[3] != INT_MAX || !s2.fixedPoint) return 15232;
+    }
     // 6504: nothing requested and no lock -> nothing to correct, no write.
     {
         SimDriver d; sim_init(&d); sim_refresh(&d);

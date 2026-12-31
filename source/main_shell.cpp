@@ -347,6 +347,7 @@ static void unlock_all() {
 // game load — a TDR risk — and looped forever on a below-floor flatten target).
 // Settings persist only via the event-driven reapply worker (resume/recovery/logon).
 
+#include "main_service_stop_wait.h"
 #include "main_service_selected_gpu_pnp.cpp"
 #include "service_user_file_watch.h"
 #include "main_service_sessions.cpp"
@@ -362,7 +363,6 @@ static void unlock_all() {
 // After the selected-GPU epoch and lifecycle shards it uses, before the
 // lifecycle worker that runs it.
 #include "main_service_ownership_handback.cpp"
-#include "main_service_stop_wait.h"
 #include "main_service_logon_coordinator.cpp"
 #include "main_service_controlled_restart.cpp"
 

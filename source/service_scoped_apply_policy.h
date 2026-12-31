@@ -290,12 +290,18 @@ static inline bool service_build_scoped_apply_plan_bound(const DesiredSettings* 
     const bool oldGpuInVf = service_scoped_graphics_offset_in_vf(old, uniformGpuOffsetInVf, composeGpuWithCurve);
     result.graphicsOffsetViaVf = service_scoped_graphics_offset_in_vf(owned,
         uniformGpuOffsetInVf, composeGpuWithCurve);
-    if (!replace && !requested.hasGpuOffset && old.hasGpuOffset)
-        result.graphicsOffsetViaVf = oldGpuInVf; // preserve an omitted independent scalar surface
+    // An omitted offset that sits in the scalar stays there.  One that sits in
+    // the VF table only for a lock or points that now go moves back to the scalar:
+    // the next request looks for it there and would add its own on top.
+    if (!replace && !requested.hasGpuOffset && old.hasGpuOffset && !oldGpuInVf)
+        result.graphicsOffsetViaVf = false;
+    const bool offsetReturnsToScalar = oldGpuInVf && !result.graphicsOffsetViaVf && owned.hasGpuOffset;
     const bool graphWork = service_scoped_graphics_work(&old, requested,
         uniformGpuOffsetInVf, composeGpuWithCurve);
-    result.releasesCurveCeiling = graphWork && old.hasLock && old.lockMode == LOCK_MODE_FLATTEN &&
-        (!owned.hasLock || owned.lockMode == LOCK_MODE_NONE);
+    // The scalar is written before the table is cleared, so both count for a moment.
+    result.releasesCurveCeiling = graphWork && (offsetReturnsToScalar ||
+        (old.hasLock && old.lockMode == LOCK_MODE_FLATTEN &&
+         (!owned.hasLock || owned.lockMode == LOCK_MODE_NONE)));
     if (graphWork) {
         if (owned.authoring.topologyBound) desired_topology_copy(&hardware, owned);
         else if (old.authoring.topologyBound) desired_topology_copy(&hardware, old);
@@ -308,7 +314,7 @@ static inline bool service_build_scoped_apply_plan_bound(const DesiredSettings* 
         // must not silently retarget a retained pin or flatten.
         hardware.lockTracksAnchor = false;
         result.retainedLock = !requested.hasLock && owned.hasLock;
-        if (result.graphicsOffsetViaVf && owned.hasGpuOffset) {
+        if ((result.graphicsOffsetViaVf || offsetReturnsToScalar) && owned.hasGpuOffset) {
             hardware.hasGpuOffset = true; hardware.gpuOffsetMHz = owned.gpuOffsetMHz;
             hardware.gpuOffsetExcludeLowCount = owned.gpuOffsetExcludeLowCount;
             desired_graphics_precision_copy(&hardware, owned);

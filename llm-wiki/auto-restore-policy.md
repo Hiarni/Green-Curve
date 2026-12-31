@@ -146,12 +146,27 @@ instance in the same boot provably owned.** Pure decision in
   that has not been served yet crosses the restart
   (`main_service_logon_carryover.cpp`): its identity waits in a volatile key
   below the service's own, is removed before it is used, and is checked like any
-  other sign-in.
+  other sign-in. The newest sign-in is the one carried (`service_logon_to_carry()`),
+  and one that was being served when the driver failed is not carried
+  (`service_logon_may_cross_restart()`, 15235-15238).
 - **Removal belongs to one GPU:** `g_serviceSelectedGpuWatch` numbers the watched
   GPU. A cue from an earlier number is ignored, a switch drops the "removed"
   state and a failed switch gives it back. An arrival counts only while the GPU
   is present (`service_gpu_arrival_still_stands()`, 15220), and a snapshot is not
-  published as ready when the GPU left while it was read.
+  published as ready when the GPU left while it was read. Every automatic switch
+  (sign-in, restart reapply, handback) goes through
+  `service_begin_automatic_gpu_switch()`; a registration that fails restores the
+  previous watch (`selected_gpu_removal_applies()`, 15239).
+- **The first driver contact is watched too:** `ServiceStopGuard::Stretch` covers
+  the startup files and the startup probe as well as the stop. A probe that never
+  returns ends the process with an error, so Windows starts the service again; a
+  driver that hangs for good costs one watchdog timeout per attempt.
+- **A handback never changes the target of an explicit write:** when returning an
+  earlier GPU's settings switched the selected GPU, the Apply is refused with its
+  own text and nothing else is written (`service_gpu_switched_from()`).
+- **A path that did not answer rests:** after one cancelled read the periodic
+  readers of a user's folder leave that path alone for 60 s
+  (`service_user_path_is_resting()`, 15230).
 - **A Reset takes a pending handback over only once its own marker is stored:** a
   Reset that never gets as far as writing has returned nothing.
 - **Replaced driver files without settings in force:** nothing can be replayed,

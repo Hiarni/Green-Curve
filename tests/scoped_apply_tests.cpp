@@ -142,5 +142,23 @@ int run_scoped_apply_tests() {
     if (!service_build_scoped_apply_plan(&old, request, curve, floor, false,
             &plan, why, sizeof(why), true) || plan.graphicsOffsetViaVf ||
         plan.hardware.hasGpuOffset || !plan.owned.hasGpuOffset) return 8141;
+    // An offset that sat in the VF table only because of a flatten goes back to
+    // the scalar with the lock: the next offset is written there and must not
+    // meet the old one still in the table.
+    old = {}; old.hasGpuOffset = 1; old.gpuOffsetMHz = 100;
+    old.hasLock = 1; old.lockMode = LOCK_MODE_FLATTEN; old.lockCi = 5; old.lockMHz = 1500;
+    request = {}; request.applicationScope = DESIRED_SCOPE_UPDATE_INCLUDED;
+    request.hasLock = 1; request.lockMode = LOCK_MODE_NONE; request.lockCi = -1;
+    if (!service_build_scoped_apply_plan(&old, request, curve, floor, false,
+            &plan, why, sizeof(why), true) || plan.graphicsOffsetViaVf || !plan.releasesCurveCeiling ||
+        !plan.hardware.hasGpuOffset || plan.hardware.gpuOffsetMHz != 100 ||
+        !plan.owned.hasGpuOffset || plan.owned.hasLock || !plan.cleanupPoints ||
+        !plan.hardware.curvePointCaptured[2]) return 15233;
+    old = plan.owned;
+    request = {}; request.applicationScope = DESIRED_SCOPE_UPDATE_INCLUDED;
+    request.hasGpuOffset = 1; request.gpuOffsetMHz = 150;
+    if (!service_build_scoped_apply_plan(&old, request, curve, floor, false,
+            &plan, why, sizeof(why), true) || plan.graphicsOffsetViaVf || plan.cleanupPoints ||
+        plan.hardware.gpuOffsetMHz != 150) return 15234;
     return 0;
 }

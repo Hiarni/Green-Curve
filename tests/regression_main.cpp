@@ -1888,6 +1888,12 @@ static int run_ownership_handback_tests() {
         // What was read then must not pass for "no such file", at any level.
         if (!stalled.seenInside || !stalled.outerCut || stalled.laterCut ||
             service_user_file_was_cut_short()) return 15216;
+        // A folder that did not answer is left alone for a while, and only that one.
+        service_user_path_did_not_answer("C:\\u\\config.ini", 1000ull);
+        if (!service_user_path_is_resting("C:\\u\\config.ini", 1001ull) ||
+            service_user_path_is_resting("C:\\v\\config.ini", 1001ull) ||
+            service_user_path_is_resting("C:\\u\\config.ini", 1000ull + SERVICE_USER_FILE_REST_MS) ||
+            service_user_path_is_resting(nullptr, 1001ull)) return 15230;
     }
 #endif
     // A user's stalled file is let go of long before it could pass for a hung driver.
@@ -2060,6 +2066,11 @@ int main(int argc, char** argv) {
         if (complete || restored != ((1 << 0) | (1 << 3)) || removed != (1 << 1))
             return 6107;
     }
+    // Only a file in use can be the service's doing; a full disk is not.
+    if (!gc_replace_failure_may_be_the_service(0x80070020ul) ||
+        !gc_replace_failure_may_be_the_service(0x80070005ul) ||
+        gc_replace_failure_may_be_the_service(0x80070070ul) ||
+        gc_replace_failure_may_be_the_service(0)) return 15231;
     if (!gc_rollback_can_reapply_settings(true, true, true, true) ||
         gc_rollback_can_reapply_settings(false, true, true, true) ||
         gc_rollback_can_reapply_settings(true, false, true, true) ||
@@ -7933,6 +7944,10 @@ static int run_all_tests(int argc, char** argv) {
                 &target, false, 0, 0, 0)) return 515;
         target.pciDomain = 1;
         if (selected_gpu_pnp_target_has_bdf(&target)) return 516;
+        // A removal blocks the GPU it was reported for, before and after a
+        // failed switch, and never the one selected instead.
+        if (!selected_gpu_removal_applies(true, 4, 4) || selected_gpu_removal_applies(true, 4, 5) ||
+            selected_gpu_removal_applies(false, 4, 4)) return 15239;
         if (selected_gpu_pnp_resolve_match_count(0) !=
                 SELECTED_GPU_PNP_MATCH_NONE) return 517;
         if (selected_gpu_pnp_resolve_match_count(1) !=

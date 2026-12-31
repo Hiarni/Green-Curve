@@ -275,6 +275,7 @@ bool gc_stop_background_service(GcInstallContext* context, bool* wasRunningOut) 
 
     SERVICE_STATUS_PROCESS status = {};
     GcScopedHandle serviceProcess;
+    DWORD serviceProcessId = 0;
     bool stopAccepted = false;
     bool sawRunning = false;
     GcScmWaitTracker tracker = {};
@@ -293,7 +294,10 @@ bool gc_stop_background_service(GcInstallContext* context, bool* wasRunningOut) 
             if (wasRunningOut) *wasRunningOut = true;
             gc_report(context, 15, "Stopping the background service...");
         }
-        if (!serviceProcess.valid() && status.dwProcessId != 0) {
+        // Started again meanwhile: the process to wait for is the new one.
+        if (status.dwProcessId != 0 && status.dwProcessId != serviceProcessId) {
+            if (serviceProcessId != 0) stopAccepted = false;
+            serviceProcessId = status.dwProcessId;
             serviceProcess.reset(OpenProcess(SYNCHRONIZE, FALSE, status.dwProcessId));
             if (!serviceProcess.valid()) {
                 DWORD error = GetLastError();

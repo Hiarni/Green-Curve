@@ -72,7 +72,7 @@ static void service_refuse_further_controls() {
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
 }
 
-static void service_carry_pending_logon_over_restart();  // main_service_logon_carryover.cpp
+static void service_carry_pending_logon_over_restart(bool afterDriverFailure);  // main_service_logon_carryover.cpp
 
 // Restart plainly after a driver failure: the runtime was poisoned while no
 // settings intent existed, or a controlled restart could not be prepared while a
@@ -82,11 +82,11 @@ static void service_carry_pending_logon_over_restart();  // main_service_logon_c
 // libraries; that start hands back anything a previous write still owned.
 // If somebody asked for a stop meanwhile, it is one: no error, no new process.
 [[noreturn]] static void service_exit_poisoned_runtime_for_ordinary_restart(
-    const char* reason) {
+    const char* reason, bool afterDriverFailure = true) {
     service_refuse_further_controls();
     const bool externalStop = InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0;
     const ServiceEmergencyExit leave = service_emergency_exit(externalStop, false);
-    if (!externalStop) service_carry_pending_logon_over_restart();
+    if (!externalStop) service_carry_pending_logon_over_restart(afterDriverFailure);
     service_clear_controlled_recovery_files();
     service_clear_oc_apply_stamp();
     debug_log("controlled recovery: nothing is replayed (%s); %s, the next start hands back what is still owned\n",

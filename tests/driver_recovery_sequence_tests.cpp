@@ -23,6 +23,7 @@
 #include "ownership_handback_policy.h"
 #include "driver_recovery_flow.h"
 #include "service_process_lock.h"
+#include "service_logon_handoff_policy.h"
 
 namespace {
 
@@ -295,6 +296,38 @@ int old_process_to_fresh_start() {
         service_carried_logon_is_usable(&nameless, sizeof(nameless)) ||
         service_carried_logon_is_usable(&noLogin, sizeof(noLogin)))
         return fail(15219, "a carried sign-in is used only when it is complete");
+
+    // The active session's sign-in crosses a restart, wherever it waits.
+    ServiceLifecycleIdentity other = carried;
+    other.sessionId = 3;
+    other.authenticationId = 88;
+    snprintf(other.sid, sizeof(other.sid), "S-1-5-21-2");
+    ServiceLifecycleState waiting = {};
+    ServiceLogonHandoffQueue queue = {};
+    if (service_logon_to_carry(&waiting, &queue, true, 2).valid)
+        return fail(15235, "nothing waits, nothing is carried");
+    service_logon_handoff_queue_add(&queue, &carried);
+    service_logon_handoff_queue_add(&queue, &other);
+    if (service_logon_to_carry(&waiting, &queue, true, 2).sessionId != 2 ||
+        service_logon_to_carry(&waiting, &queue, true, 3).sessionId != 3)
+        return fail(15236, "a queued sign-in of the active session is the one carried");
+    waiting.logonPending = 1;
+    waiting.pendingLogonIdentity = carried;
+    queue = {};
+    service_logon_handoff_queue_add(&queue, &other);
+    if (service_logon_to_carry(&waiting, &queue, true, 2).sessionId != 2 ||
+        service_logon_to_carry(&waiting, &queue, true, 3).sessionId != 3)
+        return fail(15237, "a pending sign-in yields only to the active session's");
+    // One that hung the driver does not cross a second time, whatever its login id.
+    ServiceLifecycleIdentity again = carried;
+    again.authenticationId = 99;
+    const ServiceLifecycleIdentity none = {};
+    if (service_logon_may_cross_restart(&again, &carried, true) ||
+        !service_logon_may_cross_restart(&again, &carried, false) ||
+        !service_logon_may_cross_restart(&again, &other, true) ||
+        !service_logon_may_cross_restart(&again, &none, true) ||
+        service_logon_may_cross_restart(&none, &none, false))
+        return fail(15238, "a sign-in crosses a driver failure once");
     if (ownership_handback_windows_start_scope(true) != OWNERSHIP_HANDBACK_SCOPE_FAN_ONLY)
         return fail(7210, "a validated recovery start hands back the fan only");
     return 0;

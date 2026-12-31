@@ -198,6 +198,7 @@ struct ApplyCorrectionPassStats {
     int converging, worsening, stuck, outOfRange;
     int acceptedNonTail, strictDiverged;
     int unconverged, improved;
+    int changed;                  // now exact, or off target for the first time
     // Offset-intent points whose programmed offset is not the requested one
     // (typically a driver limit); the first is kept for the log line.
     int offsetIntentOff;
@@ -210,6 +211,14 @@ struct ApplyCorrectionPassStats {
 // Start every point's error history as "never measured".
 static inline void apply_correction_reset_history(int pointCount, int* prevErrorKHz) {
     for (int ci = 0; ci < pointCount; ci++) prevErrorKHz[ci] = INT_MAX;
+}
+
+// A point that was off and is exact now has moved, and starts over should a
+// later write to its neighbours push it off again.
+static inline void apply_correction_note_exact_hit(int* prevErrorKHz,
+                                                   ApplyCorrectionPassStats* s) {
+    if (*prevErrorKHz != INT_MAX) s->changed++;
+    *prevErrorKHz = INT_MAX;
 }
 
 // Classify one pass's readback.  Convergence here is EXACT equality, stricter
@@ -234,13 +243,17 @@ static inline ApplyCorrectionPassStats apply_correction_classify_pass(
             // nor accepted as a lowered target.
             const int programmed = rb.programmedOffsetKHz[ci];
             const int wanted = q.targetOffsetKHz[ci];
-            if (programmed == wanted) continue;
+            if (programmed == wanted) {
+                apply_correction_note_exact_hit(&prevErrorKHz[ci], &s);
+                continue;
+            }
             s.unconverged++;
             long long diff = (long long)programmed - (long long)wanted;
             if (diff < 0) diff = -diff;
             const int errorKHz = diff > INT_MAX ? INT_MAX : (int)diff;
             const int prev = prevErrorKHz[ci];
-            if (prev != INT_MAX && errorKHz < prev) s.improved++;
+            if (prev == INT_MAX) s.changed++;
+            else if (errorKHz < prev) s.improved++;
             prevErrorKHz[ci] = errorKHz;
             if (s.offsetIntentOff++ == 0) {
                 s.firstOffsetIntentOffCi = ci;
@@ -259,7 +272,10 @@ static inline ApplyCorrectionPassStats apply_correction_classify_pass(
         const unsigned int actualMHz = apply_correction_display_mhz(rb.freqKHz[ci]);
         const unsigned int targetMHz = apply_correction_point_is_tail(q, ci)
             ? q.lockMHz : q.curvePointMHz[ci];
-        if (actualMHz == targetMHz) continue;
+        if (actualMHz == targetMHz) {
+            apply_correction_note_exact_hit(&prevErrorKHz[ci], &s);
+            continue;
+        }
         s.unconverged++;
         long long actualKHz = (long long)rb.freqKHz[ci];
         long long targetKHz = (long long)targetMHz * 1000LL;
@@ -306,11 +322,12 @@ static inline ApplyCorrectionPassStats apply_correction_classify_pass(
             s.acceptedNonTail++;
             events |= APPLY_CORRECTION_EVENT_ACCEPTED_READBACK;
             q.curvePointMHz[ci] = actualMHz;
-        } else if (diverged) {
-            s.strictDiverged++;
-            events |= APPLY_CORRECTION_EVENT_STRICT_DIVERGED;
-            prevErrorKHz[ci] = errorKHz;
         } else {
+            if (diverged) {
+                s.strictDiverged++;
+                events |= APPLY_CORRECTION_EVENT_STRICT_DIVERGED;
+            }
+            if (!measured) s.changed++;
             prevErrorKHz[ci] = errorKHz;
         }
         if (r) {
@@ -322,9 +339,10 @@ static inline ApplyCorrectionPassStats apply_correction_classify_pass(
             r->requiredDeltaKHz = requiredDeltaKHz;
         }
     }
-    // Once no point improves, a pass with unchanged inputs writes the same
-    // offsets and reads back the same frequencies: no later pass can help.
-    s.fixedPoint = correctionPass > 0 && s.unconverged > 0 && s.improved == 0;
+    // Once no point improves or changes sides, a pass with unchanged inputs
+    // writes the same offsets and reads back the same frequencies: no later pass
+    // can help.
+    s.fixedPoint = correctionPass > 0 && s.unconverged > 0 && s.improved == 0 && s.changed == 0;
     return s;
 }
 

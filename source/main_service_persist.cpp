@@ -335,6 +335,10 @@ static bool service_current_target_gpu_for_snapshot(GpuAdapterInfo* out) {
     return false;
 }
 
+// main_service_selected_gpu_pnp.cpp
+static void service_begin_automatic_gpu_switch(const GpuAdapterInfo* next);
+static void service_follow_selected_gpu_notification(const char* reason);
+
 static bool service_select_restart_reapply_gpu(const GpuAdapterInfo* target, char* err, size_t errSize) {
     if (!target || !target->valid) {
         set_message(err, errSize, "Restart snapshot has no GPU identity");
@@ -388,6 +392,7 @@ static bool service_select_restart_reapply_gpu(const GpuAdapterInfo* target, cha
             live.nvmlIndex,
             haveStrongIdentity ? "pci" : "single-adapter-ordinal",
             live.name[0] ? live.name : "<unnamed>");
+        service_begin_automatic_gpu_switch(&live);
         reset_gpu_runtime_selection();
         g_app.selectedGpuIndex = live.nvapiIndex;
         g_app.selectedNvmlIndex = live.nvmlIndex;
@@ -395,6 +400,7 @@ static bool service_select_restart_reapply_gpu(const GpuAdapterInfo* target, cha
         g_app.selectedGpu = live;
         g_app.selectedGpuIdentityValid = live.valid;
         g_app.selectedGpuOrdinalFallback = !haveStrongIdentity;
+        service_follow_selected_gpu_notification("restart target selected");
     }
     g_serviceActiveDesiredGpu = live;
     return true;

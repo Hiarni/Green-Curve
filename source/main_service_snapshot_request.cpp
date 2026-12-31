@@ -134,10 +134,11 @@ static void service_handle_snapshot_request(const ServiceRequest* request,
     }
 
     ServiceHardwareWorkScope hardwareWork("snapshot");
+    // Before the selection: it may register a GPU that is just leaving.
+    const LONGLONG readSince = InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0);
     char selectionRefusal[256] = {};
     const bool selectionHonoured = service_snapshot_select_requested_gpu(
         request, callerIsAdmin, selectionRefusal, sizeof(selectionRefusal));
-    const LONGLONG readSince = InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0);
     bool initialized = hardware_initialize(detail, sizeof(detail));
     service_note_hardware_progress();
     bool authoritativeRefresh = initialized;

@@ -56,6 +56,12 @@ static bool gc_restore_install_files(uint32_t fileCount, Changed changed,
     return complete;
 }
 
+// A program file Windows will not let go of, as while the service runs: after a
+// failure Windows starts it again on its own, even between two copied files.
+static inline bool gc_replace_failure_may_be_the_service(unsigned long hresult) {
+    return hresult == 0x80070005ul || hresult == 0x80070020ul;
+}
+
 static inline bool gc_rollback_can_reapply_settings(bool serviceWasRunning,
                                                      bool priorSupportsTransfer,
                                                      bool haveSnapshot,

@@ -207,7 +207,7 @@ static DWORD WINAPI service_lifecycle_thread_proc(void*) {
         }
         if (inbox.selectedGpuArrivalPending) lock_service_runtime();
         if (inbox.selectedGpuArrivalPending && !service_gpu_arrival_still_stands(
-                cueIsForSelectedGpu(), InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0)) {
+                cueIsForSelectedGpu(), service_selected_gpu_is_removed())) {
             debug_log("lifecycle PnP: arrival overtaken by a newer removal or GPU switch; waiting for the next one\n");
             unlock_service_runtime();
         } else if (inbox.selectedGpuArrivalPending) {

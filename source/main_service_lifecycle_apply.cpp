@@ -294,7 +294,7 @@ static bool service_lifecycle_select_context_gpu(
             target.nvapiIndex, target.nvmlIndex,
             target.pciInfoValid ? 1 : 0,
             target.name[0] ? target.name : "<unnamed>");
-        service_leave_removed_gpu(&g_app.selectedGpu, g_app.selectedGpuIdentityValid, &target);
+        service_begin_automatic_gpu_switch(&target);
         reset_gpu_runtime_selection();
         g_app.selectedGpuIndex = target.nvapiIndex;
         g_app.selectedNvmlIndex = target.nvmlIndex;
@@ -302,6 +302,7 @@ static bool service_lifecycle_select_context_gpu(
         g_app.selectedGpu = target;
         g_app.selectedGpuIdentityValid = true;
         g_app.selectedGpuOrdinalFallback = !target.pciInfoValid;
+        service_follow_selected_gpu_notification("logon profile selected its GPU");
     }
     // Freeze the immutable per-session target through the final apply.  This
     // prevents a concurrent/global g_app.configPath change from making a later

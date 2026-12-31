@@ -847,6 +847,8 @@ at ~1.03 s, identical offsets written and identical frequencies read
 (`ci=70 actual=2827 target=2797` twelve times in the log). Now a pass in which
 no unconverged point improves sets `correctionReachedFixedPoint` and leaves the
 loop. The loop bound stays 25; the exit is on evidence, not on a timer.
+A pass that wrote nothing new or in which a point landed exactly is not such a
+fixed point (`apply_correction_note_exact_hit()`, 15232).
 
 **3. The wedge watchdog read waiter age instead of progress.**
 `service_fan_runtime_thread` stamps `g_serviceFanPulseHeartbeatMs` BEFORE

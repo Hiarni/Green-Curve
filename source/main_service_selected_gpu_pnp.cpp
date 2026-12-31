@@ -39,6 +39,29 @@ static volatile LONG g_serviceSelectedGpuRemoved = 0;
 // Which GPU the queued removal and arrival cues speak about; a switch to
 // another one starts a new number.
 static volatile LONGLONG g_serviceSelectedGpuWatch = 0;
+// The GPU the registered notification reports about.  It stays behind while a
+// newly selected one has no registration of its own (selected_gpu_removal_applies).
+static volatile LONGLONG g_serviceSelectedGpuNotifiedWatch = 0;
+
+static bool service_notification_is_for_selected_gpu() {
+    return InterlockedCompareExchange64(&g_serviceSelectedGpuNotifiedWatch, 0, 0) ==
+        InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0);
+}
+
+static bool service_selected_gpu_is_removed() {
+    return selected_gpu_removal_applies(
+        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0,
+        InterlockedCompareExchange64(&g_serviceSelectedGpuNotifiedWatch, 0, 0),
+        InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0));
+}
+
+static void service_report_selected_gpu_removed(const char* reason) {
+    InterlockedExchange(&g_serviceSelectedGpuRemoved, 1);
+    InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
+    if (service_notification_is_for_selected_gpu())
+        service_mark_selected_gpu_authority_lost(SERVICE_GPU_PHASE_DEVICE_MISSING, reason);
+    service_lifecycle_post_selected_gpu_removal();
+}
 
 // "Device removed" belongs to the GPU it was reported for.  Taking over another
 // one drops it, under the runtime lock; a switch that fails gives it back.
@@ -64,19 +87,32 @@ static ServiceGpuSwitch service_leave_removed_gpu(const GpuAdapterInfo* previous
     return left;
 }
 
+// Whether another card than `before` is selected now.
+static bool service_gpu_switched_from(const GpuAdapterInfo* before) {
+    return before->valid && before->pciInfoValid && g_app.selectedGpu.pciInfoValid &&
+        !gpu_adapter_has_same_pci_identity(before, &g_app.selectedGpu);
+}
+
+// A switch no request asked for (logon profile, restart target): it stands even
+// if what follows fails, so nothing is given back.
+static void service_begin_automatic_gpu_switch(const GpuAdapterInfo* next) {
+    service_leave_removed_gpu(&g_app.selectedGpu, g_app.selectedGpuIdentityValid, next);
+}
+
 static void service_take_back_gpu_switch(const ServiceGpuSwitch& left) {
     if (!left.otherGpu) return;
     EnterCriticalSection(&g_appLock);
-    g_app.deviceRemoved = left.removed ||
-        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0;
     InterlockedExchange64(&g_serviceSelectedGpuWatch, left.watch);
+    // One that came back meanwhile is still marked: its queued arrival clears
+    // that, as it would have without the attempt.
+    g_app.deviceRemoved = left.removed || service_selected_gpu_is_removed();
     LeaveCriticalSection(&g_appLock);
 }
 
 // True if the watched GPU was removed after `generation` and has not returned.
 static bool service_selected_gpu_lost_since(LONGLONG generation) {
     return InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0) != generation &&
-        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0;
+        service_selected_gpu_is_removed();
 }
 
 struct ServiceSelectedGpuWriteEpoch {
@@ -88,15 +124,13 @@ static ServiceSelectedGpuWriteEpoch service_selected_gpu_capture_write_epoch() {
     ServiceSelectedGpuWriteEpoch epoch = {};
     epoch.generation = InterlockedCompareExchange64(
         &g_serviceSelectedGpuEventGeneration, 0, 0);
-    epoch.removed = InterlockedCompareExchange(
-        &g_serviceSelectedGpuRemoved, 0, 0) != 0;
+    epoch.removed = service_selected_gpu_is_removed();
     return epoch;
 }
 
 static bool service_selected_gpu_write_epoch_is_current(
     const ServiceSelectedGpuWriteEpoch& epoch) {
-    return !epoch.removed &&
-        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) == 0 &&
+    return !epoch.removed && !service_selected_gpu_is_removed() &&
         InterlockedCompareExchange64(
             &g_serviceSelectedGpuEventGeneration, 0, 0) == epoch.generation;
 }
@@ -268,18 +302,13 @@ static DWORD CALLBACK service_selected_gpu_notification_callback(
             state->instanceId) != 0) return ERROR_SUCCESS;
     switch (action) {
         case CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED:
-            InterlockedExchange(&g_serviceSelectedGpuRemoved, 1);
-            InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
-            service_mark_selected_gpu_authority_lost(
-                SERVICE_GPU_PHASE_DEVICE_MISSING,
-                "exact selected GPU removed");
-            service_lifecycle_post_selected_gpu_removal();
+            service_report_selected_gpu_removed("exact selected GPU removed");
             break;
         case CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED:
             InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
             InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
-            service_mark_selected_gpu_recovering(
-                "exact selected GPU arrived");
+            if (service_notification_is_for_selected_gpu())
+                service_mark_selected_gpu_recovering("exact selected GPU arrived");
             service_lifecycle_post_selected_gpu_arrival();
             break;
         default:
@@ -351,7 +380,11 @@ static bool service_register_selected_gpu_notification(
     StringCchCopyW(filter.u.DeviceInstance.InstanceId,
         ARRAY_COUNT(filter.u.DeviceInstance.InstanceId), selected.instanceId);
 
-    if (_wcsicmp(g_serviceSelectedGpuNotificationContext.instanceId, selected.instanceId) != 0)
+    WCHAR previousInstanceId[MAX_DEVICE_ID_LEN] = {};
+    StringCchCopyW(previousInstanceId, ARRAY_COUNT(previousInstanceId),
+        g_serviceSelectedGpuNotificationContext.instanceId);
+    const LONGLONG previousWatch = InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0);
+    if (_wcsicmp(previousInstanceId, selected.instanceId) != 0)
         InterlockedIncrement64(&g_serviceSelectedGpuWatch);
     StringCchCopyW(g_serviceSelectedGpuNotificationContext.instanceId,
         ARRAY_COUNT(g_serviceSelectedGpuNotificationContext.instanceId),
@@ -360,6 +393,8 @@ static bool service_register_selected_gpu_notification(
     // pre-write epoch captured for the prior target and publish the newly
     // enumerated target as present -- before the first callback can say more.
     const LONG previouslyRemoved = InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
+    const LONGLONG previouslyNotified = InterlockedExchange64(&g_serviceSelectedGpuNotifiedWatch,
+        InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0));
     InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
     InterlockedExchange(&g_serviceSelectedGpuNotificationContext.active, 1);
     HCMNOTIFICATION notification = nullptr;
@@ -368,6 +403,11 @@ static bool service_register_selected_gpu_notification(
         service_selected_gpu_notification_callback, &notification);
     if (result != CR_SUCCESS || !notification) {
         InterlockedExchange(&g_serviceSelectedGpuNotificationContext.active, 0);
+        // The removal stays with the GPU it was reported for.
+        InterlockedExchange64(&g_serviceSelectedGpuWatch, previousWatch);
+        InterlockedExchange64(&g_serviceSelectedGpuNotifiedWatch, previouslyNotified);
+        StringCchCopyW(g_serviceSelectedGpuNotificationContext.instanceId,
+            ARRAY_COUNT(g_serviceSelectedGpuNotificationContext.instanceId), previousInstanceId);
         InterlockedExchange(&g_serviceSelectedGpuRemoved, previouslyRemoved);
         set_message(err, errSize,
             "Cannot register selected-GPU notification (CM error 0x%08lX)",
@@ -377,12 +417,14 @@ static bool service_register_selected_gpu_notification(
     }
     g_serviceSelectedGpuNotification = notification;
     // One that left between the search above and the registration is not reported.
-    const bool leftUnnoticed = !service_devinst_is_present(selected.instanceId);
+    bool leftUnnoticed = !service_devinst_is_present(selected.instanceId);
     if (leftUnnoticed) {
         InterlockedExchange(&g_serviceSelectedGpuRemoved, 1);
         InterlockedIncrement64(&g_serviceSelectedGpuEventGeneration);
-        if (service_devinst_is_present(selected.instanceId))
+        if (service_devinst_is_present(selected.instanceId)) {
             InterlockedExchange(&g_serviceSelectedGpuRemoved, 0);
+            leftUnnoticed = false;
+        }
     }
     debug_log("selected_gpu_pnp: registration generation=%lld present=%d\n",
         (long long)InterlockedCompareExchange64(&g_serviceSelectedGpuEventGeneration, 0, 0),
@@ -394,6 +436,7 @@ static bool service_register_selected_gpu_notification(
         debug_log("selected_gpu_pnp: registered exact display DEVINST by unique full hardware ID (BDF unavailable)\n");
     }
     ReleaseSRWLockExclusive(&g_serviceSelectedGpuNotificationLock);
+    if (leftUnnoticed) service_report_selected_gpu_removed("selected GPU left during its registration");
     return true;
 }
 
@@ -418,6 +461,14 @@ static bool service_refresh_selected_gpu_notification_best_effort(
     return false;
 }
 
+// After a switch that did not come from a request: reports of the previous GPU
+// are ignored from then on, so the new one needs its own before anything can fail.
+static void service_follow_selected_gpu_notification(const char* reason) {
+    if (service_notification_is_for_selected_gpu() || !g_app.selectedGpu.valid) return;
+    const GpuAdapterInfo target = g_app.selectedGpu;
+    service_refresh_selected_gpu_notification_best_effort(&target, reason);
+}
+
 static void service_prepare_selected_gpu_notification_before_running() {
     // Resolve and register the exact selected display DEVINST before RUNNING.
     // This probe is read-only: ordinary service startup never applies or resets
@@ -425,6 +476,9 @@ static void service_prepare_selected_gpu_notification_before_running() {
     // recovery authorization until a later successful target selection.
     GpuAdapterInfo startupTarget = {};
     char startupProbeDetail[256] = {};
+    // The watchdog starts after RUNNING, and this thread is the watchdog.
+    ServiceStopGuard guard(ServiceStopGuard::STARTUP_PROBE);
+    ServiceHardwareWorkScope hardwareWork("startup driver probe");
     lock_service_runtime();
     bool startupProbeReady = false;
     if (g_serviceControlledRecoveryValidated &&

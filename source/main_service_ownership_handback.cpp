@@ -428,8 +428,17 @@ static bool service_ownership_handback_before_write_locked(const char* origin,
         g_serviceHandbackRunning) return true;
     char detail[512] = {};
     bool attempted = false;
+    const GpuAdapterInfo target = g_app.selectedGpu;
     bool ok = service_ownership_handback_run_locked(origin, detail, sizeof(detail),
         &attempted);
+    if (service_gpu_switched_from(&target)) {
+        // The state to return was another GPU's, which is the selected one now.
+        // The caller's settings were prepared for the one before.
+        debug_log("ownership handback (%s): it selected another GPU; the write that waited is refused\n", origin);
+        set_message(result, resultSize,
+            "Settings left on another GPU were returned first; nothing else was written. Please try again.");
+        return false;
+    }
     if (ok || !attempted) return true;  // not ready: the write's own init decides
     set_message(result, resultSize,
         "Returning the GPU to stock after the service's unexpected stop failed,"

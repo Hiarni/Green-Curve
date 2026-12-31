@@ -511,6 +511,7 @@ static bool debug_log_config_read_cached(const char* path, bool defaultEnabled,
         if (verboseOut) *verboseOut = verbose;
         return true;
     }
+    if (service_user_path_is_resting(path)) return false;
     const GcConfigFileStamp stamp = config_file_stamp_win32(path);
     AcquireSRWLockShared(&s_lock);
     const bool hit = gc_debug_config_cache_hit(&s_cache, path, stamp, defaultEnabled);
@@ -541,7 +542,9 @@ static bool debug_log_config_read_cached(const char* path, bool defaultEnabled,
             }
         }
         // A read that was cancelled looks like a missing key.
-        if (!readOk || service_user_file_was_cut_short()) {
+        const bool cutShort = service_user_file_was_cut_short();
+        if (!readOk || cutShort) {
+            if (cutShort) service_user_path_did_not_answer(path);
             return false;
         }
         AcquireSRWLockExclusive(&s_lock);

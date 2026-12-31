@@ -183,7 +183,7 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
 
     {
-        ServiceStopGuard fileGuard(false);
+        ServiceStopGuard fileGuard(ServiceStopGuard::STARTUP_FILES);
         ServiceUserFileScope userFiles("startup configuration");
         service_resolve_active_user_paths_for_startup("service_main startup");
         if (!envExplicitlyEnabled) {
@@ -568,7 +568,8 @@ service_watchdog_loop:
         service_refuse_further_controls();
         // A stop accepted until just now takes the normal way out below.
         if (InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0)
-            service_exit_poisoned_runtime_for_ordinary_restart("the loaded driver files are no longer usable");
+            service_exit_poisoned_runtime_for_ordinary_restart(
+                "the loaded driver files are no longer usable", false);
     } else if (plainRestart == SERVICE_PLAIN_RESTART_DROP) {
         InterlockedExchange(&g_servicePlainRestartRequested, 0);
         service_lifecycle_signal();  // automatic work was held back for it

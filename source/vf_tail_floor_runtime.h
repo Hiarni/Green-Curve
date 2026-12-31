@@ -38,7 +38,7 @@ static void vf_tail_floor_load_if_needed() {
         g_app.vfTailFloorAdopted, g_app.configPath, s_vfTailFloorLoadedFrom);
     if (load) StringCchCopyA(configPath, ARRAY_COUNT(configPath), g_app.configPath);
     LeaveCriticalSection(&g_appLock);
-    if (!load) return;
+    if (!load || service_user_path_is_resting(configPath)) return;
     char buf[160] = {};
     HANDLE configMutex = nullptr;
     ServiceUserFileAccess userFile("tail floor");
@@ -50,7 +50,8 @@ static void vf_tail_floor_load_if_needed() {
         buf, sizeof(buf), configPath);
     leave_config_storage_lock(configMutex);
     if (userFile.finish()) {
-        debug_log("tail floor: config file did not answer in time while loading; will retry\n");
+        service_user_path_did_not_answer(configPath);
+        debug_log("tail floor: config file did not answer in time while loading; will retry later\n");
         return;
     }
     trim_ascii(buf);

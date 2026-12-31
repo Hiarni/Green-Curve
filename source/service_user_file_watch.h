@@ -89,6 +89,33 @@ static inline bool service_user_file_was_cut_short() {
     return cutShort;
 }
 
+// A folder that did not answer is left alone for a while: every request would
+// otherwise wait for it anew.
+static const unsigned long long SERVICE_USER_FILE_REST_MS = 60000ull;
+struct ServiceUserPathRest {
+    char path[260];
+    unsigned long long untilMs;
+};
+static ServiceUserPathRest g_serviceUserPathRest = {};
+
+static inline void service_user_path_did_not_answer(const char* path,
+    unsigned long long nowMs = service_awake_ms()) {
+    if (!path || !path[0] || strlen(path) >= sizeof(g_serviceUserPathRest.path)) return;
+    AcquireSRWLockExclusive(&g_serviceUserFileLock);
+    memcpy(g_serviceUserPathRest.path, path, strlen(path) + 1);
+    g_serviceUserPathRest.untilMs = nowMs + SERVICE_USER_FILE_REST_MS;
+    ReleaseSRWLockExclusive(&g_serviceUserFileLock);
+}
+
+static inline bool service_user_path_is_resting(const char* path,
+    unsigned long long nowMs = service_awake_ms()) {
+    AcquireSRWLockShared(&g_serviceUserFileLock);
+    const bool resting = path && path[0] && nowMs < g_serviceUserPathRest.untilMs &&
+        !strcmp(path, g_serviceUserPathRest.path);
+    ReleaseSRWLockShared(&g_serviceUserFileLock);
+    return resting;
+}
+
 struct ServiceUserFileCheck {
     bool excusesSilence;         // a user's file explains why the hardware gate has not moved
     const char* cancelledLabel;  // the stretch whose file call was cancelled, if any

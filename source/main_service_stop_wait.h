@@ -44,7 +44,7 @@ static bool service_driver_call_is_wedged() {
     const char* label = g_serviceHardwareWorkLabel;
     const bool externalStop =
         InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0;
-    debug_log("service_main: stop gave up waiting for %s; '%s' is hung inside the driver, the next start returns owned settings\n",
+    debug_log("service_main: gave up waiting for %s; '%s' is hung inside the driver, the next start returns owned settings\n",
         stage, label ? label : "fan pulse");
     debug_log_writer_stop();
     // A start right after STOPPED needs the pipe name.
@@ -89,16 +89,18 @@ static void service_lock_runtime_for_stop(const char* stage) {
 }
 
 // The last steps of a stop call the driver from the main thread itself, which
-// is also the watchdog.  This thread watches those, and the user's files the
-// main thread reads before the watchdog runs.
+// is also the watchdog.  This thread watches those, and what the main thread
+// does before the watchdog runs: reading the user's files, asking the driver
+// which GPU to watch.
 class ServiceStopGuard {
 public:
-    explicit ServiceStopGuard(bool stopping = true)
+    enum Stretch { STARTUP_FILES, STARTUP_PROBE, STOPPING };
+    explicit ServiceStopGuard(Stretch stretch = STOPPING)
         : done_(CreateEventA(nullptr, TRUE, FALSE, nullptr)), thread_(nullptr) {
-        if (done_) thread_ = CreateThread(nullptr, 0, stopping ? watch : watch_files, done_, 0, nullptr);
+        if (done_) thread_ = CreateThread(nullptr, 0, stretch == STOPPING ? watch
+            : stretch == STARTUP_PROBE ? watch_probe : watch_files, done_, 0, nullptr);
         if (!thread_)
-            debug_log("service_main: %s runs unwatched (error=%lu)\n",
-                stopping ? "driver teardown" : "startup configuration", GetLastError());
+            debug_log("service_main: stretch %d runs unwatched (error=%lu)\n", (int)stretch, GetLastError());
     }
     ~ServiceStopGuard() { finish(); }
     // Before the final status is written: nobody else may touch it then.
@@ -122,6 +124,15 @@ private:
                 service_report_stop_progress("driver teardown");
             service_release_stalled_user_files();
             if (service_driver_call_is_wedged()) service_exit_with_wedged_driver("driver teardown");
+        }
+        return 0;
+    }
+    // The error it leaves with makes Windows start the service again, with
+    // driver libraries of its own.
+    static DWORD WINAPI watch_probe(void* done) {
+        while (WaitForSingleObject((HANDLE)done, SERVICE_FAN_WATCHDOG_INTERVAL_MS) == WAIT_TIMEOUT) {
+            service_release_stalled_user_files();
+            if (service_driver_call_is_wedged()) service_exit_with_wedged_driver("the startup driver probe");
         }
         return 0;
     }

@@ -34,6 +34,7 @@ struct GcInstallTransaction {
     bool registryPresent = false;
     bool servicePresent = false;
     bool serviceWasRunning = false;
+    unsigned long replaceError = 0;
     DWORD serviceStartType = SERVICE_NO_CHANGE;
     std::wstring serviceCommand;
     std::wstring serviceDisplayName;
@@ -228,11 +229,30 @@ struct GcInstallTransaction {
         if (FAILED(result)) {
             gc_set_error(context, "Could not replace %ls (HRESULT 0x%08lx).",
                          finalPath, (unsigned long)result);
+            replaceError = (unsigned long)result;
             return false;
         }
         changedFile[index] = true;
         gc_log_step("transaction: replaced %ls", finalPath);
         return true;
+    }
+
+    // Once more for a file replace() just failed on, if the service is the reason.
+    bool replace_after_stopping_service_again(uint32_t index) {
+        if (!gc_replace_failure_may_be_the_service(replaceError)) return false;
+        char original[sizeof(context->error)] = {};
+        StringCchCopyA(original, GC_ARRAY_COUNT(original), context->error);
+        bool running = false;
+        const bool stopped = gc_stop_background_service(context, &running);
+        gc_log_step("transaction: file in use; service running again=%d, stopped=%d",
+                    running ? 1 : 0, stopped ? 1 : 0);
+        serviceWasRunning |= running;
+        if (!stopped || !running) {
+            StringCchCopyA(context->error, GC_ARRAY_COUNT(context->error), original);
+            return false;
+        }
+        context->error[0] = 0;
+        return replace(index);
     }
 
     bool restore_registry() {

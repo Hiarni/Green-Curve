@@ -948,8 +948,8 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     # executed by tests/apply_correction_tests.cpp; these gates pin the wiring.
     correction_h = _p(ctx, "apply_correction_policy.h")
     require_text(correction_h,
-                 "s.fixedPoint = correctionPass > 0 && s.unconverged > 0 && s.improved == 0;",
-                 "correction loop detects a pass in which no point improved")
+                 "s.fixedPoint = correctionPass > 0 && s.unconverged > 0 && s.improved == 0 && s.changed == 0;",
+                 "correction loop detects a pass in which no point improved or changed sides")
     require_text(apply_cpp, "ApplyCorrectionLoopOutcome loop = apply_run_correction_loop(",
                  "the apply runs the tested correction loop, not an inline copy")
     require_text(correction_h, "offsetsOut[ci] = floorKHz;",
@@ -1236,6 +1236,26 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "the running service looks for hung work on every tick")
     require_text(_p(ctx, "main_state_sync.cpp"), 'ServiceHardwareWorkScope hardwareWork("hardware initialize");',
                  "every caller's driver initialization is watched")
+    pnp_cpp = _p(ctx, "main_service_selected_gpu_pnp.cpp")
+    require_order_in_operation(pnp_cpp,
+                               "static void service_prepare_selected_gpu_notification_before_running(",
+                               "ServiceStopGuard guard(ServiceStopGuard::STARTUP_PROBE);", "nvapi_init()",
+                               "the driver calls of a start are watched by another thread")
+    for shard in ("main_service_lifecycle_apply.cpp", "main_service_persist.cpp"):
+        require_order_in_operation(_p(ctx, shard),
+                                   "static bool service_lifecycle_select_context_gpu("
+                                   if "lifecycle" in shard else
+                                   "static bool service_select_restart_reapply_gpu(",
+                                   "service_begin_automatic_gpu_switch(",
+                                   "service_follow_selected_gpu_notification(",
+                                   "a GPU selected without a request gets its own removal notification")
+    for shard in ("main_service_lifecycle_events.cpp", "main_service_logon_coordinator.cpp"):
+        forbid_text(_p(ctx, shard), "&g_serviceSelectedGpuRemoved",
+                    "a removal is asked for together with the GPU it was reported for")
+    require_order_in_operation(_p(ctx, "main_service_ownership_handback.cpp"),
+                               "static bool service_ownership_handback_before_write_locked(",
+                               "service_gpu_switched_from(&target)", "if (ok || !attempted) return true;",
+                               "a handback that selected another GPU stops the write that waited for it")
     require_order_in_operation(service_host_cpp, "static void WINAPI service_main(",
                                "ServiceStopGuard stopGuard;", "service_shutdown_owned_fan();",
                                "the driver calls of a stop are watched by another thread")

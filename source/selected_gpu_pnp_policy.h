@@ -22,6 +22,14 @@ enum SelectedGpuPnpMatchResolution {
     SELECTED_GPU_PNP_MATCH_AMBIGUOUS,
 };
 
+// Every selected GPU has a number; an event belongs to the one whose
+// notification was registered when it came.  A removal blocks only that GPU:
+// not the one selected after it, and again once a failed switch is taken back.
+static inline bool selected_gpu_removal_applies(bool removed,
+    long long notifiedWatch, long long selectedWatch) {
+    return removed && notifiedWatch == selectedWatch;
+}
+
 static inline SelectedGpuPnpMatchResolution
 selected_gpu_pnp_resolve_match_count(size_t matches) {
     if (matches == 0) return SELECTED_GPU_PNP_MATCH_NONE;

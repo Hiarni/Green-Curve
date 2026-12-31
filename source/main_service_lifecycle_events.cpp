@@ -29,7 +29,7 @@ struct ServiceLifecycleInbox {
     bool devnodesChangedPending;
     bool selectedGpuRemovalPending;
     bool selectedGpuArrivalPending;
-    LONGLONG selectedGpuWatch;  // the g_serviceSelectedGpuWatch both speak about
+    LONGLONG selectedGpuWatch;  // the g_serviceSelectedGpuNotifiedWatch both came from
     bool suspendDiagnosticPending;
     bool resumeDiagnosticPending;
     DWORD suspendDiagnosticEventType;
@@ -283,8 +283,10 @@ static bool service_lifecycle_worker_is_alive() {
 // from the instant the CM callback posts it, not only after the worker's next
 // inbox drain.  This closes the coincident standby/logon/apply window.
 static bool service_lifecycle_selected_gpu_recovery_cue_pending_locked() {
-    return g_serviceLifecycleInbox.selectedGpuRemovalPending ||
-        InterlockedCompareExchange(&g_serviceSelectedGpuRemoved, 0, 0) != 0;
+    return (g_serviceLifecycleInbox.selectedGpuRemovalPending &&
+            g_serviceLifecycleInbox.selectedGpuWatch ==
+                InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0)) ||
+        service_selected_gpu_is_removed();
 }
 
 static ServiceLifecycleDecision service_lifecycle_reduce_locked(
@@ -367,7 +369,7 @@ static void service_lifecycle_post_devnodes_changed() {
 static void service_lifecycle_post_selected_gpu_event(bool ServiceLifecycleInbox::* pending) {
     EnterCriticalSection(&g_appLock);
     if (!g_serviceLifecycleState.stopped) {
-        const LONGLONG watch = InterlockedCompareExchange64(&g_serviceSelectedGpuWatch, 0, 0);
+        const LONGLONG watch = InterlockedCompareExchange64(&g_serviceSelectedGpuNotifiedWatch, 0, 0);
         if (g_serviceLifecycleInbox.selectedGpuWatch != watch) {
             g_serviceLifecycleInbox.selectedGpuRemovalPending = false;
             g_serviceLifecycleInbox.selectedGpuArrivalPending = false;

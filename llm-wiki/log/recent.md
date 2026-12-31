@@ -34,6 +34,12 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   is compared with the last served one again before anything is applied.
 - **Sensor values** are read before a snapshot file is written and dropped when
   another GPU is selected.
+- **Second look at the service fixes:** automatic GPU switches share one entry,
+  the startup probe is watched, the newest sign-in crosses a restart, a silent
+  path rests, and setup stops a service that came back (`auto-restore-policy.md`,
+  `installer.md`, 15230-15239). On Linux a released GPU offset returns to the
+  plain offset and lifts the curve ceiling (`service_scoped_apply_policy.h`,
+  15233, 15234).
 - **Update reservation:** its release signals the lifecycle worker, so work that
   was held back runs.
 

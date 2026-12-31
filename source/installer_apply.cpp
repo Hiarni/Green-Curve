@@ -595,7 +595,8 @@ bool gc_install_execute(GcInstallContext* context) {
         },
         [&](uint32_t i) {
             if (i == 0) gc_report(context, 30, "Copying program files...");
-            if (!transaction.replace(i)) return false;
+            if (!transaction.replace(i) &&
+                !transaction.replace_after_stopping_service_again(i)) return false;
             int percent = 30 + (int)((40 * (uint64_t)(i + 1)) / context->payload.fileCount);
             gc_report(context, percent, "Copying program files...");
             return true;

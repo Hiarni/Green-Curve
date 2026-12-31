@@ -53,4 +53,34 @@ static inline bool service_logon_handoff_keeps_pending(
         handoff->sessionId != activeSessionId;
 }
 
+// Which waiting sign-in crosses a restart: the one the worker would end up with
+// after reading its queue, so the active session's is never lost to another's.
+static inline ServiceLifecycleIdentity service_logon_to_carry(
+    const ServiceLifecycleState* state, const ServiceLogonHandoffQueue* queue,
+    bool activeSessionKnown, gc_u32 activeSessionId) {
+    ServiceLifecycleState probe = {};
+    if (state && state->logonPending && state->pendingLogonIdentity.valid) {
+        probe.logonPending = state->logonPending;
+        probe.pendingLogonIdentity = state->pendingLogonIdentity;
+    }
+    for (unsigned int i = 0; queue && i < queue->count &&
+            i < (unsigned int)ServiceLogonHandoffQueue::CAPACITY; ++i) {
+        const ServiceLifecycleIdentity& handoff = queue->items[i];
+        if (!handoff.valid || service_logon_handoff_keeps_pending(&probe, &handoff,
+                activeSessionKnown, activeSessionId)) continue;
+        probe.logonPending = 1;
+        probe.pendingLogonIdentity = handoff;
+    }
+    return probe.pendingLogonIdentity;
+}
+
+// A driver failure may be this very sign-in's doing.  One that already crossed
+// a restart is given up then; a restart for new driver files keeps it.
+static inline bool service_logon_may_cross_restart(const ServiceLifecycleIdentity* waiting,
+    const ServiceLifecycleIdentity* arrivedWithTheLastRestart, bool afterDriverFailure) {
+    if (!waiting || !waiting->valid) return false;
+    return !afterDriverFailure || !arrivedWithTheLastRestart || !arrivedWithTheLastRestart->valid ||
+        !service_lifecycle_identity_equal_session_and_user(waiting, arrivedWithTheLastRestart);
+}
+
 #endif // GREEN_CURVE_SERVICE_LOGON_HANDOFF_POLICY_H
