@@ -93,8 +93,18 @@ class InstallScriptTests(unittest.TestCase):
     def _create(self, relative):
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x", encoding="utf-8")
+        text = "x"
+        if relative == FOREIGN_UNIT:
+            text = f"[Service]\nExecStart={_shell_path(self.root)}/usr/local/libexec/greencurve/greencurve --daemon\n"
+        path.write_text(text, encoding="utf-8", newline="\n")
         return path
+
+    def test_an_edited_or_masked_unit_is_still_the_packages(self):
+        unit = self._create(FOREIGN_UNIT)
+        for text in ("[Service]\nExecStart=/usr/bin/greencurve --daemon\n", ""):
+            unit.write_text(text, encoding="utf-8", newline="\n")
+            self.assertIn("systemctl try-restart greencurve.service", self._package("post_upgrade", ACTIVE="0")[2])
+            self.assertIn("systemctl stop greencurve.service", self._package("pre_remove")[2])
 
     def test_package_leaves_the_setup_scripts_installation_alone(self):
         self._create(FOREIGN_UNIT)
@@ -137,7 +147,9 @@ class InstallScriptTests(unittest.TestCase):
         self.assertFalse([c for c in calls if c.startswith("binary")], calls)
         self.assertFalse(program.exists())
         self._create(FOREIGN_UNIT)
-        self.assertIn("binary --service-remove", self._setup("uninstall")[2])
+        code, output, calls = self._setup("uninstall", "--purge")
+        self.assertIn("binary --service-remove", calls)
+        self.assertTrue(state.exists(), output)
 
     def test_package_alone_restarts_and_stops_its_own_service(self):
         _, output, calls = self._package("post_upgrade", ACTIVE="0")

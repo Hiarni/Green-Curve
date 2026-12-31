@@ -251,6 +251,10 @@ cmd_uninstall() {
     else
         "$BINARY" --service-remove || failed=1
     fi
+    if [ "$PURGE" -eq 1 ] && [ -e "$PACKAGE_UNIT_PATH" ]; then
+        info "the settings and the '$GROUP_NAME' group stay for the installed package"
+        PURGE=0
+    fi
     if [ "$failed" -eq 1 ] && [ -d "$SYSTEMD_RUNNING" ]; then
         # Never delete under a daemon that still controls the card. Codes other
         # than 0 (active) and 1 (no answer) mean it is not running.

@@ -63,7 +63,7 @@ case "$1" in
     purge)
         systemctl daemon-reload 2>/dev/null || true
         # The setup script's installation keeps its state in the same folder.
-        [ -e /etc/systemd/system/greencurve.service ] || rm -rf /var/lib/greencurve
+        _other_installation || rm -rf /var/lib/greencurve
         ;;
 esac
 exit 0

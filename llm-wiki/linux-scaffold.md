@@ -1528,6 +1528,9 @@ evidence. Windows has always fed the same field from its real lockout state
   `daemon_boot_restore_resume_deferred()` takes it exactly once, from the fan
   worker or from a resume, as soon as the backend is ready. An Apply, a Reset or
   a new startup policy cancels it: the newer decision counts (15375, 15380).
+  A saved profile with a named clock offset waits like any other; until it ran,
+  `capture_prior_record()` refuses an Apply that would overlook those controls
+  (15388).
 - **A startup policy that could not be read** authorizes no write, is reported as
   unreadable and is read again before every startup-policy command
   (`daemon_reread_startup_policy()`).
@@ -2114,7 +2117,7 @@ desktop-file symlink in the user-controlled home tree.
 The generated `Exec=` value quotes and escapes the installed binary path, so a
 path containing spaces remains one argument under Desktop-entry parsing.
 
-`--service-install` registers systemd with `ExecStart=/usr/local/libexec/greencurve/greencurve --daemon`; it no longer points the root daemon at the caller's current executable path. Upgrades are in-place and do not require `--service-remove` first.
+`--service-install` registers systemd with `ExecStart=/usr/local/libexec/greencurve/greencurve --daemon`; it no longer points the root daemon at the caller's current executable path. Upgrades are in-place and do not require `--service-remove` first. The packages recognise that installation by this path inside `/etc/systemd/system/greencurve.service`, not by the file alone: `systemctl edit --full` and `systemctl mask` put one there too. `greencurve-setup.sh uninstall --purge` keeps state and group while a package is installed.
 
 ## TUI (`--tui`)
 

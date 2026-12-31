@@ -1,9 +1,10 @@
 # greencurve-setup.sh and `greencurve --service-install` put a unit of the same
 # name where systemd prefers it over this package's, so the old program would go
 # on running.  Both ways together are not supported; say so, and leave the other
-# installation alone.
+# installation alone.  A copy made by "systemctl edit --full" or a masked unit
+# lies in the same place, but does not start their program.
 _other_installation() {
-    [ -e /etc/systemd/system/greencurve.service ]
+    grep -qs "^ExecStart=.*/usr/local/libexec/greencurve/" /etc/systemd/system/greencurve.service
 }
 
 _warn_other_installation() {
