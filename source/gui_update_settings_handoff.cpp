@@ -199,10 +199,18 @@ static bool gui_update_pending_restore_age_seconds(const char* path,
 // The outcome of the replay below, on the message thread.  The capture is gone
 // either way, so a failure is said once and the user re-applies by hand.
 void gui_update_notify_restore_complete(unsigned long exitCode) {
-    g_app.updateRestoreRunning = false;
-    debug_log("update handoff: settings restore ended (exit=%lu)\n", exitCode);
+    g_app.updateRestoreState = exitCode == 0 ? UPDATE_RESTORE_DONE : UPDATE_RESTORE_FAILED;
+    const bool appLaunchDue = startup_app_launch_due_after_restore(
+        g_app.updateRestoreState, g_app.appLaunchStoodBackForRestore);
+    g_app.appLaunchStoodBackForRestore = false;
+    debug_log("update handoff: settings restore ended (exit=%lu appStartProfileDue=%d)\n",
+              exitCode, appLaunchDue ? 1 : 0);
     if (exitCode == 0) {
         set_profile_status_text("The settings from before the update are active again.");
+        return;
+    }
+    if (appLaunchDue) {
+        maybe_load_app_launch_profile_to_gui();
         return;
     }
     set_profile_status_text("The settings from before the update could not be restored; load a profile and press Apply.");
@@ -323,7 +331,7 @@ void gui_update_replay_pending_restore() {
 
     // Posted, so an early failure is reported like a late one: from the message
     // loop, once the window is up.
-    g_app.updateRestoreRunning = true;
+    g_app.updateRestoreState = UPDATE_RESTORE_RUNNING;
     if (!gui_update_start_restore_helper(applying))
         PostMessageA(g_app.hMainWnd, APP_WM_UPDATE_RESTORE_COMPLETE, 1, 0);
 }
@@ -365,7 +373,7 @@ static bool gui_update_start_restore_helper(const char* applying) {
                                      nullptr, INFINITE, WT_EXECUTEONLYONCE)) {
         debug_log("update handoff: cannot watch the restore helper (error %lu); its result is only in the CLI log\n",
                   GetLastError());
-        g_app.updateRestoreRunning = false;
+        g_app.updateRestoreState = UPDATE_RESTORE_DONE;
     }
     debug_log("update handoff: replaying settings after an update (pid=%lu)\n",
               (unsigned long)pi.dwProcessId);

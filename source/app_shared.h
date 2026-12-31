@@ -765,9 +765,10 @@ struct AppData {
     bool trayWindowHiddenIntent;
     bool trayUsesNotificationVersion4;
     bool appLaunchEvaluationPending;
-    // The settings from before an in-app update are being re-applied, so the
-    // app-start profile must not write as well.
-    bool updateRestoreRunning;
+    // UpdateRestoreState: the settings from before an in-app update are being
+    // re-applied, so no profile may be applied automatically as well.
+    int updateRestoreState;
+    bool appLaunchStoodBackForRestore;
     // A scheduled logon launch is only a tray/UI handoff.  The LocalSystem
     // service exclusively owns automatic profile application; the GUI keeps
     // this state only while waiting to display its first initialized service

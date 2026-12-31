@@ -2174,8 +2174,14 @@ static int run_all_tests(int argc, char** argv) {
     // the next GUI launch. Only explicit app-launch automation may source the
     // startup editor from a profile; disabled/invalid assignments show hardware.
     // One writer per start: a restore after an update replaces the app-start slot.
-    if (startup_effective_app_launch_slot(3, true) != 0 ||
-        startup_effective_app_launch_slot(3, false) != 3) return 15143;
+    // A finished restore keeps the app-start profile away, a failed one does not.
+    if (startup_effective_app_launch_slot(3, UPDATE_RESTORE_RUNNING) != 0 ||
+        startup_effective_app_launch_slot(3, UPDATE_RESTORE_DONE) != 0 ||
+        startup_effective_app_launch_slot(3, UPDATE_RESTORE_NONE) != 3 ||
+        startup_effective_app_launch_slot(3, UPDATE_RESTORE_FAILED) != 3) return 15143;
+    if (!startup_app_launch_due_after_restore(UPDATE_RESTORE_FAILED, true) ||
+        startup_app_launch_due_after_restore(UPDATE_RESTORE_FAILED, false) ||
+        startup_app_launch_due_after_restore(UPDATE_RESTORE_DONE, true)) return 15154;
     if (startup_editor_source(false, 0, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 722;
     if (startup_editor_source(false, -1, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 723;
     if (startup_editor_source(false, 6, 5) != STARTUP_EDITOR_SOURCE_LIVE_SNAPSHOT) return 724;

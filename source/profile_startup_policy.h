@@ -12,11 +12,27 @@ enum StartupEditorSource {
 // A selected profile slot is only a storage/UI selection. It must never decide
 // which values the editor presents at startup; loading saved intent requires an
 // explicit Load action or an enabled app-launch profile.
+// The replay of the settings from before an in-app update, for this start.
+enum UpdateRestoreState {
+    UPDATE_RESTORE_NONE = 0,
+    UPDATE_RESTORE_RUNNING = 1,
+    UPDATE_RESTORE_DONE = 2,    // or its end cannot be observed
+    UPDATE_RESTORE_FAILED = 3,
+};
+
 // The app-start slot this start may apply.  None while the settings from before
-// an update are being restored: two writers would leave whichever came last.
-static inline int startup_effective_app_launch_slot(int configuredSlot,
-                                                    bool updateRestoreRunning) {
-    return updateRestoreRunning ? 0 : configuredSlot;
+// an update are being restored, and none after they were: the restore can end
+// before this process sees its first READY, and the slot would replace them.
+static inline int startup_effective_app_launch_slot(int configuredSlot, int updateRestoreState) {
+    return updateRestoreState == UPDATE_RESTORE_RUNNING ||
+           updateRestoreState == UPDATE_RESTORE_DONE ? 0 : configuredSlot;
+}
+
+// A failed restore leaves no second writer, so a slot that stood back for it is
+// applied after all.
+static inline bool startup_app_launch_due_after_restore(int updateRestoreState,
+                                                        bool stoodBack) {
+    return stoodBack && updateRestoreState == UPDATE_RESTORE_FAILED;
 }
 
 static inline StartupEditorSource startup_editor_source(bool launchedFromLogon,

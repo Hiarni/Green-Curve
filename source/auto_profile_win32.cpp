@@ -40,6 +40,8 @@ static long long ap_now_ms() { return (long long)GetTickCount64(); }
 // live edits) or while an apply is already running (defensive re-entrancy guard).
 static bool ap_suppressed() {
     if (g_apApplyInFlight) return true;
+    // Two writers would leave the controller tracking a profile that is not active.
+    if (g_app.updateRestoreState == UPDATE_RESTORE_RUNNING) return true;
     if (g_apConfig.suppressWhenWindowOpen && g_app.hMainWnd && IsWindowVisible(g_app.hMainWnd)) return true;
     return false;
 }

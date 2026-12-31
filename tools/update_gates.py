@@ -384,6 +384,11 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
                  "the outcome of the settings restore after an update is reported")
     require_text(_p(ctx, "main_startup_profiles.cpp"), "startup_effective_app_launch_slot(",
                  "the app-start profile stands back for a restore after an update")
+    require_text(handoff, "if (appLaunchDue) {\n        maybe_load_app_launch_profile_to_gui();",
+                 "the app-start profile is applied after a failed restore")
+    require_text(_p(ctx, "auto_profile_win32.cpp"),
+                 "if (g_app.updateRestoreState == UPDATE_RESTORE_RUNNING) return true;",
+                 "automatic profiles wait for a restore after an update")
     client = _p(ctx, "gui_update_client.cpp")
     require_text(handoff, "!gui_update_restore_install_confirmed(pending, ageSeconds)",
                  "settings captured for an update are replayed only by the install it was")
