@@ -476,6 +476,26 @@ int run_security_audit_tests() {
     WIN32_FILE_ATTRIBUTE_DATA keptData = {};
     ok = ok && GetFileAttributesExW(path, GetFileExInfoStandard, &keptData) &&
         keptData.nFileSizeLow == sizeof(planted)-1;
+    // The bank writer protects its temporary file and then renames it over the
+    // bank: the new content is proven at once, without a step in between that
+    // an interruption could skip.
+    WCHAR nextPath[MAX_PATH] = {};
+    wsprintfW(nextPath, L"%ls.next", path);
+    HANDLE next = CreateFileW(nextPath, GENERIC_WRITE | READ_CONTROL | WRITE_DAC, 0, nullptr,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    bool replacedOk = next != INVALID_HANDLE_VALUE &&
+        WriteFile(next, planted, sizeof(planted)-1, &written, nullptr) &&
+        apply_protected_service_dacl_to_handle(next, GC_SERVICE_ACL_CONFIG, false, err, sizeof(err));
+    if (next != INVALID_HANDLE_VALUE) CloseHandle(next);
+    replacedOk = replacedOk && MoveFileExW(nextPath, path, MOVEFILE_REPLACE_EXISTING);
+    bank = CreateFileW(path, GENERIC_READ | READ_CONTROL | WRITE_DAC,
+        FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    discarded = true;
+    replacedOk = replacedOk && bank != INVALID_HANDLE_VALUE &&
+        service_prepare_shared_bank_handle(&bank, path, false, &discarded, err, sizeof(err)) &&
+        !discarded;
+    if (bank != INVALID_HANDLE_VALUE) CloseHandle((HANDLE)bank);
+    DeleteFileW(nextPath);
     // A named account's delete-child right and a null protected DACL must
     // both fail the diagnostics; neither was recognized by the old detector.
     PSECURITY_DESCRIPTOR sd = nullptr;
@@ -499,6 +519,7 @@ int run_security_audit_tests() {
     DeleteFileW(path);
     DeleteFileW(linkedPath);
     if (!ok) return 6221;
+    if (!replacedOk) return 6927;
     if (!diagnosticOk) return 6234;
     if (int failure = claim_protected_directory_tests()) return failure;
 #endif

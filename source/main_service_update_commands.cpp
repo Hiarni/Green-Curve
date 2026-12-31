@@ -88,17 +88,29 @@ static void service_handle_update_install_request(ServiceResponse& response,
 static void service_handle_update_policy_request(const ServiceRequest& request,
                                                  ServiceResponse& response,
                                                  DWORD callerPid) {
-    {
+    const bool loaded = service_update_ensure_settings_loaded();
+    GcUpdateAutoCheck previousMode = GC_UPDATE_AUTO_CHECK_UNSET;
+    int previousInterval = 0;
+    if (loaded) {
         GcUpdateStateLock guard;
+        previousMode = g_updateState.autoCheck;
+        previousInterval = g_updateState.intervalSeconds;
         g_updateState.autoCheck = (GcUpdateAutoCheck)request.updateAutoCheck;
         g_updateState.intervalSeconds =
             gc_update_clamp_interval((int)request.updateIntervalSeconds);
     }
-    const bool saved = service_update_save_settings();
+    const bool saved = loaded && service_update_save_settings();
+    // The client puts its checkbox back on an error, so the service must not
+    // go on with (or later persist) the refused value.
+    if (loaded && !saved) {
+        GcUpdateStateLock guard;
+        g_updateState.autoCheck = previousMode;
+        g_updateState.intervalSeconds = previousInterval;
+    }
     response.status = saved ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
     StringCchCopyA(response.message, ARRAY_COUNT(response.message),
                    saved ? "Update policy saved"
-                         : "The update policy could not be saved and applies only until the service restarts");
+                         : "The update policy could not be saved and was not changed");
     debug_log("update: policy set autoCheck=%u interval=%us saved=%d by pid=%lu\n",
               (unsigned)request.updateAutoCheck,
               (unsigned)request.updateIntervalSeconds, saved ? 1 : 0,

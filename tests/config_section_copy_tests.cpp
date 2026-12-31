@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 //
-// Sections carried through a whole-file profile rewrite (15060-15067).
+// Sections carried through a whole-file profile rewrite (15060-15067, 15100-15104).
 #include <stdio.h>
 #include "app_shared.h"
 #include "profile_lock_index_policy.h"
+#include "config_section_replace.h"
 #ifdef _WIN32
 #include "config_section_copy.h"
 #endif
@@ -42,9 +43,29 @@ int run_section_copy() {
     return result;
 }
 #endif
+int run_section_replace() {
+    const auto replaced = [](const char* existing, const char* added, const char* expected) {
+        char* text = nullptr;
+        size_t length = 0;
+        const bool ok = config_sections_replace_text(existing, added,
+            [](const char* line) { return strncmp(line, "[updates]", 9) != 0; }, &text, &length) &&
+            length == strlen(expected) && !strcmp(text, expected);
+        free(text);
+        return ok;
+    };
+    // A last line without a line break keeps its value.
+    if (!replaced("[policy]\r\nshared=1", "[updates]\r\na=2\r\n",
+                  "[policy]\r\nshared=1\r\n[updates]\r\na=2\r\n")) return 15100;
+    if (!replaced("; note\r\n[updates]\r\na=1\r\nb=1\r\n[policy]\nshared=1\n", "[updates]\r\na=2",
+                  "; note\r\n[policy]\nshared=1\n[updates]\r\na=2\r\n")) return 15101;
+    if (!replaced(nullptr, "[updates]\r\na=2\r\n", "[updates]\r\na=2\r\n")) return 15102;
+    if (!replaced("[updates]\r\na=1", "", "")) return 15103;
+    return 0;
+}
 } // namespace
 
 int run_config_section_copy_tests() {
+    if (int failure = run_section_replace()) return failure;
     if (!profile_lock_index_valid(-1) || !profile_lock_index_valid(0) ||
         !profile_lock_index_valid(VF_NUM_POINTS - 1) || profile_lock_index_valid(VF_NUM_POINTS) ||
         profile_lock_index_valid(200) || profile_lock_index_valid(-2)) return 15067;

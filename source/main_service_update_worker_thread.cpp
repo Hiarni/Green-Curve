@@ -20,6 +20,7 @@ enum GcUpdateWorkKind {
 };
 
 static void service_update_record_check_result(bool succeeded) {
+    (void)service_update_ensure_settings_loaded();
     {
         GcUpdateStateLock guard;
         g_updateState.lastCheckUnix = service_update_now_unix();
@@ -34,6 +35,7 @@ static void service_update_record_check_result(bool succeeded) {
 
 static DWORD WINAPI service_update_worker_thread(LPVOID param) {
     GcUpdateWorkKind kind = (GcUpdateWorkKind)(uintptr_t)param;
+    (void)service_update_ensure_settings_loaded();
     char err[256] = {};
 
     if (kind == GC_UPDATE_WORK_INSTALL) {

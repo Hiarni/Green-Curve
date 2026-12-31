@@ -7,6 +7,7 @@
 // main_diagnostics.cpp (no behavior change; pure move).
 
 #include "log_redaction_policy.h"
+#include "config_section_replace.h"
 // Verify that the parent directory of the given path does not contain reparse points
 // (symlinks, junctions, mount points) that could redirect the write to an unexpected
 // location. Scans each path component from the root downward.
@@ -286,6 +287,19 @@ static bool write_text_file_atomic_service_scoped(const char* path, const char* 
         StringCchCopyA(err, errSize, verifyErr[0] ? verifyErr : "Temporary output path failed final verification");
         return false;
     }
+    // The bank is trusted by its exact ACL, and a rename keeps the ACL of the
+    // file it moves.  Protected before the rename, the new content is provably
+    // ours from its first moment; protected after it, an interruption between
+    // the two would make the next start discard every shared profile.
+    if (scope == GC_SERVICE_WRITE_MACHINE_CONFIG) {
+        Win32Utf8Path wideTemp(tempPath);
+        if (!wideTemp.valid_for(tempPath) ||
+            !harden_machine_config_file_required(wideTemp.value, tempPath, err, errSize)) {
+            debug_log("write_text_file_atomic_service: machine-scoped file not protected; previous content kept\n");
+            gc_DeleteFileUtf8(tempPath);
+            return false;
+        }
+    }
     if (!gc_MoveFileExUtf8(tempPath, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         set_message(err, errSize, "Failed finalizing %s (error %lu)", path, GetLastError());
         gc_DeleteFileUtf8(tempPath);
@@ -392,84 +406,15 @@ static bool write_config_sections_atomic_encoded(const char* path, const char* n
         CloseHandle(hExisting);
     }
 
-    size_t newSectionsSize = strlen(newSectionsData);
-    size_t outCapacity = preservedSize + newSectionsSize + 256;
-    char* out = (char*)malloc(outCapacity);
-    if (!out) {
-        free(preserved);
+    char* out = nullptr;
+    size_t outUsed = 0;
+    const bool composed = config_sections_replace_text(preserved, newSectionsData,
+        [&](const char* line) { return section_should_be_preserved(line, replaceSections, replaceCount); },
+        &out, &outUsed);
+    free(preserved);
+    if (!composed) {
         set_message(err, errSize, "Out of memory building config");
         return false;
-    }
-    size_t outUsed = 0;
-
-    auto appendOut = [&](const char* data, size_t len) -> bool {
-        if (outUsed + len + 1 > outCapacity) {
-            size_t newCap = outCapacity * 2 + len + 256;
-            char* tmp = (char*)realloc(out, newCap);
-            if (!tmp) return false;
-            out = tmp;
-            outCapacity = newCap;
-        }
-        memcpy(out + outUsed, data, len);
-        outUsed += len;
-        return true;
-    };
-
-    // Copy preserved content, skipping replaced sections.
-    if (preserved && preservedSize > 0) {
-        const char* p = preserved;
-        while (*p) {
-            const char* end = p;
-            while (*end && *end != '\r' && *end != '\n') end++;
-            size_t lineLen = end - p;
-
-            if (p[0] == '[' && section_should_be_preserved(p, replaceSections, replaceCount)) {
-                // Copy this line and all subsequent lines until next section.
-                if (!appendOut(p, lineLen)) { free(preserved); free(out); return false; }
-                if (*end == '\r') { if (!appendOut("\r", 1)) { free(preserved); free(out); return false; } end++; }
-                if (*end == '\n') { if (!appendOut("\n", 1)) { free(preserved); free(out); return false; } end++; }
-                p = end;
-                while (*p) {
-                    const char* nextEnd = p;
-                    while (*nextEnd && *nextEnd != '\r' && *nextEnd != '\n') nextEnd++;
-                    if (p[0] == '[') break;
-                    if (!appendOut(p, nextEnd - p)) { free(preserved); free(out); return false; }
-                    if (*nextEnd == '\r') { if (!appendOut("\r", 1)) { free(preserved); free(out); return false; } nextEnd++; }
-                    if (*nextEnd == '\n') { if (!appendOut("\n", 1)) { free(preserved); free(out); return false; } nextEnd++; }
-                    p = nextEnd;
-                }
-            } else {
-                // Skip this line (belongs to a replaced section or is not a section header).
-                if (p[0] == '[') {
-                    // Skip entire section.
-                    if (*end == '\r') end++;
-                    if (*end == '\n') end++;
-                    p = end;
-                    while (*p) {
-                        const char* nextEnd = p;
-                        while (*nextEnd && *nextEnd != '\r' && *nextEnd != '\n') nextEnd++;
-                        if (p[0] == '[') break;
-                        if (*nextEnd == '\r') nextEnd++;
-                        if (*nextEnd == '\n') nextEnd++;
-                        p = nextEnd;
-                    }
-                } else {
-                    // Normal line outside any replaced section - copy it.
-                    if (!appendOut(p, lineLen)) { free(preserved); free(out); return false; }
-                    if (*end == '\r') { if (!appendOut("\r", 1)) { free(preserved); free(out); return false; } end++; }
-                    if (*end == '\n') { if (!appendOut("\n", 1)) { free(preserved); free(out); return false; } end++; }
-                    p = end;
-                }
-            }
-        }
-    }
-
-    free(preserved);
-
-    // Append new sections.
-    if (!appendOut(newSectionsData, newSectionsSize)) { free(out); return false; }
-    if (outUsed == 0 || out[outUsed - 1] != '\n') {
-        if (!appendOut("\r\n", 2)) { free(out); return false; }
     }
 
     bool ok = serviceMachineScope

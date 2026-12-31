@@ -42,6 +42,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **Machine-scoped writes:** the file is protected before it replaces the bank
+  (6927), a section is never glued to an unterminated last line (15100-15103),
+  and update settings are saved only after the stored ones were read. A refused
+  policy change leaves the running service on the old value.
 - **Fan ownership after a failed write:** an Apply refused before its rollback
   keeps the live fan runtime (and only the fan intent), the update handback
   forces 100% when Auto is not confirmed, and long failure reasons are shortened

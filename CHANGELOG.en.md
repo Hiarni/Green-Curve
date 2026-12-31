@@ -53,8 +53,13 @@ Reliability and security fixes for the background service, the updater and the L
 
 ### Security
 
+- **Shared profiles:** an interrupted save of the update settings can no longer cost the shared profiles.
 - **Service connection:** programs that talk to the background service get only the pipe rights they need.
 - **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
+
+### Compatibility notes
+
+- **Portable copies:** update the app and the service together. A portable copy up to 0.34.0 can no longer connect to the new service without administrator rights.
 
 ## 0.34.0
 

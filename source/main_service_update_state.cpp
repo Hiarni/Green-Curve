@@ -61,6 +61,9 @@ struct GcUpdateRuntimeState {
     // Persisted, because the whole point is to notice a channel that goes
     // backwards across restarts. See update_channel_policy.h.
     char highestSeenVersion[GC_UPDATE_VERSION_MAX_CHARS];
+    // False until the settings on disk were read.  Saving before that would
+    // replace the stored policy and the highest seen version with defaults.
+    bool settingsLoaded;
 
     char stagedPath[MAX_PATH];
     bool packageStaged;
@@ -164,18 +167,20 @@ static bool service_update_settings_path(char* out, size_t outSize) {
     return SUCCEEDED(StringCchCopyA(out, outSize, machinePath));
 }
 
-static void service_update_load_settings() {
+// Returns false when the settings could not be read; a missing file is read as
+// the defaults.  Until it succeeds nothing is saved.
+static bool service_update_load_settings() {
     char path[MAX_PATH] = {};
     if (!service_update_settings_path(path, sizeof(path))) {
         debug_log("update settings: cannot resolve the machine config path; using defaults\n");
-        return;
+        return false;
     }
     // Read as one snapshot under the config lock, then published: the save path
     // takes the config lock before the state lock, and so must this one.
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) {
         debug_log("update settings: the config lock is unavailable; using defaults\n");
-        return;
+        return false;
     }
     const int mode = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "auto_check",
                                     GC_UPDATE_AUTO_CHECK_UNSET);
@@ -209,6 +214,18 @@ static void service_update_load_settings() {
     debug_log("update settings: autoCheck=%d interval=%ds lastCheck=%lld failures=%d\n",
               (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
               g_updateState.lastCheckUnix, g_updateState.consecutiveFailures);
+    g_updateState.settingsLoaded = true;
+    return true;
+}
+
+// Called before anything changes the settings in memory, so a start that could
+// not read them is caught up first.
+static bool service_update_ensure_settings_loaded() {
+    {
+        GcUpdateStateLock guard;
+        if (g_updateState.settingsLoaded) return true;
+    }
+    return service_update_load_settings();
 }
 
 // Returns false, with the reason logged, when the settings are not on disk.
@@ -225,9 +242,9 @@ static bool service_update_save_settings() {
         return false;
     }
 
-    // Held across the write AND the re-hardening: the bank's content proof
-    // runs under this lock, and a first write creates the file with the
-    // directory's inherited ACL, which the proof would discard as unproven.
+    // Held across the write and the ACL check after it: the bank's content
+    // proof runs under this lock.  The writer protects the file before it
+    // replaces the bank.
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) {
         debug_log("update settings: the config lock is unavailable; settings not saved\n");
@@ -236,9 +253,10 @@ static bool service_update_save_settings() {
     // The snapshot is taken inside the config lock.  Taken before it, a save
     // that waited here would write older values over a newer save.
     char section[384] = {};
-    bool ok = false;
+    bool ok = false, loaded = false;
     {
         GcUpdateStateLock guard;
+        loaded = g_updateState.settingsLoaded;
         const GcUpdateSettings settings = {
             (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
             g_updateState.consecutiveFailures, g_updateState.lastCheckUnix,
@@ -246,7 +264,10 @@ static bool service_update_save_settings() {
         ok = gc_update_format_settings_section(settings, section, sizeof(section));
     }
     const char* replaced[] = {GC_UPDATE_CONFIG_SECTION};
-    if (!ok) {
+    if (!loaded) {
+        ok = false;
+        set_message(err, sizeof(err), "the stored settings could not be read, so they are kept");
+    } else if (!ok) {
         set_message(err, sizeof(err), "the settings text is too long");
     } else {
         ok = write_config_sections_atomic(path, section, replaced, 1, err, sizeof(err), true);
@@ -264,6 +285,7 @@ static bool service_update_save_settings() {
         if (!harden_machine_config_file_required(widePath.value, path, aclErr, sizeof(aclErr))) {
             debug_log("update settings: DACL hardening failed: %s\n",
                       aclErr[0] ? aclErr : "unknown");
+            ok = false;
         }
     }
     leave_config_storage_lock(configMutex);

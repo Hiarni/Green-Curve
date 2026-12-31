@@ -28,5 +28,10 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, die Update-Funk
 
 ### Sicherheit
 
+- **Geteilte Profile:** Wird das Speichern der Update-Einstellungen unterbrochen, gehen die geteilten Profile nicht mehr verloren.
 - **Verbindung zum Dienst:** Programme, die mit dem Hintergrunddienst sprechen, bekommen nur die nötigen Rechte.
 - **Mehrere angemeldete Benutzer:** Eine Anmeldung im Hintergrund ersetzt nicht mehr das wartende Profil des aktiven Benutzers.
+
+### Hinweise zur Kompatibilität
+
+- **Portable Kopien:** App und Dienst gemeinsam aktualisieren. Eine portable Kopie bis 0.34.0 kann sich ohne Administratorrechte nicht mehr mit dem neuen Dienst verbinden.
