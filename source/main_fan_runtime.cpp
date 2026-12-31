@@ -351,6 +351,12 @@ static void show_main_window_from_tray() {
     update_fan_telemetry_timer();
     SetForegroundWindow(g_app.hMainWnd);
     g_app.startHiddenToTray = false;
+#ifndef GREEN_CURVE_SERVICE_BINARY
+    // The tray menu already made this process the active one while the window
+    // was still hidden, so opening it brings no activation message of its own.
+    // The tested gate keeps a second read out when that message did arrive.
+    gui_activation_resync_on_app_activated();
+#endif
     debug_log_on_change("tray window: reopened (visible=%d intent=%d)\n",
         IsWindowVisible(g_app.hMainWnd) ? 1 : 0,
         g_app.trayWindowHiddenIntent ? 1 : 0);

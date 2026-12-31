@@ -1587,6 +1587,10 @@ def check_manual_refresh_preserves_presentation(ctx, require_text, forbid_text):
                  "            // Event-driven, never timed: see gui_activation_resync_policy.h.\n"
                  "            if (wParam) gui_activation_resync_on_app_activated();",
                  "window activation triggers the live re-read")
+    ctx.require_order_in_operation(_p(ctx, "main_fan_runtime.cpp"),
+        "static void show_main_window_from_tray(", "ShowWindow(g_app.hMainWnd, SW_SHOW);",
+        "gui_activation_resync_on_app_activated();",
+        "opening the window from the tray re-reads the live state")
     require_text(activation_cpp,
                  "gui_activation_resync_decide(in)",
                  "the activation re-read goes through the tested gate")

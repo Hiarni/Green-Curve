@@ -34,6 +34,7 @@ static void gui_gpu_selection_after_read(
 static void gui_gpu_selection_choose(unsigned int index);
 static bool gui_gpu_selection_switch_expected();
 static bool gui_service_io_queue_telemetry(bool redrawControls);
+static void gui_activation_resync_on_app_activated();
 static bool gui_service_io_queue_admin_toggle(bool enable, bool repair,
     const char* configPath, char* status, size_t statusSize);
 #endif

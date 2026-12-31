@@ -53,6 +53,11 @@ static void gui_announce_auto_restore_lockout() {
         // stock.  The user's Reset clears it.
         debug_log("GUI: service reports an incomplete handback after an unexpected stop\n");
         set_profile_status_text("Service stopped unexpectedly; GPU may not be at stock. Press Reset.");
+        StringCchCopyA(g_guiAutoApplyBalloonTitle, ARRAY_COUNT(g_guiAutoApplyBalloonTitle),
+            "GPU may not be at stock");
+        StringCchCopyA(g_guiAutoApplyBalloonBody, ARRAY_COUNT(g_guiAutoApplyBalloonBody),
+            "The background service stopped unexpectedly. Open Green Curve and press Reset.");
+        g_guiAutoApplyBalloonPending = true;
     } else if (notice == GC_AUTO_RESTORE_NOTICE_AUTO_APPLY_FAILED) {
         const ServiceAutoApplyFailure* failure = &g_app.serviceAutoApplyFailure;
         char status[256] = {};
