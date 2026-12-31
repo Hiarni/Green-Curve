@@ -33,7 +33,9 @@ static inline std::string profile_editor_transfer_list(const std::vector<int>& v
 }
 // Detect a legacy Linux config.ini (versus Windows) from parsed sections so
 // importing a Linux config.ini on Windows does not fail until the user
-// manually flips the format selector.
+// manually flips the format selector.  Without any sign of either, a memory
+// offset could be in either unit: LINUX is the reading that asks for it, while
+// WINDOWS would import twice the offset of an old Linux file without a word.
 static inline ProfileLegacyFormat profile_editor_detect_legacy_ini_format(std::string_view bytes) {
     profile_legacy::Sections sections;
     ProfileCodecError ignored{};
@@ -41,14 +43,17 @@ static inline ProfileLegacyFormat profile_editor_detect_legacy_ini_format(std::s
     const auto meta = sections.find("meta");
     if (meta != sections.end() && meta->second.find("linux_mem_migrated") != meta->second.end())
         return PROFILE_LEGACY_LINUX_INI;
-    bool hasLinuxPoint = false, hasWindowsPoint = false;
+    bool hasLinuxPoint = false, hasWindowsPoint = false, hasMemoryOffset = false;
     for (const auto& entry : sections) {
         const std::string& name = entry.first;
+        const auto memory = entry.second.find("mem_offset_mhz");
+        if (memory != entry.second.end() && !memory->second.empty() && memory->second != "0") hasMemoryOffset = true;
         const bool isCurve = name == "curve" ||
             (name.size() == 14 && name.compare(0, 7, "profile") == 0 && name.compare(8, 6, "_curve") == 0);
         if (!isCurve) continue;
         for (const auto& field : entry.second) {
             const std::string& k = field.first;
+            if (k == "format") hasWindowsPoint = true;  // only Windows names its point layout
             if (k.size() < 6 || k.compare(0, 5, "point") != 0) continue;
             size_t i = 5;
             while (i < k.size() && k[i] >= '0' && k[i] <= '9') ++i;
@@ -57,7 +62,17 @@ static inline ProfileLegacyFormat profile_editor_detect_legacy_ini_format(std::s
             else if (k.compare(i, std::string::npos, "_mhz") == 0) hasWindowsPoint = true;
         }
     }
-    return hasLinuxPoint && !hasWindowsPoint ? PROFILE_LEGACY_LINUX_INI : PROFILE_LEGACY_WINDOWS_INI;
+    if (hasWindowsPoint) return PROFILE_LEGACY_WINDOWS_INI;
+    return hasLinuxPoint || hasMemoryOffset ? PROFILE_LEGACY_LINUX_INI : PROFILE_LEGACY_WINDOWS_INI;
+}
+// A damaged profile file is still a profile file: its own error says what is
+// wrong, while the old-format reader would only find no profiles in it.
+static inline bool profile_editor_is_portable_file(std::string_view bytes) {
+    if (bytes.substr(0, 3) == "\xef\xbb\xbf") bytes.remove_prefix(3);
+    std::string_view line;
+    while (profile_slot::next_line(bytes, line))
+        if (!line.empty() && line.front() != ';' && line.front() != '#') return line == "[green_curve_profile]";
+    return false;
 }
 
 // Portable banks decode directly. Anything else is treated as an old Green
@@ -80,7 +95,7 @@ template<class IO> static inline bool profile_editor_transfer_probe(const std::s
             if (!probe.ok) probe.error = "the file contains no profiles";
             return probe.ok;
         }
-        if (bytes.find("document.") != std::string::npos) {
+        if (profile_editor_is_portable_file(bytes) || bytes.find("document.") != std::string::npos) {
             probe.error = error.message[0] ? error.message : "the file is not a Green Curve profile file"; return false;
         }
         legacy.format = profile_editor_detect_legacy_ini_format(bytes);

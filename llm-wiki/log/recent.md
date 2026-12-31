@@ -85,6 +85,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   are refused; UTF-16 files, other configuration files, relative paths and saves
   through sudo no longer do damage (`linux-scaffold.md`, "Command line requests
   and profile files", 15314-15324; the file-system half runs on Linux only).
+- **Old profile files:** an export of an own slot holds what its loader applies,
+  and an import asks when nothing tells the memory unit (`config-profiles.md`,
+  "Explicit legacy transfer", 15325-15329).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 

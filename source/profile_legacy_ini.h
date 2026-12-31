@@ -4,6 +4,7 @@
 #include "profile_slot_codec.h"
 #include "profile_config_encoding.h"
 #include "fan_zero_rpm_profile_policy.h"
+#include "profile_persistence_policy.h"
 #include <map>
 
 enum ProfileLegacyFormat : int { PROFILE_LEGACY_NONE, PROFILE_LEGACY_WINDOWS_INI, PROFILE_LEGACY_LINUX_INI };
@@ -148,7 +149,8 @@ inline ProfileLegacyCurveKind native_unmarked(const Fields& fields, ProfileLegac
     const gc_i64 lockMHz = d.lock.targetFrequencyHz / 1000000;
     return stored != lockMHz && stored + offsetMHz == lockMHz ? PROFILE_LEGACY_CURVE_BASE : PROFILE_LEGACY_CURVE_ABSOLUTE;
 }
-inline bool points(Fields& fields, ProfileLegacyOptions options, ProfileDocument& d, ProfileCodecError* e) {
+// `unlocked`: the control section says in so many words that there is no lock.
+inline bool points(Fields& fields, ProfileLegacyOptions options, bool unlocked, ProfileDocument& d, ProfileCodecError* e) {
     std::string marker, format;
     take(fields, "format", format); take(fields, "curve_semantics", marker);
     if (!format.empty() && format != "explicit_vf_points_v1") return fail(e, "unsupported legacy curve format");
@@ -170,12 +172,17 @@ inline bool points(Fields& fields, ProfileLegacyOptions options, ProfileDocument
     // Windows writers copy the exclusion count next to the offset. The loaders
     // read only the control section's value, so the copy must agree with it.
     gc_i64 excludeCopy = 0; bool hasExcludeCopy = false;
+    std::string olderCopy;
+    take(fields, "gpu_offset_exclude_low_70", olderCopy);  // the loaders read it from the control section only
     if (!number(fields, "gpu_offset_exclude_low_count", excludeCopy, hasExcludeCopy, e, 0, VF_NUM_POINTS)) return false;
     const gc_i64 exclude = d.graphicsOffset.exclusionPolicy == PROFILE_EXCLUDE_LEGACY_COUNT ? d.graphicsOffset.excludeLowCount : 0;
     if (hasExcludeCopy && excludeCopy != exclude) return fail(e, "legacy curve and graphics exclusions disagree");
     bool dropPoints = false;
     if (kind == PROFILE_LEGACY_CURVE_UNKNOWN && marker.empty() && options.nativeSlot)
         kind = native_unmarked(fields, options, d, dropPoints);
+    const bool ownWindowsSlot = options.nativeSlot && options.format == PROFILE_LEGACY_WINDOWS_INI;
+    // Such points are readings an old build stored, not a chosen curve.
+    if (ownWindowsSlot && profile_should_strip_legacy_unlocked_curve(unlocked, -1, !format.empty())) dropPoints = true;
     for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
         const std::string root = "point" + std::to_string(ci);
         gc_i64 mhz = 0, voltage = 0, offset = 0, origin = 0, visible = 0;
@@ -183,7 +190,7 @@ inline bool points(Fields& fields, ProfileLegacyOptions options, ProfileDocument
         if (!number(fields, root + (options.format == PROFILE_LEGACY_WINDOWS_INI ? "_mhz" : ""), mhz, has, e, 0, UINT_MAX) ||
             !number(fields, root + "_from_gpu_offset", origin, hasOrigin, e, 0, 1)) return false;
         if (options.format == PROFILE_LEGACY_WINDOWS_INI &&
-            (!number(fields, root + "_mv", voltage, hasVoltage, e, 1, UINT_MAX) ||
+            (!number(fields, root + "_mv", voltage, hasVoltage, e, 0, UINT_MAX) ||
              !number(fields, root + "_offset_khz", offset, hasOffset, e) ||
              !number(fields, root + "_visible", visible, hasVisible, e, 0, 1))) return false;
         if (!has) {
@@ -191,6 +198,10 @@ inline bool points(Fields& fields, ProfileLegacyOptions options, ProfileDocument
             continue;
         }
         if (dropPoints) continue;
+        // This machine's loader never applies a hidden point, so an export must
+        // not turn it into one that is.  In a file being imported the flag only
+        // describes the other card's display.
+        if (ownWindowsSlot && (hasVisible ? !visible : voltage > 0 && voltage < MIN_VISIBLE_VOLT_mV)) continue;
         if (kind == PROFILE_LEGACY_CURVE_UNKNOWN) return fail(e, "legacy points require an explicit source curve-semantics choice");
         if (hasOrigin && kind != PROFILE_LEGACY_CURVE_ORIGIN) return fail(e, "legacy point origin conflicts with curve semantics");
         const bool projected = kind == PROFILE_LEGACY_CURVE_BASE || (kind == PROFILE_LEGACY_CURVE_ORIGIN && origin);
@@ -229,6 +240,9 @@ inline bool document(Fields controls, Fields curve, Fields fanFields, const Fiel
     if (!scalar("gpu_offset_mhz", 1000000, d.graphicsOffset.present, d.graphicsOffset.offsetHz, PROFILE_DOMAIN_GRAPHICS_OFFSET)) return false;
     gc_i64 exclude = 0; bool hasExclude = false;
     if (!number(controls, "gpu_offset_exclude_low_count", exclude, hasExclude, e, 0, VF_NUM_POINTS)) return false;
+    gc_i64 excludeLow70 = 0; bool hasExcludeLow70 = false;  // the switch the count replaced
+    if (!number(controls, "gpu_offset_exclude_low_70", excludeLow70, hasExcludeLow70, e)) return false;
+    if (!hasExclude && hasExcludeLow70) { hasExclude = true; exclude = excludeLow70 ? 70 : 0; }
     if (hasExclude && exclude) {
         if (!d.graphicsOffset.present) return fail(e, "legacy exclusions have no graphics offset");
         d.graphicsOffset.exclusionPolicy = PROFILE_EXCLUDE_LEGACY_COUNT; d.graphicsOffset.excludeLowCount = (int)exclude;
@@ -238,11 +252,17 @@ inline bool document(Fields controls, Fields curve, Fields fanFields, const Fiel
     if (hasMemory) {
         auto unit = options.memory;
         auto migrated = meta.find("linux_mem_migrated");
-        if (options.format == PROFILE_LEGACY_WINDOWS_INI) {
+        const bool marked = migrated != meta.end() && migrated->second == "1";
+        if (options.format == PROFILE_LEGACY_LINUX_INI && options.nativeSlot && !marked) {
+            // The loader's own rule: without the marker the value is effective
+            // MHz and is halved toward zero.
+            memory = memory / 2;
+            unit = PROFILE_LEGACY_MEMORY_DISPLAY;
+        } else if (options.format == PROFILE_LEGACY_WINDOWS_INI) {
             if (unit == PROFILE_LEGACY_MEMORY_EFFECTIVE) return fail(e, "Windows legacy memory uses display MHz");
             unit = PROFILE_LEGACY_MEMORY_DISPLAY;
         } else if (migrated != meta.end()) {
-            if (migrated->second != "1" || unit == PROFILE_LEGACY_MEMORY_EFFECTIVE)
+            if (!marked || unit == PROFILE_LEGACY_MEMORY_EFFECTIVE)
                 return fail(e, "legacy memory choice conflicts with its unit marker");
             unit = PROFILE_LEGACY_MEMORY_DISPLAY;
         }
@@ -276,7 +296,7 @@ inline bool document(Fields controls, Fields curve, Fields fanFields, const Fiel
     }
     if (!fan(controls, fanFields, d, e)) return false;
     if (!controls.empty()) return fail(e, "unsupported legacy control key");
-    if (!points(curve, options, d, e)) return false;
+    if (!points(curve, options, hasCi && lockCi < 0, d, e)) return false;
     if (d.lock.present && profile_topology_index(d, d.lock.anchorTopologyId) < 0) {
         const int at = d.topologyCount++; d.topology[at] = {(int)lockCi, (int)lockCi, 0, 0};
     }

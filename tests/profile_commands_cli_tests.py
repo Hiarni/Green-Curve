@@ -115,7 +115,7 @@ def verify(executable: Path, workspace: Path) -> None:
         # Old Unicode Windows files work as input and local offline export.
         old.write_bytes(("[profile1]\nmem_offset_mhz=-1001\n[profile1_curve]\n"
                          "curve_semantics=absolute_with_origin\npoint22_mhz=1000\n"
-                         "point22_mv=650\npoint22_visible=0\n").encode("utf-16"))
+                         "point22_mv=850\npoint22_visible=1\n").encode("utf-16"))
         run(["--import-profiles", old, "--legacy-format", "windows-ini", "--slots", "2",
              "--config", config, "--confirm-import"], answer="IMPORT\n")
         run(["--export-profiles", incoming, "--slots", "1", "--config", old,
@@ -125,6 +125,10 @@ def verify(executable: Path, workspace: Path) -> None:
         assert old.read_bytes().startswith(b"\xff\xfe")
         if sys.platform == "win32":
             # Native source format is known for an ordinary local-bank export.
+            run(["--export-profiles", incoming, "--slots", "1", "--config", old])
+            assert incoming.read_text(encoding="utf-8") == windows_legacy
+            # The program never applies a hidden point of its own slot.
+            old.write_bytes(old.read_bytes() + "point23_mhz=1010\npoint23_mv=855\npoint23_visible=0\n".encode("utf-16-le"))
             run(["--export-profiles", incoming, "--slots", "1", "--config", old])
             assert incoming.read_text(encoding="utf-8") == windows_legacy
         elif sys.platform.startswith("linux"):

@@ -1236,6 +1236,18 @@ exact voltage identity. Point frequency/offset observations never become
 captured control authority. Fan intent includes dormant configuration and the
 established zero-RPM hysteresis migration.
 
+This machine's own slots (`nativeSlot`) are read by the loader's rules, so an
+export holds what the slot applies (15327-15329): hidden points and the stored
+readings of an explicitly unlocked slot without a point layout stay out, Linux
+memory without its marker is effective MHz halved toward zero, and
+`gpu_offset_exclude_low_70` stands in for a missing count. An unknown voltage
+(`pointN_mv=0`) is accepted everywhere. An import keeps hidden points.
+
+The editor's import takes a file for a Windows one only by a Windows sign (the
+point layout or `pointN_mhz`). With no sign and a memory offset it reads Linux,
+which asks for the unit (15325). A damaged portable file reports its own error
+instead of being tried as an old one (15326).
+
 Both UTF-8-compatible text and BOM-marked UTF-16LE sources are accepted. The
 decoder bounds bytes, lines, field count and five slots, rejects duplicate or
 unknown tuning fields, and leaves output unchanged on failure. Selected new

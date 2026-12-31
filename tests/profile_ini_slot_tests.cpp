@@ -71,6 +71,47 @@ bool same_curve(const DesiredSettings& a, const DesiredSettings& b) {
 }
 }  // namespace
 
+// 15327-15329: an export of this machine's own slot holds what its loader applies.
+static int own_slots_like_the_loader() {
+    auto doc = std::make_unique<ProfileDocument>();
+    bool found = false;
+    ProfileCodecError error;
+    const auto windows = [&](const std::string& slot) {
+        return profile_legacy_native_slot_decode(slot, PROFILE_LEGACY_WINDOWS_INI, 1, *doc, found, &error) && found;
+    };
+    const std::string layout = "[profile1_curve]\nformat=explicit_vf_points_v1\ncurve_semantics=absolute\n";
+    // Hidden points stay out, by their flag or, in older files, by their voltage;
+    // a voltage nobody knew (0) says nothing about that.
+    if (!windows("[profile1]\npower_limit_pct=90\n" + layout +
+                 "point3_mhz=1000\npoint3_mv=450\npoint3_offset_khz=0\npoint3_visible=0\n"
+                 "point4_mhz=1010\npoint4_mv=1\n"
+                 "point30_mhz=1700\npoint30_mv=0\npoint30_offset_khz=0\npoint30_visible=1\n"
+                 "point31_mhz=1710\npoint31_mv=0\n") ||
+        doc->topologyCount != 2 || doc->topology[0].sourceIndex != 30 || doc->topology[1].sourceIndex != 31) return 15327;
+    // Without the point layout, an explicit "no lock" marks stored readings.
+    const std::string readings = "[profile1]\nlock_ci=-1\ngpu_offset_mhz=50\n[profile1_curve]\npoint30_mhz=1700\n";
+    if (!windows(readings) || doc->topologyCount != 0 || doc->graphicsOffset.offsetHz != 50000000) return 15328;
+    if (!windows("[profile1]\nlock_ci=-1\n" + layout + "point30_mhz=1700\n") || doc->topologyCount != 1) return 15328;
+    // The switch older builds saved instead of the count; the count wins.
+    if (!windows("[profile1]\ngpu_offset_mhz=100\ngpu_offset_exclude_low_70=1\n[profile1_curve]\n"
+                 "gpu_offset_exclude_low_70=1\n") ||
+        doc->graphicsOffset.exclusionPolicy != PROFILE_EXCLUDE_LEGACY_COUNT || doc->graphicsOffset.excludeLowCount != 70 ||
+        !windows("[profile1]\ngpu_offset_mhz=100\ngpu_offset_exclude_low_70=1\ngpu_offset_exclude_low_count=5\n") ||
+        doc->graphicsOffset.excludeLowCount != 5 ||
+        !windows("[profile1]\ngpu_offset_mhz=100\ngpu_offset_exclude_low_70=0\n") ||
+        doc->graphicsOffset.exclusionPolicy == PROFILE_EXCLUDE_LEGACY_COUNT) return 15328;
+    // Linux memory without its marker is effective MHz, halved toward zero.
+    const auto memory = [&](const char* text) {
+        return profile_legacy_native_slot_decode(text, PROFILE_LEGACY_LINUX_INI, 1, *doc, found, &error) && found
+            ? doc->memoryOffsetHz : -1;
+    };
+    if (memory("[profile1]\nmem_offset_mhz=2000\n") != 1000000000LL ||
+        memory("[meta]\nlinux_mem_migrated=0\n[profile1]\nmem_offset_mhz=-1001\n") != -500000000LL ||
+        memory("[meta]\nlinux_mem_migrated=1\n[profile1]\nmem_offset_mhz=2000\n") != 2000000000LL ||
+        memory("[profile1]\nmem_offset_mhz=0\n") != 0) return 15329;
+    return 0;
+}
+
 int run_profile_ini_slot_tests() {
     ProfileCodecError error{};
     bool found = false;
@@ -210,5 +251,5 @@ int run_profile_ini_slot_tests() {
     if (profile_legacy_native_slot_decode(disagree, PROFILE_LEGACY_WINDOWS_INI, 1, *doc, found, &error) ||
         !strstr(error.message, "exclusions disagree"))
         return 9948;
-    return 0;
+    return own_slots_like_the_loader();
 }

@@ -110,17 +110,32 @@ int run_profile_tools_tests() {
     io.files["junk.gcprofile"] = "document.version=99\n";
     if (profile_editor_transfer_probe("junk.gcprofile", {}, io, *probe) || probe->ok || probe->error.empty()) return 9976;
     // 9977: an old Windows settings file is recognized and read by slot number.
-    io.files["old.ini"] = "[profile2]\nmem_offset_mhz=700\npower_limit_pct=90\n[profile5]\nmem_offset_mhz=100\n";
+    io.files["old.ini"] = "[profile2]\nmem_offset_mhz=700\npower_limit_pct=90\n[profile2_curve]\n"
+        "format=explicit_vf_points_v1\n[profile5]\nmem_offset_mhz=100\n";
     if (!profile_editor_transfer_probe("old.ini", {}, io, *probe) || !probe->legacyFile ||
         probe->legacy.format != PROFILE_LEGACY_WINDOWS_INI || probe->sources != std::vector<int>({2, 5}) ||
         probe->documents[0].memoryOffsetHz != 700000000LL ||
         probe->profile_number(0) != 2 || probe->profile_number(1) != 5)  // caption and note agree
         return 9977;
     // 15295: a profile an older file holds but that cannot be read is named, not just missing.
-    io.files["partly.ini"] = "[profile1]\nmem_offset_mhz=700\n[profile3]\nmem_offset_mhz=abc\n";
+    io.files["partly.ini"] = "[profile1]\nmem_offset_mhz=700\n[profile1_curve]\nformat=explicit_vf_points_v1\n[profile3]\nmem_offset_mhz=abc\n";
     if (!probe->skipped.empty() || !profile_editor_transfer_probe("partly.ini", {}, io, *probe) ||
         probe->sources != std::vector<int>({1}) || probe->skipped.find("Profile 3: ") != 0)
         return 15295;
+    // 15325: offsets without any sign of their origin ask for the unit instead of
+    // doubling an old Linux value; without a memory offset there is nothing to ask.
+    io.files["bare.ini"] = "[profile1]\nmem_offset_mhz=2000\n";
+    if (profile_editor_transfer_probe("bare.ini", {}, io, *probe) || !probe->needsMemoryUnit || !probe->documents.empty() ||
+        probe->legacy.format != PROFILE_LEGACY_LINUX_INI) return 15325;
+    io.files["bare.ini"] = "[profile1]\nmem_offset_mhz=0\npower_limit_pct=90\n";
+    if (!profile_editor_transfer_probe("bare.ini", {}, io, *probe) ||
+        probe->legacy.format != PROFILE_LEGACY_WINDOWS_INI) return 15325;
+    // 15326: a damaged profile file reports its own error, not "no profiles".
+    std::string damaged = io.files["out.gcprofile"];
+    damaged.insert(damaged.find("major_version=1"), "major_version=1\n");
+    io.files["damaged.gcprofile"] = damaged;
+    if (profile_editor_transfer_probe("damaged.gcprofile", {}, io, *probe) || probe->legacyFile || probe->error.empty() ||
+        probe->error.find("no Green Curve profiles") != std::string::npos) return 15326;
     // 9978: an unmarked Linux file asks how memory was written, never guesses.
     ProfileLegacyOptions linux{};
     linux.format = PROFILE_LEGACY_LINUX_INI;

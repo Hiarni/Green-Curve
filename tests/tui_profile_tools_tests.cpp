@@ -209,7 +209,9 @@ static int run() {
     io.files["old.ini"] = "[profile1]\nmem_offset_mhz=700\n";
     act(ACTION_TRANSFER_BEGIN); s.transferPresented = true; act(ACTION_TRANSFER_MODE);
     s.transferPath = "old.ini"; act(ACTION_TRANSFER_PREVIEW);
-    if (!s.transfer.legacyFile || s.transfer.format != PROFILE_LEGACY_WINDOWS_INI || !s.transfer.probed) return 9788;
+    if (!s.transfer.legacyFile || s.transfer.format != PROFILE_LEGACY_LINUX_INI || s.transfer.probed || !s.transfer.askMemory) return 9788;
+    act(ACTION_TRANSFER_FORMAT);  // the user knows better
+    if (s.transfer.format != PROFILE_LEGACY_WINDOWS_INI || !s.transfer.probed) return 9788;
     act(ACTION_TRANSFER_FORMAT);
     if (s.transfer.format != PROFILE_LEGACY_LINUX_INI || s.transfer.probed || !s.transfer.askMemory || s.transfer.canRun) return 9789;
     act(ACTION_TRANSFER_MEMORY);
