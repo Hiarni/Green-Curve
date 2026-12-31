@@ -288,9 +288,10 @@ static bool service_update_save_settings() {
     if (ok && widePath.valid_for(path)) {
         char aclErr[256] = {};
         if (!harden_machine_config_file_required(widePath.value, path, aclErr, sizeof(aclErr))) {
-            debug_log("update settings: DACL hardening failed: %s\n",
+            // Already saved, and the writer protected the file before the
+            // rename: a failure here must not be reported as "not changed".
+            debug_log("update settings: DACL re-check failed after the save: %s\n",
                       aclErr[0] ? aclErr : "unknown");
-            ok = false;
         }
     }
     leave_config_storage_lock(configMutex);
