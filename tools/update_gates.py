@@ -392,6 +392,8 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     client = _p(ctx, "gui_update_client.cpp")
     require_text(handoff, "!gui_update_restore_install_confirmed(pending, ageSeconds)",
                  "settings captured for an update are replayed only by the install it was")
+    require_text(client, "if (!service_response_carries_update_state(response->state.serviceInstanceId)) return;",
+                 "a refusal does not replace the known update state")
     require_text(client, "gui_update_note_write_completed(", "the write serial is declared with the client")
     require_text(_p(ctx, "main_service_update_worker.cpp"), "service_update_record_install(true);",
                  "an install is recorded before the windows close")

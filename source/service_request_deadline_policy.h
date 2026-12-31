@@ -281,6 +281,21 @@ static constexpr bool service_client_read_miss_preserves_presentation(
         !service_client_failure_means_offline(outcome.reachability);
 }
 
+// The state and the update envelope are stamped together, for authorized
+// callers only.
+static inline bool service_response_carries_update_state(unsigned long long serviceInstanceId) {
+    return serviceInstanceId != 0;
+}
+
+// Whether the status line still shows a refusal.  The line is shorter than a
+// service message, so a cut one counts.
+static inline bool service_refusal_text_is_shown(const char* line, const char* refusal) {
+    if (!line || !line[0] || !refusal) return false;
+    size_t i = 0;
+    while (line[i] && line[i] == refusal[i]) ++i;
+    return !line[i] && (!refusal[i] || i >= 255);
+}
+
 // A response that answers a state read with a refusal and no state envelope.
 static constexpr bool service_state_read_refused(bool statusOk, bool hasEnvelope) {
     return !statusOk && !hasEnvelope;

@@ -53,6 +53,8 @@ static void gui_update_note_write_completed(const ServiceResponse* response,
 // tray only refreshed when something happened to ask about updates.
 static void gui_update_note_response(const ServiceResponse* response) {
     if (!response) return;
+    // A refused caller gets no update state: the zeros are not the service's.
+    if (!service_response_carries_update_state(response->state.serviceInstanceId)) return;
     ServiceUpdateState received = response->update;
     // Wire strings are terminated defensively before anything renders them; a
     // response that lost its terminator must not walk off the end of a tooltip.

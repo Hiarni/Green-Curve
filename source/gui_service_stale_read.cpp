@@ -113,6 +113,14 @@ static bool gui_service_handle_refused_read(
     static char s_shown[ARRAY_COUNT(response.message)] = {};
     if (!service_state_read_refused(response.status == SERVICE_STATUS_OK,
             response.state.serviceInstanceId != 0)) {
+        // Take the reason back, unless something else was said since.
+        char current[256] = {};
+        if (s_shown[0] && g_app.hProfileStatusLabel) {
+            GetWindowTextA(g_app.hProfileStatusLabel, current, ARRAY_COUNT(current));
+            if (service_refusal_text_is_shown(current, s_shown))
+                set_profile_status_text("Ready.");
+            debug_log("GUI service state: reads are answered again\n");
+        }
         s_shown[0] = 0;
         return false;
     }

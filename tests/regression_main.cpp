@@ -2174,6 +2174,11 @@ static int run_all_tests(int argc, char** argv) {
     // the next GUI launch. Only explicit app-launch automation may source the
     // startup editor from a profile; disabled/invalid assignments show hardware.
     // One writer per start: a restore after an update replaces the app-start slot.
+    if (!service_refusal_text_is_shown("Service is busy", "Service is busy") ||
+        service_refusal_text_is_shown("Service", "Service is busy") ||
+        service_refusal_text_is_shown("Loaded slot 2", "Service is busy") ||
+        service_refusal_text_is_shown("", "")) return 15155;
+    if (service_response_carries_update_state(0) || !service_response_carries_update_state(7)) return 15156;
     // A finished restore keeps the app-start profile away, a failed one does not.
     if (startup_effective_app_launch_slot(3, UPDATE_RESTORE_RUNNING) != 0 ||
         startup_effective_app_launch_slot(3, UPDATE_RESTORE_DONE) != 0 ||
