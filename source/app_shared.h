@@ -743,6 +743,7 @@ struct AppData {
     bool guiVideoClkOffsetFromProfileLoad;
 
     int activeFanMode;
+    int fanUnreturned;  // FanUnreturnedState (fan_runtime_policy.h)
     int activeFanFixedPercent;
     FanCurveConfig activeFanCurve;
     bool fanCurveRuntimeActive;

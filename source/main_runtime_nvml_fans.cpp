@@ -182,11 +182,15 @@ static bool nvml_set_fan_auto(char* detail, size_t detailSize) {
     for (int attempt = 0; attempt < 8; attempt++) {
         if (attempt > 0) Sleep(10);
         if (!nvml_read_fans_for_count(detail, detailSize, count)) continue;
-        if (live_fan_policy_readback_complete() && g_app.fanIsAuto) return true;
+        if (live_fan_policy_readback_complete() && g_app.fanIsAuto) {
+            g_app.fanUnreturned = FAN_UNRETURNED_NONE;
+            return true;
+        }
         if (allWritesSucceeded && live_fan_policy_readback_unsupported()) {
             g_app.fanIsAuto = true;
             debug_log("nvml_set_fan_auto: fan policy readback unsupported by driver/GPU;"
                       " accepted Auto from verified writes across %u fans\n", count);
+            g_app.fanUnreturned = FAN_UNRETURNED_NONE;
             return true;
         }
     }
@@ -197,3 +201,5 @@ static bool nvml_set_fan_auto(char* detail, size_t detailSize) {
         live_fan_policy_readback_unsupported() ? 1 : 0, g_app.fanIsAuto ? 1 : 0);
     return false;
 }
+
+#include "main_fan_emergency.h"

@@ -373,6 +373,7 @@ static bool nvml_set_fan_manual(int pct, bool* exactApplied, char* detail, size_
         rollback_changed_fans();
         return false;
     }
+    g_app.fanUnreturned = FAN_UNRETURNED_NONE;  // regulated again
     return true;
 }
 

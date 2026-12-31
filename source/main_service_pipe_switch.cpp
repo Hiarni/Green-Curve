@@ -253,6 +253,7 @@ switch (request->command) {
                 unlock_service_runtime();
                 break;
             }
+            service_withhold_stalled_fan(&request->desired, "automatic Apply");
         }
         bool ok = true;
         if (enforcePublishedGpuBinding && !request->expectedControlFingerprint) {

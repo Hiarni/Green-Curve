@@ -543,6 +543,7 @@ static bool nvml_ensure_ready();
 // process restart and is defined in main_service_runtime_identity.cpp.
 static void launch_recovery_thread();
 static bool nvml_set_fan_auto(char* detail, size_t detailSize);
+static bool nvml_force_fans_to_maximum(char* detail, size_t detailSize);
 static bool live_fan_policy_readback_complete();
 static bool live_fan_policy_readback_unsupported();
 static bool nvml_set_fan_manual(int pct, bool* exactApplied, char* detail, size_t detailSize, bool runtimeTick = false);

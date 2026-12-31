@@ -100,6 +100,14 @@ static inline const char* fan_runtime_intent_verdict_name(FanRuntimeIntentVerdic
     return "unknown";
 }
 
+// A fan that stood still under a custom duty stays with the driver until
+// someone decides otherwise.  A profile that switches or loads by itself is not
+// that decision: it applies everything else and leaves fan and warning alone.
+static inline bool fan_fault_withholds_fan(
+    bool stallRecorded, bool explicitOrigin, bool requestHasFan) {
+    return stallRecorded && !explicitOrigin && requestHasFan;
+}
+
 // An Apply that set the fan retires a prior runtime-handback fault record
 // only when the post-Apply fan/intent invariant holds or was repaired.
 static inline bool fan_fault_should_clear_after_apply(

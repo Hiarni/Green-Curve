@@ -96,14 +96,8 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
             // with nothing raising it.  Same rule as every other handback:
             // maximum cooling when the driver will not take the fan.
             char emergencyDetail[128] = {};
-            recovery.fanForcedToMaximum = nvml_set_fan_manual(
-                FAN_RUNTIME_EMERGENCY_PERCENT, nullptr, emergencyDetail,
-                sizeof(emergencyDetail));
-            if (recovery.fanForcedToMaximum) {
-                g_app.fanIsAuto = false;
-                g_app.activeFanMode = FAN_MODE_FIXED;
-                g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
-            }
+            recovery.fanForcedToMaximum = nvml_force_fans_to_maximum(
+                emergencyDetail, sizeof(emergencyDetail));
             debug_log("rollback fan: driver auto refused (%s); emergency %d%% ok=%d (%s)\n",
                 fanDetail, FAN_RUNTIME_EMERGENCY_PERCENT,
                 recovery.fanForcedToMaximum ? 1 : 0, emergencyDetail);

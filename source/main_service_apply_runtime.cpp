@@ -598,9 +598,6 @@ static bool service_reset_all(char* result, size_t resultSize,
     }
 
     const bool hadOwnedNonAutoFan = service_owned_fan_is_non_auto();
-    const int priorOwnedFanMode = g_serviceActiveDesired.fanMode;
-    const int priorOwnedFanPercent = g_serviceActiveDesired.fanPercent;
-    const FanCurveConfig priorOwnedFanCurve = g_serviceActiveDesired.fanCurve;
     const bool fanHandoffNeeded = !app_fan_control_known_absent() &&
         (g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive ||
          hadOwnedNonAutoFan || !live_fan_policy_readback_complete() ||
@@ -609,13 +606,20 @@ static bool service_reset_all(char* result, size_t resultSize,
     const bool fanHandedBack = service_reset_fan_to_driver(fanHandoffDetail, sizeof(fanHandoffDetail));
     const bool retainFan = !fanHandedBack &&
         (g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive);
-    const bool retainOwnedManualFan = !fanHandedBack && !retainFan && hadOwnedNonAutoFan;
+    // No duty of ours runs any more, so nothing would raise the fan: the same
+    // maximum cooling as after every other refused handback.
+    const bool retainOwnedManualFan = !fanHandedBack && !retainFan &&
+        (hadOwnedNonAutoFan || g_app.fanUnreturned != FAN_UNRETURNED_NONE);
+    const bool fanForced = retainOwnedManualFan &&
+        service_force_emergency_fan("service_reset_all:", fanHandoffDetail);
     if (fanHandedBack && fanHandoffNeeded) successCount++;
     if (!fanHandedBack) {
         failCount++;
         append_failure("Fan control did not return to driver Auto%s%s%s",
             fanHandoffDetail[0] ? ": " : "", fanHandoffDetail,
-            retainFan ? ". Custom cooling is still running" : "");
+            retainFan ? ". Custom cooling is still running"
+                : fanForced ? ". The fan was forced to 100%"
+                : retainOwnedManualFan ? ". Forcing it to 100% also failed. Check GPU cooling now" : "");
     }
 
     // Retire the old profile before refreshing live state. A failed handoff
@@ -625,7 +629,7 @@ static bool service_reset_all(char* result, size_t resultSize,
     memset(&g_serviceActiveDesiredGpu, 0, sizeof(g_serviceActiveDesiredGpu));
     if (retainFan) service_reset_retain_running_fan();
     else if (retainOwnedManualFan)
-        service_reset_retain_owned_fan(priorOwnedFanMode, priorOwnedFanPercent, &priorOwnedFanCurve);
+        service_reset_retain_owned_fan(FAN_MODE_FIXED, FAN_RUNTIME_EMERGENCY_PERCENT, nullptr);
     EnterCriticalSection(&g_appLock);
     g_serviceActiveProfileSource = (retainFan || retainOwnedManualFan)
         ? SERVICE_PROFILE_SOURCE_AD_HOC : SERVICE_PROFILE_SOURCE_NONE;

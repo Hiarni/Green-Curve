@@ -533,7 +533,8 @@ service_watchdog_loop:
             if (try_lock_service_runtime(0)) {
                 EnterCriticalSection(&g_appLock);
                 bool fanRuntimeWanted =
-                    g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
+                    g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive ||
+                    g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED;
                 LeaveCriticalSection(&g_appLock);
                 if (fanRuntimeWanted) ensure_service_fan_runtime_thread();
                 unlock_service_runtime();

@@ -408,10 +408,28 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
     require_text(fan_runtime_cpp, '#include "main_fan_runtime_failure.cpp"',
                  "the fan runtime uses the split failure reducer")
 
+    # A fan the driver refused is forced fan by fan and tried again.
+    for user in ("main_fan_runtime_failure.cpp", "main_gpu_rollback.h", "main_service_ownership_handback.cpp"):
+        require_text(_p(ctx, user), "nvml_force_fans_to_maximum(",
+                     "every emergency path secures each fan by itself")
+        forbid_text(_p(ctx, user), "nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT",
+                    "the all-or-nothing Apply write is not an emergency path")
+    forbid_text(_p(ctx, "main_fan_emergency.h"), "setDefaultFanSpeed(",
+                "an emergency duty is never taken back")
+    require_text(host_cpp, "g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED;",
+                 "the watchdog keeps a worker alive while a fan is unreturned")
+    require_text(_p(ctx, "main_service_fan_worker.cpp"), "service_retry_unreturned_fan();",
+                 "the fan worker retries a fan that was not returned")
+    require_text(_p(ctx, "main_service_apply_runtime.cpp"), 'service_force_emergency_fan("service_reset_all:"',
+                 "a Reset whose fan return is refused forces cooling like every other path")
+    require_text(_p(ctx, "main_service_pipe_switch.cpp"), 'service_withhold_stalled_fan(&request->desired,',
+                 "an automatic Apply leaves a stalled fan with the driver")
+    require_text(_p(ctx, "main_service_lifecycle_apply.cpp"), "service_withhold_stalled_fan(&desired,",
+                 "a logon profile leaves a stalled fan with the driver")
     require_text(host_cpp, "service_shutdown_owned_fan();",
                  "ordinary service stop hands back the fan independently of GPU Reset")
     require_text(_p(ctx, "main_service_reset_fan.h"),
-                 "const bool emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT,",
+                 "const bool emergencyOk = nvml_force_fans_to_maximum(",
                  "ordinary service stop forces emergency cooling when Auto is unverified")
 
     # The service main thread owns the worker handle only under the runtime

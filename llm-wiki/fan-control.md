@@ -1,5 +1,37 @@
 # Fan Control
 
+## A fan nobody took back (2026-12-31)
+
+Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
+`FanUnreturnedState` in `source/fan_runtime_policy.h`,
+`service_retry_unreturned_fan()` and `service_publish_unreturned_fan()` in
+`source/main_service_reset_fan.h`, `service_withhold_stalled_fan()` in
+`source/main_service_fan_fault.cpp`; tests 15367-15372.
+
+- **Every fan for itself.** The emergency duty is not the Apply write
+  (`nvml_set_fan_manual()`, where a fan that refuses undoes the others). Each fan
+  is written alone, a refusal never keeps the rest low, and nothing is taken
+  back. The commanded value decides, not the measured one.
+- **Retried until it holds.** `g_app.fanUnreturned` says what the fans were left
+  with. `UNCOOLED` keeps the fan worker alive with no duty to regulate: every 3 s
+  it tries Auto, then maximum, and stops at the first that is confirmed. Auto
+  confirmed, or a fan written by an Apply, clears the state at the write itself,
+  so no caller can forget it. The try runs in the fan worker, never in the
+  watchdog, because only the worker may hang in the driver and be noticed.
+- **Never forgotten.** A rollback, a Reset or a crash handback that could not
+  return the fan leaves the emergency duty as owned intent plus a fault record.
+  A stop then reports the failure, and another GPU cannot replace the owner.
+- **Reset** forces maximum cooling when the driver refuses Auto and no duty of
+  ours runs, like the other paths.
+- **Crash handback:** the fan goes first as soon as NVML answers; the clocks wait
+  for a readable VF curve.
+- **A stalled fan stays with the driver** until someone presses Apply or Reset. An
+  automatic profile (switch or logon) applies everything else and leaves fan and
+  warning as they are (`fan_fault_withholds_fan()`).
+- Diagnostics: `fan emergency: fan= policy= speed=`, `fan return: ...`,
+  `ownership handback (...): fan ahead of the clocks`.
+- Not exercised on hardware: a driver that refuses both writes.
+
 ## Windows verified fan handback (2026-11-21)
 
 Source anchors: `source/control_readback_policy.h` (`FanReadbackValidity::policyUnsupported`),

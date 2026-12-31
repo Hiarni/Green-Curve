@@ -100,8 +100,7 @@ static void escalate_fan_runtime_handback(const FanRuntimeHandbackCause* cause) 
     bool emergencyOk = false;
     char emergencyDetail[128] = {};
     if (!autoRestored) {
-        emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT, nullptr,
-            emergencyDetail, sizeof(emergencyDetail));
+        emergencyOk = nvml_force_fans_to_maximum(emergencyDetail, sizeof(emergencyDetail));
         if (emergencyOk) {
             debug_log("fan runtime failure emergency: set fan to %d%% after auto-restore failed\n",
                 FAN_RUNTIME_EMERGENCY_PERCENT);

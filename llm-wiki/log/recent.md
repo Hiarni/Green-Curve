@@ -16,6 +16,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Profiles:** a logon profile survives a configuration file that is held for a
   moment, sharing again never loses the working copy, clear and save name the
   shared copy (`config-profiles.md`, 15362-15366).
+- **Fan:** a fan the driver refuses is secured fan by fan, tried again until it
+  holds and stays owned; a stalled fan is not picked up by an automatic profile
+  (`fan-control.md`, 15367-15372).
 - **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership
   mark says they may be set (`reset_advanced_domain_needs_write()`, 15353).
 

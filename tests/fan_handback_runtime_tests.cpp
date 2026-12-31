@@ -12,6 +12,7 @@
 #include "desired_settings_ui_policy.h"
 #include "fan_intent_policy.h"
 #include "fan_runtime_policy.h"
+#include "gpu_adapter_identity.h"
 #include "service_scoped_apply_policy.h"
 
 #include <cstdarg>
@@ -56,12 +57,17 @@ static bool app_is_service_process() { return serviceProcess; }
 static bool nvml_set_fan_auto(char* detail, size_t size) {
     ++autoWrites;
     if (autoRefused) { set_message(detail, size, "refused"); return false; }
+    g_app.fanUnreturned = FAN_UNRETURNED_NONE;
     return true;
 }
-static bool nvml_set_fan_manual(int pct, bool*, char* detail, size_t size, bool = false) {
+static bool nvml_force_fans_to_maximum(char* detail, size_t size) {
     ++manualWrites;
-    lastManualPct = pct;
+    lastManualPct = FAN_RUNTIME_EMERGENCY_PERCENT;
+    g_app.fanUnreturned = emergencyRefused ? FAN_UNRETURNED_UNCOOLED : FAN_UNRETURNED_AT_MAXIMUM;
     if (emergencyRefused) { set_message(detail, size, "refused"); return false; }
+    g_app.fanIsAuto = false;
+    g_app.activeFanMode = FAN_MODE_FIXED;
+    g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
     return true;
 }
 static void stop_fan_curve_runtime() {
@@ -395,6 +401,63 @@ static int run_failed_write_fan_cases() {
     resetFanPolicyUnsupported = true;
     if (!service_end_fan_runtime_cooled("test:", detail, sizeof(detail), &forced) || forced ||
         manualWrites || g_app.fanFixedRuntimeActive) return 15095;
+    return 0;
+}
+
+// A fan neither side took is tried again until one does, and stays owned.
+static int run_unreturned_fan_cases() {
+    reset(true);
+    own_running_curve(true);
+    autoRefused = emergencyRefused = true;
+    escalate_fan_runtime_failure("Fan curve runtime apply failed", "scripted");
+    if (g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED || autoWrites != 1 ||
+        g_serviceFanFault.handback != SERVICE_FAN_HANDBACK_FAILED) return 15369;
+    const gc_u32 failedSerial = g_serviceFanFault.serial;
+    service_retry_unreturned_fan();
+    service_retry_unreturned_fan();
+    if (autoWrites != 3 || manualWrites != 3 || g_serviceFanFault.serial != failedSerial) return 15369;
+    autoRefused = false;
+    service_retry_unreturned_fan();
+    if (autoWrites != 4 || g_app.fanUnreturned != FAN_UNRETURNED_NONE || g_serviceActiveDesired.hasFan ||
+        !g_serviceActiveDesired.hasPowerLimit || g_serviceFanFault.serial == failedSerial ||
+        g_serviceFanFault.handback != SERVICE_FAN_HANDBACK_DRIVER_AUTO ||
+        !service_fan_fault_wire_valid(&g_serviceFanFault)) return 15369;
+    service_retry_unreturned_fan();
+    if (autoWrites != 4) return 15369;
+    // Maximum cooling ends the attempts too, and stays owned.
+    reset(true);
+    own_running_curve(false);
+    autoRefused = emergencyRefused = true;
+    escalate_fan_runtime_failure("Fan curve runtime apply failed", "scripted");
+    emergencyRefused = false;
+    service_retry_unreturned_fan();
+    service_retry_unreturned_fan();
+    if (autoWrites != 2 || g_app.fanUnreturned != FAN_UNRETURNED_AT_MAXIMUM ||
+        g_serviceFanFault.handback != SERVICE_FAN_HANDBACK_EMERGENCY_MAX ||
+        g_serviceActiveDesired.fanPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15370;
+    // Another selected GPU is left alone.
+    g_app.fanUnreturned = FAN_UNRETURNED_UNCOOLED;
+    g_app.selectedGpu.pciBus = 9;
+    service_retry_unreturned_fan();
+    if (autoWrites != 2) return 15370;
+    // A rollback that could not return the fan keeps it as intent and on record.
+    reset(true);
+    disabledCalls = 0;
+    autoRefused = emergencyRefused = true;
+    service_force_emergency_fan("test:", "refused");
+    service_disable_automatic_restore_keeping_fan(7, "rolled back");
+    if (disabledCalls != 1 || !disabledKeepingFan || !service_owned_fan_is_non_auto() ||
+        g_serviceActiveDesired.fanPercent != FAN_RUNTIME_EMERGENCY_PERCENT || !g_serviceActiveDesiredGpu.valid ||
+        g_serviceFanFault.handback != SERVICE_FAN_HANDBACK_FAILED || service_shutdown_owned_fan()) return 15371;
+    // A profile that applies by itself leaves a stalled fan and its warning alone.
+    DesiredSettings profile = {};
+    profile.hasFan = profile.hasPowerLimit = true;
+    profile.fanMode = FAN_MODE_CURVE;
+    if (service_withhold_stalled_fan(&profile, "test") || !profile.hasFan) return 15372;
+    g_serviceFanFault.kind = SERVICE_FAN_FAULT_STALL;
+    if (!service_withhold_stalled_fan(&profile, "test") || profile.hasFan || !profile.hasPowerLimit ||
+        g_serviceFanFault.kind != SERVICE_FAN_FAULT_STALL ||
+        fan_fault_withholds_fan(true, true, true) || fan_fault_withholds_fan(true, false, false)) return 15372;
     return 0;
 }
 
@@ -773,6 +836,7 @@ static int run() {
     if (autoWrites != 1 || g_serviceFanFault.kind != SERVICE_FAN_FAULT_REPEATED_FAILURES)
         return 12868;
     if (int stall = run_stall_cases()) return stall;
+    if (int unreturned = run_unreturned_fan_cases()) return unreturned;
     if (int standby = run_standby_stash_cases()) return standby;
     DeleteCriticalSection(&g_appLock);
     return 0;
@@ -799,7 +863,41 @@ static void set_message(char* out, size_t size, const char* format, ...) {
 #include "main_runtime_nvml_fans.cpp"
 #undef Sleep
 
+// The emergency duty: fan by fan, never taken back.
+static unsigned int emergencyPct[MAX_GPU_FANS];
+static bool refuseFirstFan;
+static int run_emergency() {
+    g_app = {};
+    g_nvml_api = {};
+    writes = 0;
+    for (unsigned int& pct : emergencyPct) pct = 30;
+    g_nvml_api.getNumFans = [](nvmlDevice_t, unsigned int* out) -> nvmlReturn_t { *out = 3; return NVML_SUCCESS; };
+    g_nvml_api.setDefaultFanSpeed = [](nvmlDevice_t, unsigned int) -> nvmlReturn_t { ++writes; return NVML_SUCCESS; };
+    g_nvml_api.setFanSpeed = [](nvmlDevice_t, unsigned int fan, unsigned int pct) -> nvmlReturn_t {
+        if (refuseFirstFan && fan == 0) return NVML_ERROR_UNKNOWN;
+        emergencyPct[fan] = pct;
+        return NVML_SUCCESS;
+    };
+    // The fans still turn slowly and the policy cannot be read; the commanded
+    // value is what counts.
+    g_nvml_api.getFanSpeed = [](nvmlDevice_t, unsigned int, unsigned int* pct) -> nvmlReturn_t { *pct = 30; return NVML_SUCCESS; };
+    g_nvml_api.getTargetFanSpeed = [](nvmlDevice_t, unsigned int fan, unsigned int* target) -> nvmlReturn_t {
+        *target = emergencyPct[fan];
+        return NVML_SUCCESS;
+    };
+    char detail[192]{};
+    refuseFirstFan = true;
+    if (nvml_force_fans_to_maximum(detail, sizeof(detail)) || emergencyPct[0] != 30 || emergencyPct[1] != 100 ||
+        emergencyPct[2] != 100 || writes || g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED ||
+        !std::strstr(detail, "fan 1 of 3 refused it")) return 15367;
+    refuseFirstFan = false;
+    if (!nvml_force_fans_to_maximum(detail, sizeof(detail)) || emergencyPct[0] != 100 || writes ||
+        g_app.fanIsAuto || g_app.fanUnreturned != FAN_UNRETURNED_AT_MAXIMUM) return 15368;
+    return 0;
+}
+
 static int run() {
+    if (int emergency = run_emergency()) return emergency;
     g_app = {};
     g_nvml_api = {};
     count = 2;

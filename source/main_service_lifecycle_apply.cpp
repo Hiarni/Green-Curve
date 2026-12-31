@@ -516,6 +516,7 @@ static void service_lifecycle_attempt_logon() {
             break;
         }
         writeAuthorized = true;
+        service_withhold_stalled_fan(&desired, "logon profile");
 
         bool hadPreviousIntent = g_serviceHasActiveDesired;
         GpuAdapterInfo previousRestoreTarget =

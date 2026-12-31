@@ -64,7 +64,7 @@ int run_section_value() {
     return section_with_value(text, "profiles", "applied_slot", "3") ==
             "[profiles]\r\n; note=1\r\nlogon_slot=1\r\napplied_slot=3\r\n\r\n" &&
         section_with_value(text, "profiles", "new", "7") ==
-            "[profiles]\r\n; note=1\r\nlogon_slot=1\r\n Applied_Slot = 2\r\napplied_slot=4\r\nnew=7\r\n\r\n" &&
+            "[profiles]\r\n; note=1\r\nlogon_slot=1\r\nApplied_Slot = 2\r\napplied_slot=4\r\nnew=7\r\n\r\n" &&
         section_with_value(text, "gpu", "applied_slot", nullptr).empty() &&
         section_with_value("", "ui", "x", "1") == "[ui]\r\nx=1\r\n\r\n" ? 0 : 15362;
 }

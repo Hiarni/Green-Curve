@@ -172,7 +172,7 @@ static void service_runtime_pulse() {
     bool curveActive = g_app.fanCurveRuntimeActive;
     bool fixedActive = g_app.fanFixedRuntimeActive;
     LeaveCriticalSection(&g_appLock);
-    if (!curveActive && !fixedActive) return;
+    if (!curveActive && !fixedActive && g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return;
     ULONGLONG now = GetTickCount64();
     bool logPulse = g_serviceRuntimeLastPulseLogTickMs == 0 ||
         now - g_serviceRuntimeLastPulseLogTickMs >= SERVICE_RUNTIME_NOISY_LOG_INTERVAL_MS;
@@ -231,6 +231,11 @@ static void service_runtime_pulse() {
         if (logPulse) {
             debug_log("service_runtime_pulse: reapply active, skipping fan tick\n");
         }
+        return;
+    }
+
+    if (!curveActive && !fixedActive) {
+        service_retry_unreturned_fan();
         return;
     }
 
@@ -329,6 +334,8 @@ static DWORD WINAPI service_fan_runtime_thread_proc(void*) {
         else if (fanCurveRuntimeActive) {
             waitMs = pollIntervalMs;
             if (waitMs < 250) waitMs = 250;
+        } else if (g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED) {
+            waitMs = FAN_UNRETURNED_RETRY_INTERVAL_MS;
         }
         // A new interval or mode logs at once; the identical wait before every
         // tick is counted into one summary per window.  This thread only.

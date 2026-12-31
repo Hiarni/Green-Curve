@@ -284,6 +284,27 @@ static bool service_ownership_handback_superseded_by_reset_locked() {
     return true;
 }
 
+// The clocks wait until the VF curve can be read; the fan needs only NVML.  The
+// marker counts this try like a full one while it writes (a hang must not
+// repeat forever) and stays for the rest.  Runtime lock held.
+static void service_ownership_handback_fan_first(const char* origin) {
+    const ServiceOwnershipMarker& marker = g_serviceHandbackMarker;
+    char detail[128] = {};
+    if (!marker.targetGpu.valid || !g_app.selectedGpu.valid || nvml_crash_recovery_active() ||
+        !gpu_adapter_is_same_write_target(&marker.targetGpu, &g_app.selectedGpu, g_app.adapterCount) ||
+        !nvml_read_fans(detail, sizeof(detail)) || g_app.fanIsAuto) return;
+    ServiceOwnershipMarker inFlight = marker;
+    inFlight.handbackAttempts = marker.handbackAttempts + 1u;
+    if (!service_ownership_marker_store(&inFlight)) return;
+    set_last_apply_phase("ownership handback: fan ahead of the clocks");
+    const bool returned = nvml_set_fan_auto(detail, sizeof(detail));
+    const bool forced = !returned && nvml_force_fans_to_maximum(detail, sizeof(detail));
+    inFlight.handbackAttempts = marker.handbackAttempts;
+    service_ownership_marker_store(&inFlight);
+    debug_log("ownership handback (%s): fan ahead of the clocks auto=%d maximum=%d %s\n",
+        origin, returned ? 1 : 0, forced ? 1 : 0, detail);
+}
+
 // Runtime lock held.  Returns true when nothing is pending or the handback
 // completed.  `*writeAttemptedOut` distinguishes "not ready yet" (retry on the
 // next readiness cue) from a terminal outcome.
@@ -301,6 +322,7 @@ static bool service_ownership_handback_run_locked(const char* origin,
     if (!hardware_initialize(detail, detailSize) || g_app.deviceRemoved) {
         debug_log("ownership handback (%s): GPU not ready; stays pending: %s\n",
             origin, detail && detail[0] ? detail : "device removed");
+        if (!g_app.deviceRemoved) service_ownership_handback_fan_first(origin);
         return false;
     }
     if (g_serviceHandbackMarker.targetGpu.valid) {
@@ -364,8 +386,7 @@ static bool service_ownership_handback_run_locked(const char* origin,
         } else if (fan_runtime_escalation_after_auto_restore(false) ==
                    FAN_RUNTIME_ESCALATION_EMERGENCY_MAX) {
             char emergencyDetail[128] = {};
-            bool emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT,
-                nullptr, emergencyDetail, sizeof(emergencyDetail));
+            bool emergencyOk = nvml_force_fans_to_maximum(emergencyDetail, sizeof(emergencyDetail));
             debug_log("ownership handback (%s): driver auto fan refused (%s);"
                       " forced %d%% ok=%d\n", origin,
                 fanDetail[0] ? fanDetail : "unknown", FAN_RUNTIME_EMERGENCY_PERCENT,
@@ -384,6 +405,8 @@ static bool service_ownership_handback_run_locked(const char* origin,
         debug_log("ownership handback (%s): reset to stock ok=%d attempted=%d detail=%s\n",
             origin, resetOk ? 1 : 0, resetAttempted ? 1 : 0,
             resetDetail[0] ? resetDetail : "none");
+        // The Reset asks the driver once more, and may have been heard.
+        if (!fanOk && g_app.fanUnreturned == FAN_UNRETURNED_NONE) fanOk = true;
     }
     g_serviceHandbackRunning = false;
 
@@ -417,6 +440,7 @@ static bool service_ownership_handback_run_locked(const char* origin,
     debug_log("ownership handback (%s): %s scope=%s\n", origin,
         success ? "complete" : "FAILED", ownership_handback_scope_name(scope));
     service_ownership_handback_finish_locked();
+    if (!fanOk) service_publish_unreturned_fan("the fan could not be handed back after an unexpected stop");
     return success;
 }
 

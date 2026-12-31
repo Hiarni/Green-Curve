@@ -110,6 +110,15 @@ struct FanRuntimeFailureDecision {
 static const unsigned int FAN_RUNTIME_DEFAULT_FAILURE_LIMIT = 3;
 static const int FAN_RUNTIME_EMERGENCY_PERCENT = 100;
 
+// A fan the driver refused to take back.  UNCOOLED: not every fan is known to
+// run at the emergency duty either, so the service keeps trying.
+enum FanUnreturnedState {
+    FAN_UNRETURNED_NONE = 0,
+    FAN_UNRETURNED_AT_MAXIMUM,
+    FAN_UNRETURNED_UNCOOLED,
+};
+static const unsigned int FAN_UNRETURNED_RETRY_INTERVAL_MS = 3000;
+
 static inline FanRuntimeFailureDecision fan_runtime_observe_result(
     unsigned int previousFailureCount, FanRuntimeOutcome outcome,
     unsigned int failureLimit) {

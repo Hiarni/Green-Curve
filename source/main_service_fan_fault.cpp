@@ -99,6 +99,20 @@ static void service_fan_fault_clear(const char* reason, bool clearStandbyStash =
             reason ? reason : "unspecified");
 }
 
+// For every automatic profile write, right before it.  Takes g_appLock.
+static bool service_withhold_stalled_fan(DesiredSettings* desired, const char* origin) {
+    EnterCriticalSection(&g_appLock);
+    const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
+    LeaveCriticalSection(&g_appLock);
+    if (!fan_fault_withholds_fan(stalled, false, desired->hasFan)) return false;
+    desired->hasFan = false;
+    desired->fanAuto = true;
+    desired->fanMode = FAN_MODE_AUTO;
+    desired->fanPercent = 0;
+    debug_log("fan fault: %s keeps the fan with the driver, a stall is on record\n", origin);
+    return true;
+}
+
 // Called by the runtime handback in the service process, WITHOUT g_appLock and
 // with the service runtime lock held (the fan worker's pulse, or the runtime
 // start inside an Apply), which is what serializes the owned intent.

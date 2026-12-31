@@ -40,13 +40,7 @@ static bool service_reset_fan_to_driver(char* detail, size_t detailSize) {
 // with no runtime raising it: force maximum cooling instead.
 static bool service_force_emergency_fan(const char* context, const char* autoDetail) {
     char emergencyDetail[192] = {};
-    const bool emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT,
-        nullptr, emergencyDetail, sizeof(emergencyDetail));
-    if (emergencyOk) {
-        g_app.fanIsAuto = false;
-        g_app.activeFanMode = FAN_MODE_FIXED;
-        g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
-    }
+    const bool emergencyOk = nvml_force_fans_to_maximum(emergencyDetail, sizeof(emergencyDetail));
     debug_log("%s fan Auto failed (%s); emergency %d%% ok=%d (%s)\n", context,
         autoDetail, FAN_RUNTIME_EMERGENCY_PERCENT, emergencyOk ? 1 : 0, emergencyDetail);
     return emergencyOk;
@@ -93,9 +87,69 @@ static void service_reset_retain_running_fan() {
         g_app.activeFanFixedPercent, &g_app.activeFanCurve);
 }
 
+// Makes a fan nobody controls visible and owned: the record the window warns
+// from, and the emergency duty as intent.  Without that a stop would report
+// success, and choosing another GPU would replace the only note that this one
+// still has a manual fan.  Runtime lock held, g_appLock not.
+static void service_publish_unreturned_fan(const char* summary) {
+    if (g_app.fanUnreturned == FAN_UNRETURNED_NONE) return;
+    EnterCriticalSection(&g_appLock);
+    ServiceFanFault fault = g_serviceFanFault;
+    LeaveCriticalSection(&g_appLock);
+    if (fault.kind == SERVICE_FAN_FAULT_NONE) {
+        fault = ServiceFanFault{};
+        fault.kind = SERVICE_FAN_FAULT_REPEATED_FAILURES;
+        fault.serial = 1;  // publishing numbers it
+        StringCchCopyA(fault.detail, ARRAY_COUNT(fault.detail), summary);
+    }
+    fault.handback = g_app.fanUnreturned == FAN_UNRETURNED_AT_MAXIMUM
+        ? SERVICE_FAN_HANDBACK_EMERGENCY_MAX : SERVICE_FAN_HANDBACK_FAILED;
+    service_fan_runtime_handback_publish(&fault);
+}
+
+// The fan worker's turn while no duty is regulated.  A driver that answered
+// nothing for a while took neither Auto nor maximum cooling; without another
+// try the fan would keep its last low duty until someone presses Apply.
+static void service_retry_unreturned_fan() {
+    if (g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return;
+    if (g_serviceActiveDesiredGpu.valid && g_app.selectedGpu.valid &&
+        !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount)) {
+        debug_log("fan return: waiting, the selected GPU is not the one with the open fan\n");
+        return;
+    }
+    static unsigned int s_failed = 0;
+    char autoDetail[128] = {}, emergencyDetail[192] = {};
+    const bool returned = nvml_set_fan_auto(autoDetail, sizeof(autoDetail));
+    if (returned) {
+        g_app.fanIsAuto = true;
+        g_app.activeFanMode = FAN_MODE_AUTO;
+        g_app.activeFanFixedPercent = 0;
+    } else if (!nvml_force_fans_to_maximum(emergencyDetail, sizeof(emergencyDetail))) {
+        // Every try costs a line only while it is news.
+        if (++s_failed <= 3 || s_failed % 100 == 0)
+            debug_log("fan return: attempt %u failed, auto=%s maximum=%s\n",
+                s_failed, autoDetail, emergencyDetail);
+        return;
+    }
+    debug_log("fan return: %s after %u failed attempt(s)\n",
+        returned ? "the driver has the fan again" : "every fan runs at maximum", s_failed);
+    s_failed = 0;
+    EnterCriticalSection(&g_appLock);
+    ServiceFanFault fault = g_serviceFanFault;
+    LeaveCriticalSection(&g_appLock);
+    if (fault.kind == SERVICE_FAN_FAULT_NONE) {
+        fault.kind = SERVICE_FAN_FAULT_REPEATED_FAILURES;
+        fault.serial = 1;
+        StringCchCopyA(fault.detail, ARRAY_COUNT(fault.detail), "the driver answered again");
+    }
+    fault.handback = returned ? SERVICE_FAN_HANDBACK_DRIVER_AUTO : SERVICE_FAN_HANDBACK_EMERGENCY_MAX;
+    service_fan_runtime_handback_publish(&fault);
+}
+
 // A failed write retires the clock intent and its profile identity.  An Apply
 // that stopped before its rollback still has a live fan runtime: keep that and
-// only that, because retiring it too would leave the duty unregulated.
+// only that, because retiring it too would leave the duty unregulated.  A fan
+// the rollback could not return stays owned the same way.
 static void service_disable_automatic_restore_keeping_fan(DWORD lockoutReason,
     const char* context) {
     const bool fanRunning = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
@@ -106,5 +160,9 @@ static void service_disable_automatic_restore_keeping_fan(DWORD lockoutReason,
         debug_log("automatic restore: failed write left the %s fan runtime live; keeping it\n",
             g_app.fanCurveRuntimeActive ? "curve" : "fixed");
     }
-    service_disable_automatic_restore(lockoutReason, context, fanRunning);
+    const bool fanUnreturned = !fanRunning && g_app.fanUnreturned != FAN_UNRETURNED_NONE;
+    if (fanUnreturned)
+        service_reset_retain_owned_fan(FAN_MODE_FIXED, FAN_RUNTIME_EMERGENCY_PERCENT, nullptr);
+    service_disable_automatic_restore(lockoutReason, context, fanRunning || fanUnreturned);
+    if (fanUnreturned) service_publish_unreturned_fan("a failed change could not hand the fan back");
 }
