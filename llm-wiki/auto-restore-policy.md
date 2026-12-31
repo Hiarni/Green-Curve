@@ -114,6 +114,13 @@ instance in the same boot provably owned.** Pure decision in
   30 s without progress (`service_wedge_watchdog_policy.h`) takes the existing
   `service_emergency_restart_from_poisoned_runtime()` path. A wedged Apply
   therefore now ends, after the restart, in the crash handback to stock.
+  Snapshot, telemetry, capture and file requests carry the same scope
+  (2026-12-31), so a hang while only reading is noticed too.
+- **A stop is bounded the same way:** the watchdog loop has ended by then, so
+  `main_service_stop_wait.h` waits for the lifecycle worker, the pipe workers
+  and the runtime lock in slices, keeps the SCM checkpoint moving and gives up
+  by the watchdog's own rule. It then stops with an error code and leaves the
+  ownership marker, so the next start returns what was owned (15196).
 - **User-visible:** `SERVICE_AUTO_RESTORE_LOCKOUT_HANDBACK_INCOMPLETE` (protocol
   v28) is announced by the Windows GUI ("Service stopped unexpectedly; GPU
   may not be at stock. Press Reset."); since v29 a failed automatic apply is
@@ -483,6 +490,10 @@ This uses a nonce-bound controlled-restart protocol, not a reusable marker:
 1. Before committing to exit, the service launches the minimal
    `--recovery-restart-helper` with a protected snapshot, random nonce, and the
    previous process identity.
+   The prepared restart wakes only `service_main`
+   (`g_serviceRestartWakeEvent`), never the workers' stop event: an explicit
+   Apply or Reset may still call it off, which is decided under the runtime
+   lock (`service_internal_restart_was_called_off`, 15197).
 2. The old service reports `SERVICE_STOP_PENDING` and exits with the dedicated
    controlled-recovery exit code. It never self-publishes `SERVICE_STOPPED`:
    SCM owns that final transition after the old dispatcher is fully detached.

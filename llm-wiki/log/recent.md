@@ -5,6 +5,20 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Service follow-ups after 0.35.0
+
+- **Hangs:** reads run inside the watchdog's scope and a stop no longer waits
+  forever; a called-off restart leaves the workers alone
+  (`auto-restore-policy.md`, 15196, 15197).
+- **Mutations that were never sent** say that nothing was changed instead of an
+  unknown outcome (`service_client_mutation_may_have_run`, 15193-15195).
+- **Late logon handoff:** after the LUID is aligned with the session, the logon
+  is compared with the last served one again before anything is applied.
+- **Sensor values** are read before a snapshot file is written and dropped when
+  another GPU is selected.
+- **Update reservation:** its release signals the lifecycle worker, so work that
+  was held back runs.
+
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 
 - **Failed-Apply rollback fan rule:** `rollback_to_safe_defaults()` stops the fan
