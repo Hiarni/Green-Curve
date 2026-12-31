@@ -124,6 +124,16 @@ int mutation_answer_cases() {
     // Shared profile 3 is only loaded: a pick of slot 2 stays that slot, and going back to shared 1 names 1.
     if (shared(SERVICE_PROFILE_SOURCE_USER_SLOT, 2, 3, false) || shared(SERVICE_PROFILE_SOURCE_AD_HOC, 0, 3, false) ||
         !shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 1, 3, true) || shared(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 6, 3, false)) return 15357;
+    // 15420: going back names the machine default as the shared profile it is; an
+    // account limited to shared profiles resets where it could not apply.
+    const auto back = [](ServiceProfileSource source, int slot, bool only) { return service_way_back(true, source, slot, 5, only); };
+    const ServiceWayBack machine = back(SERVICE_PROFILE_SOURCE_MACHINE_SLOT, 1, true);
+    if (machine.reset || machine.source != SERVICE_PROFILE_SOURCE_SHARED_SLOT || machine.slot != 1) return 15420;
+    if (!back(SERVICE_PROFILE_SOURCE_AD_HOC, 0, true).reset || !back(SERVICE_PROFILE_SOURCE_USER_SLOT, 2, true).reset ||
+        back(SERVICE_PROFILE_SOURCE_SHARED_SLOT, 3, true).reset || !service_way_back(false, SERVICE_PROFILE_SOURCE_NONE, 0, 5, false).reset) return 15420;
+    const ServiceWayBack own = back(SERVICE_PROFILE_SOURCE_USER_SLOT, 2, false), typed = back(SERVICE_PROFILE_SOURCE_AD_HOC, 0, false);
+    if (own.reset || own.source != SERVICE_PROFILE_SOURCE_USER_SLOT || own.slot != 2 || typed.reset ||
+        typed.source != SERVICE_PROFILE_SOURCE_AD_HOC || typed.slot != 0) return 15420;
     return 0;
 }
 

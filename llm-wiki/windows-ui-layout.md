@@ -1152,9 +1152,13 @@ covers. The real dialog flow has not been exercised on a window.
   nothing was active.
 - Going back waits for a restarting card and a running write. Another selected
   card, a newer write or newer tuning from elsewhere ends the question. Input
-  typed after the Apply survives going back. An Apply whose result the window
+  typed after the Apply survives going back. `service_way_back()` names the source:
+  the machine default goes back as the shared profile it is, and an account
+  limited to shared profiles resets when something else ran before. An Apply whose result the window
   could not take over (driver restart, no answer) is asked about from the poll
-  tick once the state is read again. Closing the program waits for the answer;
+  tick once the state is read again; the same goes for a way back that did not
+  reach the service. Closing the program waits for the answer, and for a card
+  that restarts at most 30 s (`gui_close_waits_for_card`);
   signing out sends the way back from `WM_ENDSESSION`. A warning about the same Apply is
   shown after the answer. "Take back" has the focus, so a blind Enter is safe.
 - `[ui] confirm_apply`; "Do not ask again" switches it off, the Profiles menu

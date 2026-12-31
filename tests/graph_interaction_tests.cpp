@@ -11,6 +11,7 @@
 
 #include "editor_undo_policy.h"
 #include "graph_interaction_policy.h"
+#include "gui_mutation_queue_policy.h"
 #include "keep_settings_policy.h"
 #include "new_card_policy.h"
 #include "profile_name_policy.h"
@@ -87,6 +88,17 @@ int run_keep_settings_tests() {
     // Something newer from elsewhere stays; before the time is up nothing is decided.
     if (keep_settings_step(true, true, true, false, true) != KEEP_SETTINGS_DROP || keep_settings_step(false, true, true, false, true) != KEEP_SETTINGS_WAIT ||
         keep_settings_step(true, true, false, false, true) != KEEP_SETTINGS_WAIT) return 15415;
+    // A Reset from elsewhere is newer, settings given up after a crash are not.
+    if (!keep_settings_newer(false, false, false) || keep_settings_newer(false, false, true) || keep_settings_newer(true, false, false) ||
+        !keep_settings_newer(true, true, true)) return 15415;
+    if (keep_settings_late_over(60000, false, 0) || keep_settings_late_over(60000, true, 5000) || !keep_settings_late_over(60000, true, 15001) ||
+        !keep_settings_late_over(120001, false, 0)) return 15415;
+    // Closing waits for a card that restarts, not for one that is gone.
+    if (!gui_close_waits_for_card(true, 29999) || gui_close_waits_for_card(true, 30000) || gui_close_waits_for_card(false, 0)) return 15415;
+    // The pipe was gone when the way back was sent: nothing ran, so it is tried again.
+    if (!gui_mutation_not_reached(true, true, false, false) || gui_mutation_not_reached(true, true, false, true) ||
+        gui_mutation_not_reached(true, true, true, false) || !gui_mutation_not_reached(false, true, true, true) ||
+        !gui_mutation_not_reached(true, false, false, false)) return 15415;
     // The driver restarted during the Apply: the question still comes.
     if (!keep_settings_ask_later(false, true, false, false) || !keep_settings_ask_later(false, false, true, false) ||
         !keep_settings_ask_later(false, false, false, true) || keep_settings_ask_later(true, true, true, true) ||

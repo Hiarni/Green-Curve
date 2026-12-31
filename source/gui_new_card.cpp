@@ -16,7 +16,8 @@ static GuiNewCard g_newCard;
 static NewCardWriteTest g_newCardTest = NEW_CARD_TEST_NONE;
 static NewCardWriteTest g_newCardResult = NEW_CARD_TEST_NONE;  // told once everything is restored
 static int g_newCardPoint = -1, g_newCardBeforeMhz = 0, g_newCardBeforeOffsetKhz = 0;
-static bool g_newCardRestoreSent = false;
+static bool g_newCardRestoreSent = false, g_newCardRestoreRepeated = false;
+static ULONGLONG g_newCardRestoringSince = 0;
 static std::unique_ptr<DesiredSettings> g_newCardBefore;
 static ServiceProfileSource g_newCardBeforeSource = SERVICE_PROFILE_SOURCE_NONE;
 static int g_newCardBeforeSlot = 0;
@@ -60,14 +61,33 @@ static bool gui_new_card_foreign_settings() {
     return foreign;
 }
 
-// The value of the test is still what applies.
-static bool gui_new_card_test_value_stays() {
+// The settings that apply now still hold the value of the test.
+static bool gui_new_card_test_value_active() {
     if (g_newCardPoint < 0) return false;
     const DesiredSettings& active = g_app.serviceActiveDesired;
-    return g_app.freqOffsets[g_newCardPoint] != g_newCardBeforeOffsetKhz || (g_app.serviceActiveDesiredValid &&
+    return (g_app.serviceActiveDesiredValid &&
         active.hasCurvePoint[g_newCardPoint] && (int)active.curvePointMHz[g_newCardPoint] == g_newCardBeforeMhz - NEW_CARD_TEST_STEP_MHZ &&
         !(g_newCardBefore && g_newCardBefore->hasCurvePoint[g_newCardPoint] &&
           g_newCardBefore->curvePointMHz[g_newCardPoint] == active.curvePointMHz[g_newCardPoint]));
+}
+
+// After a restore that failed, the card itself counts too.
+static bool gui_new_card_test_value_stays() {
+    return g_newCardPoint >= 0 && (g_app.freqOffsets[g_newCardPoint] != g_newCardBeforeOffsetKhz || gui_new_card_test_value_active());
+}
+
+// The restore waits for a card or a service that may not come back.
+static bool gui_new_card_may_give_up() {
+    return g_newCardTest == NEW_CARD_TEST_RESTORING && !g_newCardRestoreSent && !gui_mutation_queue_busy() &&
+        (g_newCardRestoreRepeated || !gui_service_model_ready(&g_app.guiServiceModel)) &&
+        !gui_close_waits_for_card(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning,
+            GetTickCount64() - g_newCardRestoringSince);
+}
+
+static void gui_new_card_begin_restoring() {
+    g_newCardTest = NEW_CARD_TEST_RESTORING;
+    g_newCardRestoreSent = g_newCardRestoreRepeated = false;
+    g_newCardRestoringSince = GetTickCount64();
 }
 
 static void gui_new_card_refresh() {
@@ -94,9 +114,7 @@ static void gui_new_card_refresh() {
     gui_set_window_enabled_if_changed(d.start, facts.curvePlausible && !foreign && !gui_new_card_running() &&
         g_newCardTest != NEW_CARD_TEST_PASSED && gui_service_model_ready(&g_app.guiServiceModel) && !g_app.applyInFlight);
     gui_set_window_enabled_if_changed(d.report, !gui_new_card_running());
-    // Also while a restore waits for a service that does not run any more.
-    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running() || (g_newCardTest == NEW_CARD_TEST_RESTORING &&
-        !gui_mutation_queue_busy() && !(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning)));
+    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running() || gui_new_card_may_give_up());
     gui_set_window_text_if_changed(d.later, g_newCardTest == NEW_CARD_TEST_NONE || gui_new_card_running() ? "Later" : "Close");
     for (int i = 0; i < 5; ++i) InvalidateRect(GetDlgItem(d.hwnd, NEW_CARD_MARK + i), nullptr, FALSE);
 }
@@ -147,28 +165,29 @@ static void gui_new_card_start_test() {
 static bool gui_new_card_send_restore() {
     char status[512] = {};
     bool queued = false;
-    if (!g_newCardBefore) {
+    const ServiceWayBack back = service_way_back(g_newCardBefore != nullptr, g_newCardBeforeSource, g_newCardBeforeSlot,
+        CONFIG_NUM_SLOTS, g_app.restrictPolicyActive && !g_app.currentUserIsLocalAdmin);
+    if (back.reset) {
         queued = gui_mutation_queue_reset(status, sizeof(status), GUI_MUTATION_CONTEXT_NEW_CARD_TEST);
     } else {
         desired_prepare_replacement_request(g_newCardBefore.get());
-        const bool slot = service_profile_metadata_claims_slot((unsigned int)g_newCardBeforeSource, g_newCardBeforeSlot, CONFIG_NUM_SLOTS);
         // Names the profile from before, not the one that is loaded in the editor.
         const int loaded = g_app.loadedSharedSlot;
         g_app.loadedSharedSlot = 0;
         queued = gui_mutation_queue_apply(g_newCardBefore.get(), true, SERVICE_APPLY_ORIGIN_GUI,
-            slot ? g_newCardBeforeSource : SERVICE_PROFILE_SOURCE_AD_HOC, slot ? g_newCardBeforeSlot : 0,
+            back.source, back.slot,
             GUI_MUTATION_CONTEXT_NEW_CARD_TEST, "new card restore", status, sizeof(status));
         g_app.loadedSharedSlot = loaded;
     }
-    debug_log("new card: restore queued=%d reset=%d %s\n", queued ? 1 : 0, g_newCardBefore ? 0 : 1, status);
+    debug_log("new card: restore queued=%d reset=%d %s\n", queued ? 1 : 0, back.reset ? 1 : 0, status);
     return queued;
 }
 
-// Without the service nothing can be restored, and the windows must still close.
+// The windows must still close when nothing can be restored.
 static bool gui_new_card_blocks_close() {
-    if (g_newCardTest == NEW_CARD_TEST_RESTORING && !gui_mutation_queue_busy() &&
-        !(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning)) {
-        debug_log("new card: closing without the service, the test value stays\n");
+    if (gui_new_card_may_give_up()) {
+        debug_log("new card: closing without the restore, the card did not come back in %llu ms\n",
+            GetTickCount64() - g_newCardRestoringSince);
         gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED);
     }
     return gui_new_card_running();
@@ -202,7 +221,7 @@ static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, b
         // A newer choice ran between the test and its restore.
         if (succeeded && g_newCardTest == NEW_CARD_TEST_RESTORING && !g_newCardRestoreSent) {
             debug_log("new card: a newer operation replaced the test value\n");
-            gui_new_card_finish(gui_new_card_test_value_stays() && work.kind != GUI_MUTATION_RESET ? NEW_CARD_TEST_NOT_RESTORED : g_newCardResult);
+            gui_new_card_finish(gui_new_card_test_value_active() && work.kind != GUI_MUTATION_RESET ? NEW_CARD_TEST_NOT_RESTORED : g_newCardResult);
         }
         return false;
     }
@@ -214,7 +233,7 @@ static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, b
         debug_log("new card: read back point=%d clock=%d->%d MHz offset=%d->%d kHz success=%d %s\n", g_newCardPoint, g_newCardBeforeMhz,
             after, g_newCardBeforeOffsetKhz, g_app.freqOffsets[g_newCardPoint], succeeded ? 1 : 0, result);
         // Also after a refused write: a part of it may have arrived.
-        g_newCardTest = NEW_CARD_TEST_RESTORING;
+        gui_new_card_begin_restoring();
         gui_new_card_try_restore(true);
         gui_new_card_refresh();
         return false;
@@ -226,6 +245,7 @@ static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, b
         case NEW_CARD_RESTORE_AGAIN:
             debug_log("new card: the restore did not reach the card, it is sent again: %s\n", result);
             g_newCardRestoreSent = false;
+            g_newCardRestoreRepeated = true;
             break;
     }
     return succeeded;
@@ -234,8 +254,7 @@ static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, b
 // A write of the test left the queue without being sent; the timer goes on.
 static void gui_new_card_on_superseded() {
     if (g_newCardTest == NEW_CARD_TEST_WRITING) g_newCardResult = NEW_CARD_TEST_REFUSED;
-    if (gui_new_card_running()) g_newCardTest = NEW_CARD_TEST_RESTORING;
-    g_newCardRestoreSent = false;
+    if (gui_new_card_running()) gui_new_card_begin_restoring();
 }
 
 static std::string gui_new_card_report() {

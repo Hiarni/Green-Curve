@@ -24,6 +24,8 @@ static bool g_keepSettingsReverting = false;
 static std::unique_ptr<DesiredSettings> g_keepSettingsAsked;  // what the question is about
 static unsigned int g_keepSettingsDraftEdits = 0;  // input typed after that Apply is newer than the way back
 static ULONGLONG g_keepSettingsLateSince = 0;      // an Apply that still has to be asked about
+static ULONGLONG g_keepSettingsLateReady = 0;      // since when the card is back for that
+static ULONGLONG g_keepSettingsCloseSince = 0;     // Green Curve was told to close with an answer missing
 static bool g_keepSettingsOwesOwner = false;       // the main window is still off, behind a message
 enum { KEEP_DLG_HEADING = 100, KEEP_DLG_TEXT = 101, KEEP_DLG_BAR = 102, KEEP_DLG_KEEP = 103, KEEP_DLG_REVERT = 104,
        KEEP_DLG_NEVER = 105, KEEP_DLG_TIMER = 1 };
@@ -45,7 +47,7 @@ static void gui_keep_settings_set_enabled(bool enabled) {
 
 // Called when Apply is pressed, before anything is sent.
 static void gui_keep_settings_note_before() {
-    g_keepSettingsLateSince = 0;
+    g_keepSettingsLateSince = g_keepSettingsCloseSince = 0;
     g_keepSettingsBefore.reset(g_app.serviceActiveDesiredValid
         ? new DesiredSettings(g_app.serviceActiveDesired) : nullptr);
     g_keepSettingsBeforeSource = g_app.serviceActiveProfileSource;
@@ -63,11 +65,11 @@ static void gui_keep_settings_close(const char* why) {
 // from, which the service checks against its own record.  Null: a reset.
 static std::unique_ptr<DesiredSettings> gui_keep_settings_way_back(ServiceProfileSource* source, int* slot) {
     g_app.loadedSharedSlot = 0;  // it named the settings that are taken back
-    const bool named = g_keepSettingsBefore && service_profile_metadata_claims_slot((unsigned int)g_keepSettingsBeforeSource,
-        g_keepSettingsBeforeSlot, CONFIG_NUM_SLOTS);
-    *source = named ? g_keepSettingsBeforeSource : SERVICE_PROFILE_SOURCE_AD_HOC;
-    *slot = named ? g_keepSettingsBeforeSlot : 0;
-    if (!g_keepSettingsBefore) return nullptr;
+    const ServiceWayBack back = service_way_back(g_keepSettingsBefore != nullptr, g_keepSettingsBeforeSource,
+        g_keepSettingsBeforeSlot, CONFIG_NUM_SLOTS, g_app.restrictPolicyActive && !g_app.currentUserIsLocalAdmin);
+    *source = back.source;
+    *slot = back.slot;
+    if (back.reset) return nullptr;
     auto desired = std::make_unique<DesiredSettings>(*g_keepSettingsBefore);
     desired_prepare_replacement_request(desired.get());
     return desired;
@@ -83,7 +85,7 @@ static void gui_keep_settings_revert() {
         : gui_mutation_queue_reset(status, sizeof(status), GUI_MUTATION_CONTEXT_MANUAL_RESET, &g_keepSettingsDraftEdits);
     g_keepSettingsReverting = queued;
     debug_log("keep settings: going back source=%u slot=%d reset=%d queued=%d %s\n", (unsigned)g_keepSettingsBeforeSource,
-        g_keepSettingsBeforeSlot, g_keepSettingsBefore ? 0 : 1, queued ? 1 : 0, status);
+        g_keepSettingsBeforeSlot, desired ? 0 : 1, queued ? 1 : 0, status);
     gui_keep_settings_close(queued ? "taken back" : "going back was refused");
     if (queued) set_profile_status_text("Going back to the settings from before...");
     else gc_message_box(g_app.hMainWnd, status, "Green Curve", MB_OK | MB_ICONWARNING);
@@ -91,8 +93,16 @@ static void gui_keep_settings_revert() {
 
 // The fan does not count, the service may have taken it over meanwhile.
 static bool gui_keep_settings_newer_active() {
-    return g_app.serviceActiveDesiredValid && g_keepSettingsAsked &&
-        keep_settings_worth_asking(g_keepSettingsAsked.get(), g_app.serviceActiveDesired, true, desired_settings_equal);
+    if (!g_keepSettingsAsked) return false;
+    return keep_settings_newer(g_app.serviceActiveDesiredValid, g_app.serviceActiveDesiredValid &&
+            keep_settings_worth_asking(g_keepSettingsAsked.get(), g_app.serviceActiveDesired, true, desired_settings_equal),
+        g_app.serviceAutoRestoreLockoutReason != SERVICE_AUTO_RESTORE_LOCKOUT_NONE);
+}
+
+// The program was told to close, and what should go back cannot any more.
+static bool gui_keep_settings_close_waited() {
+    return g_keepSettingsCloseSince && !gui_mutation_queue_busy() && !gui_close_waits_for_card(
+        g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning, GetTickCount64() - g_keepSettingsCloseSince);
 }
 
 static void gui_keep_settings_tick() {
@@ -109,6 +119,10 @@ static void gui_keep_settings_tick() {
         case KEEP_SETTINGS_REVERT: gui_keep_settings_revert(); return;
         case KEEP_SETTINGS_DROP: gui_keep_settings_close("another card is selected or something newer applies"); return;
         case KEEP_SETTINGS_WAIT: break;
+    }
+    if (gui_keep_settings_close_waited()) {
+        gui_keep_settings_close("Green Curve closes, the card did not come back");
+        return;
     }
     if (seconds != d.shownSeconds) {
         d.shownSeconds = seconds;
@@ -205,6 +219,7 @@ static LRESULT CALLBACK gui_keep_settings_proc(HWND hwnd, UINT msg, WPARAM wPara
 static void gui_keep_settings_ask() {
     auto& d = g_keepSettings;
     d.since = GetTickCount64();
+    g_keepSettingsCloseSince = 0;
     g_keepSettingsAsked.reset(new DesiredSettings(g_app.serviceActiveDesired));
     d.disabledOwner = g_app.hMainWnd && IsWindowEnabled(g_app.hMainWnd);
     d.hwnd = gui_profile_dialog_create(L"GreenCurveKeepSettingsDialog", "Keep these settings?", gui_keep_settings_proc, 440, 204);
@@ -241,12 +256,16 @@ static void gui_keep_settings_ask() {
         (unsigned)g_keepSettingsBeforeSource, g_keepSettingsBeforeSlot);
 }
 
-static bool gui_keep_settings_ask_if_worth() {
+static bool gui_keep_settings_worth() {
     if (!gui_keep_settings_enabled() || !g_app.serviceActiveDesiredValid ||
         !gui_gpu_identity_equal(&g_keepSettingsGpu, &g_app.selectedGpu)) return false;
     const bool tunes = (service_desired_mutation_domains(&g_app.serviceActiveDesired) &
         ~(gc_u32)(SERVICE_MUTATION_DOMAIN_FAN | SERVICE_MUTATION_DOMAIN_RESET_BASELINE)) != 0;
-    if (!keep_settings_worth_asking(g_keepSettingsBefore.get(), g_app.serviceActiveDesired, tunes, desired_settings_equal)) return false;
+    return keep_settings_worth_asking(g_keepSettingsBefore.get(), g_app.serviceActiveDesired, tunes, desired_settings_equal);
+}
+
+static bool gui_keep_settings_ask_if_worth() {
+    if (!gui_keep_settings_worth()) return false;
     gui_keep_settings_ask();
     return true;
 }
@@ -272,6 +291,8 @@ static bool gui_keep_settings_on_write(const GuiMutationWork& work, bool success
     if (!wayBack) g_keepSettingsDraftEdits = work.draftEdits;
     if (keep_settings_ask_later(successForUi, written, unknown, wayBack && contextLost)) {
         g_keepSettingsLateSince = GetTickCount64();
+        g_keepSettingsLateReady = 0;
+        if (g_guiCloseWhenIdle) g_keepSettingsCloseSince = g_keepSettingsLateSince;
         debug_log("keep settings: asked once the state is read again, written=%d unknown=%d way back=%d\n",
             written ? 1 : 0, unknown ? 1 : 0, wayBack ? 1 : 0);
     }
@@ -281,16 +302,26 @@ static bool gui_keep_settings_on_write(const GuiMutationWork& work, bool success
 
 // From the poll tick, also behind a message: nobody may be able to read it.
 static void gui_keep_settings_ask_late() {
-    if (!g_keepSettingsLateSince || g_keepSettings.hwnd || gui_mutation_queue_busy() ||
-        !gui_service_model_ready(&g_app.guiServiceModel)) return;
-    if (GetTickCount64() - g_keepSettingsLateSince > KEEP_SETTINGS_LATE_MS || gui_keep_settings_ask_if_worth()) g_keepSettingsLateSince = 0;
+    if (!g_keepSettingsLateSince || g_keepSettings.hwnd || gui_mutation_queue_busy()) return;
+    const ULONGLONG now = GetTickCount64();
+    const bool ready = gui_service_model_ready(&g_app.guiServiceModel);
+    if (!ready) g_keepSettingsLateReady = 0;
+    else if (!g_keepSettingsLateReady) g_keepSettingsLateReady = now;
+    if (!keep_settings_late_over(now - g_keepSettingsLateSince, ready, now - g_keepSettingsLateReady) &&
+        !gui_keep_settings_close_waited() && !(ready && gui_keep_settings_ask_if_worth())) return;
+    debug_log("keep settings: the late question is settled, asked=%d ready=%d\n", g_keepSettings.hwnd ? 1 : 0, ready ? 1 : 0);
+    g_keepSettingsLateSince = 0;
+    // Closing may have waited for this.
+    if (g_app.hMainWnd) PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
 }
+static bool gui_keep_settings_late() { return g_keepSettingsLateSince != 0; }
 
 // Windows signs the user out with the question open: no answer means no.  The
 // queue would not run any more, so the request is sent from here.
 static void gui_keep_settings_on_session_end() {
-    if (!g_keepSettings.hwnd || gui_mutation_queue_busy() || !gui_service_model_ready(&g_app.guiServiceModel) ||
-        !gui_gpu_identity_equal(&g_keepSettingsGpu, &g_app.selectedGpu) || gui_keep_settings_newer_active()) return;
+    if ((!g_keepSettings.hwnd && !g_keepSettingsLateSince) || gui_mutation_queue_busy() ||
+        !gui_service_model_ready(&g_app.guiServiceModel) || !gui_gpu_identity_equal(&g_keepSettingsGpu, &g_app.selectedGpu) ||
+        (g_keepSettings.hwnd ? gui_keep_settings_newer_active() : !gui_keep_settings_worth())) return;
     char result[512] = {};
     ServiceProfileSource source;
     int slot;
@@ -305,11 +336,16 @@ static void gui_keep_settings_on_session_end() {
     debug_log("keep settings: signed out without an answer, went back=%d %s\n", done ? 1 : 0, result);
 }
 
-// Closing Green Curve with the question open is no answer either.
-static void gui_keep_settings_on_close() {
-    if (!g_keepSettings.hwnd) return;
-    g_keepSettings.refused = true;
-    gui_keep_settings_tick();
-    // Without the service nothing can go back, and the window must still close.
-    if (g_keepSettings.hwnd && !gui_mutation_queue_busy()) gui_keep_settings_close("Green Curve closes without the service");
+// Closing Green Curve with the question open is no answer either.  True: closing
+// waits until the card can go back, or until it is clear that it cannot.
+static bool gui_keep_settings_blocks_close() {
+    if (!g_keepSettings.hwnd && !g_keepSettingsLateSince) return false;
+    if (!g_keepSettingsCloseSince) g_keepSettingsCloseSince = GetTickCount64();
+    if (g_keepSettings.hwnd) {
+        g_keepSettings.refused = true;
+        gui_keep_settings_tick();
+    } else {
+        gui_keep_settings_ask_late();
+    }
+    return g_keepSettings.hwnd || g_keepSettingsLateSince;
 }

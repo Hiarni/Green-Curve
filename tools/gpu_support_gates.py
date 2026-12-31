@@ -93,7 +93,7 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         new_card, "static void gui_new_card_start_test(",
         "gui_mutation_queue_busy()", "g_newCardBefore.reset(",
         "the write test never starts behind another write")
-    require_text(os.path.join(src, "ui_mutation_completion.cpp"), "gui_mutation_queue_busy() || gui_new_card_blocks_close()",
+    require_text(os.path.join(src, "ui_mutation_completion.cpp"), "gui_mutation_queue_busy() || gui_new_card_blocks_close() || answerMissing",
                  "closing Green Curve waits for the restore of the write test")
     for private in ("GetUserName", "GetComputerName", "configPath", "serial", "GetModuleFileName"):
         forbid_text(os.path.join(src, "new_card_policy.h"), private, "the report for GitHub holds only technical data")

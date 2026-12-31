@@ -78,6 +78,21 @@ static inline bool service_profile_metadata_claims_slot(
         source == (unsigned int)SERVICE_PROFILE_SOURCE_SHARED_SLOT;
 }
 
+// How settings that ran before are asked for again.  The machine default is a
+// published profile, so it is named as the shared one it is.  An account that
+// may only use shared profiles cannot send anything else: then Reset is the way
+// back, because leaving the new settings would be no way back at all.
+struct ServiceWayBack { bool reset; ServiceProfileSource source; int slot; };
+static inline ServiceWayBack service_way_back(bool hadSettings, ServiceProfileSource source, int slot, int maxSlots,
+    bool sharedOnly) {
+    if (source == SERVICE_PROFILE_SOURCE_MACHINE_SLOT) source = SERVICE_PROFILE_SOURCE_SHARED_SLOT;
+    const bool named = service_profile_metadata_claims_slot((unsigned int)source, slot, maxSlots);
+    if (!hadSettings || (sharedOnly && !(named && source == SERVICE_PROFILE_SOURCE_SHARED_SLOT)))
+        return { true, SERVICE_PROFILE_SOURCE_NONE, 0 };
+    if (!named) return { false, SERVICE_PROFILE_SOURCE_AD_HOC, 0 };
+    return { false, source, slot };
+}
+
 // Pure: every input is supplied by the caller, so the whole decision table is
 // asserted by the regression harness on either host.  `requestMatchesRecord`
 // is only ever known before the write and `activeIntentMatchesRecord` only

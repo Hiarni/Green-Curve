@@ -37,7 +37,18 @@ static inline KeepSettingsStep keep_settings_step(bool due, bool sameGpu, bool r
 static inline bool keep_settings_ask_later(bool taken, bool written, bool unknown, bool wayBackLost) {
     return !taken && (written || unknown || wayBackLost);
 }
-enum { KEEP_SETTINGS_LATE_MS = 120000 };  // afterwards a change is somebody else's
+// Afterwards a change is somebody else's: two minutes for the card to come back,
+// then only until the service had time to put the settings on it again.
+enum { KEEP_SETTINGS_LATE_MS = 120000, KEEP_SETTINGS_LATE_READY_MS = 15000 };
+static inline bool keep_settings_late_over(unsigned long long sinceMs, bool ready, unsigned long long readyMs) {
+    return sinceMs > KEEP_SETTINGS_LATE_MS || (ready && readyMs > KEEP_SETTINGS_LATE_READY_MS);
+}
+
+// Whether what runs is no longer what was asked about.  A Reset from elsewhere
+// counts; settings the service gave up after a crash do not.
+static inline bool keep_settings_newer(bool active, bool differs, bool lockedOut) {
+    return active ? differs : !lockedOut;
+}
 
 // A fan change cannot freeze the picture, and the same settings once more were
 // already running.

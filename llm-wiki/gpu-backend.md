@@ -380,7 +380,8 @@ which decode to `UNKNOWN` topology and `UNPROBED` domains.
   replaces the test value, or fails and the restore follows. It is never sent to
   another card, is sent again when it did not reach the card, and names the
   profile from before, not one that is only loaded in the editor. Closing the
-  program waits for it, except when the service does not run.
+  program waits for it, at most 30 s when the card does not come back and not
+  at all when the service does not run.
 - The test never starts behind another write. Every area that is not at its
   default (curve, memory, power, fan, advanced offsets) must have been set by
   Green Curve, or the test is not offered: the service could not put it back.
