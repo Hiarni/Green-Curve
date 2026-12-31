@@ -77,6 +77,14 @@ static inline int gc_update_next_check_delay(int intervalSeconds,
     return (int)delay;
 }
 
+// The failure count after a download that failed behind a successful check.
+// `before` is the count from before that check, whose success reset it: a
+// package that keeps failing must back off rather than restart at one.
+static inline int gc_update_failures_after_download(int before) {
+    if (before < 0) before = 0;
+    return before < 1000 ? before + 1 : 1000;
+}
+
 // ---------------------------------------------------------------------------
 // Persisting the last-check time
 // ---------------------------------------------------------------------------

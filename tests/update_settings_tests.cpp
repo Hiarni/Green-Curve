@@ -9,6 +9,8 @@
 #include "update_settings_policy.h"
 #include "update_channel_policy.h"
 #include "update_freshness_policy.h"
+#include "update_schedule_policy.h"
+#include "update_transport_policy.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <strsafe.h>
@@ -110,9 +112,41 @@ int run_file_identity() {
 }
 #endif
 
+int run_transport_and_retry() {
+    // The whole mask first; only "unknown parameter" is retried, once, with
+    // TLS 1.2 alone.  Bits: 1 = TLS 1.2, 2 = TLS 1.3.
+    unsigned long asked[4] = {};
+    int calls = 0;
+    unsigned long answers[2] = {0, 0};
+    const auto apply = [&](unsigned long mask) -> unsigned long {
+        asked[calls & 3] = mask;
+        return calls < 2 ? answers[calls++] : (++calls, 99ul);
+    };
+    bool only = true;
+    if (gc_update_apply_tls_policy(1, 2, 87, apply, &only) || calls != 1 || asked[0] != 3 || only)
+        return 15127;
+    calls = 0; answers[0] = 87;
+    if (gc_update_apply_tls_policy(1, 2, 87, apply, &only) || calls != 2 || asked[1] != 1 || !only)
+        return 15128;
+    calls = 0; answers[1] = 87;
+    if (gc_update_apply_tls_policy(1, 2, 87, apply, &only) != 87 || calls != 2) return 15129;
+    calls = 0; answers[0] = 5;
+    if (gc_update_apply_tls_policy(1, 2, 87, apply, &only) != 5 || calls != 1 || only) return 15130;
+    // A download that failed after a good check is retried soon, and later
+    // each time; the check's own success must not reset that.
+    int failures = gc_update_failures_after_download(0);
+    if (gc_update_next_check_delay(86400, failures) != GC_UPDATE_RETRY_BASE_SECONDS) return 15131;
+    failures = gc_update_failures_after_download(failures);
+    if (gc_update_next_check_delay(86400, failures) != 2 * GC_UPDATE_RETRY_BASE_SECONDS) return 15132;
+    if (gc_update_failures_after_download(1000) != 1000 ||
+        gc_update_failures_after_download(-5) != 1) return 15133;
+    return 0;
+}
+
 } // namespace
 
 int run_update_settings_tests() {
+    if (int failure = run_transport_and_retry()) return failure;
     if (int failure = run_settings_text()) return failure;
     if (int failure = run_channel_silence()) return failure;
     if (int failure = run_worker_claim()) return failure;

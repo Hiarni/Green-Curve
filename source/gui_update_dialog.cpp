@@ -305,7 +305,7 @@ GC_NOINLINE static void gud_refresh_controls() {
     } else if (state && state->consecutiveFailures > 0 &&
                state->phase != SERVICE_UPDATE_PHASE_READY) {
         StringCchPrintfA(detail, sizeof(detail),
-            "The last %u check(s) failed; Green Curve will retry less often "
+            "The last %u attempt(s) failed; Green Curve will retry less often "
             "until one succeeds.", (unsigned)state->consecutiveFailures);
     } else if (state && state->phase == SERVICE_UPDATE_PHASE_READY &&
                state->decision == GC_UPDATE_DECISION_AVAILABLE) {

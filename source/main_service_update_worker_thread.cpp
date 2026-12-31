@@ -45,6 +45,11 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
             service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, err);
         }
     } else {
+        int failuresBefore = 0;
+        {
+            GcUpdateStateLock guard;
+            failuresBefore = g_updateState.consecutiveFailures;
+        }
         bool checked = service_update_run_check(err, sizeof(err));
         service_update_record_check_result(checked);
         if (!checked) {
@@ -124,6 +129,14 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
                     autoCheck, kind == GC_UPDATE_WORK_CHECK_MANUAL,
                     decision == GC_UPDATE_DECISION_AVAILABLE, staged)) {
                 if (!service_update_run_download(err, sizeof(err))) {
+                    int failures = gc_update_failures_after_download(failuresBefore);
+                    {
+                        GcUpdateStateLock guard;
+                        g_updateState.consecutiveFailures = failures;
+                    }
+                    service_update_save_settings();
+                    debug_log("update: download failed after a good check; failures=%d, retried on the backoff schedule\n",
+                              failures);
                     service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, err);
                 }
             }

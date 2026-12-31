@@ -48,6 +48,21 @@
 
 #include "update_manifest_policy.h"   // GC_UPDATE_ASSET_MAX_BYTES
 
+// Choose the TLS versions for a session.  Windows versions without TLS 1.3
+// reject the whole mask as an invalid parameter; only that answer is retried,
+// once, with TLS 1.2 alone.  Any other refusal is final, so nothing older than
+// TLS 1.2 is ever left to the system default.  `apply` returns 0 or the error.
+template <typename Apply>
+static inline unsigned long gc_update_apply_tls_policy(unsigned long tls12,
+        unsigned long tls13, unsigned long unsupportedError, Apply apply,
+        bool* tls12Only) {
+    if (tls12Only) *tls12Only = false;
+    unsigned long error = apply(tls12 | tls13);
+    if (error != unsupportedError || !error || !tls13) return error;
+    if (tls12Only) *tls12Only = true;
+    return apply(tls12);
+}
+
 // An opened response body.  Both calls return false for a transport failure,
 // which is distinct from `*bytes == 0` on `available` -- that means the body is
 // finished and is the loops' only successful exit.

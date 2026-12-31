@@ -131,13 +131,21 @@ static bool gc_update_http_open(const char* url, GcUpdateHttpHandles* handles,
     // TLS 1.2+ explicitly.  Left at the OS default this would silently follow
     // whatever an old or policy-modified system still enables.  This option is
     // part of the trust boundary, so a system that refuses it must fail closed.
-    DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+    DWORD tls13 = 0;
 #ifdef WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3
-    protocols |= WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
+    tls13 = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
 #endif
-    if (!WinHttpSetOption(handles->session, WINHTTP_OPTION_SECURE_PROTOCOLS,
-                          &protocols, sizeof(protocols))) {
-        DWORD error = GetLastError();
+    bool tls12Only = false;
+    const DWORD error = gc_update_apply_tls_policy(
+        WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2, tls13, ERROR_INVALID_PARAMETER,
+        [&](unsigned long mask) -> unsigned long {
+            DWORD protocols = mask;
+            return WinHttpSetOption(handles->session, WINHTTP_OPTION_SECURE_PROTOCOLS,
+                                    &protocols, sizeof(protocols)) ? 0 : GetLastError();
+        }, &tls12Only);
+    if (tls12Only)
+        debug_log("update fetch: this Windows has no TLS 1.3; using TLS 1.2 only (error=%lu)\n", error);
+    if (error) {
         StringCchPrintfA(err, errSize,
                          "cannot enforce updater TLS policy (error %lu)", error);
         gc_update_http_close(handles);
