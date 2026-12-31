@@ -27,7 +27,7 @@ source_aarch64=("$url/releases/download/$pkgver/greencurve-$pkgver-linux-arm64.t
 # tag or account then produced a package that installed silently as root with
 # nothing local to notice.  These are the digests the release pipeline already
 # emits as the .sha256 sidecar beside each archive -- bump them with the version.
-# Remote digests verified for release: 0.35.0
+# Remote digests verified for release: 1.0.0
 # Repin every remote digest from the published release bytes, then set this
 # line to pkgver. Until then makepkg rejects the pkgver downloads.
 sha256sums=(
@@ -37,8 +37,8 @@ sha256sums=(
     '70df9616dbba8cd76600dca962432813f2a4562175a8f322cc0c103a760b82e0'
     'b834cc7fc3a5614a65b55f2d1c49c73927bf7d512b7ebb4fb9a02c1408ef19d1'
 )
-sha256sums_x86_64=('d3b3289b38a16a31183f1a6b32c0ed3e183129b4d89ef4e5a4a45743e71523e8')
-sha256sums_aarch64=('ea55d6e88cbd3fc8839b1cd4168a8a558141e73cbd5519bebf0a319295686f0f')
+sha256sums_x86_64=('ca3a4d198f346a29b2fccfc208df7492a01c35a72562f6a16ba2403e74deedaa')
+sha256sums_aarch64=('7288104147bc7b72fb4874f8a4522a909613cff08d2ba3971957f60be29d9768')
 
 package() {
     # Every Linux release archive unpacks to this folder, whatever its name.
