@@ -6,6 +6,7 @@
 #include "app_shared.h"
 #include "control_readback_policy.h"
 #include "fan_request_policy.h"
+#include "fan_runtime_policy.h"
 #include "gpu_adapter_identity.h"
 #include "gpu_capability_policy.h"
 #include "gpu_selection_policy.h"

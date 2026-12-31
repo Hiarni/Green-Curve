@@ -94,7 +94,7 @@ static void stop_fan_curve_runtime() {}
 static bool app_is_service_process() { return true; }
 static void stop_service_fan_runtime_thread() {}
 static bool nvml_set_fan_auto(char*, size_t) { return true; }
-static bool nvml_set_fan_manual(int, bool*, char*, size_t) { return true; }
+static bool nvml_force_fans_to_maximum(char*, size_t) { return true; }
 static void clear_runtime_selective_gpu_offset_request() {}
 static int release(nvmlDevice_t) { ++releases; return NVML_SUCCESS; }
 static bool fanKnownAbsent;

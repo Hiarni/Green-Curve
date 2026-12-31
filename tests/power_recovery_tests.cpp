@@ -109,10 +109,14 @@ static void stop_service_fan_runtime_thread() {}
 static bool fanAutoFails, fanManualFails;
 static int fanAutoWrites, fanManualWrites, fanManualPct;
 static bool nvml_set_fan_auto(char*, size_t) { ++fanAutoWrites; return !fanAutoFails; }
-static bool nvml_set_fan_manual(int pct, bool*, char*, size_t) {
+static bool nvml_force_fans_to_maximum(char*, size_t) {
     ++fanManualWrites;
-    fanManualPct = pct;
-    return !fanManualFails;
+    fanManualPct = FAN_RUNTIME_EMERGENCY_PERCENT;
+    if (fanManualFails) return false;
+    g_app.fanIsAuto = false;
+    g_app.activeFanMode = FAN_MODE_FIXED;
+    g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
+    return true;
 }
 static void clear_runtime_selective_gpu_offset_request() {}
 static nvmlReturn_t release_locked_clocks(nvmlDevice_t) {
