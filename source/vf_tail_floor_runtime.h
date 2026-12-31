@@ -94,27 +94,30 @@ static void vf_tail_floor_persist() {
         debug_log("tail floor: config lock unavailable; record kept in memory only\n");
         return;
     }
+    bool written = false;
     if (store) {
         char section[192] = {};
         StringCchPrintfA(section, ARRAY_COUNT(section), "%s=%s%c%c",
             VF_TAIL_FLOOR_CONFIG_KEY, value, '\0', '\0');
-        with_service_user_file_identity("tail floor", [&]() {
+        written = with_service_user_file_identity("tail floor", [&]() {
             return gc_WritePrivateProfileSectionUtf8(
                 VF_TAIL_FLOOR_CONFIG_SECTION, section, configPath) != FALSE;
         });
     } else {
-        with_service_user_file_identity("tail floor", [&]() {
+        written = with_service_user_file_identity("tail floor", [&]() {
             return gc_WritePrivateProfileStringUtf8(
                 VF_TAIL_FLOOR_CONFIG_SECTION, nullptr, nullptr, configPath) != FALSE;
         });
     }
     leave_config_storage_lock(configMutex);
+    // The record in memory is the newer one either way, so the file counts as
+    // read; only the log must not claim a write that did not happen.
     EnterCriticalSection(&g_appLock);
     if (!g_app.vfTailFloorAdopted && strcmp(g_app.configPath, configPath) == 0) {
         StringCchCopyA(s_vfTailFloorLoadedFrom, ARRAY_COUNT(s_vfTailFloorLoadedFrom), configPath);
     }
     LeaveCriticalSection(&g_appLock);
-    debug_log("tail floor: %s config record\n", store ? "stored" : "cleared");
+    debug_log("tail floor: %s config record ok=%d\n", store ? "stored" : "cleared", written ? 1 : 0);
 }
 
 // The in-memory depth (kHz, < 0) for this GPU and driver, or 0.  No I/O: the
