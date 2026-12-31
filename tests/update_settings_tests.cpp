@@ -14,6 +14,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <strsafe.h>
+#include "utf8_format.h"
 #include "win32_file_identity.h"
 #endif
 
@@ -42,6 +43,26 @@ int run_settings_text() {
     if (gc_update_format_settings_section(s, tiny, sizeof(tiny)) || tiny[0]) return 15044;
     return 0;
 }
+
+#ifdef _WIN32
+size_t format_utf8(char* out, size_t size, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    const size_t length = gc_vformat_utf8(out, size, fmt, args);
+    va_end(args);
+    return length;
+}
+
+int run_utf8_format() {
+    char text[64];
+    format_utf8(text, sizeof(text), "%ls (error %lu)", L"D:\\M\u00fcller\\\u017b\u00f3\u0142w", 5ul);
+    if (strcmp(text, "D:\\M\xc3\xbcller\\\xc5\xbb\xc3\xb3\xc5\x82w (error 5)")) return 15157;
+    // Too long is cut, not dropped.
+    char small[8];
+    if (format_utf8(small, sizeof(small), "%s", "0123456789") != 7 || strcmp(small, "0123456")) return 15158;
+    return 0;
+}
+#endif
 
 int run_channel_silence() {
     // Daily attempts that all fail: the silence grows from the last success.
@@ -158,6 +179,7 @@ int run_update_settings_tests() {
     if (int failure = run_folder_spelling()) return failure;
 #ifdef _WIN32
     if (int failure = run_file_identity()) return failure;
+    if (int failure = run_utf8_format()) return failure;
 #endif
     return 0;
 }

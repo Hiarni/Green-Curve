@@ -11,6 +11,7 @@
 
 #include "installer_common.h"
 #include "log_path_redaction.h"
+#include "utf8_format.h"
 #if !defined(GREEN_CURVE_UNINSTALLER)
 #include "service_acl.h"
 #endif
@@ -37,10 +38,8 @@ void gc_set_error(GcInstallContext* context, const char* fmt, ...) {
     if (!context) return;
     va_list args;
     va_start(args, fmt);
-    int written = vsnprintf(context->error, sizeof(context->error), fmt, args);
+    gc_vformat_utf8(context->error, sizeof(context->error), fmt, args);
     va_end(args);
-    if (written < 0) context->error[0] = 0;
-    context->error[sizeof(context->error) - 1] = 0;
     gc_log_fail("%s", context->error);
 }
 
@@ -70,9 +69,8 @@ static void gc_log_append(const char* prefix, const char* fmt, va_list args) {
                           now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, prefix);
     if (header < 0) header = 0;
     if ((size_t)header >= sizeof(line)) header = (int)sizeof(line) - 1;
-    int body = vsnprintf(line + header, sizeof(line) - (size_t)header, fmt, args);
-    if (body < 0) body = 0;
-    size_t length = (size_t)header + (size_t)body;
+    size_t length = (size_t)header +
+        gc_vformat_utf8(line + header, sizeof(line) - (size_t)header, fmt, args);
     if (length + 2 >= sizeof(line)) length = sizeof(line) - 2;
     line[length++] = '\n';
     line[length] = 0;
