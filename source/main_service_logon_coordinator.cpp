@@ -307,7 +307,7 @@ static void service_shutdown_logon_apply_coordinator() {
     if (g_serviceStopEvent) SetEvent(g_serviceStopEvent);
     service_lifecycle_signal();
     if (g_serviceLifecycleThread) {
-        WaitForSingleObject(g_serviceLifecycleThread, INFINITE);
+        service_join_for_stop(g_serviceLifecycleThread, "lifecycle worker");
         CloseHandle(g_serviceLifecycleThread);
         g_serviceLifecycleThread = nullptr;
     }

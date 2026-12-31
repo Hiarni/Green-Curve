@@ -36,6 +36,11 @@ static void service_note_hardware_progress();
 static volatile LONG g_serviceHardwareWorkDepth = 0;
 static const char* volatile g_serviceHardwareWorkLabel = nullptr;
 
+// Wakes only the service's main thread for a prepared internal restart.  The
+// stop event ends every worker for good, so a restart that is called off again
+// must never have touched it.
+static HANDLE g_serviceRestartWakeEvent = nullptr;
+
 struct ServiceHardwareWorkScope {
     explicit ServiceHardwareWorkScope(const char* label) {
         service_note_hardware_progress();

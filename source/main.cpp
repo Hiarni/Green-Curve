@@ -481,7 +481,7 @@ static void request_service_restart(const char* reason) {
     }
     debug_log("request_service_restart: helper validated for %s; committing dedicated clean restart\n",
         reason ? reason : "GPU driver recovery");
-    if (g_serviceStopEvent) SetEvent(g_serviceStopEvent);
+    if (g_serviceRestartWakeEvent) SetEvent(g_serviceRestartWakeEvent);
     unlock_service_runtime();
 }
 static HMODULE load_system_library_a(const char* name);

@@ -360,6 +360,7 @@ static void unlock_all() {
 // After the selected-GPU epoch and lifecycle shards it uses, before the
 // lifecycle worker that runs it.
 #include "main_service_ownership_handback.cpp"
+#include "main_service_stop_wait.h"
 #include "main_service_logon_coordinator.cpp"
 #include "main_service_controlled_restart.cpp"
 

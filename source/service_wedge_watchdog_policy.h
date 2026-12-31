@@ -42,4 +42,20 @@ static inline bool service_hardware_work_is_wedged(bool workInFlight,
     return workInFlight && progressAgeMs > SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS;
 }
 
+// Waiting for a thread while the service stops.  A fan pulse has no scope of its
+// own; it counts by the same silence, because a pulse that merely queues sits
+// behind work that keeps stamping.
+static inline bool service_stop_wait_gives_up(bool workInFlight,
+    bool fanPulseInFlight, unsigned long long progressAgeMs) {
+    return service_hardware_work_is_wedged(workInFlight || fanPulseInFlight, progressAgeMs);
+}
+
+// Whether the main thread woke for an internal restart that an explicit Apply or
+// Reset has called off since.  Asked again under the runtime lock: the request
+// may have won that lock after the first look.
+static inline bool service_internal_restart_was_called_off(bool lifecycleWorkerFailed,
+    bool externalStopRequested, bool restartRequested) {
+    return !lifecycleWorkerFailed && !externalStopRequested && !restartRequested;
+}
+
 #endif  // GREEN_CURVE_SERVICE_WEDGE_WATCHDOG_POLICY_H

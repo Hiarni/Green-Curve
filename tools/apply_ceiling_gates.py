@@ -1205,6 +1205,19 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "a GPU switch drops the previous card's sensor values")
     require_text(_p(ctx, "main_service_pipe_file_commands.cpp"), "service_refresh_live_sensors();",
                  "a snapshot file carries sensor values read for it")
+    # The stop event ends the workers for good; a restart that can still be
+    # called off wakes the main thread alone, and is looked at under the lock.
+    require_text(_p(ctx, "main.cpp"), "if (g_serviceRestartWakeEvent) SetEvent(g_serviceRestartWakeEvent);",
+                 "a prepared internal restart wakes only the main thread")
+    ctx.forbid_text(_p(ctx, "main.cpp"), "SetEvent(g_serviceStopEvent)",
+                    "an internal restart never signals the workers' stop event")
+    require_order_in_operation(service_host_cpp, "service_watchdog_loop:",
+                               'service_lock_runtime_for_stop("runtime lock");',
+                               "service_internal_restart_was_called_off(",
+                               "a called-off restart is decided under the runtime lock")
+    for shard in ("main_service_logon_coordinator.cpp", "main_service_pipe_listener.cpp"):
+        require_text(_p(ctx, shard), "service_join_for_stop(",
+                     "a stop does not wait forever for a thread hung inside the driver")
     require_text(service_host_cpp, "service_hardware_work_is_wedged(",
                  "the wedge watchdog watches every hardware-work scope, not only "
                  "a queued fan pulse")

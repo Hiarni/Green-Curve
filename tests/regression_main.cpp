@@ -1837,6 +1837,16 @@ static int run_ownership_handback_tests() {
     if (service_hardware_work_is_wedged(true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS)) return 5991;
     if (!service_hardware_work_is_wedged(true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS + 1ull)) return 5994;
     if (SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS <= SERVICE_APPLY_HANDLER_BUDGET_MS / 2) return 5992;
+    // A stop waits for slow work, but not for a hung driver call or fan pulse.
+    if (service_stop_wait_gives_up(false, false, 999999ull) ||
+        service_stop_wait_gives_up(true, true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS) ||
+        !service_stop_wait_gives_up(false, true, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS + 1ull) ||
+        !service_stop_wait_gives_up(true, false, SERVICE_HARDWARE_WORK_WEDGE_TIMEOUT_MS + 1ull)) return 15196;
+    // Only a wake that nobody stands behind any more resumes the service.
+    if (!service_internal_restart_was_called_off(false, false, false) ||
+        service_internal_restart_was_called_off(true, false, false) ||
+        service_internal_restart_was_called_off(false, true, false) ||
+        service_internal_restart_was_called_off(false, false, true)) return 15197;
     if (service_progress_age_ms(1000ull, 2000ull) != 0ull ||
         service_progress_age_ms(5000ull, 2000ull) != 3000ull ||
         service_progress_age_ms(5000ull, 0ull) != 0ull) return 5993;

@@ -2935,7 +2935,7 @@ def run_source_regression_checks():
     require_order_in_operation(service_client_commands_cpp,
         "static bool service_client_logon_handoff(",
         "wait_for_background_service_running_notification(120000",
-        "service_send_request(&request",
+        "service_send_request_split(&request",
         "handoff waits up to 120 seconds for RUNNING before its sole IPC attempt")
 
     require_text_in_operation(logon_startup_cpp,

@@ -286,7 +286,7 @@ static void service_pipe_listener_stop_and_join() {
     for (int i = 0; i < SERVICE_PIPE_WORKER_COUNT; ++i) {
         HANDLE thread = g_servicePipeWorkerThreads[i];
         if (!thread) continue;
-        WaitForSingleObject(thread, INFINITE);
+        service_join_for_stop(thread, "pipe worker");
         gc_pipe_listener::retire_worker_pipe(i);
         CloseHandle(thread);
         g_servicePipeWorkerThreads[i] = nullptr;

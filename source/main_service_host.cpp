@@ -279,9 +279,12 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // broad transition-safe ACL is never rebuilt, and the stop event alone
     // wakes every pipe worker's connect wait.
     g_servicePipeReadyEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-    if (!g_serviceStopEvent || !g_servicePipeReadyEvent) {
+    g_serviceRestartWakeEvent = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    if (!g_serviceStopEvent || !g_servicePipeReadyEvent || !g_serviceRestartWakeEvent) {
+        g_serviceStatus.dwServiceSpecificExitCode = GetLastError();
+        g_serviceStatus.dwWin32ExitCode = ERROR_SERVICE_SPECIFIC_ERROR;
         debug_log("service_main: FATAL failed to create required service events (error=%lu)\n",
-            GetLastError());
+            g_serviceStatus.dwServiceSpecificExitCode);
         // Terminal state: drop any START_PENDING progress bookkeeping so a
         // failed start is not advertised as still making progress.
         g_serviceStatus.dwCheckPoint = 0;
@@ -317,10 +320,10 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     unlock_service_runtime();
 
     service_report_start_progress("pipe listener startup");
-    DWORD threadId = 0;
-    (void)threadId;
     if (!service_pipe_listener_start()) {
         debug_log("service_main: FATAL failed to create pipe listener pool\n");
+        g_serviceStatus.dwWin32ExitCode = ERROR_SERVICE_SPECIFIC_ERROR;
+        g_serviceStatus.dwServiceSpecificExitCode = ERROR_PIPE_NOT_CONNECTED;
         if (g_serviceStopEvent) SetEvent(g_serviceStopEvent);
         service_shutdown_logon_apply_coordinator();
         lock_service_runtime();
@@ -458,9 +461,10 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     // driver-upgrade crash handled by the VEH which calls ExitThread).
 service_watchdog_loop:
     if (g_serviceStopEvent) {
+        const HANDLE wakes[2] = { g_serviceStopEvent, g_serviceRestartWakeEvent };
         while (true) {
-            DWORD wr = WaitForSingleObject(g_serviceStopEvent, SERVICE_FAN_WATCHDOG_INTERVAL_MS);
-            if (wr == WAIT_OBJECT_0) break; // stop event signaled
+            DWORD wr = WaitForMultipleObjects(2, wakes, FALSE, SERVICE_FAN_WATCHDOG_INTERVAL_MS);
+            if (wr == WAIT_OBJECT_0 || wr == WAIT_OBJECT_0 + 1) break;
 
             // Automatic update check.  This is a no-op unless the user turned
             // auto-check on AND the interval (or its failure backoff) elapsed,
@@ -586,25 +590,21 @@ service_watchdog_loop:
                 &g_serviceRuntimePoisonCorroborated, 0) != 0);
     }
 
-    // An explicit Apply/Reset may abort a helper after its internal wake was
-    // signaled. If it won runtime serialization before the main thread claimed
-    // the helper, resume service operation instead of treating that stale event
-    // as an external stop.
-    if (!lifecycleWorkerFailed &&
-        InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) == 0 &&
-        InterlockedExchangeAdd(&g_serviceRestartRequested, 0) == 0) {
-        debug_log("service_main: internal restart wake was superseded; resuming watchdog loop\n");
-        ResetEvent(g_serviceStopEvent);
-        goto service_watchdog_loop;
-    }
-
     InterlockedExchange(&g_serviceClientRequestsReady, 0);
 
     // Serialize the final helper claim/abort with explicit Apply/Reset. Once
     // this thread owns the runtime lock and claims a live helper, process exit
     // is committed; if an explicit request won first it has already cleared
-    // the flags and the watchdog loop above resumes instead.
-    lock_service_runtime();
+    // the flags. No worker saw the restart wake, so the watchdog loop resumes.
+    service_lock_runtime_for_stop("runtime lock");
+    if (service_internal_restart_was_called_off(lifecycleWorkerFailed,
+            InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0,
+            InterlockedExchangeAdd(&g_serviceRestartRequested, 0) != 0)) {
+        unlock_service_runtime();
+        InterlockedExchange(&g_serviceClientRequestsReady, 1);
+        debug_log("service_main: internal restart was called off by an explicit request; resuming watchdog loop\n");
+        goto service_watchdog_loop;
+    }
     if (InterlockedExchangeAdd(&g_serviceExternalStopRequested, 0) != 0 &&
         (InterlockedExchangeAdd(&g_serviceRestartRequested, 0) != 0 ||
          InterlockedExchangeAdd(&g_serviceRestartPreparing, 0) != 0 ||
@@ -632,7 +632,8 @@ service_watchdog_loop:
             service_abort_controlled_restart(
                 "validated helper exited before the service committed its restart");
             g_serviceStatus.dwControlsAccepted = 0;
-            g_serviceStatus.dwWin32ExitCode = NO_ERROR;
+            // Not a stop anybody asked for: let the SCM start the service again.
+            g_serviceStatus.dwWin32ExitCode = ERROR_PROCESS_ABORTED;
             g_serviceStatus.dwServiceSpecificExitCode = 0;
             // Terminal state: drop any START_PENDING progress bookkeeping so a
             // finished stop is not advertised as still making progress.
@@ -640,7 +641,7 @@ service_watchdog_loop:
             g_serviceStatus.dwWaitHint = 0;
             g_serviceStatus.dwCurrentState = SERVICE_STOPPED;
             SetServiceStatus(g_serviceStatusHandle, &g_serviceStatus);
-            ExitProcess(0); // fail closed; do not touch the transitional driver
+            ExitProcess(ERROR_PROCESS_ABORTED); // fail closed; do not touch the driver
         } else {
             debug_log("service_main: reporting STOP_PENDING and exiting with dedicated controlled-recovery code\n");
             service_stop_selected_gpu_notification_best_effort(
@@ -673,7 +674,7 @@ service_watchdog_loop:
     service_report_stop_progress("pipe listener shutdown");
     service_pipe_listener_stop_and_join();
     service_report_stop_progress("fan runtime shutdown");
-    lock_service_runtime();
+    service_lock_runtime_for_stop("fan runtime");
     const bool hadOwnedIntentForShutdown = g_serviceHasActiveDesired;
     bool coolingSecured = lifecycleWorkerFailed || service_shutdown_owned_fan();
     stop_service_fan_runtime_thread();
