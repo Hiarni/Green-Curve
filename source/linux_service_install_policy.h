@@ -191,4 +191,10 @@ static inline void linux_format_group_enrollment_advice(
     }
 }
 
+// Beside a package only the setup script's own unit may be removed; without one
+// the daemon is the package's, and "removed" would be untrue.
+static inline bool linux_service_remove_is_the_packages(bool packageUnit, bool ownUnit) {
+    return packageUnit && !ownUnit;
+}
+
 #endif // GREEN_CURVE_LINUX_SERVICE_INSTALL_POLICY_H

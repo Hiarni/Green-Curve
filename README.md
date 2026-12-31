@@ -151,6 +151,7 @@ sudo apt install ./greencurve-0.35.0-1-debian-amd64.deb        # Debian / Ubuntu
 sudo dnf install ./greencurve-0.35.0-1-fedora-x86_64.rpm       # Fedora
 sudo zypper install ./greencurve-0.35.0-1-suse-x86_64.rpm      # openSUSE
 sudo systemctl enable --now greencurve.service                 # danach den Dienst starten
+sudo systemctl enable greencurve-resume.service                # Einstellungen auch nach dem Standby
 ```
 
 Der NVIDIA-Treiber muss getrennt installiert sein. Das Arch-Paket kann auch auf `.pkg.tar.xz` enden, dann den Namen im Befehl anpassen. Die rpm-Pakete sind nicht signiert; prüfe sie vor der Installation mit der `.sha256`-Datei daneben. Unter Arch lässt sich auch mit [`packaging/arch/`](packaging/arch/) bauen (`makepkg -si`, fertige Dateien mit `makepkg -si -p PKGBUILD.bin`).

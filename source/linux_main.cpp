@@ -584,7 +584,8 @@ static int linux_main_impl(int argc, char** argv) {
                     health.availableMutationDomains);
             }
         } else {
-            printf("Green Curve daemon removed.\n");
+            printf("Green Curve daemon removed.\n"
+                   "Clocks, locks and power limit that are applied now stay on the card until a restart.\n");
         }
         return 0;
     }

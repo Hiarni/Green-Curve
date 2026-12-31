@@ -677,6 +677,14 @@ int linux_service_remove(char* err, size_t errSize) {
         gc_strlcpy(err, errSize, "--service-remove requires root (use sudo)");
         return 1;
     }
+    const bool packageUnit = access(GC_PACKAGE_UNIT_PATH, F_OK) == 0;
+    const bool ownUnit = access(GC_UNIT_PATH, F_OK) == 0;
+    if (linux_service_remove_is_the_packages(packageUnit, ownUnit)) {
+        dlog("service-remove: refused, only %s exists\n", GC_PACKAGE_UNIT_PATH);
+        gc_strlcpy(err, errSize, "Green Curve is installed as a package; remove it with your package manager, "
+                                 "or stop its daemon with: sudo systemctl disable --now greencurve.service");
+        return 1;
+    }
     // The resume unit goes first: leaving it enabled after the daemon unit is
     // gone would leave a unit wanted by every sleep target pointing at a binary
     // that is about to be removed.

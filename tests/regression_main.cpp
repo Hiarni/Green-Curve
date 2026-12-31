@@ -5636,6 +5636,9 @@ static int run_all_tests(int argc, char** argv) {
             if (!linux_service_removal_leftover(false, true, true, true) ||
                 !linux_service_removal_leftover(false, false, false, true) ||
                 !linux_service_removal_leftover(true, true, false, false)) return 15114;
+            if (!linux_service_remove_is_the_packages(true, false) || linux_service_remove_is_the_packages(true, true) ||
+                linux_service_remove_is_the_packages(false, true) || linux_service_remove_is_the_packages(false, false))
+                return 15373;
             // Exit 1 answers is-enabled ("disabled"), never is-active.
             if (!linux_systemctl_state_known(true, 1) || !linux_systemctl_state_known(false, 0) ||
                 !linux_systemctl_state_known(false, 3) || !linux_systemctl_state_known(false, 4))

@@ -43,7 +43,8 @@ class InstallScriptTests(unittest.TestCase):
         "getent": '[ "$1" = group ] && [ -f "$STATE/group" ]',
         "groupadd": 'echo groupadd >> "$STATE/log"; : > "$STATE/group"',
         "usermod": 'echo "usermod $*" >> "$STATE/log"',
-        "systemctl": 'echo "systemctl $*" >> "$STATE/log"; [ "$1" = is-active ] && exit "${ACTIVE:-3}"; exit 0',
+        "systemctl": 'echo "systemctl $*" >> "$STATE/log"; [ "$1" = is-active ] && exit "${ACTIVE:-3}"; '
+                     '[ "$1" = try-restart ] && exit "${RESTART:-0}"; exit 0',
         "systemd-sysusers": "exit 0",
         "logname": "exit 1",
         "loginctl": "exit 1",
@@ -66,7 +67,7 @@ class InstallScriptTests(unittest.TestCase):
 
     def _run(self, script, arguments=(), **variables):
         # Every absolute path the scripts own is moved below the temporary root.
-        for prefix in ("/etc/systemd/", "/var/lib/greencurve", "/usr/local/", "/run/"):
+        for prefix in ("/etc/systemd/", "/usr/lib/systemd/", "/var/lib/greencurve", "/usr/local/", "/run/"):
             script = script.replace(prefix, _shell_path(self.root) + prefix)
         env = {key: value for key, value in os.environ.items()
                if key not in ("SUDO_USER", "GREENCURVE_USER", "BASH_ENV")}
@@ -105,6 +106,38 @@ class InstallScriptTests(unittest.TestCase):
                 self.assertNotIn("restarted", output)
                 if step != "pre_remove":
                     self.assertIn("greencurve-setup.sh uninstall", output)
+                    # Its uninstall disables the resume unit as well.
+                    self.assertIn("systemctl enable greencurve-resume.service", output)
+
+    def test_upgrade_reports_a_daemon_that_did_not_come_back(self):
+        code, output, _ = self._package("post_upgrade", ACTIVE="0", RESTART="1")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("restarted", output)
+        self.assertIn("did not start again", output)
+        # A used-up start limit would refuse the start the text recommends.
+        self.assertIn("systemctl reset-failed greencurve.service", self._package("post_upgrade")[2])
+
+    def test_removal_names_what_stays(self):
+        self.assertIn("until a restart", self._package("pre_remove", ACTIVE="0")[1])
+        self.assertNotIn("until a restart", self._package("pre_remove")[1])
+        self.assertEqual(self._package("post_remove")[1], "")
+        self._create("var/lib/greencurve/state")
+        self.assertIn("rm -r", self._package("post_remove")[1])
+        self._create(FOREIGN_UNIT)
+        self.assertEqual(self._package("post_remove")[1], "")
+
+    def test_uninstall_beside_a_package_leaves_its_daemon(self):
+        self._create("usr/lib/systemd/system/greencurve.service")
+        (self.root / "run/systemd/system").mkdir(parents=True)
+        program = self._create("usr/local/libexec/greencurve/greencurve")
+        state = self._create("var/lib/greencurve/state")
+        code, output, calls = self._setup("uninstall", "--purge", BINARY_EXIT="1", ACTIVE="0")
+        self.assertEqual(code, 0, output)
+        self.assertTrue(state.exists())
+        self.assertFalse([c for c in calls if c.startswith("binary")], calls)
+        self.assertFalse(program.exists())
+        self._create(FOREIGN_UNIT)
+        self.assertIn("binary --service-remove", self._setup("uninstall")[2])
 
     def test_package_alone_restarts_and_stops_its_own_service(self):
         _, output, calls = self._package("post_upgrade", ACTIVE="0")

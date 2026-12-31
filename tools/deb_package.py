@@ -56,12 +56,12 @@ _POSTRM_DISPATCH = """
 case "$1" in
     remove)
         post_remove
-        if [ -d /var/lib/greencurve ]; then
-            echo "==> Kept /var/lib/greencurve with the settings applied at boot (apt purge greencurve removes it)."
+        if [ -d /var/lib/greencurve ] && ! _other_installation; then
+            echo "==> apt purge greencurve removes them as well."
         fi
         ;;
     purge)
-        post_remove
+        systemctl daemon-reload 2>/dev/null || true
         # The setup script's installation keeps its state in the same folder.
         [ -e /etc/systemd/system/greencurve.service ] || rm -rf /var/lib/greencurve
         ;;

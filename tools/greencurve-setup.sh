@@ -27,6 +27,7 @@ BINARY="${GREENCURVE_BINARY:-$SCRIPT_DIR/greencurve}"
 GROUP_NAME="greencurve"
 UNIT_NAME="greencurve.service"
 UNIT_PATH="/etc/systemd/system/$UNIT_NAME"
+PACKAGE_UNIT_PATH="/usr/lib/systemd/system/$UNIT_NAME"
 INSTALL_DIR="/usr/local/libexec/greencurve"
 BIN_DIR="/usr/local/bin"
 BIN_PATH="$BIN_DIR/greencurve"
@@ -244,7 +245,12 @@ cmd_uninstall() {
 
     say "Removing the Green Curve daemon..."
     local failed=0
-    "$BINARY" --service-remove || failed=1
+    if [ ! -e "$UNIT_PATH" ] && [ -e "$PACKAGE_UNIT_PATH" ]; then
+        info "the daemon belongs to the installed package and stays, with its settings"
+        PURGE=0
+    else
+        "$BINARY" --service-remove || failed=1
+    fi
     if [ "$failed" -eq 1 ] && [ -d "$SYSTEMD_RUNNING" ]; then
         # Never delete under a daemon that still controls the card. Codes other
         # than 0 (active) and 1 (no answer) mean it is not running.

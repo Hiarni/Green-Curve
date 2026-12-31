@@ -11,6 +11,7 @@ _warn_other_installation() {
     echo "==> keeps using that older copy. Remove it once; your settings are kept:"
     echo "==>   sudo ./greencurve-setup.sh uninstall    (from the extracted archive)"
     echo "==>   sudo systemctl enable --now greencurve.service"
+    echo "==>   sudo systemctl enable greencurve-resume.service"
 }
 
 _setup_group_enrollment() {
@@ -97,9 +98,16 @@ post_upgrade() {
     # If daemon was running, reload systemd and restart service
     if systemctl is-active --quiet greencurve.service 2>/dev/null; then
         systemctl daemon-reload 2>/dev/null || true
-        systemctl try-restart greencurve.service 2>/dev/null || true
-        echo "==> Green Curve upgraded; restarted running greencurve.service daemon."
+        if systemctl try-restart greencurve.service 2>/dev/null; then
+            echo "==> Green Curve upgraded; restarted running greencurve.service daemon."
+        else
+            echo "==> WARNING: Green Curve was upgraded, but its daemon did not start again. See:"
+            echo "==>   systemctl status greencurve.service"
+        fi
     else
+        # An older version that kept crashing used up the unit's start limit;
+        # the start named below would be refused because of it.
+        systemctl reset-failed greencurve.service 2>/dev/null || true
         echo "==> Green Curve upgraded. Start the daemon with:"
         echo "==>   sudo systemctl enable --now greencurve.service"
         echo "==> Enable resume-restore after system suspend:"
@@ -110,6 +118,10 @@ post_upgrade() {
 pre_remove() {
     # The running service is not this package's.
     if _other_installation; then return 0; fi
+    # Afterwards the program that could reset the card is gone.
+    if systemctl is-active --quiet greencurve.service 2>/dev/null; then
+        echo "==> Clocks, locks and power limit that are applied now stay on the card until a restart."
+    fi
     # Stop and disable daemon before pacman removes the binary and units
     systemctl stop greencurve.service 2>/dev/null || true
     systemctl disable greencurve.service 2>/dev/null || true
@@ -118,4 +130,9 @@ pre_remove() {
 
 post_remove() {
     systemctl daemon-reload 2>/dev/null || true
+    # The setup script's installation keeps its state in the same folder.
+    if [ -d /var/lib/greencurve ] && ! _other_installation; then
+        echo "==> Kept /var/lib/greencurve: a new installation applies these settings again at boot."
+        echo "==> To remove them: sudo rm -r /var/lib/greencurve"
+    fi
 }

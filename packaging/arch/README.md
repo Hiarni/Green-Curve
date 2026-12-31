@@ -55,7 +55,12 @@ makepkg -p PKGBUILD.bin -si
    sudo systemctl enable --now greencurve.service
    ```
 
-3. Launch the terminal UI from any terminal:
+3. Restore the settings after suspend:
+   ```bash
+   sudo systemctl enable greencurve-resume.service
+   ```
+
+4. Launch the terminal UI from any terminal:
    ```bash
    greencurve
    ```
