@@ -16,7 +16,11 @@ static void profile_names_load() {
         if (!g_profileNames[slot - 1].empty()) ++named;
     }
     // "Off" stays "Off" in a German window when it is somebody's profile.
-    ui_text_translator().keep(std::vector<std::string>(g_profileNames, g_profileNames + CONFIG_NUM_SLOTS));
+    // The same for a part of it, "2 · Game: Auto", as the lists show it.
+    std::vector<std::string> own(g_profileNames, g_profileNames + CONFIG_NUM_SLOTS);
+    for (int slot = 1; slot <= CONFIG_NUM_SLOTS; ++slot)
+        if (!own[slot - 1].empty()) own.push_back(profile_name_label(slot, own[slot - 1]));
+    ui_text_translator().keep(own);
     debug_log_on_change("profile names: named=%d of %d\n", named, CONFIG_NUM_SLOTS);
 }
 

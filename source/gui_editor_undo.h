@@ -28,6 +28,8 @@ private:
 };
 
 static void gui_editor_undo_clear(const char* why);
+// The running command filled the editor again without a change by the user.
+static void gui_editor_undo_no_step();
 static void gui_editor_undo_update_button();
 #endif
 

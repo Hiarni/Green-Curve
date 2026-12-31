@@ -82,6 +82,12 @@ static inline bool match(const char* pattern, const std::string& text, std::vect
     }
 }
 
+template <class Text>
+inline Text menu_escape(Text text) {
+    for (size_t at = text.find('&'); at != Text::npos; at = text.find('&', at + 2)) text.insert(at, 1, '&');
+    return text;
+}
+
 class Translator {
 public:
     Translator(const Entry* entries, size_t count) : entries_(entries), count_(count) {}

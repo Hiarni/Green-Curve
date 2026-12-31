@@ -701,7 +701,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
 
     g_app.hProfileStateLabel = ui_create_window(
         0, "STATIC", "",
-        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,  // it names profiles
         0, 0, dp(220), dp(18),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_STATE_ID, hInstance, nullptr
     );

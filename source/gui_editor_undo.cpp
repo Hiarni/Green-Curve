@@ -104,6 +104,8 @@ static void gui_editor_undo_clear(const char* why) {
     gui_editor_undo_update_button();
 }
 
+static void gui_editor_undo_no_step() { ++g_editorUndoEpoch; }
+
 GuiEditorUndoScope::GuiEditorUndoScope(int field) : field_(field) {
     if (g_editorUndoDepth++ > 0) return;
     outer_ = true;

@@ -171,8 +171,11 @@ inline int ui_text_draw(HDC dc, const char* english, RECT* rc, UINT format) {
     return DrawTextW(dc, ui_text_shown(english).c_str(), -1, rc, format | DT_NOPREFIX);
 }
 
+// A menu takes "&" for an underline.  No text of ours has one, so each is part
+// of a name: "R&D".
 inline BOOL ui_append_menu(HMENU menu, UINT flags, UINT_PTR id, const char* english) {
-    return AppendMenuW(menu, flags, id, english ? ui_text_shown(english).c_str() : nullptr);
+    if (!english) return AppendMenuW(menu, flags, id, nullptr);
+    return AppendMenuW(menu, flags, id, ui_text::menu_escape(ui_text_shown(english)).c_str());
 }
 
 // `config` is a TASKDIALOGCONFIG with English texts.

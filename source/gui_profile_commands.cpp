@@ -121,6 +121,7 @@ GC_NOINLINE static void gui_profile_save_command() {
             slot, &desired, usedGuiCapture, lockFromUserEdit, appliedCurveOrLock, &captureRequested);
         populate_desired_into_gui(&desired);
         gui_editor_base_attach(&desired, slot, "save");
+        gui_editor_undo_no_step();
         sync_applied_profile_from_service_metadata();
         refresh_profile_controls_from_config();
         std::string notes = profile_saved_shared_copy_note(machine_profile_copy_differs(g_app.configPath, slot));

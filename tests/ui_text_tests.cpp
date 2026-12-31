@@ -45,6 +45,9 @@ int run_ui_text_tests() {
     tr.keep({ "", "unsaved" });
     if (tr("unsaved") != "unsaved" || tr("Apply failed: unsaved") != "Anwenden fehlgeschlagen: unsaved" ||
         tr("Load") != "Laden") return 15408;
+    tr.keep({ "Load", "2 \xC2\xB7 Load: unsaved" });
+    if (tr("2 \xC2\xB7 Load: unsaved") != "2 \xC2\xB7 Load: unsaved") return 15408;
+    if (ui_text::menu_escape(std::string("R&D & a&&")) != "R&&D && a&&&&" || ui_text::menu_escape(std::string("&")) != "&&") return 15408;
     if (ui_text::choose("auto", true) != ui_text::GERMAN || ui_text::choose("en", true) != ui_text::ENGLISH ||
         ui_text::choose("de", false) != ui_text::GERMAN || ui_text::choose(nullptr, false) != ui_text::ENGLISH) return 15408;
     return 0;
