@@ -99,6 +99,14 @@ static inline LinuxServiceRollbackPlan linux_service_rollback_plan(
     return plan;
 }
 
+// Whether a `systemctl <query> --quiet` exit code answers the question.
+// is-enabled says 1 for "disabled"; is-active never does: there 1 means
+// systemctl itself failed, e.g. because the bus is unreachable.
+static inline bool linux_systemctl_state_known(bool enabledQuery, int exitCode) {
+    if (exitCode == 1) return enabledQuery;
+    return exitCode == 0 || exitCode == 3 || exitCode == 4;
+}
+
 // What a removal left behind, or null when nothing did.  A unit that was never
 // installed cannot be disabled either, so only its state decides.
 static inline const char* linux_service_removal_leftover(

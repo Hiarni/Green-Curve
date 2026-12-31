@@ -452,7 +452,7 @@ static bool service_install_unit_state(const char* query, const char* unit, bool
         (char*)"--quiet", const_cast<char*>(unit), nullptr};
     const int result = run_systemctl(args);
     *set = result == 0;
-    if (result == 0 || result == 1 || result == 3 || result == 4) return true;
+    if (linux_systemctl_state_known(strcmp(query, "is-enabled") == 0, result)) return true;
     gc_snprintf(err, errSize, "systemctl %s --quiet %s failed with exit code %d", query, unit, result);
     return false;
 }

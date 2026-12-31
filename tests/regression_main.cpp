@@ -5556,6 +5556,12 @@ static int run_all_tests(int argc, char** argv) {
             if (!linux_service_removal_leftover(false, true, true, true) ||
                 !linux_service_removal_leftover(false, false, false, true) ||
                 !linux_service_removal_leftover(true, true, false, false)) return 15114;
+            // Exit 1 answers is-enabled ("disabled"), never is-active.
+            if (!linux_systemctl_state_known(true, 1) || !linux_systemctl_state_known(false, 0) ||
+                !linux_systemctl_state_known(false, 3) || !linux_systemctl_state_known(false, 4))
+                return 15137;
+            if (linux_systemctl_state_known(false, 1) || linux_systemctl_state_known(true, 127) ||
+                linux_systemctl_state_known(false, -1)) return 15138;
         }
     }
 
