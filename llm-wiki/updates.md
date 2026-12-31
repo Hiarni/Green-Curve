@@ -403,7 +403,9 @@ That message starts with `GC_UPDATE_NOT_COMPLETED_PREFIX`; the window shows it
 once in the status line and as a balloon, ahead of "ready to install". When
 setup fails while the service still runs, the cause from setup's own log is
 added to the message (`gc_update_setup_failure_reason()`: rollback lines only
-count when there is nothing else). Tests 15358-15360.
+count when there is nothing else) and the message carries the same prefix, or the
+window setup reopened would not announce it (`gc_update_compose_not_completed()`).
+Tests 15358-15360, 15383.
 
 Windows of other signed-in users close too and stay closed; the question before
 the install says so.

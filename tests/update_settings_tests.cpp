@@ -252,6 +252,12 @@ int run_failed_install_cases() {
         gc_update_detail_says_not_completed(false, GC_UPDATE_NOT_COMPLETED_PREFIX "1.0.0") ||
         gc_update_detail_says_not_completed(true, "The server did not answer") ||
         gc_update_detail_says_not_completed(true, nullptr)) return 15360;
+    // 15383: setup failed while this service kept running: same wording.
+    char detail[64];
+    if (!gc_update_compose_not_completed("1.0.0", "The installer reported failure", detail, sizeof(detail)) ||
+        strcmp(detail, "The update to 1.0.0 was not completed: The installer reported f") != 0 ||
+        !gc_update_detail_says_not_completed(true, detail) || strlen(detail) != sizeof(detail) - 1 ||
+        gc_update_compose_not_completed("", "no install", detail, sizeof(detail)) || detail[0]) return 15383;
     // Only folders setup itself made are cleared away.
     if (!gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef0123") ||
         gc_is_setup_temp_directory_name(L"greencurve-setup-0123456789abcdef012") ||

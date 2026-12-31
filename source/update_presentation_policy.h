@@ -228,6 +228,20 @@ static inline bool gc_update_detail_says_not_completed(bool failedPhase, const c
         strncmp(detail, GC_UPDATE_NOT_COMPLETED_PREFIX, sizeof(GC_UPDATE_NOT_COMPLETED_PREFIX) - 1) == 0;
 }
 
+// False when no install was on its way: then the plain reason is the message.
+static inline bool gc_update_compose_not_completed(const char* version, const char* reason,
+                                                   char* out, size_t outSize) {
+    if (!out || !outSize) return false;
+    out[0] = '\0';
+    if (!version || !version[0] || !reason || !reason[0]) return false;
+    const char* const parts[] = { GC_UPDATE_NOT_COMPLETED_PREFIX, version, " was not completed: ", reason };
+    size_t at = 0;
+    for (const char* part : parts)
+        for (size_t i = 0; part[i] && at + 1 < outSize; ++i) out[at++] = part[i];
+    out[at] = '\0';
+    return true;
+}
+
 // The edge, kept separate from the composition so both halves are testable.
 //
 // `alreadyNotified` is per process rather than persisted: a machine that is

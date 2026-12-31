@@ -43,8 +43,17 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
     if (kind == GC_UPDATE_WORK_INSTALL) {
         if (!service_update_run_install(err, sizeof(err))) {
             // Setup may still complete only while its reservation is held.
+            char version[GC_UPDATE_VERSION_MAX_CHARS] = {};
+            {
+                GcUpdateStateLock guard;
+                StringCchCopyA(version, sizeof(version), g_updateState.installVersion);
+            }
+            // Setup had the window closed and opens a new one, which announces
+            // only what is worded as an update that did not arrive.
+            char detail[256] = {};
+            const bool started = gc_update_compose_not_completed(version, err, detail, sizeof(detail));
             if (!service_update_install_reserved()) service_update_record_install(false);
-            service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, err);
+            service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, started ? detail : err);
         }
     } else {
         int failuresBefore = 0;
