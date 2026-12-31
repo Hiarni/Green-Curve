@@ -1,8 +1,4 @@
 #include "gpu_selection_write_evidence.h"
-
-// The card the offset limits in g_app were read from (nvml_read_clock_offsets).
-static GpuAdapterInfo g_offsetRangeGpu = {};
-
 static bool hardware_initialize(char* detail, size_t detailSize) {
     if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) return true;
     set_last_apply_phase("hardware initialize: begin");
@@ -43,14 +39,11 @@ static bool hardware_initialize(char* detail, size_t detailSize) {
     // recent stale-handle crash and the driver has not yet settled (the fan
     // runtime thread clears g_nvmlCrashCount the instant a recovery reapply
     // succeeds).  On normal startup it is false and the refresh runs as usual.
-    // NOTE: an earlier version checked `g_app.gpuHandle == nullptr` here, but
-    // nvapi_enum_gpu() above always sets gpuHandle non-null first, so the skip
-    // was dead code and refresh_global_state() always ran — that was the NVML
-    // access-violation the recovery loop kept hitting.
+    // g_app.gpuHandle cannot tell: nvapi_enum_gpu() above has just set it.
     if (nvml_crash_recovery_active()) {
         debug_log("hardware_initialize: skipping global state refresh during NVML crash recovery (crashCount=%ld)\n",
             (long)g_nvmlCrashCount);
-        if (forget_offset_ranges_of_other_gpu(&g_app, g_offsetRangeGpu))
+        if (forget_offset_ranges_of_other_gpu(&g_app, offset_range_gpu()))
             debug_log("hardware_initialize: offset limits of the previous GPU dropped\n");
     } else {
         set_last_apply_phase("hardware initialize: global state refresh");

@@ -119,7 +119,7 @@ static bool nvml_get_offset_range(unsigned int domain, int* minMHz, int* maxMHz,
 }
 
 static bool nvml_read_clock_offsets(char* detail, size_t detailSize) {
-    g_offsetRangeGpu = g_app.selectedGpu;
+    offset_range_gpu() = g_app.selectedGpu;
     int mn = 0, mx = 0, cur = 0;
     bool gpuRangeKnown = false;
     bool gpuOk = nvml_get_offset_range(NVML_CLOCK_GRAPHICS, &mn, &mx, &cur, detail, detailSize, nullptr, &gpuRangeKnown);
