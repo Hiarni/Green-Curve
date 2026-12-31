@@ -477,8 +477,8 @@ int run_security_audit_tests() {
     ok = ok && GetFileAttributesExW(path, GetFileExInfoStandard, &keptData) &&
         keptData.nFileSizeLow == sizeof(planted)-1;
     // The bank writer protects its temporary file and then renames it over the
-    // bank: the new content is proven at once, without a step in between that
-    // an interruption could skip.
+    // bank: the exact DACL the startup proof asks for survives the rename.  (The
+    // proof's Administrators owner needs an elevated run, so it is not asked.)
     WCHAR nextPath[MAX_PATH] = {};
     wsprintfW(nextPath, L"%ls.next", path);
     HANDLE next = CreateFileW(nextPath, GENERIC_WRITE | READ_CONTROL | WRITE_DAC, 0, nullptr,
@@ -490,10 +490,8 @@ int run_security_audit_tests() {
     replacedOk = replacedOk && MoveFileExW(nextPath, path, MOVEFILE_REPLACE_EXISTING);
     bank = CreateFileW(path, GENERIC_READ | READ_CONTROL | WRITE_DAC,
         FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    discarded = true;
     replacedOk = replacedOk && bank != INVALID_HANDLE_VALUE &&
-        service_prepare_shared_bank_handle(&bank, path, false, &discarded, err, sizeof(err)) &&
-        !discarded;
+        service_handle_dacl_is_ours(bank, GC_SERVICE_ACL_CONFIG);
     if (bank != INVALID_HANDLE_VALUE) CloseHandle((HANDLE)bank);
     DeleteFileW(nextPath);
     // A named account's delete-child right and a null protected DACL must

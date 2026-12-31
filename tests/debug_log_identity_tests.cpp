@@ -60,7 +60,8 @@ static CRITICAL_SECTION g_debugLogLock;
 static HANDLE g_debugLogFile = INVALID_HANDLE_VALUE;
 static char g_debugLogOpenPath[MAX_PATH] = {};
 static char s_path[MAX_PATH] = {};
-static bool app_is_service_process() { return true; }
+static bool g_fixtureIsService = true;
+static bool app_is_service_process() { return g_fixtureIsService; }
 static const char* effective_debug_log_path() { return s_path; }
 static const char* service_early_debug_log_path() { return s_path; }
 static DWORD debug_log_file_attributes() { return FILE_ATTRIBUTE_NORMAL; }
@@ -72,7 +73,10 @@ static HANDLE open_debug_log_file_locked(const char* path, bool userDestination)
                              nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 }
 static void debug_log_set_route_path(const char*, HANDLE = nullptr);
+
 #include "main_debug_log_writer.cpp"
+static void debug_log(const char*, ...) {}
+#include "service_user_file_identity.h"
 
 static bool write_file(const char* path, const char* value) {
     HANDLE file = gc_CreateFileUtf8(path, GENERIC_WRITE, 0, nullptr,
@@ -110,6 +114,56 @@ static unsigned long long file_size(const char* path) {
     return ((unsigned long long)attributes.nFileSizeHigh << 32) | attributes.nFileSizeLow;
 }
 
+// Every service write into a user's folder goes through one function: it takes
+// the rights of the current user route, and writes nothing without one.
+static int exercise_user_file_identity(HANDLE restrictedToken, const char* protectedPath,
+                                       const char* allowedPath) {
+    int calls = 0;
+    bool restrictedSeen = false;
+    const char* target = protectedPath;
+    const auto write = [&]() {
+        ++calls;
+        HANDLE token = nullptr;
+        restrictedSeen = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) &&
+                         IsTokenRestricted(token);
+        if (token) CloseHandle(token);
+        HANDLE file = gc_CreateFileUtf8(target, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
+                                        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(file);
+        return true;
+    };
+    const auto threadHasToken = [] {
+        HANDLE token = nullptr;
+        if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token)) return false;
+        CloseHandle(token);
+        return true;
+    };
+    // The machine's own route carries no user: nothing is attempted.
+    debug_log_set_route_path(protectedPath);
+    if (with_service_user_file_identity("test", write) || calls) return 15115;
+    // The user's route: only what that user may write.
+    debug_log_set_route_path(allowedPath, restrictedToken);
+    if (with_service_user_file_identity("test", write) || calls != 1 || !restrictedSeen) return 15116;
+    target = allowedPath;
+    if (!with_service_user_file_identity("test", write) || calls != 2 || !restrictedSeen ||
+        threadHasToken()) return 15117;
+    // A client command keeps the identity it already runs under.
+    debug_log_set_route_path(protectedPath);
+    HANDLE impersonation = gc_debug_log_user_token(restrictedToken);
+    if (!impersonation || !SetThreadToken(nullptr, impersonation)) return 15118;
+    const bool kept = with_service_user_file_identity("test", write) && restrictedSeen && threadHasToken();
+    RevertToSelf();
+    CloseHandle(impersonation);
+    if (!kept) return 15119;
+    // The window and the command line write as the user they already are.
+    g_fixtureIsService = false;
+    target = protectedPath;
+    const bool own = with_service_user_file_identity("test", write) && !restrictedSeen;
+    g_fixtureIsService = true;
+    return own ? 0 : 15120;
+}
+
 static int exercise(HANDLE processToken, HANDLE restrictedToken, const char* directory) {
     char protectedPath[MAX_PATH] = {};
     char allowedPath[MAX_PATH] = {};
@@ -118,6 +172,9 @@ static int exercise(HANDLE processToken, HANDLE restrictedToken, const char* dir
     if (!protect_file(directory, processToken, true)) return 7018;
     if (!write_file(protectedPath, "kept") || !protect_file(protectedPath, processToken, false) ||
         !write_file(allowedPath, "") || !protect_file(allowedPath, processToken, true)) return 7000;
+
+    if (int failure = exercise_user_file_identity(restrictedToken, protectedPath, allowedPath))
+        return failure;
 
     // A cached process-identity handle must not cross into a user route, even
     // when the pathname itself is identical.

@@ -98,10 +98,15 @@ static void vf_tail_floor_persist() {
         char section[192] = {};
         StringCchPrintfA(section, ARRAY_COUNT(section), "%s=%s%c%c",
             VF_TAIL_FLOOR_CONFIG_KEY, value, '\0', '\0');
-        gc_WritePrivateProfileSectionUtf8(VF_TAIL_FLOOR_CONFIG_SECTION, section, configPath);
+        with_service_user_file_identity("tail floor", [&]() {
+            return gc_WritePrivateProfileSectionUtf8(
+                VF_TAIL_FLOOR_CONFIG_SECTION, section, configPath) != FALSE;
+        });
     } else {
-        gc_WritePrivateProfileStringUtf8(VF_TAIL_FLOOR_CONFIG_SECTION, nullptr, nullptr,
-            configPath);
+        with_service_user_file_identity("tail floor", [&]() {
+            return gc_WritePrivateProfileStringUtf8(
+                VF_TAIL_FLOOR_CONFIG_SECTION, nullptr, nullptr, configPath) != FALSE;
+        });
     }
     leave_config_storage_lock(configMutex);
     EnterCriticalSection(&g_appLock);

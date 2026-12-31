@@ -383,7 +383,9 @@ static void persist_runtime_selective_gpu_offset_request(int gpuOffsetMHz, int e
         countBuf,
         '\0',
         '\0');
-    gc_WritePrivateProfileSectionUtf8("runtime", section, g_app.configPath);
+    with_service_user_file_identity("runtime selective offset", [&]() {
+        return gc_WritePrivateProfileSectionUtf8("runtime", section, g_app.configPath) != FALSE;
+    });
     leave_config_storage_lock(configMutex);
 }
 
@@ -392,7 +394,9 @@ static void clear_runtime_selective_gpu_offset_request() {
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) return;
     debug_log("clear_runtime_selective_gpu_offset_request: clearing runtime selective state\n");
-    gc_WritePrivateProfileStringUtf8("runtime", nullptr, nullptr, g_app.configPath);
+    with_service_user_file_identity("runtime selective offset", []() {
+        return gc_WritePrivateProfileStringUtf8("runtime", nullptr, nullptr, g_app.configPath) != FALSE;
+    });
     leave_config_storage_lock(configMutex);
 }
 

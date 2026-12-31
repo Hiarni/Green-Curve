@@ -1523,11 +1523,19 @@ def check_audit_finding_gates(ctx, require_text):
                                   "update settings that were never read are not overwritten")
     # A user's own folder is written with that user's rights only: a path the
     # user controls must never be followed with the service's rights.
-    ctx.require_order_in_operation(path("main_secure_write.cpp"),
-        "static bool write_text_file_atomic_service(const char* path, const char* data, size_t dataSize, char* err, size_t errSize)",
-        "if (!identity.valid()) {",
-        "return write_text_file_atomic_service_scoped(",
-        "caller-profile writes run under the user's token")
+    for name, anchor, write in (
+            ("main_secure_write.cpp", "static bool write_text_file_atomic_service(const char* path, "
+             "const char* data, size_t dataSize, char* err, size_t errSize)",
+             "return write_text_file_atomic_service_scoped("),
+            ("main_gpu_state.cpp", "static void persist_runtime_selective_gpu_offset_request(",
+             "gc_WritePrivateProfileSectionUtf8("),
+            ("main_gpu_state.cpp", "static void clear_runtime_selective_gpu_offset_request(",
+             "gc_WritePrivateProfileStringUtf8("),
+            ("vf_tail_floor_runtime.h", "static void vf_tail_floor_persist(",
+             "gc_WritePrivateProfileSectionUtf8("),
+            ("main_data_paths.cpp", "static void set_default_config_path(", "gc_CopyFileUtf8(")):
+        ctx.require_order_in_operation(path(name), anchor, "with_service_user_file_identity(", write,
+                                       f"{name}: a user's file is changed under the user's token")
     ctx.forbid_text(path("main_secure_write.cpp"), "FILE_ATTRIBUTE_TEMPORARY",
                     "saved files are not marked temporary, so backups keep them")
     # The legacy sweep deletes by name inside %ProgramData%\Green Curve, so it

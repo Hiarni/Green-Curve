@@ -709,6 +709,7 @@ static const UINT FAN_TELEMETRY_INTERVAL_MS = 1000;
 // outline in ui_theme_button.cpp -- and ahead of main_shell.cpp, whose
 // service_send_request() is the single place that feeds it.
 #include "gui_update_client.cpp"
+#include "service_user_file_identity.h"
 #include "main_gpu_front.cpp"
 #include "desired_settings_helpers.cpp"
 #include "profile_curve_origin_io.h"

@@ -42,9 +42,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
-- **User-folder writes by the service:** always under the user's token, taken
-  from the current log route when no client is impersonated; without one nothing
-  is written. Saved files carry no temporary attribute.
+- **User-folder writes by the service:** every one goes through
+  `service_user_file_identity.h`: the user's token, taken from the current log
+  route when no client is impersonated; without one nothing is written
+  (15115-15120). Saved files carry no temporary attribute.
 - **Fan handover:** the write result decides, not a readback after the runtime
   stopped, for the install handover (15094, 15095) and the rollback (15007). A
   controlled restart that cannot be prepared keeps a running fan regulated.

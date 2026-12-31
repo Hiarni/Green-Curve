@@ -653,7 +653,10 @@ static void set_default_config_path() {
         DWORD legacyAttrs = gc_GetFileAttributesUtf8(exeConfigPath);
         DWORD currentAttrs = gc_GetFileAttributesUtf8(resolved);
         if (legacyAttrs != INVALID_FILE_ATTRIBUTES && currentAttrs == INVALID_FILE_ATTRIBUTES) {
-            gc_CopyFileUtf8(exeConfigPath, resolved, TRUE);
+            const bool imported = with_service_user_file_identity("legacy config import", [&]() {
+                return gc_CopyFileUtf8(exeConfigPath, resolved, TRUE) != FALSE;
+            });
+            debug_log("config path: legacy config import ok=%d\n", imported ? 1 : 0);
         }
     }
 

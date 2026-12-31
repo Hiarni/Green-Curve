@@ -317,27 +317,15 @@ static bool write_text_file_atomic_service_scoped(const char* path, const char* 
 // this helper through a client request is caller-scoped.  Only the service's own
 // machine-scope state passes GC_SERVICE_WRITE_MACHINE_CONFIG explicitly.
 static bool write_text_file_atomic_service(const char* path, const char* data, size_t dataSize, char* err, size_t errSize) {
-    // The user controls every folder on this path, so it is only followed with
-    // that user's rights.  A client command already runs under its caller; the
-    // service's own reports take the identity of the user they are filed for.
-    HANDLE current = nullptr;
-    if (OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &current)) {
-        CloseHandle(current);
+    bool attempted = false;
+    const bool ok = with_service_user_file_identity("report", [&]() {
+        attempted = true;
         return write_text_file_atomic_service_scoped(
             path, data, dataSize, GC_SERVICE_WRITE_CALLER_PROFILE, err, errSize);
-    }
-    const DWORD tokenError = GetLastError();
-    GcDebugLogRoute route;
-    if (tokenError == ERROR_NO_TOKEN) debug_log_capture_current_route(&route);
-    GcDebugLogIdentity identity(route.userToken, true);
-    if (!identity.valid()) {
-        debug_log("write_text_file_atomic_service: no user identity for %s; not written\n",
-                  gc_log_path(path));
+    });
+    if (!attempted)
         set_message(err, errSize, "The user's identity is unavailable, so the file was not written");
-        return false;
-    }
-    return write_text_file_atomic_service_scoped(
-        path, data, dataSize, GC_SERVICE_WRITE_CALLER_PROFILE, err, errSize);
+    return ok;
 }
 
 static bool section_should_be_preserved(const char* line, const char* const* replaceSections, int replaceCount) {
