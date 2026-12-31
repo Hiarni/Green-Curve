@@ -7675,6 +7675,9 @@ static int run_all_tests(int argc, char** argv) {
         if (!lock_removal_keeps_point(false, false, false, false) || !lock_removal_keeps_point(true, false, true, true) ||
             lock_removal_keeps_point(true, false, false, false) || !lock_removal_keeps_point(true, true, true, false) ||
             lock_removal_keeps_point(true, true, true, true)) return 15337;
+        // 15351: a moved lock takes the clock typed into its old anchor along, nothing else.
+        if (!lock_move_forgets_anchor(true, true, true) || lock_move_forgets_anchor(true, true, false) ||
+            lock_move_forgets_anchor(true, false, true) || lock_move_forgets_anchor(false, true, true)) return 15351;
         if (decide_lock_activation(BN_SETFOCUS, BN_CLICKED, false, false, -1, 27, none, none)
                 != LOCK_ACTIVATION_IGNORE_NOTIFICATION) return 627;
         if (decide_lock_activation(BN_DBLCLK, BN_CLICKED, false, false, -1, 27, none, none)

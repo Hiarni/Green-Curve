@@ -729,8 +729,7 @@ static void main_layout_ensure_child_visible(HWND hwnd, HWND child) {
 static void reset_main_window_dpi_resources(HWND hwnd, int newDpi) {
     if (newDpi < 48 || newDpi > 768 || newDpi == g_dpi) return;
     int oldDpi = g_dpi;
-    HFONT oldUiFont = s_hUiFont;
-    s_hUiFont = nullptr;
+    s_hUiFont = nullptr;  // get_ui_font() keeps the old one for open dialogs
     s_uiBaseLogFontReady = false;
     memset(&s_uiBaseLogFont, 0, sizeof(s_uiBaseLogFont));
     g_dpi = newDpi;
@@ -740,7 +739,6 @@ static void reset_main_window_dpi_resources(HWND hwnd, int newDpi) {
         apply_ui_font(g_app.hLockTooltip);
         SendMessageA(g_app.hLockTooltip, TTM_SETMAXTIPWIDTH, 0, (LPARAM)dp(320));
     }
-    if (oldUiFont) DeleteObject(oldUiFont);
     if (g_app.hCachedFont) { DeleteObject(g_app.hCachedFont); g_app.hCachedFont = nullptr; }
     if (g_app.hCachedFontSmall) { DeleteObject(g_app.hCachedFontSmall); g_app.hCachedFontSmall = nullptr; }
     g_app.hCachedFont = CreateFontA(dp(13), 0, 0, 0, FW_NORMAL, 0, 0, 0,

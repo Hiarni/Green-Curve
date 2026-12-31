@@ -343,6 +343,17 @@ void test_output_directory_walk() {
     fd = linux_open_output_directory(".", true);
     expect(fd >= 0, "bare-file output can pin the current directory");
     if (fd >= 0) close(fd);
+    // A parent that may be passed but not listed, such as a /home of mode 0711.
+    const std::string passable = path_in_root("passable");
+    expect(mkdir(passable.c_str(), 0700) == 0 && mkdir((passable + "/own").c_str(), 0700) == 0 &&
+           chmod(passable.c_str(), 0311) == 0, "creating the passable parent");
+    fd = linux_open_output_directory((passable + "/own/new").c_str(), geteuid() == 0);
+    expect(fd >= 0 && fsync(fd) == 0, "a folder below a parent that cannot be listed is created and usable");
+    if (fd >= 0) close(fd);
+    chmod(passable.c_str(), 0700);
+    rmdir((passable + "/own/new").c_str());
+    rmdir((passable + "/own").c_str());
+    rmdir(passable.c_str());
     const std::string exported = real + "/export.ini";
     bool exists = true;
     expect(write_text_file_atomic(exported.c_str(), "", outputError, sizeof(outputError), &exists) && !exists,

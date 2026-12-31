@@ -1072,7 +1072,9 @@ covers. The real dialog flow has not been exercised on a window.
   `WM_ACTIVATE` gives that button the focus back after another window was used;
   the default handling would focus the box, and Enter would confirm again.
 - **Removing a lock** removes the lock only (`unlock_by_user()`): typed points
-  stay, also those behind the anchor; the anchor stays when it was typed before
+  stay, also those behind the anchor; the clock typed into an anchor goes with
+  its lock, also when the lock moves on (`lock_move_forgets_anchor()`, 15351);
+  the anchor stays when it was typed before
   the lock (`lock_removal_keeps_point()`). `unlock_all()` forgets every point
   and belongs to replacing the editor's content.
 - **An empty "Exclude first" field** is an error while an offset needs it, not

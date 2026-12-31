@@ -358,10 +358,15 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "a message box frame grows with its monitor")
     require_text(_p(ctx, "single_instance_ready.h"), "g_taskbarCreatedMessage, MSGFLT_ALLOW",
                  "an elevated window hears about a new taskbar")
-    ctx.require_order_in_operation(
-        _p(ctx, "ui_main_layout.cpp"), "static void reset_main_window_dpi_resources(",
-        "apply_ui_font(g_app.hLockTooltip)", "DeleteObject(oldUiFont)",
-        "no window keeps a deleted font after a change of scaling")
+    require_text(_p(ctx, "ui_main_layout.cpp"), "apply_ui_font(g_app.hLockTooltip)",
+                 "the lock tooltip follows a change of scaling")
+    for shard in ("ui_main_layout.cpp", "gui_process_cleanup.cpp"):
+        forbid_text(_p(ctx, shard), "DeleteObject(s_hUiFont", "no open window keeps a deleted font")
+    require_text(_p(ctx, "main_runtime_ui.cpp"), "s_uiFontsByDpi.push_back(", "no open window keeps a deleted font")
+    require_text(_p(ctx, "ui_main.cpp"), "lock_move_forgets_anchor(oldVi != vi",
+                 "a moved lock leaves no typed clock behind")
+    require_text(_p(ctx, "main_service_host.cpp"), "pipeError ? pipeError : ERROR_PIPE_NOT_CONNECTED",
+                 "a service that cannot claim its pipe names the real reason")
     ctx.require_order_in_operation(
         _p(ctx, "ui_main_layout.cpp"), "static void ensure_main_window_fits_work_area(",
         "IsZoomed(hwnd)", "SetWindowPos(", "a maximized window is left where Windows puts it")

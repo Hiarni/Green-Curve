@@ -444,7 +444,10 @@ TuiPointValues tui_point_values(const TuiViewModel& vm, int pointIndex) {
         out.targetMHz = (int)desired.curvePointMHz[pointIndex];
         out.rule = TUI_POINT_ABSOLUTE;
     } else if (desired.hasGpuOffset) {
-        if (intent_gpu_offset_covers_point(&desired, pointIndex, out.ordinal)) {
+        if (service_scoped_graphics_offset_in_vf(desired, false, true) && floor.valid &&
+            vf_point_target_status(floor, snapshot.curve, pointIndex) != VF_POINT_TARGET_OK) {
+            // The flat floor takes no offset (intent_point_target).
+        } else if (intent_gpu_offset_covers_point(&desired, pointIndex, out.ordinal)) {
             out.targetMHz = out.baseMHz + desired.gpuOffsetMHz;
             out.rule = TUI_POINT_GPU_OFFSET;
         } else {

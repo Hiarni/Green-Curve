@@ -12,7 +12,8 @@
 - **Control characters** including U+0080 to U+009F are refused in profile text
   and never drawn (15341, 15346).
 - **Folders root creates in a user's folder** are created in that user's name
-  (`linux_make_owned_directory()`), so nothing can be exchanged in between.
+  (`linux_make_owned_directory()`), so nothing can be exchanged in between. The
+  walk holds `O_PATH` handles: passing a parent does not need the right to list it.
 - **Crash traces:** the terminal child keeps the SIGSEGV handler; a failed log
   write drops the entry and keeps the descriptor the handler knows; the module
   map goes to the report file whole and to the debug log without folders. A path

@@ -23,10 +23,7 @@ static void cleanup_gui_process_runtime(bool coordinatorStarted) {
         DeleteObject(g_app.hWindowClassBrush);
         g_app.hWindowClassBrush = nullptr;
     }
-    if (s_hUiFont) {
-        DeleteObject(s_hUiFont);
-        s_hUiFont = nullptr;
-    }
+    delete_ui_fonts();
     if (coordinatorStopped) {
         // Drains and joins the log writer so the last lines of the session reach
         // disk.  That is the last thing worth WAITING for at exit.

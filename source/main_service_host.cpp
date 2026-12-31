@@ -327,10 +327,11 @@ static void WINAPI service_main(DWORD argc, LPWSTR* argv) {
     unlock_service_runtime();
 
     service_report_start_progress("pipe listener startup");
-    if (!service_pipe_listener_start()) {
-        debug_log("service_main: FATAL failed to create pipe listener pool\n");
+    DWORD pipeError = 0;
+    if (!service_pipe_listener_start(&pipeError)) {
+        debug_log("service_main: FATAL failed to create pipe listener pool (error %lu)\n", pipeError);
         g_serviceStatus.dwWin32ExitCode = ERROR_SERVICE_SPECIFIC_ERROR;
-        g_serviceStatus.dwServiceSpecificExitCode = ERROR_PIPE_NOT_CONNECTED;
+        g_serviceStatus.dwServiceSpecificExitCode = pipeError ? pipeError : ERROR_PIPE_NOT_CONNECTED;
         if (g_serviceStopEvent) SetEvent(g_serviceStopEvent);
         service_shutdown_logon_apply_coordinator();
         lock_service_runtime();

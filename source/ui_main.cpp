@@ -370,7 +370,30 @@ static void populate_edits() {
     sync_vf_curve_field_values();
 }
 
+// A row shows and requests the live clock again.
+static void forget_typed_curve_point(int ci) {
+    GuiDraft& draft = g_app.guiDraft;
+    const unsigned int liveMHz = displayed_curve_mhz(g_app.curve[ci].freq_kHz);
+    gui_set_curve_point_origin(ci, false, false);
+    g_app.guiCurvePointTyped[ci] = false;
+    draft.curveMHz[ci] = liveMHz;
+    draft.curveValueValid[ci] = liveMHz != 0;
+    StringCchPrintfA(draft.curveText[ci], ARRAY_COUNT(draft.curveText[ci]), "%u", liveMHz);
+}
+
 static void apply_lock(int vi, LockMode mode) {
+    // The clock typed into the previous anchor belonged to that lock.  Only a
+    // typed one: a loaded lock may sit on a point of its profile.
+    const int oldVi = g_app.lockedVi;
+    const int oldCi = oldVi >= 0 && oldVi < g_app.numVisible ? g_app.visibleMap[oldVi] : -1;
+    if (oldCi >= 0 && oldCi < VF_NUM_POINTS &&
+        lock_move_forgets_anchor(oldVi != vi, g_app.guiCurvePointTyped[oldCi], !g_app.guiLockTracksAnchor)) {
+        begin_programmatic_edit_update();
+        forget_typed_curve_point(oldCi);
+        gui_set_window_text_if_changed(g_app.hEditsMhz[oldVi], g_app.guiDraft.curveText[oldCi]);
+        end_programmatic_edit_update();
+        debug_log("lock: anchor moved from row %d to %d, its typed lock clock is dropped\n", oldVi, vi);
+    }
     // Uncheck and re-enable previous lock
     if (g_app.lockedVi >= 0 && g_app.lockedVi < g_app.numVisible) {
         EnableWindow(g_app.hLocks[g_app.lockedVi], TRUE);
@@ -449,18 +472,12 @@ static void unlock_by_user() {
         InvalidateRect(g_app.hLocks[vi], nullptr, FALSE);
         const int ci = g_app.visibleMap[vi];
         if (anchorVi < 0 || vi < anchorVi || ci < 0 || ci >= VF_NUM_POINTS) continue;
-        GuiDraft& draft = g_app.guiDraft;
         if (lock_removal_keeps_point(true, vi == anchorVi, g_app.guiCurvePointTyped[ci], anchorTypedWhileLocked)) {
             ++kept;
         } else {
-            const unsigned int liveMHz = displayed_curve_mhz(g_app.curve[ci].freq_kHz);
-            gui_set_curve_point_origin(ci, false, false);
-            g_app.guiCurvePointTyped[ci] = false;
-            draft.curveMHz[ci] = liveMHz;
-            draft.curveValueValid[ci] = liveMHz != 0;
-            StringCchPrintfA(draft.curveText[ci], ARRAY_COUNT(draft.curveText[ci]), "%u", liveMHz);
+            forget_typed_curve_point(ci);
         }
-        gui_set_window_text_if_changed(g_app.hEditsMhz[vi], draft.curveText[ci]);
+        gui_set_window_text_if_changed(g_app.hEditsMhz[vi], g_app.guiDraft.curveText[ci]);
     }
     end_programmatic_edit_update();
     debug_log("unlock: anchor row %d released, %d typed point(s) from there on kept\n", anchorVi, kept);

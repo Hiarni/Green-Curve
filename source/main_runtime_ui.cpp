@@ -33,8 +33,15 @@ static HFONT create_ui_sized_font(int heightPx, int weight) {
     return CreateFontIndirectA(&lf);
 }
 
+// One font per scaling, kept until the program ends.  A dialog that was open
+// during a change of scaling is laid out for the old font and still draws with it.
+struct UiFontForDpi { int dpi; HFONT font; };
+static std::vector<UiFontForDpi> s_uiFontsByDpi;
+
 static HFONT get_ui_font() {
     if (s_hUiFont) return s_hUiFont;
+    for (const UiFontForDpi& known : s_uiFontsByDpi)
+        if (known.dpi == g_dpi) return s_hUiFont = known.font;
 
     NONCLIENTMETRICSA ncm = {};
     ncm.cbSize = sizeof(ncm);
@@ -55,7 +62,14 @@ static HFONT get_ui_font() {
     }
 
     s_hUiFont = create_ui_sized_font(dp(12), FW_NORMAL);
+    if (s_hUiFont) s_uiFontsByDpi.push_back({g_dpi, s_hUiFont});
     return s_hUiFont;
+}
+
+static void delete_ui_fonts() {
+    for (const UiFontForDpi& known : s_uiFontsByDpi) DeleteObject(known.font);
+    s_uiFontsByDpi.clear();
+    s_hUiFont = nullptr;
 }
 
 static void apply_ui_font(HWND hwnd) {

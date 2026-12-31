@@ -88,11 +88,14 @@ HANDLE create_pipe_instance(const WCHAR* pipeName, bool claimFirst) {
     SECURITY_ATTRIBUTES sa = {};
     sa.nLength = sizeof(sa);
     if (!create_restricted_pipe_security_descriptor(&securityDescriptor)) {
-        debug_log("pipe_server: cannot create restricted ACL, failing listener closed\n");
+        const DWORD aclError = GetLastError();
+        debug_log("pipe_server: cannot create restricted ACL, failing listener closed (error=%lu)\n", aclError);
+        SetLastError(aclError ? aclError : ERROR_INVALID_SECURITY_DESCR);
         return INVALID_HANDLE_VALUE;
     }
     if (!securityDescriptor) {
         debug_log("pipe_server: restricted ACL creation returned no descriptor, failing listener closed\n");
+        SetLastError(ERROR_INVALID_SECURITY_DESCR);
         return INVALID_HANDLE_VALUE;
     }
     sa.lpSecurityDescriptor = securityDescriptor;
@@ -108,11 +111,11 @@ HANDLE create_pipe_instance(const WCHAR* pipeName, bool claimFirst) {
         sizeof(ServiceRequest),
         1000,
         sa.lpSecurityDescriptor ? &sa : nullptr);
+    const DWORD pipeError = GetLastError();  // before LocalFree
     if (securityDescriptor) {
         LocalFree(securityDescriptor);
     }
     if (pipe == INVALID_HANDLE_VALUE) {
-        DWORD pipeError = GetLastError();
         debug_log("pipe_server: CreateNamedPipe failed (error=%lu first=%d)\n",
             pipeError, claimFirst ? 1 : 0);
         // A failed first instance is fatal at startup: someone else owns our
@@ -225,12 +228,13 @@ static DWORD WINAPI service_pipe_worker_thread_proc(void* parameter) {
 // Start the listener pool. Returns false only when the primary worker thread
 // could not be created at all (the host treats that as fatal startup, exactly
 // like the historical single-thread CreateThread failure).
-static bool service_pipe_listener_start() {
+static bool service_pipe_listener_start(DWORD* errorOut) {
     gc_pipe_dispatch::ensure_transport_locks();
     WCHAR pipeName[128] = {};
     if (!background_service_pipe_name(pipeName, ARRAY_COUNT(pipeName))) return false;
     HANDLE first = gc_pipe_listener::create_pipe_instance(pipeName, true);
     if (first == INVALID_HANDLE_VALUE) {
+        *errorOut = GetLastError();
         debug_log("service_main: FATAL the service pipe name could not be claimed\n");
         return false;
     }
@@ -240,8 +244,8 @@ static bool service_pipe_listener_start() {
         service_pipe_worker_thread_proc, (void*)(intptr_t)0,
         STACK_SIZE_PARAM_IS_A_RESERVATION, &threadId);
     if (!g_servicePipeWorkerThreads[0]) {
-        debug_log("service_main: FATAL failed to create primary pipe worker (error %lu)\n",
-            GetLastError());
+        *errorOut = GetLastError();
+        debug_log("service_main: FATAL failed to create primary pipe worker (error %lu)\n", *errorOut);
         InterlockedExchangePointer(&gc_pipe_listener::g_firstPipeInstance, INVALID_HANDLE_VALUE);
         CloseHandle(first);
         return false;

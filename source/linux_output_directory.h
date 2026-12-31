@@ -65,8 +65,10 @@ static inline int linux_make_owned_directory(int parent, const char* name, bool 
 // configuration-directory support.
 static inline int linux_open_output_directory(const char* path, bool privileged) {
     if (!path || !*path) { errno = EINVAL; return -1; }
+    // Passing through a folder needs no permission to list it (a /home of mode
+    // 0711), so the walk holds path handles and only the result is opened to read.
     int directory = open(path[0] == '/' ? "/" : ".",
-                         O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+                         O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (directory < 0) return -1;
     std::string remaining(path);
     // Reject user-supplied parent traversal; trusted link targets may contain
@@ -89,7 +91,7 @@ static inline int linux_open_output_directory(const char* path, bool privileged)
         std::string part = remaining.substr(start,
             end == std::string::npos ? std::string::npos : end - start);
         if (!part.empty() && part != ".") {
-            const int flags = O_RDONLY | O_DIRECTORY | O_CLOEXEC |
+            const int flags = O_PATH | O_DIRECTORY | O_CLOEXEC |
                               (privileged ? O_NOFOLLOW : 0);
             int next = openat(directory, part.c_str(), flags);
             if (next < 0 && privileged && (errno == ELOOP || errno == ENOTDIR)) {
@@ -98,7 +100,7 @@ static inline int linux_open_output_directory(const char* path, bool privileged)
                 if (linux_read_trusted_directory_link(directory, part.c_str(), &target)) {
                     if (++links > 40) { close(directory); errno = ELOOP; return -1; }
                     if (target[0] == '/') {
-                        const int root = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+                        const int root = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
                         if (root < 0) { const int error = errno; close(directory); errno = error; return -1; }
                         close(directory);
                         directory = root;
@@ -123,7 +125,11 @@ static inline int linux_open_output_directory(const char* path, bool privileged)
         if (end == std::string::npos) break;
         start = end + 1;
     }
-    return directory;
+    const int result = openat(directory, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    const int error = errno;
+    close(directory);
+    errno = error;
+    return result;
 }
 
 #endif

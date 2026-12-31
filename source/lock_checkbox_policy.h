@@ -41,6 +41,12 @@ static inline bool lock_removal_keeps_point(bool behindOrAtAnchor, bool isAnchor
     return typed && !(isAnchor && anchorTypedWhileLocked);
 }
 
+// The same for a lock that moves to another point: the clock typed into the old
+// anchor was the lock's, so it does not stay behind as a point of its own.
+static inline bool lock_move_forgets_anchor(bool anotherPoint, bool typed, bool anchorTypedWhileLocked) {
+    return anotherPoint && typed && anchorTypedWhileLocked;
+}
+
 enum LockActivationDecision {
     LOCK_ACTIVATION_IGNORE_NOTIFICATION = 0,
     LOCK_ACTIVATION_ACCEPT_UNARMED,

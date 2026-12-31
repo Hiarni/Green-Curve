@@ -149,6 +149,19 @@ static int small_window_texts() {
         });
         if (!tui_layout_actions_valid(layout) || layout.vfVisibleRows < 1 || !target) return 15342;
     }
+    // 15352: the flat floor takes no offset, so none is drawn there.
+    desired.hasGpuOffset = desired.hasLock = true;
+    desired.gpuOffsetMHz = 150;
+    desired.lockMode = LOCK_MODE_FLATTEN;
+    desired.lockCi = 90;
+    desired.lockMHz = 900;
+    if (tui_point_values(vm, 10).targetMHz != tui_point_values(vm, 10).liveMHz ||
+        tui_point_values(vm, 10).rule != TUI_POINT_LIVE || tui_point_values(vm, 60).rule != TUI_POINT_GPU_OFFSET ||
+        tui_point_values(vm, 60).targetMHz != tui_point_values(vm, 60).baseMHz + 150) return 15352;
+    desired.hasGpuOffset = desired.hasLock = false;
+    desired.gpuOffsetMHz = desired.lockCi = 0;
+    desired.lockMode = LOCK_MODE_NONE;
+    desired.lockMHz = 0;
     // 15343: a hint in a frame never runs into the title.
     build_tui_layout(vm, 80, 24, &layout);
     if (all_text(layout).find("TARGET AND READBACK") == std::string::npos) return 15343;
