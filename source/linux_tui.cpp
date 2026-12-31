@@ -104,6 +104,7 @@ void initialize_state(TuiState* state, const char* configPath,
     state->forceFullRender = true;
     state->draftAttached = false;
     initialize_desired_settings_defaults(&state->desired);
+    state->desired.hasPowerLimit = true;  // the empty start draft shows 100% and means it
     normalize_desired_settings_for_ui(&state->desired);
     state->acceptedDesired = state->desired;
     // The first successful refresh resolves config.ini's GPU against the

@@ -12464,6 +12464,8 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         unset.powerLimitPct = 0;
         normalize_desired_settings_for_ui(&unset);
         if (unset.powerLimitPct != 100) return 1357;
+        // 15307: shown, not requested: the profile left the limit out.
+        if (unset.hasPowerLimit || !unset.hasFan || !unset.hasMemOffset) return 15307;
 
         // The IPC trust boundary uses the same range, so a 105% request
         // survives the daemon hop instead of being clamped at the door.

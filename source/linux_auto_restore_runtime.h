@@ -269,6 +269,7 @@ static bool auto_restore_prepare_backend(LinuxGpuController& ctl, const GpuAdapt
                                          const LinuxGpuUuid* uuid,
                                          LinuxGpuUuidVerdict* uuidVerdict,
                                          char* err, size_t errSize) {
+    const GpuAdapterInfo previous = ctl.gpu.selectedGpu;
     if (!ctl.gpuReady) {
         // One re-init attempt: across a suspend the NVIDIA character devices
         // are torn down and rebuilt, so a daemon that started before the driver
@@ -294,6 +295,11 @@ static bool auto_restore_prepare_backend(LinuxGpuController& ctl, const GpuAdapt
              service_gpu_health_reason_name(ctl.gpu.health.reason));
     }
     if (!linux_backend_select_target(&ctl.gpu, target, err, errSize, role, uuid, uuidVerdict)) return false;
+    // A replayed fan stash may lead back from a card another client had read.
+    if (previous.valid && linux_gpu_generation_rebind(&ctl.gpuGenerations, previous,
+                                                      ctl.gpu.selectedGpu, &ctl.gpuGeneration))
+        dlog("daemon auto-restore: bound GPU changed; generation=%llu\n",
+             (unsigned long long)ctl.gpuGeneration);
     // Same-PCI rebind plus a fresh VF snapshot; linux_backend_refresh() already
     // performs exactly one read-only re-enumeration when a refresh fails.
     linux_backend_refresh(&ctl.gpu);

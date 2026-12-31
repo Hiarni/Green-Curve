@@ -64,6 +64,18 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   request-level cases 15291-15294 run on Linux only).
 - **Update reservation:** its release signals the lifecycle worker, so work that
   was held back runs.
+- **Window flows:** an update carries the applied state, a finished operation
+  keeps newer edits, closing waits for a confirmation (`auto-profiles.md`,
+  `updates.md`, 15295-15297).
+- **Linux writes:** unnamed after named offsets, boards without clock control,
+  and a legacy profile that drops XBAR, SYS or video offsets releases them with
+  0 (`clock-transition-audit.md`, 15298-15301; 15301 runs on Linux only).
+- **Windows card detection:** what is known belongs to the selected card, an
+  interrupted probe is completed, NVML names a family NvAPI did not
+  (`gpu-backend.md`, 15302-15306).
+- **Follow-ups:** omitted power limit, UTF-8 mark under the lock, fractional
+  offset when a kept cap is lifted, generation after an automatic restore, lock
+  tooltip over a curve that carries the GPU offset (15307).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 

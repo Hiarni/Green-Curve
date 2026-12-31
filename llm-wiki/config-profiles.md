@@ -1126,6 +1126,15 @@ Verified 2026-11-14: focused Windows ASan/UBSan, full native regressions,
 native Linux UBSan, all-target builds and source gates. Static analysis retained
 34 baseline findings and added none. Bypassing the dirty guard fails 9190.
 
+## Omitted power limit and the UTF-8 mark (2026-12-31)
+
+- A profile that leaves out the power limit leaves the board's limit alone on
+  Linux as on Windows. The editor shows 100 %, but loading does not request it
+  and saving does not write it (`desired_settings_ui_policy.h`, 15307, and the
+  Linux store regression). Only a start without any profile means every default.
+- The UTF-8 mark at the start of a settings file is removed under the config
+  lock, after a second look (`config_file_drop_utf8_mark()`).
+
 ## Config file
 
 - **Format:** Windows INI through strict UTF-8→UTF-16

@@ -648,6 +648,13 @@ void test_voltage_bound_profile_load_and_output() {
     expect(unlockedText.find("lock_tracks_anchor=0") != std::string::npos &&
                unlockedText.find("lock_tracks_anchor=1") == std::string::npos,
            "unlocked Linux save writes lock_tracks_anchor=0");
+    // A profile without a power limit does not gain one by loading or saving.
+    DesiredSettings unlockedBack{};
+    expect(unlockedText.find("power_limit_pct") == std::string::npos &&
+               load_profile_from_config_path_for_destination(unlockedPath.c_str(), 1, nullptr,
+                   &unlockedBack, err, sizeof(err), nullptr) &&
+               !unlockedBack.hasPowerLimit && unlockedBack.powerLimitPct == 100,
+           "a profile without a power limit leaves the board's limit alone");
     auto exportedBank = std::make_unique<ProfileBank>();
     ProfileLegacyOptions linuxOpts{};
     linuxOpts.format = PROFILE_LEGACY_LINUX_INI;

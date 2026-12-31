@@ -598,6 +598,7 @@ bool load_default_or_selected_profile_for_destination(const char* path, int* slo
         return true;
     }
     initialize_desired_settings_defaults(desired);
+    desired->hasPowerLimit = true;  // no profile at all: every default is meant
     normalize_desired_settings_for_ui(desired);
     if (slot) *slot = CONFIG_DEFAULT_SLOT;
     return true;
@@ -644,7 +645,8 @@ static void write_profile_sections(IniDocument* doc, const char* controlsSection
         addInt("lock_tracks_anchor", desired->hasLock && desired->lockTracksAnchor ? 1 : 0);
     }
     if (emitAll || desired->hasMemOffset) addInt("mem_offset_mhz", desired->memOffsetMHz);
-    if (emitAll || desired->hasPowerLimit) addInt("power_limit_pct", desired->powerLimitPct);
+    // Never emitted because of the format alone: a stored 100 is a request.
+    if (desired->hasPowerLimit) addInt("power_limit_pct", desired->powerLimitPct);
     // Preserve the record's ownership declaration.  Fabricating explicit zeros
     // would turn a profile that never owned XBAR into one that resets it after
     // transfer to a supported Blackwell system.

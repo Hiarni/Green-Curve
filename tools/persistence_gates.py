@@ -315,6 +315,16 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "an edge offer is planned again before it is made")
     require_text(startup_cpp, "!read_app_launch_assignment(&configuredSlot,",
                  "a file held open is not an unset app-start profile")
+    ctx.require_order_in_operation(
+        _p(ctx, "main_secure_write.cpp"), "static void config_file_drop_utf8_mark(const char* path)",
+        "enter_config_storage_lock(&lock)", "write_config_sections_atomic(path,",
+        "the UTF-8 mark is removed under the config lock")
+    require_text(_p(ctx, "ui_lock_window_tooltip.cpp"), "gui_curve_separate_scalar_khz() != 0",
+                 "the lock tooltip and the Apply check agree on a separate GPU offset")
+    ctx.require_order_in_operation(
+        _p(ctx, "linux_auto_restore_runtime.h"), "static bool auto_restore_prepare_backend(",
+        "linux_backend_select_target(&ctl.gpu, target,", "linux_gpu_generation_rebind(&ctl.gpuGenerations, previous,",
+        "an automatic restore that changes the card also changes its generation")
     require_text(_p(ctx, "gpu_selection_config.cpp"), "config_file_drop_utf8_mark(g_app.configPath);",
                  "the first section of a file with a UTF-8 mark is readable again")
     for guarded in ("main_data_paths.cpp", "main_secure_write.cpp"):

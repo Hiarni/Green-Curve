@@ -514,20 +514,29 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
 
 // The profile API cannot see the first section of a file that starts with a
 // UTF-8 mark.  A rewrite without changes stores it the way it is read.
-static void config_file_drop_utf8_mark(const char* path) {
-    if (app_is_service_process() || !path || !path[0]) return;
+static bool config_file_has_utf8_mark(const char* path) {
     HANDLE file = gc_CreateFileUtf8(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
-    char head[3] = {};
-    DWORD got = 0;
+    if (file == INVALID_HANDLE_VALUE) return false;
+    char head[3] = {}; DWORD got = 0;
     const bool marked = ReadFile(file, head, sizeof(head), &got, nullptr) && got == sizeof(head) &&
         !memcmp(head, "\xef\xbb\xbf", sizeof(head));
     CloseHandle(file);
-    if (!marked) return;
-    char err[256] = {};
-    const bool ok = write_config_sections_atomic(path, "", nullptr, 0, err, sizeof(err), false);
-    debug_log("config: UTF-8 mark at the start of the file removed ok=%d %s\n", ok ? 1 : 0, err);
+    return marked;
+}
+
+static void config_file_drop_utf8_mark(const char* path) {
+    if (app_is_service_process() || !path || !path[0] || !config_file_has_utf8_mark(path)) return;
+    // Without the lock a profile saved between read and replace would be undone.
+    char err[256] = "the config lock is held";
+    HANDLE lock = nullptr;
+    bool ok = enter_config_storage_lock(&lock);
+    if (ok) {  // the writer waited for may have dropped the mark already
+        ok = !config_file_has_utf8_mark(path) ||
+             write_config_sections_atomic(path, "", nullptr, 0, err, sizeof(err), false);
+        leave_config_storage_lock(lock);
+    }
+    debug_log("config: UTF-8 mark at the start of the file removed ok=%d %s\n", ok ? 1 : 0, ok ? "" : err);
 }
 
 static bool build_log_snapshot(HeapBuffer* report, char* err, size_t errSize) {

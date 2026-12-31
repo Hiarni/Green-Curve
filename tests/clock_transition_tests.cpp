@@ -16,6 +16,7 @@ namespace clock_transition_fixture {
 constexpr int VF_NUM_POINTS=128, MAX_GPU_FANS=4;
 using gc_u32=unsigned int;
 enum LockMode:int {LOCK_MODE_NONE=0,LOCK_MODE_FLATTEN=1,LOCK_MODE_HARD=2};
+#include "desired_authoring_intent.h"
 enum GpuFamily:int {GPU_FAMILY_UNKNOWN=0,GPU_FAMILY_PASCAL=1,GPU_FAMILY_TURING=2};
 enum {NVML_SUCCESS=0,NVML_ERROR_NOT_SUPPORTED=3,
       NVML_CLOCK_GRAPHICS=0,NVML_CLOCK_SM=1,NVML_CLOCK_MEM=2,
@@ -719,6 +720,13 @@ static int run(){
      CHECK(!apply_unrequested_points_are_safe(&few,false,noTail));
      few.hasGpuOffset=true;few.gpuOffsetMHz=15;
      CHECK(apply_unrequested_points_are_safe(&few,false,noTail));
+     // A fractional offset is allowed exactly, below one MHz too.
+     few.authoring.graphicsPrecise=true;few.gpuOffsetMHz=7;few.authoring.graphicsOffsetHz=7500000;g_app.freqOffsets[5]=7500;
+     CHECK(apply_unrequested_points_are_safe(&few,false,noTail));
+     g_app.freqOffsets[5]=8000;CHECK(!apply_unrequested_points_are_safe(&few,false,noTail));
+     few.gpuOffsetMHz=0;few.authoring.graphicsOffsetHz=500000;g_app.freqOffsets[5]=500;
+     CHECK(apply_unrequested_points_are_safe(&few,false,noTail));
+     few.authoring.graphicsPrecise=false;few.authoring.graphicsOffsetHz=0;g_app.freqOffsets[5]=15000;
      few.hasGpuOffset=false;noTail[5]=true;
      CHECK(!apply_unrequested_points_are_safe(&few,false,noTail)&&apply_unrequested_points_are_safe(&few,true,noTail));
      g_app.freqOffsets[5]=0;noTail[5]=false;

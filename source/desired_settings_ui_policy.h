@@ -49,14 +49,15 @@ static inline void normalize_desired_settings_for_ui(DesiredSettings* desired) {
     if (legacyScope) {
         desired->hasGpuOffset = true;
         desired->hasMemOffset = true;
-        desired->hasPowerLimit = true;
+        // Not the power limit: a profile that leaves it out leaves the board's
+        // limit alone, as on Windows. Only the value shown gets its default.
         desired->hasFan = true;
     }
     if (desired->hasGpuOffset && desired->gpuOffsetMHz == 0) desired->gpuOffsetExcludeLowCount = 0;
     // Deliberately NOT a 0..100 percent clamp: the power limit is a percentage
     // *of the board default*, and every board worth overclocking allows more
     // than 100% (an RTX 5070 defaults to 250 W with a 300 W ceiling).
-    if (desired->hasPowerLimit && !desired->powerLimitRatio) {
+    if ((desired->hasPowerLimit || legacyScope) && !desired->powerLimitRatio) {
         desired->powerLimitPct = clamp_power_limit_pct(
             desired->powerLimitPct == 0 ? 100 : desired->powerLimitPct);
     }

@@ -39,10 +39,12 @@ GC_NOINLINE static void gui_lock_tooltip_window_text(int vi, char* out, size_t o
     // Over a curve that carries offsets (or a separate scalar offset) the base
     // is an estimate: keep the estimate margin, and distinguish an aligned
     // stock-snapshot base from an interpolated/scalar-shifted one.
-    w.estimated = (g_app.stockBaseEstimate.valid && g_app.stockBaseEstimate.shaped) ||
-        g_app.gpuClockOffsetkHz != 0;
+    // An offset that lives in the curve itself is not separate: stock is then
+    // clock minus offset, the same reading the Apply check uses.
+    const bool separateOffset = gui_curve_separate_scalar_khz() != 0;
+    w.estimated = (g_app.stockBaseEstimate.valid && g_app.stockBaseEstimate.shaped) || separateOffset;
     w.interpolated = w.estimated &&
-        (g_app.gpuClockOffsetkHz != 0 ||
+        (separateOffset ||
          (g_app.stockBaseEstimate.valid && g_app.stockBaseEstimate.guessed[ci]));
     curve_anchor_window_describe(w, g_app.curve[ci].volt_uV, out, outSize);
     debug_log_on_change("lock tooltip: ci=%d base=%lld kHz range=%d..%d tailFloor=%d kHz"

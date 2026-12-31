@@ -591,6 +591,12 @@ live Pascal apply/Reset/recovery sequence remain unverified.
   of `tools/apply_ceiling_gates.py` (verified failing with the pre-check
   removed). Software only; not reproduced on hardware.
 
+## Cap release with a fractional GPU offset (Windows, 2026-12-31)
+
+A cap kept by a failed recovery is lifted once the whole curve is proven. Points
+the request does not name may read up to the exact requested offset, rounded up
+to a whole kHz; whole MHz refused the curve that +7.5 MHz produces.
+
 ## Reset and failure sequencing
 
 - [clock_reset_policy.h](../source/clock_reset_policy.h) distinguishes VF-global

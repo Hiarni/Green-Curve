@@ -91,8 +91,9 @@ static bool apply_verify_curve_targets(const DesiredSettings* desired,
 // stock, or than the GPU offset asked for here.
 static bool apply_unrequested_points_are_safe(const DesiredSettings* desired, bool hasLock,
     const bool* tailMask) {
-    const int allowed = desired->hasGpuOffset && desired->gpuOffsetMHz > 0
-        ? desired->gpuOffsetMHz * 1000 : 0;
+    // The exact request: whole MHz would refuse the curve +7.5 MHz asks for.
+    const gc_i64 offsetHz = desired->hasGpuOffset ? desired_graphics_hz(*desired) : 0;
+    const int allowed = offsetHz > 0 ? (int)((offsetHz + 999) / 1000) : 0;
     for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
         if (g_app.curve[ci].freq_kHz == 0 || desired_curve_point_present(desired, ci) ||
             (hasLock && tailMask[ci])) continue;
