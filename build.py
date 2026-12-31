@@ -119,6 +119,7 @@ import build_scheduler  # noqa: E402  (same one-way dependency as security_gates
 import build_variants
 import build_state  # noqa: E402  (same one-way dependency as security_gates)
 import toolchain  # noqa: E402  (same one-way dependency as security_gates)
+import toolchain_cache_gate  # noqa: E402  (same one-way dependency as security_gates)
 import zig_cache  # noqa: E402  (same one-way dependency as security_gates)
 from release_manifest import (  # noqa: E402  (one-way dependency)
     RUNTIME_ARTIFACT_NAMES, build_linux_distro_packages, check_all as release_manifest_check_all,
@@ -593,6 +594,8 @@ def download_zig():
         "Zig", _ZIG_ARCHIVE_NAME, zig_local_dir, ZIG_URL, ZIG_SHA256)
 
     print("Extracting Zig...")
+    if "ZIG_DIR" not in os.environ:  # never empty a folder the user pointed us at
+        shutil.rmtree(ZIG_DIR, ignore_errors=True)
     toolchain.extract_archive(archive_path, ZIG_DIR,
                               is_zip=_ZIG_ARCHIVE_EXT == ".zip")
     os.remove(archive_path)
@@ -2536,6 +2539,7 @@ def run_source_regression_checks():
                      "CI runs the regression suite")
         require_text(ci_workflow, "actions/cache",
                      "CI caches the pinned toolchains instead of redownloading them")
+        toolchain_cache_gate.check(ci_workflow)
         require_text(ci_workflow, "python build.py --tidy",
                      "CI enforces the static-analysis ratchet")
         require_text(ci_workflow, "python build.py --fuzz",

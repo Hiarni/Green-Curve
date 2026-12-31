@@ -48,6 +48,7 @@ class FreshnessRenewalTests(unittest.TestCase):
         self.remote[update_freshness.SIGNATURE_ASSET] = b"old v2 signature\n"
         self.latest = _VERSION
         self.events, self.uploads = [], []
+        self.failing_uploads = 0
         self.bad_signature = None
         self.bad_provenance = None
         self.tamper_v1_during_renewal = False
@@ -84,9 +85,12 @@ class FreshnessRenewalTests(unittest.TestCase):
         if cmd[:3] == ["gh", "release", "upload"]:
             self.events.append("upload")
             self.uploads.append(cmd)
-            for name in cmd[6:]:
+            for position, name in enumerate(cmd[6:]):
                 if name.startswith("--"):
                     continue
+                if position == 1 and self.failing_uploads:
+                    self.failing_uploads -= 1
+                    raise RuntimeError("fixture connection lost")
                 self.remote[Path(name).name] = Path(name).read_bytes()
             return ""
         if cmd[2] == "verify":
@@ -150,6 +154,25 @@ class FreshnessRenewalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "releases/latest"):
             self.renew()
         self.assert_nothing_signed_or_uploaded()
+
+    def test_interrupted_upload_puts_the_published_pair_back(self):
+        names = (update_freshness.MANIFEST_ASSET, update_freshness.SIGNATURE_ASSET)
+        for name in names:
+            self.remote[name] = b"published " + name.encode()
+        before = {name: self.remote[name] for name in names}
+        self.failing_uploads = 1
+        with self.assertRaisesRegex(RuntimeError, "freshness upload failed"):
+            self.renew()
+        self.assertEqual({name: self.remote[name] for name in names}, before)
+        self.assertIn("was put back", self.output.getvalue())
+
+    def test_failed_restore_tells_the_operator(self):
+        for name in (update_freshness.MANIFEST_ASSET, update_freshness.SIGNATURE_ASSET):
+            self.remote[name] = b"published"
+        self.failing_uploads = 2
+        with self.assertRaisesRegex(RuntimeError, "freshness upload failed"):
+            self.renew()
+        self.assertIn("Run the renewal again", self.output.getvalue())
 
     def test_latest_is_rechecked_before_upload(self):
         original = self.command

@@ -78,8 +78,10 @@ themselves untracked, so a populated `compilers/` tree still reports clean.
 - **Archive digest** — verified on download *and* on every reuse of a vendored
   copy. This is the complete guarantee: it covers every file inside.
 - **Extracted binaries** — `extracted_binaries` records a digest for each
-  binary in `bin/`. This is what guards a restored CI cache, which is far
-  easier to tamper with than a pinned archive. Verifying only the driver would
+  binary in `bin/`, re-checked whenever an unpacked tree is reused. It does not
+  cover headers and libraries, so CI caches only the archives and unpacks them
+  on every run, and the release job uses no cache at all. An unpacked folder is
+  emptied before it is refreshed. Verifying only the driver would
   not be enough: llvm-mingw's Linux `x86_64-w64-mingw32-clang++` is a symlink to
   a 3 KB wrapper script that is byte-identical across upstream releases, so that
   digest alone cannot even tell one llvm-mingw from another.

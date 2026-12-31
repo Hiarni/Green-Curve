@@ -42,6 +42,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **Tooling:** CI caches toolchain archives instead of unpacked trees
+  (`toolchain_cache_gate.py`); a freshness renewal whose upload breaks off puts
+  the published pair back; the release-tag and package-signing tests no longer
+  depend on the machine's git settings or temp path.
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

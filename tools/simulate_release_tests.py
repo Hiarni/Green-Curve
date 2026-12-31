@@ -98,7 +98,10 @@ class SimulateReleaseTests(unittest.TestCase):
         self.assertTrue(all(c in "0123456789abcdef" for c in pubkey))
 
     def test_get_latest_stable_tag(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        # The fixture repository must not inherit this machine's git settings:
+        # global hooks, signing or templates would decide whether it can commit.
+        isolated = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, isolated):
             tmp_path = Path(tmp)
             subprocess.run(["git", "init"], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["git", "config", "user.name", "test"], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

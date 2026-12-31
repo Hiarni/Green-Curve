@@ -185,6 +185,14 @@ requires a Linux host (or a Linux build environment).
 The `compilers/` directory also stores per-tool `manifest.json` files with
 archive checksums, license files, and extracted-binary integrity markers.
 
+### CI caches archives, never unpacked trees
+
+`verify_tree()` covers the binaries of an unpacked toolchain, not its headers and
+libraries. CI therefore caches only the pinned archives under `compilers/`, whose
+SHA-256 covers every byte, and unpacks them on each run; the release job has no
+cache at all. `tools/toolchain_cache_gate.py` enforces the cache paths. The
+project-local `zig/` and `llvm-mingw/` folders are emptied before a refresh.
+
 ### Pinned symlink chains (release-blocking, 2026-08-18)
 
 `verify_tree()` required a pinned symlink to resolve to a non-symlink in ONE

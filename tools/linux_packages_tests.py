@@ -280,6 +280,27 @@ class SignaturePacketTests(unittest.TestCase):
                 rpm_sign.parse_signature_packet(packet)
 
 
+def _gpg_temp_dir():
+    """A private directory gpg can use as its home.
+
+    gpg-agent refuses to start when the path to its socket gets too long, so a
+    deep TEMP folder must not decide whether these tests pass.
+    """
+    candidate = tempfile.mkdtemp(prefix="gc-rpmsign-")
+    if " " not in candidate and len(candidate) <= 60:
+        return candidate
+    parents = [os.path.join(os.environ.get("SystemDrive", "C:") + os.sep, "Users", "Public")
+               if os.name == "nt" else "/tmp"]
+    for parent in parents:
+        try:
+            short = tempfile.mkdtemp(prefix="gc-", dir=parent)
+        except OSError:
+            continue
+        os.rmdir(candidate)
+        return short
+    return candidate
+
+
 def _gpg_tools():
     return rpm_sign.gpg_tool("gpg") and rpm_sign.gpg_tool("gpgv")
 
@@ -290,7 +311,7 @@ class RpmSigningTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.mkdtemp(prefix="gc-rpmsign-")
+        cls.temp = _gpg_temp_dir()
         cls.home = os.path.join(cls.temp, "gnupg")
         os.makedirs(cls.home)
         os.chmod(cls.home, 0o700)

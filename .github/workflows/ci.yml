@@ -51,19 +51,21 @@ jobs:
         with:
           python-version: '3.12.10'
       # The toolchains are ~190 MB of llvm-mingw plus Zig, redownloaded on every
-      # job otherwise. build.py verifies every binary in the cached release
-      # toolchains against the pinned digests. The separate upstream LLVM
-      # archive is verified before extraction on every run.
+      # job otherwise. Only the ARCHIVES are cached: their pinned SHA-256 covers
+      # every header and library, which the per-binary digests of an unpacked
+      # tree do not. build.py verifies and unpacks them on every run, and the
+      # separate upstream LLVM archive is verified the same way.
       - name: Cache toolchains
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
-            llvm-mingw
-            zig
-            seven-zip
+            compilers/*/*.zip
+            compilers/*/*.exe
             build-tmp/ci-msvc-llvm/LLVM-22.1.8-win64.exe
-          key: toolchain-windows-${{ hashFiles('build.py', 'compilers/*/manifest.json', '.github/workflows/ci.yml') }}
-          restore-keys: toolchain-windows-
+          key: toolchain-archives-windows-${{ hashFiles('compilers/*/manifest.json', '.github/workflows/ci.yml') }}
+          restore-keys: toolchain-archives-windows-
+      - name: Fetch the pinned toolchain archives
+        run: python build.py --fetch-toolchain
       - name: Provision LLVM for the Visual Studio 2026 STL
         shell: pwsh
         run: |
@@ -137,11 +139,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
-            zig
-            llvm-mingw-linux
-            seven-zip
-          key: toolchain-linux-${{ hashFiles('build.py', 'compilers/*/manifest.json') }}
-          restore-keys: toolchain-linux-
+            compilers/*/*.tar.xz
+          key: toolchain-archives-linux-${{ hashFiles('compilers/*/manifest.json') }}
+          restore-keys: toolchain-archives-linux-
+      - name: Fetch the pinned toolchain archives
+        run: python build.py --fetch-toolchain
       # No p7zip here on purpose: the Linux release is a .tar.xz written by the
       # standard library, because 7-Zip cannot record Unix file modes when the
       # archive is produced on a Windows host.  Leaving 7-Zip off this runner

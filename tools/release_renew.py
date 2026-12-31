@@ -68,6 +68,37 @@ def _check_published_installers(entries, version, directory):
     return installers
 
 
+def _upload_pair(repo, version, pair):
+    release_post.run_command(["gh", "release", "upload", version, "--repo", repo,
+                              *(str(path) for path in pair), "--clobber"])
+
+
+def _download_published_pair(repo, version, work, info):
+    """The v2 pair clients fetch right now, or None when it is not complete."""
+    names = (update_freshness.MANIFEST_ASSET, update_freshness.SIGNATURE_ASSET)
+    if not set(names) <= {asset["name"] for asset in info.get("assets", [])}:
+        return None
+    directory = work / "previous"
+    directory.mkdir()
+    release_post.run_command(["gh", "release", "download", version, "--repo", repo,
+                              "--pattern", names[0], "--pattern", names[1],
+                              "--dir", str(directory)])
+    pair = tuple(directory / name for name in names)
+    return pair if all(path.is_file() for path in pair) else None
+
+
+def _restore_published_pair(repo, version, previous):
+    advice = "Run the renewal again; until then clients may reject the update metadata."
+    if not previous:
+        print(f"WARNING: no complete earlier pair to put back. {advice}")
+        return
+    try:
+        _upload_pair(repo, version, previous)
+        print("The previously published pair was put back; clients keep using it.")
+    except Exception as error:  # noqa: BLE001 - the upload error is reported too
+        print(f"WARNING: could not put the earlier pair back ({error}). {advice}")
+
+
 def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
                         source_commit=None, now=None):
     root = Path(root_dir)
@@ -139,10 +170,17 @@ def run_renew_freshness(repo, version, key_path, root_dir, dry_run=False,
                   "Nothing was uploaded.")
             return True
 
+        # GitHub replaces assets one at a time, so an interrupted upload can
+        # leave a new manifest beside the old signature, which every client
+        # rejects.  Keep the published pair at hand to put it back.
+        previous = _download_published_pair(repo, version, work, info)
         release_post.require_latest_release(repo, version)
         print("Replacing ONLY the v2 freshness pair on the release...")
-        release_post.run_command(["gh", "release", "upload", version, "--repo", repo,
-                                  str(fresh_manifest), str(fresh_signature), "--clobber"])
+        try:
+            _upload_pair(repo, version, (fresh_manifest, fresh_signature))
+        except Exception as error:
+            _restore_published_pair(repo, version, previous)
+            raise RuntimeError(f"freshness upload failed: {error}") from error
 
         print("Verifying anonymous delivery from releases/latest/download...")
         verify_dir = work / "verify"
