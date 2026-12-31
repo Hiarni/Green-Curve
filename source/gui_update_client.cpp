@@ -137,14 +137,11 @@ static void gui_update_refresh_alert_presentation() {
     static bool s_notified = false;
 
     GcUpdateAlert alert = gui_update_alert();
-    GcUpdateAlert previous = (GcUpdateAlert)g_app.updateAlertPainted;
 
-    // The balloon is evaluated BEFORE the paint mirror is updated, because the
-    // edge it needs is exactly the one the mirror is about to erase.  It is also
-    // evaluated on every tick, not only when the mirror changes: a tick where
-    // the alert is already set but no tray icon existed yet must be able to
-    // notify later, and the mirror would have swallowed that transition.
-    if (gc_update_should_notify(previous, alert, g_app.trayIconAdded, s_notified)) {
+    // Evaluated on every tick, not only when the paint mirror changes: a tick
+    // where the alert is already set but no tray icon existed yet, or the shell
+    // refused the balloon, must be able to notify later.
+    if (gc_update_should_notify(alert, g_app.trayIconAdded, s_notified)) {
         ServiceUpdateState stateValue = {};
         const char* version =
             gui_update_state(&stateValue) ? stateValue.availableVersion : "";

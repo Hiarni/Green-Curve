@@ -226,17 +226,16 @@ static inline bool gc_update_compose_notification(GcUpdateAlert alert,
 // the user still has not acted on it.  What must not happen is the same process
 // announcing it twice, which is what an alert that flaps (a failed check
 // followed by a successful one) would otherwise produce.
-static inline bool gc_update_should_notify(GcUpdateAlert previous,
-                                           GcUpdateAlert current,
+static inline bool gc_update_should_notify(GcUpdateAlert current,
                                            bool trayIconPresent,
                                            bool alreadyNotified) {
     if (alreadyNotified) return false;
     // No tray icon means Shell_NotifyIcon has nothing to modify.  Returning
     // false WITHOUT consuming the one-shot is the point: the notification is
-    // deferred until an icon exists rather than silently spent.
+    // deferred until an icon exists rather than silently spent.  For the same
+    // reason no edge is asked for: `alreadyNotified` alone makes it a one-shot.
     if (!trayIconPresent) return false;
-    if (current == GC_UPDATE_ALERT_NONE) return false;
-    return previous == GC_UPDATE_ALERT_NONE;
+    return current != GC_UPDATE_ALERT_NONE;
 }
 
 // The channel warning gets its own balloon rather than sharing the update one.

@@ -17173,29 +17173,21 @@ static int run_all_tests_final() {
         char title[64] = {};
         char body[256] = {};
 
-        // Fires on the NONE -> alerting edge, once.
-        if (!gc_update_should_notify(GC_UPDATE_ALERT_NONE,
-                                     GC_UPDATE_ALERT_AVAILABLE, true, false))
+        // Fires while an alert stands, once.
+        if (!gc_update_should_notify(GC_UPDATE_ALERT_AVAILABLE, true, false))
             return 4400;
-        if (!gc_update_should_notify(GC_UPDATE_ALERT_NONE,
-                                     GC_UPDATE_ALERT_MANUAL, true, false))
+        if (!gc_update_should_notify(GC_UPDATE_ALERT_MANUAL, true, false))
             return 4401;
-        // Not on a level, and not on a downward edge.
-        if (gc_update_should_notify(GC_UPDATE_ALERT_AVAILABLE,
-                                    GC_UPDATE_ALERT_AVAILABLE, true, false))
-            return 4402;
-        if (gc_update_should_notify(GC_UPDATE_ALERT_AVAILABLE,
-                                    GC_UPDATE_ALERT_NONE, true, false))
+        if (gc_update_should_notify(GC_UPDATE_ALERT_NONE, true, false))
             return 4403;
         // Once per process: a check that fails and then succeeds must not
         // announce the same release twice.
-        if (gc_update_should_notify(GC_UPDATE_ALERT_NONE,
-                                    GC_UPDATE_ALERT_AVAILABLE, true, true))
+        if (gc_update_should_notify(GC_UPDATE_ALERT_AVAILABLE, true, true))
             return 4404;
         // No tray icon: refused, and the caller must be able to try again on a
         // later tick, which is why this is a separate input from `already`.
-        if (gc_update_should_notify(GC_UPDATE_ALERT_NONE,
-                                    GC_UPDATE_ALERT_AVAILABLE, false, false))
+        // The next tick, with an icon, is 4400 again: nothing was used up.
+        if (gc_update_should_notify(GC_UPDATE_ALERT_AVAILABLE, false, false))
             return 4405;
 
         // The wording distinguishes the two alert kinds, because offering
