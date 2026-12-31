@@ -263,3 +263,19 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
     for path in (config_profiles_cpp, capture_cpp):
         require_text(path, "profile_curve_point_record_for_save(desired, i,",
                      "every Windows curve writer uses the shared record builder")
+
+    # Profile store: the profile API reports an unreadable file as empty, so a
+    # writer checks the file itself and leaves every other section in place.
+    require_text(config_profiles_cpp, "config_profile_text::read(path, existing",
+                 "a config that cannot be read is never rewritten as an empty one")
+    forbid_text(config_profiles_cpp, 'get_config_int(path, "profiles"',
+                "profile bookkeeping comes from the checked read")
+    machine_cpp = _p(ctx, "config_profiles_machine.cpp")
+    forbid_text(machine_cpp, "save_profile_to_config(",
+                "sharing publishes the stored record, never this process's editor values")
+    require_text(_p(ctx, "main_cli_options.cpp"), "gc_GetFullPathNameUtf8(given, MAX_PATH, opts->configPath",
+                 "--config names one file for the profile API and the file writer")
+    require_text(_p(ctx, "entry.cpp"), "saveDesired = appliedProfile;",
+                 "--apply-config --save-config stores the profile that was applied")
+    require_text(_p(ctx, "config_profiles_ui.cpp"), "postponed until the GPU state is known",
+                 "legacy migration never stores values of an unread GPU")

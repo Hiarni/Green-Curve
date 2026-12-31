@@ -5,7 +5,7 @@
 // Profile Slot I/O
 // ============================================================================
 
-#include "config_section_copy.h"
+#include "config_profile_text.h"
 #include "profile_lock_index_policy.h"
 
 #define CFG_BUFFER_SIZE (1024ULL * 1024ULL)
@@ -442,6 +442,24 @@ static bool is_profile_slot_saved(const char* path, int slot) {
     return false;
 }
 
+// Commits the bookkeeping sections and one slot.  Everything else in the file
+// stays byte for byte, and a file that cannot be read ends the update.
+static bool replace_profile_slot_config_sections(const char* path, int slot,
+    const char* sections, char* err, size_t errSize) {
+    char controls[32], curve[32], fanCurve[32];
+    StringCchPrintfA(controls, ARRAY_COUNT(controls), "profile%d", slot);
+    StringCchPrintfA(curve, ARRAY_COUNT(curve), "profile%d_curve", slot);
+    StringCchPrintfA(fanCurve, ARRAY_COUNT(fanCurve), "profile%d_fan_curve", slot);
+    // Slot 1 is mirrored into the unnumbered sections of older versions.
+    const char* replaced[] = {"meta", "profiles", "startup", controls, curve, fanCurve,
+        "controls", "curve", "fan_curve"};
+    const int count = (int)ARRAY_COUNT(replaced) - (slot == 1 ? 0 : 3);
+    const bool ok = write_config_sections_atomic(path, sections, replaced, count, err, errSize);
+    if (!ok) debug_log("profile store: slot %d not written, config unchanged: %s\n",
+        slot, err && errSize && err[0] ? err : "unknown error");
+    return ok;
+}
+
 static bool save_profile_to_config(const char* path, int slot, const DesiredSettings* desired, char* err, size_t errSize) {
     if (!path || !desired || slot < 1 || slot > CONFIG_NUM_SLOTS) {
         set_message(err, errSize, "Invalid profile save arguments");
@@ -492,15 +510,21 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         return false;
     }
 
-    // Read existing profile preferences
-    int appLaunchSlot = get_config_int(path, "profiles", "app_launch_slot", 0);
-    int logonSlot = get_config_int(path, "profiles", "logon_slot", 0);
+    // Profile preferences, from one checked read: the profile API would report a
+    // file it could not open as empty, and the rewrite below would store that.
+    std::string existing;
+    if (!config_profile_text::read(path, existing, err, errSize)) {
+        debug_log("profile save: slot %d refused, existing config not readable\n", slot);
+        return false;
+    }
+    int appLaunchSlot = config_profile_text::integer(existing, "profiles", "app_launch_slot", 0);
+    int logonSlot = config_profile_text::integer(existing, "profiles", "logon_slot", 0);
     // logon_shared_slot references a SHARED BANK slot (not a per-user slot): the
     // admin-published profile this user wants auto-applied at logon.  It must be
-    // preserved across the full-file rewrite, so read and re-emit it explicitly.
-    int logonSharedSlot = get_config_int(path, "profiles", "logon_shared_slot", 0);
-    int appliedSlot = get_config_int(path, "profiles", "applied_slot", 0);
-    bool startOnLogon = is_start_on_logon_enabled(path);
+    // preserved across the section rewrite, so read and re-emit it explicitly.
+    int logonSharedSlot = config_profile_text::integer(existing, "profiles", "logon_shared_slot", 0);
+    int appliedSlot = config_profile_text::integer(existing, "profiles", "applied_slot", 0);
+    const bool startOnLogon = config_profile_text::integer(existing, "startup", "start_program_on_logon", 0) != 0;
     int selectedSlot = slot;
     if (appLaunchSlot < 0 || appLaunchSlot > CONFIG_NUM_SLOTS) appLaunchSlot = 0;
     if (logonSlot < 0 || logonSlot > CONFIG_NUM_SLOTS) logonSlot = 0;
@@ -511,12 +535,6 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
     char* cfg = (char*)calloc(1, CFG_BUFFER_SIZE);
     if (!cfg) {
         set_message(err, errSize, "Out of memory allocating config buffer");
-        return false;
-    }
-    char* existingBuf = (char*)calloc(1, CFG_BUFFER_SIZE);
-    if (!existingBuf) {
-        free(cfg);
-        set_message(err, errSize, "Out of memory allocating existing buffer");
         return false;
     }
     size_t used = 0;
@@ -533,17 +551,6 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         if (n > 0) used += (size_t)n;
         else truncated = true;
     };
-    // Read existing file to preserve sections we're not touching. storageLock
-    // remains held through the final atomic replacement and INI-cache flush.
-    DWORD existingLen = gc_GetPrivateProfileStringUtf8(nullptr, nullptr, "", existingBuf, CFG_BUFFER_SIZE, path);
-    if (existingLen >= CFG_BUFFER_SIZE - 2) {
-        free(cfg);
-        free(existingBuf);
-        set_message(err, errSize,
-            "Existing config has too many sections to preserve safely");
-        return false;
-    }
-
     // Build [meta]
     appendf("[meta]\r\nformat_version=2\r\n\r\n");
 
@@ -580,7 +587,9 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         }
         if (emitAll || desired->hasMemOffset)
             appendf("mem_offset_mhz=%d\r\n", desired->hasMemOffset ? desired->memOffsetMHz : mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz));
-        if (emitAll || desired->hasPowerLimit)
+        // Before the first readback the live value is 0, which loading refuses.
+        if (desired->hasPowerLimit || (emitAll && g_app.powerLimitPct >= POWER_LIMIT_MIN_PCT &&
+                g_app.powerLimitPct <= POWER_LIMIT_MAX_PCT))
             appendf("power_limit_pct=%d\r\n", desired->hasPowerLimit ? desired->powerLimitPct : g_app.powerLimitPct);
         if ((emitAll && profile_xbar_keys_should_be_written()) || desired->hasXbarOffsetKhz)
             appendf("xbar_offset_khz=%d\r\n", desired->hasXbarOffsetKhz ? desired->xbarOffsetKhz : savedXbarFreqKhz);
@@ -656,44 +665,6 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         append_runtime_sections(controlsSection, curveSection, fanCurveSection);
     }
 
-    // Copy other profile sections (except the one being written)
-    {
-        const char* p = existingBuf;
-        while (*p) {
-            bool skip = false;
-            char targetControls[32], targetCurve[32], targetFanCurve[32];
-            StringCchPrintfA(targetControls, ARRAY_COUNT(targetControls), "profile%d", slot);
-            StringCchPrintfA(targetCurve, ARRAY_COUNT(targetCurve), "profile%d_curve", slot);
-            StringCchPrintfA(targetFanCurve, ARRAY_COUNT(targetFanCurve), "profile%d_fan_curve", slot);
-            if (_stricmp(p, targetControls) == 0 || _stricmp(p, targetCurve) == 0 || _stricmp(p, targetFanCurve) == 0 ||
-                _stricmp(p, "meta") == 0 || _stricmp(p, "profiles") == 0 || _stricmp(p, "startup") == 0 ||
-                (slot == 1 && (_stricmp(p, "controls") == 0 || _stricmp(p, "curve") == 0 || _stricmp(p, "fan_curve") == 0))) {
-                skip = true;
-            }
-            if (!skip) {
-                appendf("[%s]\r\n", p);
-                std::string documentBody; bool documentFound = false;
-                if (!profile_windows_document_section(path, p, documentBody, documentFound, err, errSize)) {
-                    free(cfg); free(existingBuf); return false;
-                }
-                if (documentFound) { appendf("%s\r\n", documentBody.c_str()); p += strlen(p) + 1; continue; }
-                EnterCriticalSection(&g_configLock);
-                const bool copied = config_section_copy_values(path, p, [&](const char* key, const char* value) {
-                    if (strchr(key, '\r') || strchr(key, '\n') || strchr(value, '\r') || strchr(value, '\n')) return;
-                    appendf("%s=%s\r\n", key, value);
-                });
-                LeaveCriticalSection(&g_configLock);
-                if (!copied) {
-                    debug_log("profile rewrite: section [%s] could not be read completely; config left unchanged\n", p);
-                    set_message(err, errSize, "Existing config section [%s] is too large to carry over safely", p);
-                    free(cfg); free(existingBuf); return false;
-                }
-                appendf("\r\n");
-            }
-            p += strlen(p) + 1;
-        }
-    }
-
     // Write legacy sections for backward compatibility when slot 1 is saved
     if (slot == 1) {
         append_runtime_sections("controls", "curve", "fan_curve");
@@ -706,7 +677,7 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         set_message(err, errSize, "Config buffer truncated during save");
     }
     if (ok) {
-        ok = write_config_text_atomic(path, cfg, err, errSize);
+        ok = replace_profile_slot_config_sections(path, slot, cfg, err, errSize);
     }
     if (ok) {
         // The documented cache-flush form returns zero on a successful flush;
@@ -715,7 +686,6 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         invalidate_tray_profile_cache();
     }
     free(cfg);
-    free(existingBuf);
     return ok;
 }
 
@@ -732,15 +702,20 @@ static bool clear_profile_from_config(const char* path, int slot, char* err, siz
         return false;
     }
 
-    // Read existing profile preferences
-    int appLaunchSlot = get_config_int(path, "profiles", "app_launch_slot", 0);
-    int logonSlot = get_config_int(path, "profiles", "logon_slot", 0);
+    // One checked read, as in save_profile_to_config.
+    std::string existing;
+    if (!config_profile_text::read(path, existing, err, errSize)) {
+        debug_log("profile clear: slot %d refused, existing config not readable\n", slot);
+        return false;
+    }
+    int appLaunchSlot = config_profile_text::integer(existing, "profiles", "app_launch_slot", 0);
+    int logonSlot = config_profile_text::integer(existing, "profiles", "logon_slot", 0);
     // Preserve logon_shared_slot: it references a SHARED BANK slot, so clearing a
     // per-user slot must never drop the user's "apply shared profile at logon".
-    int logonSharedSlot = get_config_int(path, "profiles", "logon_shared_slot", 0);
-    int selectedSlot = get_config_int(path, "profiles", "selected_slot", CONFIG_DEFAULT_SLOT);
-    int appliedSlot = get_config_int(path, "profiles", "applied_slot", 0);
-    bool startOnLogon = is_start_on_logon_enabled(path);
+    int logonSharedSlot = config_profile_text::integer(existing, "profiles", "logon_shared_slot", 0);
+    int selectedSlot = config_profile_text::integer(existing, "profiles", "selected_slot", CONFIG_DEFAULT_SLOT);
+    int appliedSlot = config_profile_text::integer(existing, "profiles", "applied_slot", 0);
+    const bool startOnLogon = config_profile_text::integer(existing, "startup", "start_program_on_logon", 0) != 0;
     if (appLaunchSlot < 0 || appLaunchSlot > CONFIG_NUM_SLOTS) appLaunchSlot = 0;
     if (logonSlot < 0 || logonSlot > CONFIG_NUM_SLOTS) logonSlot = 0;
     if (logonSharedSlot < 0 || logonSharedSlot > CONFIG_NUM_SLOTS) logonSharedSlot = 0;
@@ -762,94 +737,22 @@ static bool clear_profile_from_config(const char* path, int slot, char* err, siz
     }
     if (appliedSlot == slot) appliedSlot = 0;
 
-    // Read existing file (heap-allocated to avoid large stack usage)
-    char* existingBuf = (char*)calloc(1, CFG_BUFFER_SIZE);
-    if (!existingBuf) {
-        set_message(err, errSize, "Out of memory allocating existing buffer");
-        return false;
-    }
-    DWORD existingLen = gc_GetPrivateProfileStringUtf8(
-        nullptr, nullptr, "", existingBuf, CFG_BUFFER_SIZE, path);
-    if (existingLen >= CFG_BUFFER_SIZE - 2) {
-        free(existingBuf);
-        set_message(err, errSize,
-            "Existing config has too many sections to clear safely");
-        return false;
-    }
-
-    char* cfg = (char*)calloc(1, CFG_BUFFER_SIZE);
-    if (!cfg) {
-        free(existingBuf);
-        set_message(err, errSize, "Out of memory allocating config buffer");
-        return false;
-    }
-    size_t used = 0;
-    bool truncated = false;
-    auto appendf = [&](const char* fmt, ...) {
-        if (truncated || used >= CFG_BUFFER_SIZE - 1) {
-            truncated = true;
-            return;
-        }
-        va_list ap;
-        va_start(ap, fmt);
-        int n = _vsnprintf_s(cfg + used, CFG_BUFFER_SIZE - used, _TRUNCATE, fmt, ap);
-        va_end(ap);
-        if (n > 0) used += (size_t)n;
-        else truncated = true;
-    };
-
-    char targetControls[32], targetCurve[32], targetFanCurve[32];
-    StringCchPrintfA(targetControls, ARRAY_COUNT(targetControls), "profile%d", slot);
-    StringCchPrintfA(targetCurve, ARRAY_COUNT(targetCurve), "profile%d_curve", slot);
-    StringCchPrintfA(targetFanCurve, ARRAY_COUNT(targetFanCurve), "profile%d_fan_curve", slot);
-
-    // Write [meta] and [profiles]
-    appendf("[meta]\r\nformat_version=2\r\n\r\n");
-    appendf("[profiles]\r\nselected_slot=%d\r\napplied_slot=%d\r\napp_launch_slot=%d\r\nlogon_slot=%d\r\nlogon_shared_slot=%d\r\n\r\n",
-        selectedSlot, appliedSlot, appLaunchSlot, logonSlot, logonSharedSlot);
-
-    // Copy all sections except the cleared ones and managed sections
-    const char* p = existingBuf;
-    while (*p) {
-        bool skip = (_stricmp(p, targetControls) == 0 || _stricmp(p, targetCurve) == 0 || _stricmp(p, targetFanCurve) == 0 ||
-                     _stricmp(p, "meta") == 0 || _stricmp(p, "profiles") == 0 || _stricmp(p, "startup") == 0 ||
-                 (slot == 1 && (_stricmp(p, "controls") == 0 || _stricmp(p, "curve") == 0 || _stricmp(p, "fan_curve") == 0)));
-        if (!skip) {
-            appendf("[%s]\r\n", p);
-            std::string documentBody; bool documentFound = false;
-            if (!profile_windows_document_section(path, p, documentBody, documentFound, err, errSize)) {
-                free(cfg); free(existingBuf); return false;
-            }
-            if (documentFound) { appendf("%s\r\n", documentBody.c_str()); p += strlen(p) + 1; continue; }
-            EnterCriticalSection(&g_configLock);
-            const bool copied = config_section_copy_values(path, p, [&](const char* key, const char* value) {
-                appendf("%s=%s\r\n", key, value);
-            });
-            LeaveCriticalSection(&g_configLock);
-            if (!copied) {
-                debug_log("profile rewrite: section [%s] could not be read completely; config left unchanged\n", p);
-                set_message(err, errSize, "Existing config section [%s] is too large to carry over safely", p);
-                free(cfg); free(existingBuf); return false;
-            }
-            appendf("\r\n");
-        }
-        p += strlen(p) + 1;
-    }
-
-    appendf("[startup]\r\napply_on_launch=%d\r\nstart_program_on_logon=%d\r\n\r\n", logonSlot > 0 ? 1 : 0, startOnLogon ? 1 : 0);
-
-    bool ok2 = !truncated;
-    if (truncated) {
+    char cfg[512] = {};
+    if (FAILED(StringCchPrintfA(cfg, ARRAY_COUNT(cfg),
+            "[meta]\r\nformat_version=2\r\n\r\n"
+            "[profiles]\r\nselected_slot=%d\r\napplied_slot=%d\r\napp_launch_slot=%d\r\nlogon_slot=%d\r\nlogon_shared_slot=%d\r\n\r\n"
+            "[startup]\r\napply_on_launch=%d\r\nstart_program_on_logon=%d\r\n\r\n",
+            selectedSlot, appliedSlot, appLaunchSlot, logonSlot, logonSharedSlot,
+            logonSlot > 0 ? 1 : 0, startOnLogon ? 1 : 0))) {
         set_message(err, errSize, "Config buffer truncated during clear");
+        return false;
     }
-    if (ok2) ok2 = write_config_text_atomic(path, cfg, err, errSize);
-    if (ok2) {
+    const bool ok = replace_profile_slot_config_sections(path, slot, cfg, err, errSize);
+    if (ok) {
         // See save_profile_to_config: zero is the successful flush sentinel.
         (void)gc_WritePrivateProfileStringUtf8(nullptr, nullptr, nullptr, path);
         invalidate_tray_profile_cache();
     }
-    free(cfg);
-    free(existingBuf);
-    return ok2;
+    return ok;
 }
 

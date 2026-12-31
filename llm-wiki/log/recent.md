@@ -25,6 +25,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   (`control_state_clock_domains.h`, 15224).
 - **Save without a curve** names a foreign VF curve also when another field was
   edited, and compares the exact offset (`profile_save_policy.h`, 15221-15223).
+- **Profile store:** one checked read per write, sharing publishes the stored
+  record, omitted domains show running values (`config-profiles.md`, "One
+  checked read per profile write", 15226-15229).
 - **Mutations that were never sent** say that nothing was changed instead of an
   unknown outcome (`service_client_mutation_may_have_run`, 15193-15195).
 - **Late logon handoff:** after the LUID is aligned with the session, the logon
@@ -91,9 +94,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Updates dialog:** see `updates.md`, "A failed install cannot seed a later
   silent restore". Only administrators are asked for the machine-wide check
   preference (15147), and the box follows the held value (15148).
-- **Whole-file profile rewrites** carry foreign sections over through
-  `config_section_copy.h` and abandon the save when a key list or value does not
-  fit (15060-15066). `lock_ci` is range-checked on every INI load path
+- **Profile writes** replace only their own sections
+  (`config-profiles.md`, "One checked read per profile write"). `lock_ci` is range-checked on every INI load path
   (`profile_lock_index_policy.h`, 15067), like the profile import.
 - **Linux accept loop:** refusals and accept errors log once per account/errno
   and are then counted (`linux_daemon_refusal_log.h`, 15070-15077); a failed

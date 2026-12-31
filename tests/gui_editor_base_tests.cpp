@@ -190,6 +190,28 @@ int run_gui_editor_base_tests() {
     current.gpuOffsetMHz = 0;
     editor->gpuOffsetMHz = 0;
 
+    // 15229: loading a record that omits a domain shows the running value, so
+    // the slot loaded before it leaves no edit behind.
+    {
+        DesiredSettings partial = {};
+        partial.lockCi = -1;
+        partial.applicationScope = DESIRED_SCOPE_UPDATE_INCLUDED;
+        partial.hasPowerLimit = true;
+        partial.powerLimitPct = 80;
+        GuiEditorCurrentScalars running;
+        running.gpuOffsetMHz = 30; running.gpuOffsetExcludeLowCount = 4;
+        running.memOffsetMHz = 200; running.powerLimitPct = 100;
+        FanCurveConfig curve = {};
+        fan_curve_set_default(&curve);
+        DesiredSettings shown = partial;
+        gui_editor_show_current_for_omitted(shown, running, FAN_MODE_FIXED, 45, curve);
+        const GuiEditorEdits none = gui_editor_edits(partial, shown, running, nullptr);
+        if (gui_editor_edits_any(none) || shown.memOffsetMHz != 200 || shown.gpuOffsetExcludeLowCount != 4 ||
+            shown.powerLimitPct != 80 || shown.fanPercent != 45 || shown.fanAuto) return 15229;
+        shown.memOffsetMHz = 1000;  // what the earlier slot had left in the field
+        if (!gui_editor_edits(partial, shown, running, nullptr).memOffset) return 15229;
+    }
+
     // A scoped profile omits all advanced fields. Their projected values
     // can lag live state without acquiring ownership in Apply or Save.
     auto sparseBase = std::make_unique<DesiredSettings>(*base);

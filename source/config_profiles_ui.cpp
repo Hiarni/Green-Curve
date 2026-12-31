@@ -379,6 +379,12 @@ static void migrate_legacy_config_if_needed(const char* path) {
     DesiredSettings desired = {};
     char err[256] = {};
     if (load_desired_settings_from_ini(path, &desired, err, sizeof(err))) {
+        if (!g_app.loaded && (!desired.hasGpuOffset || !desired.hasMemOffset || !desired.hasPowerLimit ||
+                (!desired.hasFan && !config_section_has_keys(path, "fan_curve")))) {
+            // Without a GPU readback the missing values would be stored as 0.
+            debug_log("legacy config migration: postponed until the GPU state is known\n");
+            return;
+        }
         for (int i = 0; i < VF_NUM_POINTS; i++) {
             if (!desired.hasCurvePoint[i] && g_app.curve[i].freq_kHz > 0) {
                 desired.hasCurvePoint[i] = true;

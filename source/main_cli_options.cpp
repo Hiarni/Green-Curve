@@ -155,7 +155,12 @@ static bool parse_cli_options(LPWSTR cmdLine, CliOptions* opts) {
         } else if (wcscmp(arg, L"--config") == 0) {
             opts->recognized = true;
             LPWSTR value = gc_cli_take_next_arg(argv, argc, &i);
-            if (!value || !copy_wide_to_utf8(value, opts->configPath, MAX_PATH)) {
+            // The profile API looks for a bare name in the Windows folder while
+            // the file writer uses the current one, so both get the full path.
+            char given[MAX_PATH] = {};
+            const DWORD fullLength = value && value[0] && copy_wide_to_utf8(value, given, MAX_PATH)
+                ? gc_GetFullPathNameUtf8(given, MAX_PATH, opts->configPath, nullptr) : 0;
+            if (!fullLength || fullLength >= MAX_PATH) {
                 set_message(opts->error, sizeof(opts->error), "Invalid --config path");
                 gc_cli_free_argv(argv);
                 return false;

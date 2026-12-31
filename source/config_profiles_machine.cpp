@@ -182,11 +182,30 @@ bool copy_profile_slot_to_machine_config(const char* srcPath, int slot,
             "Slot %d is empty; there is no profile to publish", slot);
         return false;
     }
-    DesiredSettings desired = {};
+    // The stored record is published as it is. Loading and saving it again
+    // filled every value it leaves out from this process's editor and readback,
+    // and needed a GPU curve for a record that is bound only when it is loaded.
     ConfiguredGpuSelection configuredGpu = {};
     char detail[256] = {};
-    if (!load_profile_from_config(srcPath, slot, &desired,
-            detail, sizeof(detail))) {
+    std::string sourceText, slotSections;
+    bool sourceOk = config_profile_text::read(srcPath, sourceText, detail, sizeof(detail)) &&
+        config_profile_text::slot_sections(sourceText, slot, slotSections, detail, sizeof(detail));
+    if (sourceOk) {
+        std::string body;
+        ProfileCodecError decodeError{};
+        auto document = std::make_unique<ProfileDocument>();
+        bool isDocument = false;
+        sourceOk = profile_slot::extract(slotSections, slot, body, isDocument, &decodeError) &&
+            (!isDocument || profile_slot_decode(body, *document, isDocument, &decodeError));
+        if (!sourceOk) set_message(detail, sizeof(detail), "%s", decodeError.message);
+        DesiredSettings desired = {};
+        if (sourceOk && !isDocument)
+            sourceOk = load_profile_from_config(srcPath, slot, &desired, detail, sizeof(detail),
+                PROFILE_READ_FOR_OWNERSHIP);
+    }
+    if (!sourceOk) {
+        debug_log("machine profile bank: slot %d not published, source record refused: %s\n",
+            slot, detail[0] ? detail : "unknown");
         set_message(err, errSize, "Failed loading source profile: %s",
             detail[0] ? detail : "unknown");
         return false;
@@ -225,9 +244,12 @@ bool copy_profile_slot_to_machine_config(const char* srcPath, int slot,
         return false;
     }
 
-    bool ok = save_profile_to_config(machinePath, slot, &desired,
-        detail, sizeof(detail));
+    // The marker write above already removed every older section of this slot.
+    slotSections.insert(0, "[meta]\r\nformat_version=2\r\n\r\n");
     char gpuSectionName[32] = {}, controls[32] = {}, curve[32] = {}, fan[32] = {};
+    const char* metaSection[] = { "meta" };
+    bool ok = write_config_sections_atomic(machinePath, slotSections.c_str(),
+        metaSection, ARRAY_COUNT(metaSection), detail, sizeof(detail));
     char gpuSection[1024] = {};
     if (ok) {
         ok = machine_profile_section_names(slot, controls, ARRAY_COUNT(controls),
@@ -340,8 +362,23 @@ bool share_profile_slot_for_all_users(const char* srcPath, int slot,
             "Sharing a profile with all users requires administrator rights");
         return false;
     }
-    if (!copy_profile_slot_to_machine_config(srcPath, slot, err, errSize) ||
-        !set_machine_logon_slot(slot, err, errSize)) return false;
+    // One lock for both steps: another process holding it between them left the
+    // profile published although the caller was told that sharing had failed.
+    ConfigStorageLockGuard shareLock;
+    if (!shareLock.locked()) {
+        set_message(err, errSize, "Failed to acquire the shared-profile publication lock");
+        return false;
+    }
+    if (!copy_profile_slot_to_machine_config(srcPath, slot, err, errSize)) return false;
+    char logonError[256] = {};
+    if (!set_machine_logon_slot(slot, logonError, sizeof(logonError))) {
+        debug_log("share: slot %d published, all-users default not set: %s\n",
+            slot, logonError[0] ? logonError : "unknown");
+        set_message(err, errSize,
+            "Slot %d is now available to all users, but could not be set as their logon profile: %s",
+            slot, logonError[0] ? logonError : "unknown error");
+        return false;
+    }
     debug_log("share: slot %d settings and GPU binding published; all-users default selected\n",
         slot);
     return true;

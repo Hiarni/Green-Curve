@@ -1866,16 +1866,39 @@ that save explicit intent, so its fixed-threshold rules (60/150 MHz gaps, a
 purpose. Tests 6470-6473 (legacy file still repaired, marked file untouched).
 
 **INI text encoding (2026-09-24; document transfer updated 2026-11-13).** Legacy whole-file writers
-(`write_config_sections_atomic`, and `write_config_text_atomic` used by profile
-save/clear) encode UTF-8 text through `gc_utf8_to_ini_file_bytes()` into
-the ANSI code page that `GetPrivateProfileStringW` decodes a BOM-less INI with,
-and refuses characters that code page cannot hold. Profile save/clear rebuild
-the file by reading every section back as UTF-8 and used to write it raw, which
-re-encoded every non-ASCII value (auto-profile patterns) on every save. See
-[auto-profiles](auto-profiles.md).
+(`write_config_sections_atomic`) encode UTF-8 text through
+`gc_utf8_to_ini_file_bytes()` into the ANSI code page that `GetPrivateProfileStringW` decodes a BOM-less INI with,
+and refuses characters that code page cannot hold; an existing UTF-16 file is
+converted the same way. See [auto-profiles](auto-profiles.md).
 Document transfer instead preserves the bounded raw snapshot's original
 encoding through the shared adapter above; its generated tuning keys are ASCII
 and names/metadata are hex-encoded, so it introduces no ANSI conversion.
+
+## One checked read per profile write (2026-12-31)
+
+Source anchors: `source/config_profile_text.h`,
+`replace_profile_slot_config_sections()` (`source/config_profiles.cpp`),
+`share_profile_slot_for_all_users()` (`source/config_profiles_machine.cpp`),
+`tests/config_section_copy_tests.cpp` (15226-15228).
+
+- The Windows profile API reports an unreadable file as an empty one. A writer
+  therefore reads the file once through `config_profile_text::read()` (missing
+  is empty, every other error stops the write), takes its bookkeeping from that
+  text and replaces only the slot's own sections. All others stay byte for byte.
+- Sharing publishes the stored record (`slot_sections()`), never the values of
+  the process that shares it. Both steps run under one storage lock, and a
+  half-finished one is reported as such.
+- `--config` is made absolute first: the profile API looks for a bare name in
+  the Windows folder, the file writer in the current one.
+- `--apply-config --save-config` stores the profile that was applied, not what
+  the GPU reported before.
+- Migration of a legacy record that lacks values waits until the GPU was read.
+- A power limit is stored only when the request has one or the live value is in
+  range.
+- After Load the editor shows the running value for a domain the record omits
+  (`gui_editor_show_current_for_omitted()`, 15229); the record itself is unchanged.
+- Not covered by automation: the UTF-16 conversion in the writer, sharing end to
+  end and the command-line path (source rules in `tools/persistence_gates.py` only).
 
 ## Startup and logon
 

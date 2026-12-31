@@ -72,6 +72,32 @@ struct GuiEditorCurrentScalars {
     bool fanChanged = false;  // the editor's fan differs from the running fan
 };
 
+// The fields of a loaded record: what it leaves out shows the applied value, so
+// that nothing of the record loaded before it reads as an edit.
+static inline void gui_editor_show_current_for_omitted(DesiredSettings& shown,
+    const GuiEditorCurrentScalars& current, int fanMode, int fanPercent, const FanCurveConfig& fanCurve) {
+    if (!shown.hasGpuOffset) {
+        shown.hasGpuOffset = true;
+        shown.gpuOffsetMHz = current.gpuOffsetMHz;
+        shown.gpuOffsetExcludeLowCount = current.gpuOffsetMHz ? current.gpuOffsetExcludeLowCount : 0;
+    }
+    if (!shown.hasMemOffset) {
+        shown.hasMemOffset = true;
+        shown.memOffsetMHz = current.memOffsetMHz;
+    }
+    if (!shown.hasPowerLimit) {
+        shown.hasPowerLimit = true;
+        shown.powerLimitPct = current.powerLimitPct;
+    }
+    if (!shown.hasFan) {
+        shown.hasFan = true;
+        shown.fanMode = fanMode;
+        shown.fanAuto = fanMode == FAN_MODE_AUTO;
+        shown.fanPercent = fanPercent;
+        shown.fanCurve = fanCurve;
+    }
+}
+
 struct GuiEditorEdits {
     bool gpuOffset = false, memOffset = false, power = false, fan = false;
     bool xbar = false, xbarMsvdd = false, sysClk = false, videoClk = false;

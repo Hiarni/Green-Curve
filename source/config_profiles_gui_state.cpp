@@ -13,6 +13,8 @@
 // Defined with the other main-window tooltips in ui_oc_hints.cpp.
 static void service_status_tooltip_set(const char* text);
 
+static GuiEditorCurrentScalars gui_editor_current_scalars(const DesiredSettings& editor);
+
 static void populate_desired_into_gui(const DesiredSettings* desired) {
     if (!desired) return;
     // Editor population re-runs live curve detection through populate_edits(),
@@ -55,6 +57,20 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
             set_edit_value(g_app.hEditsMhz[vi], mhz);
         }
     }
+    // What this record leaves out shows the running value. The previous
+    // record's unapplied value would count as typed and go into Apply and Save.
+    const DesiredSettings* const record = desired;
+    DesiredSettings shown = *record;
+    if (g_app.loaded) {
+        gui_editor_show_current_for_omitted(shown, gui_editor_current_scalars(*record),
+            current_green_curve_fan_intent_mode(), current_green_curve_fan_intent_fixed_percent(),
+            g_app.activeFanCurve);
+        if (!record->hasGpuOffset || !record->hasMemOffset || !record->hasPowerLimit || !record->hasFan)
+            debug_log("profile projection: record omits gpu=%d mem=%d power=%d fan=%d; showing %d/%d MHz %d%% mode=%d\n",
+                !record->hasGpuOffset, !record->hasMemOffset, !record->hasPowerLimit, !record->hasFan,
+                shown.gpuOffsetMHz, shown.memOffsetMHz, shown.powerLimitPct, shown.fanMode);
+    }
+    desired = &shown;
     // GPU offset
     if (desired->hasGpuOffset) {
         g_app.guiGpuOffsetMHz = desired->gpuOffsetMHz;
@@ -135,6 +151,7 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
         update_fan_controls_enabled_state();
     }
 
+    desired = record;
     int lockCi = desired->hasLock ? desired->lockCi : -1;
     unsigned int lockMHz = desired->hasLock ? desired->lockMHz : 0;
     if (lockCi < 0 || lockMHz == 0) {
@@ -194,7 +211,22 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
     g_app.appliedLockMode = savedAppliedLockMode;
     end_programmatic_edit_update();
     set_gui_state_dirty(preserveDirty);
-    if (preserveDirty) gui_draft_capture_desired(desired);
+    if (preserveDirty) {
+        // An open draft keeps its field texts, so the omitted fields need theirs too.
+        DesiredSettings omitted = {};
+        omitted.hasGpuOffset = !record->hasGpuOffset && shown.hasGpuOffset;
+        omitted.gpuOffsetMHz = shown.gpuOffsetMHz;
+        omitted.gpuOffsetExcludeLowCount = shown.gpuOffsetExcludeLowCount;
+        omitted.hasMemOffset = !record->hasMemOffset && shown.hasMemOffset;
+        omitted.memOffsetMHz = shown.memOffsetMHz;
+        omitted.hasPowerLimit = !record->hasPowerLimit && shown.hasPowerLimit;
+        omitted.powerLimitPct = shown.powerLimitPct;
+        omitted.hasFan = !record->hasFan && shown.hasFan;
+        omitted.fanMode = shown.fanMode;
+        omitted.fanPercent = shown.fanPercent;
+        gui_draft_capture_desired(&omitted);
+        gui_draft_capture_desired(record);
+    }
 }
 
 static void set_profile_status_text(const char* fmt, ...) {

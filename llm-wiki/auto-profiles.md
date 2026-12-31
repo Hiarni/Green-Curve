@@ -135,7 +135,7 @@ converts window title/class/exe from UTF-16 with `gc_wide_to_utf8_truncating()`
 controls read/written through UTF-8, and the loader returns UTF-8 through the
 profile wrappers. The file itself is in the ANSI code page, because that is what
 `GetPrivateProfileStringW` decodes a BOM-less INI as; every whole-file writer
-(`write_config_sections_atomic`, `write_config_text_atomic`) encodes through
+(`write_config_sections_atomic`) encodes through
 `gc_utf8_to_ini_file_bytes()` and refuses a character the code page cannot hold
 instead of storing `?`. Before, detection and the dialog used the ANSI code page
 while the loader returned UTF-8, so a non-ASCII rule stopped matching after the

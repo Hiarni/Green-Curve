@@ -226,6 +226,7 @@ static bool handle_cli(LPWSTR wCmdLine) {
         }
     }
 
+    DesiredSettings appliedProfile = {};  // for --save-config below
     if (opts.applyConfig) {
         DesiredSettings cfg = {};
         char err[256] = {};
@@ -273,6 +274,8 @@ static bool handle_cli(LPWSTR wCmdLine) {
 
         CLI_LOG("Applying profile %d...\n", logonSlot);
         merge_desired_settings(&cfg, &opts.desired);
+        // --save-config stores this record, before it becomes a full replacement.
+        if (opts.saveConfig) appliedProfile = cfg;
         char result[512] = {};
         set_pending_operation_source("CLI apply-config");
         desired_prepare_replacement_request(&cfg);
@@ -327,13 +330,7 @@ static bool handle_cli(LPWSTR wCmdLine) {
             return true;
         }
         if (opts.applyConfig) {
-            if (!load_desired_settings_from_ini(g_app.configPath, &saveDesired, opts.error, sizeof(opts.error))) {
-                CLI_LOG("ERROR: %s\n", opts.error);
-                g_cliExitCode = 1;
-                if (logf) fclose(logf);
-                return true;
-            }
-            merge_desired_settings(&saveDesired, &opts.desired);
+            saveDesired = appliedProfile;
             useDesired = true;
         } else if (desired_has_any_action(&opts.desired)) {
             saveDesired = opts.desired;

@@ -1,48 +1,53 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 //
-// Sections carried through a whole-file profile rewrite (15060-15067, 15100-15104).
+// Sections carried through a profile update (15067, 15100-15104, 15226-15228).
 #include <stdio.h>
 #include "app_shared.h"
 #include "profile_lock_index_policy.h"
 #include "config_section_replace.h"
-#ifdef _WIN32
-#include "config_section_copy.h"
-#endif
+#include "config_profile_text.h"
 
 namespace {
 #ifdef _WIN32
-int run_section_copy() {
-    char dir[MAX_PATH], path[MAX_PATH];
-    if (!GetTempPathA(MAX_PATH, dir) || !GetTempFileNameA(dir, "gcs", 0, path)) return 15060;
-    FILE* file = nullptr;
-    if (fopen_s(&file, path, "wb") || !file) return 15061;
-    // 2000 keys need more than the 16 KiB the rewrite used to read.
-    const int total = 2000;
-    fprintf(file, "[profile2_curve]\r\n");
-    for (int i = 0; i < total; ++i) fprintf(file, "point_number_%04d=%d\r\n", i, i);
-    fprintf(file, "[other]\r\na=1\r\n");
-    fclose(file);
-    int seen = 0;
-    bool ordered = true;
-    const auto count = [&](const char* key, const char* value) {
-        char expected[32];
-        snprintf(expected, sizeof(expected), "point_number_%04d", seen);
-        ordered = ordered && !strcmp(key, expected) && atoi(value) == seen;
-        ++seen;
-    };
-    int result = 0;
-    if (!config_section_copy_values(path, "profile2_curve", count) || seen != total || !ordered) result = 15062;
-    seen = 0;
-    if (!result && config_section_copy_values(path, "profile2_curve", count, 16384)) result = 15063;
-    if (!result && seen) result = 15064;
-    const auto ignore = [](const char*, const char*) {};
-    if (!result && config_section_copy_values(path, "profile2_curve", ignore, 1024 * 1024, 4)) result = 15065;
-    if (!result && !config_section_copy_values(path, "missing", ignore)) result = 15066;
+// 15226: a file another program holds is an error, never an empty one.
+int run_checked_read() {
+    char dir[MAX_PATH], path[MAX_PATH], why[160] = {};
+    if (!GetTempPathA(MAX_PATH, dir) || !GetTempFileNameA(dir, "gcs", 0, path)) return 15226;
+    std::string text = "old";
+    HANDLE held = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD written = 0;
+    bool ok = held != INVALID_HANDLE_VALUE && WriteFile(held, "[a]\r\nb=1\r\n", 10, &written, nullptr) &&
+        !config_profile_text::read(path, text, why, sizeof(why)) && why[0];
+    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+    ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text == "[a]\r\nb=1\r\n";
     DeleteFileA(path);
-    return result;
+    ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text.empty();
+    return ok ? 0 : 15226;
 }
 #endif
+int run_profile_text() {
+    using config_profile_text::integer;
+    const char* prefs = "\xef\xbb\xbf[Profiles]\r\nlogon_slot = \"2\"\r\nLOGON_SLOT=3\r\nbad=2x\r\nneg=-4\n"
+        "[other]\napplied_slot=5\n[profiles]\napplied_slot=4\n";
+    if (integer(prefs, "profiles", "logon_slot", 0) != 2 || integer(prefs, "profiles", "bad", 7) != 7 ||
+        integer(prefs, "profiles", "neg", 0) != -4 || integer(prefs, "profiles", "applied_slot", 0) != 0 ||
+        integer("", "profiles", "logon_slot", 1) != 1) return 15227;
+    char why[160] = {};
+    std::string out;
+    // The record leaves the slot as stored: no lock stays no lock.
+    const char* bank = "[controls]\r\ngpu_offset_mhz=9\r\n[curve]\r\npoint1_mhz=1\r\n[profile2]\r\nlock_ci=-1\r\n"
+        "; note\r\n[profile2_curve]\r\npoint1_mhz=2\r\n[Profile2 ]\r\nlock_ci=70\r\n";
+    if (config_profile_text::slot_sections(bank, 2, out, why, sizeof(why)) || !why[0]) return 15228;
+    std::string single(bank, strstr(bank, "[Profile2 ]") - bank);
+    if (!config_profile_text::slot_sections(single, 2, out, why, sizeof(why)) ||
+        out != "[profile2]\r\nlock_ci=-1\r\n\r\n[profile2_curve]\r\npoint1_mhz=2\r\n\r\n") return 15228;
+    // Slot 1 of an older file lives in the unnumbered sections.
+    if (!config_profile_text::slot_sections(single, 1, out, why, sizeof(why)) ||
+        out != "[profile1]\r\ngpu_offset_mhz=9\r\n\r\n[profile1_curve]\r\npoint1_mhz=1\r\n\r\n") return 15228;
+    if (config_profile_text::slot_sections(single, 3, out, why, sizeof(why))) return 15228;
+    return 0;
+}
 int run_section_replace() {
     const auto replaced = [](const char* existing, const char* added, const char* expected) {
         char* text = nullptr;
@@ -72,8 +77,9 @@ int run_config_section_copy_tests() {
     if (!profile_lock_index_valid(-1) || !profile_lock_index_valid(0) ||
         !profile_lock_index_valid(VF_NUM_POINTS - 1) || profile_lock_index_valid(VF_NUM_POINTS) ||
         profile_lock_index_valid(200) || profile_lock_index_valid(-2)) return 15067;
+    if (int failure = run_profile_text()) return failure;
 #ifdef _WIN32
-    return run_section_copy();
+    return run_checked_read();
 #else
     return 0;
 #endif

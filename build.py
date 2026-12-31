@@ -3249,7 +3249,7 @@ def run_source_regression_checks():
                  "unlocked explicit VF points are distinguished from legacy captured curves")
     require_text_in_operation(config_profiles_cpp,
                               "static bool clear_profile_from_config",
-                              "_stricmp(p, targetControls)",
+                              "replace_profile_slot_config_sections(path, slot, cfg",
                               "profile clear follows case-insensitive Win32 section semantics")
     require_text_in_operation(config_profiles_cpp,
                               "static bool save_profile_to_config",
@@ -3261,7 +3261,7 @@ def run_source_regression_checks():
                               "profile clear holds the cross-session lock for its whole-file transaction")
     require_text_in_operation(config_profiles_cpp,
                               "static bool clear_profile_from_config",
-                              "bool ok2 = !truncated;",
+                              "Config buffer truncated during clear",
                               "profile clear rejects a truncated serialization before replacing the config")
     forbid_text_in_operation(config_profiles_cpp,
                              "static bool save_profile_to_config",

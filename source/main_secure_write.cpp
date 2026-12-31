@@ -8,6 +8,7 @@
 
 #include "log_redaction_policy.h"
 #include "config_section_replace.h"
+#include "profile_config_encoding.h"
 // Verify that the parent directory of the given path does not contain reparse points
 // (symlinks, junctions, mount points) that could redirect the write to an unexpected
 // location. Scans each path component from the root downward.
@@ -411,6 +412,25 @@ static bool write_config_sections_atomic_encoded(const char* path, const char* n
                 return false;
             }
             preserved[preservedSize] = 0;
+            // A file someone stored as UTF-16 is continued in the code page
+            // every other write here uses, value for value.
+            std::string text;
+            if (preservedSize >= 2 && !memcmp(preserved, "\xff\xfe", 2) &&
+                profile_config::decode({preserved, preservedSize}, text)) {
+                char* encoded = nullptr;
+                size_t encodedSize = 0;
+                char* converted = nullptr;
+                if (gc_utf8_to_ini_file_bytes(text.c_str(), &encoded, &encodedSize) == GC_INI_ENCODE_OK)
+                    converted = (char*)malloc(encodedSize + 1);
+                if (converted) {
+                    memcpy(converted, encoded, encodedSize);
+                    converted[encodedSize] = 0;
+                    free(preserved);
+                    preserved = converted;
+                    preservedSize = encodedSize;
+                }
+                if (encoded) HeapFree(GetProcessHeap(), 0, encoded);
+            }
             if (memchr(preserved, 0, preservedSize)) {
                 CloseHandle(hExisting);
                 free(preserved);
@@ -480,25 +500,6 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
         return false;
     bool ok = write_config_sections_atomic_encoded(path, encodedSections, replaceSections, replaceCount, err, errSize, serviceMachineScope);
     HeapFree(GetProcessHeap(), 0, encodedSections);
-    return ok;
-}
-
-// A whole INI file built as UTF-8 text (every section read back through the
-// UTF-8 wrappers), committed in the on-disk encoding.  Written raw, one profile
-// save re-encoded every non-ASCII value in every section it never touched.
-static bool write_config_text_atomic(const char* path, const char* utf8Text,
-    char* err, size_t errSize) {
-    if (!path || !utf8Text) {
-        set_message(err, errSize, "Invalid config write arguments");
-        return false;
-    }
-    char* encoded = nullptr;
-    size_t encodedSize = 0;
-    if (!encode_config_text_for_file(utf8Text, "whole-file config rewrite",
-            &encoded, &encodedSize, err, errSize))
-        return false;
-    bool ok = write_text_file_atomic(path, encoded, encodedSize, err, errSize);
-    HeapFree(GetProcessHeap(), 0, encoded);
     return ok;
 }
 
