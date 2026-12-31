@@ -608,6 +608,15 @@ static void service_abort_controlled_restart(const char* reason) {
 
 static void service_fail_closed_controlled_restart(const char* reason) {
     service_abort_controlled_restart(reason);
+    if (service_failed_restart_needs_fresh_process(
+            InterlockedExchangeAdd(&g_nvmlCrashCount, 0),
+            g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive)) {
+        service_latch_auto_restore_lockout(
+            SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
+            "controlled-recovery helper setup failed with a live fan runtime");
+        service_clear_restart_reapply_snapshot();
+        service_exit_poisoned_runtime_for_ordinary_restart(reason);
+    }
     // The service goes on without a restart, so a running fan stays regulated.
     service_disable_automatic_restore_keeping_fan(
         SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,

@@ -41,6 +41,10 @@ static int veh_exit_plan_tests() {
         }
     }
     // 7131: a driver failure with intent on disk restarts through the helper.
+    // A failed restart keeps the service only while the fan is still regulated.
+    if (!service_failed_restart_needs_fresh_process(1, true)) return 15136;
+    if (service_failed_restart_needs_fresh_process(0, true) ||
+        service_failed_restart_needs_fresh_process(1, false)) return 15139;
     if (service_poisoned_runtime_exit_plan(true, SERVICE_RESTART_SNAPSHOT_PRESENT, false, false) !=
             SERVICE_POISONED_EXIT_CONTROLLED_RESTART ||
         service_poisoned_runtime_exit_plan(true, SERVICE_RESTART_SNAPSHOT_PRESENT, true, true) !=

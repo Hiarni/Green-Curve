@@ -187,6 +187,11 @@ def check_windows_crash_artifacts(ctx, require_text, forbid_text, require_order,
                  "the plan comes from the policy header")
     require_text(recovery_cpp, "service_exit_poisoned_runtime_for_ordinary_restart(reason);",
                  "a poisoned runtime without intent exits for an ordinary restart")
+    # Fan pulses stay suspended after a driver fault, so a restart that cannot
+    # be prepared must not leave a manual duty frozen in a live service.
+    require_order(restart_cpp, "service_failed_restart_needs_fresh_process(",
+                  "service_disable_automatic_restore_keeping_fan(",
+                  "a failed restart after a driver fault goes to a fresh process first")
     # A write in flight has committed only its ownership marker; that is
     # evidence of a failed apply, not "nothing to restore".
     require_text(recovery_cpp, "corroboratedDriverFailure, snapshot, liveIntent, ownedState);",

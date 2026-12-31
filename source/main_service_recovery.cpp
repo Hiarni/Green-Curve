@@ -65,16 +65,17 @@ static ServiceRestartSnapshotState service_restart_snapshot_state() {
         ? SERVICE_RESTART_SNAPSHOT_ABSENT : SERVICE_RESTART_SNAPSHOT_UNKNOWN;
 }
 
-// A corroborated driver failure poisoned the runtime while no settings intent
-// existed: restart plainly.  Nothing can be replayed, so automatic restore stays
-// armed for the next logon/explicit apply.  Reporting STOPPED with an error lets
+// Restart plainly after a driver failure: the runtime was poisoned while no
+// settings intent existed, or a controlled restart could not be prepared while a
+// fan runtime was live.  Nothing can be replayed.  Automatic restore stays armed
+// for the next logon/explicit apply unless the caller latched it off.  Reporting STOPPED with an error lets
 // the SCM's non-crash failure actions start a fresh process with fresh driver
 // libraries; that start hands back anything a previous write still owned.
 [[noreturn]] static void service_exit_poisoned_runtime_for_ordinary_restart(
     const char* reason) {
     service_clear_controlled_recovery_files();
     service_clear_oc_apply_stamp();
-    debug_log("controlled recovery: poisoned runtime holds no settings intent (%s); ordinary restart, automatic restore stays armed\n",
+    debug_log("controlled recovery: nothing is replayed (%s); ordinary restart, the next start hands back what is still owned\n",
         reason && reason[0] ? reason : "corroborated driver failure");
     debug_log_drain_pending_for_crash();
     g_serviceStatus.dwControlsAccepted = 0;

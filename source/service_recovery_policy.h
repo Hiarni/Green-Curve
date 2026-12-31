@@ -176,6 +176,16 @@ enum ServiceRestartSnapshotState {
     SERVICE_RESTART_SNAPSHOT_UNKNOWN,     // could not be determined
 };
 
+// A restart that could not be prepared normally leaves the service running with
+// its fan regulation.  After a driver fault it cannot: every fan pulse is
+// suspended while the fault count stands, so a manual duty would stay frozen
+// and each tick would ask for the same restart again.  Only a fresh process
+// can hand that fan back.
+static inline bool service_failed_restart_needs_fresh_process(
+    long driverFaultCount, bool fanRuntimeLive) {
+    return driverFaultCount > 0 && fanRuntimeLive;
+}
+
 enum ServicePoisonedRuntimeExit {
     // Corroborated driver failure with intent on disk: the nonce-bound helper
     // restarts the service, which replays that intent after the proof gates.
