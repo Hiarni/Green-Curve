@@ -227,7 +227,9 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
         }
     }
 
-    bool allOk = !batchFailed;
+    // A failed batch only sends the points to the per-point path.  The verdict
+    // is always the table read back afterwards, never the way it was reached.
+    bool allOk = true;
     bool hasPending = false;
     for (int i = 0; i < VF_NUM_POINTS; i++) {
         if (!desiredMask[i]) continue;
@@ -241,7 +243,7 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
         }
     }
 
-    if (hasPending) {
+    if (hasPending || batchFailed) {
         int fallbackSkipped = 0;
         for (int i = 0; i < VF_NUM_POINTS; i++) {
             if (!pendingMask[i]) continue;
@@ -249,7 +251,6 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
                 // Past the apply's correction budget: leave the point for
                 // verification to judge instead of spending another ~1 s write.
                 fallbackSkipped++;
-                allOk = false;
                 continue;
             }
             // Points the batch could not converge fall back to per-point writes.
@@ -258,11 +259,7 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
             debug_log("curve fallback point %d target=%dkHz ok=%d (batch left readback=%dkHz, driverDelta=%dkHz)\n",
                 i, desiredOffsets[i], pointOk ? 1 : 0,
                 g_app.freqOffsets[i], g_app.freqOffsets[i] - desiredOffsets[i]);
-            if (!pointOk) {
-                allOk = false;
-            } else {
-                anyWrite = true;
-            }
+            if (pointOk) anyWrite = true;
         }
 
         if (fallbackSkipped > 0) {
@@ -284,7 +281,7 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
         }
     }
 
-    if (anyWrite || entryDiff.changed > 0) {
+    if (anyWrite || batchFailed || entryDiff.changed > 0) {
         if (!nvapi_read_curve()) allOk = false;
         rebuild_visible_map();
     }
@@ -306,8 +303,8 @@ static bool apply_curve_offsets_verified(const int* targetOffsets, const bool* p
                 g_app.freqOffsets[i] - desiredOffsets[i], g_app.curve[i].freq_kHz);
         }
     }
-    debug_log("apply_curve_offsets_verified: done desired=%d unconverged=%d driverRefused=%d allOk=%d (unconverged points force the correction phase's extra ~1s writes; refused placeholders are accepted)\n",
-        desiredCount, unconvergedCount, refusedCount, allOk ? 1 : 0);
+    debug_log("apply_curve_offsets_verified: done desired=%d unconverged=%d driverRefused=%d batchFailed=%d allOk=%d (unconverged points force the correction phase's extra ~1s writes; refused placeholders are accepted)\n",
+        desiredCount, unconvergedCount, refusedCount, batchFailed ? 1 : 0, allOk ? 1 : 0);
 
     return allOk;
 }

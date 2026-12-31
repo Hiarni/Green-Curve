@@ -44,6 +44,7 @@ struct Driver {
     int raw[VF_NUM_POINTS]{};
     int gets = 0, batchSets = 0, pointSets = 0, curveReads = 0, rebuilds = 0;
     bool ignoreBatch = false, pointWriteActive = false;
+    bool rejectBatch = false, rejectPoints = false, getsFailAfterBatch = false;
 } driver;
 
 static void debug_log(const char*, ...) {}
@@ -65,6 +66,7 @@ static unsigned int delta_offset(int i) {
 }
 static int get(void*, void* data) {
     ++driver.gets;
+    if (driver.getsFailAfterBatch && driver.batchSets) return -1;
     auto* bytes = (unsigned char*)data;
     for (int i = 0; i < VF_NUM_POINTS; ++i) memcpy(bytes + delta_offset(i), &driver.raw[i], 4);
     return 0;
@@ -76,6 +78,7 @@ static int set(void*, void* data) {
     // apart from the batch writes.
     if (driver.pointWriteActive) ++driver.pointSets; else ++driver.batchSets;
     if (!driver.pointWriteActive && driver.ignoreBatch) return 0;
+    if (driver.pointWriteActive ? driver.rejectPoints : driver.rejectBatch) return -1;
     for (int i = 0; i < VF_NUM_POINTS; ++i)
         if (bytes[b.controlMaskOffset + i / 8] & (1u << (i % 8)))
             memcpy(&driver.raw[i], bytes + delta_offset(i), 4);
@@ -194,6 +197,21 @@ int run_windows_vf_verified_write_tests() {
         for (int i = 0; i < kPoints; ++i) mask[i] = true;
         if (!apply_curve_offsets_verified(zeros, mask, 2, 0)) return 12362;
         if (driver.pointSets != 2 || driver.raw[5] != 0 || driver.raw[6] != 0) return 12363;
+    }
+    // A driver that refuses the batch: the per-point path decides, and only a
+    // fresh readback at the targets counts as success.
+    for (int variant = 0; variant < 3; ++variant) {
+        initialize();
+        set_raw_khz(5, 30000);
+        set_raw_khz(6, -15000);
+        driver.rejectBatch = true;
+        driver.rejectPoints = variant == 1;
+        driver.getsFailAfterBatch = variant == 2;
+        int zeros[VF_NUM_POINTS]{};
+        bool mask[VF_NUM_POINTS]{};
+        for (int i = 0; i < kPoints; ++i) mask[i] = true;
+        if (apply_curve_offsets_verified(zeros, mask, 2, 0) != (variant == 0)) return 15122 + variant;
+        if (driver.pointSets != 2 || driver.batchSets != 1) return 15125;
     }
     {   // Coherent cache, hardware at target: nothing written, nothing re-read.
         initialize();
