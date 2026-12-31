@@ -1,0 +1,181 @@
+# German texts of what the background service reports about an Apply or Reset.
+# Rare technical details stay English; they matter for a bug report.
+Nothing was changed.
+= Es wurde nichts geändert.
+Nothing was changed: %s
+= Es wurde nichts geändert: %s
+Applied %d setting changes successfully.
+= %d Einstellungen übernommen.
+No setting changes needed.
+= Keine Änderung nötig.
+Background service apply failed
+= Übernehmen fehlgeschlagen
+Background service reset failed
+= Zurücksetzen fehlgeschlagen
+Background service command failed
+= Der Auftrag an den Hintergrunddienst ist fehlgeschlagen
+Background service is not responding. Live GPU control is unavailable until it starts responding again.
+= Der Hintergrunddienst antwortet nicht. Die Karte lässt sich erst wieder steuern, wenn er antwortet.
+Timed out waiting for the background service
+= Der Hintergrunddienst hat nicht rechtzeitig geantwortet
+Service is busy handling other requests; retry shortly
+= Der Dienst ist gerade beschäftigt; bitte gleich noch einmal versuchen
+Service protocol mismatch
+= Programm und Dienst haben verschiedene Versionen
+The background service did not report a ready GPU, so nothing was reset: %s
+= Der Hintergrunddienst hat keine bereite Karte gemeldet, es wurde nichts zurückgesetzt: %s
+The background service has not published a ready GPU state for this client, ~
+= Der Hintergrunddienst hat die Karte noch nicht eingelesen, deshalb wurden die Einstellungen nicht übernommen. Bitte noch einmal versuchen, sobald sie bereit ist.
+The background service state could not be bound to this reset, so nothing was reset.
+= Der Zustand des Hintergrunddienstes war nicht eindeutig, es wurde nichts zurückgesetzt.
+This request was not bound to a ready GPU state and was not sent. Refresh the background service state and retry.
+= Die Karte war nicht bereit, der Auftrag wurde nicht gesendet. Bitte aktualisieren und noch einmal versuchen.
+The background service stopped unexpectedly, and each attempt to return the GPU to stock afterwards stopped or hung as well. ~
+= Der Hintergrunddienst wurde unerwartet beendet, und auch das Zurücksetzen danach ist mehrmals hängen geblieben. Es wird nicht weiter versucht. „Zurücksetzen“ in Green Curve stellt die Standardwerte her.
+Automatic apply is disabled: %s
+= Das automatische Übernehmen ist aus: %s
+Default / Auto
+= Standard / Automatisch
+Hard lock pinned at %u MHz.
+= Fester Takt bei %u MHz.
+Undervolt flatten to %u MHz verified (%d pts).
+= Abflachung auf %u MHz bestätigt (%d Punkte).
+Undervolt flatten to %u MHz: %d of %d pts matched.
+= Abflachung auf %u MHz: %d von %d Punkten passen.
+Hard lock at %u MHz failed: %s
+= Der feste Takt bei %u MHz ist fehlgeschlagen: %s
+Curve lock to %u MHz did not verify after apply
+= Die Sperre auf %u MHz ließ sich nach dem Übernehmen nicht bestätigen
+Memory offset %d MHz was not accepted by the driver
+= Der Treiber hat den Speicher-Offset von %d MHz nicht angenommen
+Power limit %d%% was not accepted by the driver
+= Der Treiber hat das Power-Limit von %d%% nicht angenommen
+Power limit %d%% outside safe range %d..%d%%
+= Das Power-Limit %d%% liegt außerhalb von %d bis %d%%
+Power limit %d%% cannot be set: this GPU's driver does not report a power target (constraints %d..%d mW)
+= Das Power-Limit %d%% lässt sich nicht setzen: Der Treiber nennt für diese Karte keinen Zielwert (Grenzen %d bis %d mW)
+Memory offset did not reset to default
+= Der Speicher-Offset ließ sich nicht zurücksetzen
+Power limit did not reset to default
+= Das Power-Limit ließ sich nicht zurücksetzen
+Reset before apply failed: %s
+= Das Zurücksetzen vor dem Übernehmen ist fehlgeschlagen: %s
+Reset applied %d OK, %d failed: %s
+= Zurückgesetzt: %d in Ordnung, %d fehlgeschlagen: %s
+Still not back at default:%s; run Reset.
+= Noch nicht auf Standard:%s; bitte „Zurücksetzen“ drücken.
+The GPU could not be fully returned to stock: %s
+= Die Karte ließ sich nicht ganz auf Standard zurückstellen: %s
+Manual fan control unsupported by this NVIDIA driver
+= Dieser NVIDIA-Treiber erlaubt keine eigene Lüftersteuerung
+Manual fan control unsupported on this GPU
+= Diese Karte erlaubt keine eigene Lüftersteuerung
+Requested %d%% is outside the supported range %u..%u%%
+= %d%% liegt außerhalb des möglichen Bereichs von %u bis %u%%
+Requested 0%% manual fan is blocked because the GPU did not report zero-speed support
+= 0%% Lüfter ist gesperrt, weil die Karte keinen Stillstand unterstützt
+Requested 0%% manual fan is blocked because the GPU reports a supported range of %u..%u%%
+= 0%% Lüfter ist gesperrt, weil die Karte nur %u bis %u%% erlaubt
+The driver did not take the fan back and forcing it to 100% failed; check GPU cooling now and run Reset.
+= Der Treiber hat den Lüfter nicht übernommen, und auch 100% ging nicht; bitte sofort die Kühlung prüfen und „Zurücksetzen“ drücken.
+The driver did not take the fan back, so it was forced to 100%; run Reset.
+= Der Treiber hat den Lüfter nicht übernommen, er läuft jetzt mit 100%; bitte „Zurücksetzen“ drücken.
+The fan could not be returned to driver control.
+= Der Lüfter ließ sich nicht an den Treiber zurückgeben.
+The clock limit left by an earlier failed Apply is still active; run Reset to remove it.
+= Eine Taktgrenze von einem früheren Fehler gilt noch; „Zurücksetzen“ entfernt sie.
+Graphics clock controls still need recovery. Run Reset before applying unrelated settings.
+= Der GPU-Takt muss erst wiederhergestellt werden. Bitte zuerst „Zurücksetzen“ drücken.
+Previous memory-offset and power-limit writes are still unverified. ~
+= Frühere Änderungen an Speicher und Leistung sind noch nicht bestätigt. Bitte zuerst „Zurücksetzen“ drücken.
+Live state may now be a mixed partial apply.
+= Es kann sein, dass nur ein Teil übernommen wurde.
+The profile holds only fan settings, and the fan stays with the driver after a stall. Press Apply to use them again
+= Das Profil enthält nur Lüfterwerte, und nach einem Stillstand bleibt der Lüfter beim Treiber. „Übernehmen“ setzt sie wieder
+The requested %s lock point %d (%u mV) is inside the driver's flat ~
+= Die Sperre (%s) an Punkt %d (%u mV) liegt im untersten, flachen Bereich des Treibers (%d MHz); Änderungen dort wirken nicht. Es wurde nichts geändert. Bitte einen anderen Punkt wählen.
+This GPU cannot safely combine a uniform GPU offset with a FLATTEN transition. ~
+= Diese Karte verträgt einen GPU-Offset für alle Punkte nicht zusammen mit dem Abflachen. Einen Offset nur für einen Teil benutzen oder ohne Offset abflachen. Es wurde nichts geändert.
+This driver's VF offset range cannot flatten the curve
+= Mit den Grenzen dieses Treibers lässt sich die Kurve nicht abflachen
+The requested advanced clock controls are unavailable on this GPU. Nothing was changed.
+= Diese weiteren Takte gibt es auf der Karte nicht. Es wurde nichts geändert.
+Advanced clock offsets were not applied because the core clock apply failed and was rolled back
+= Die weiteren Takte wurden nicht übernommen, weil der GPU-Takt fehlgeschlagen ist und zurückgenommen wurde
+This profile switch needs a temporary %u MHz clock cap while the VF curve is rewritten (%s), but %s. ~
+= Für diesen Wechsel wird kurz eine Taktgrenze von %u MHz gebraucht (%s), aber %s. Am Takt wurde nichts geändert; Lüfter, Speicher und Leistung sind nicht betroffen.
+Requested GPU is no longer available
+= Die gewünschte Karte ist nicht mehr verfügbar
+Requested GPU identity no longer matches
+= Die gewünschte Karte ist nicht mehr dieselbe
+Selected GPU changed or was removed immediately before Apply
+= Die gewählte Karte hat sich direkt vor dem Übernehmen geändert
+Selected GPU changed or was removed immediately before Reset
+= Die gewählte Karte hat sich direkt vor dem Zurücksetzen geändert
+Selected GPU recovery has precedence over Apply; retry explicitly after recovery
+= Die Karte wird gerade wiederhergestellt; danach noch einmal übernehmen
+Selected GPU recovery has precedence over Reset; retry explicitly after recovery
+= Die Karte wird gerade wiederhergestellt; danach noch einmal zurücksetzen
+Selected GPU identity, topology, or recovery state changed while the operation was queued; refresh and retry
+= Die gewählte Karte hat sich inzwischen geändert; bitte aktualisieren und noch einmal versuchen
+Selected GPU initialization failed
+= Die gewählte Karte ließ sich nicht vorbereiten
+Hardware initialization failed
+= Die Karte ließ sich nicht vorbereiten
+No GPU adapters are available
+= Es wurde keine passende Karte gefunden
+Settings left on another GPU could not be returned yet, so nothing was written: %s. Please try again.
+= Einstellungen auf einer anderen Karte ließen sich noch nicht zurücknehmen, es wurde nichts geändert: %s. Bitte noch einmal versuchen.
+Settings left on another GPU were returned first; nothing else was written. Please try again.
+= Zuerst wurden Einstellungen auf einer anderen Karte zurückgenommen, sonst nichts. Bitte noch einmal versuchen.
+That shared profile has an invalid GPU binding. Ask your administrator to republish it.
+= Das freigegebene Profil gehört zu keiner gültigen Karte. Ein Administrator muss es neu freigeben.
+That shared profile is no longer available. Ask your administrator.
+= Das freigegebene Profil gibt es nicht mehr. Bitte einen Administrator fragen.
+The machine profile policy is temporarily unavailable; no settings were applied.
+= Die Regel für freigegebene Profile ist gerade nicht lesbar; es wurde nichts übernommen.
+The machine profile policy is temporarily unavailable; the GPU selection was not changed.
+= Die Regel für freigegebene Profile ist gerade nicht lesbar; die Karte wurde nicht gewechselt.
+Your administrator restricts this PC to shared profiles. Use \"Shared profiles...\" to load and apply one.
+= Ein Administrator erlaubt an diesem PC nur freigegebene Profile. Sie stehen unter „Freigegebene Profile...“.
+Your administrator restricts this PC to shared profiles; the GPU follows the shared profile.
+= Ein Administrator erlaubt an diesem PC nur freigegebene Profile; die Karte folgt dem freigegebenen Profil.
+Changing the shared-only policy requires administrator rights
+= Zum Ändern dieser Regel sind Administratorrechte nötig
+# Installing the service
+The Windows elevation prompt was declined. Registering a background service always requires administrator rights.
+= Die Windows-Abfrage wurde abgelehnt. Zum Einrichten des Hintergrunddienstes sind Administratorrechte nötig.
+The Windows elevation prompt was declined. Removing the background service requires administrator rights.
+= Die Windows-Abfrage wurde abgelehnt. Zum Entfernen des Hintergrunddienstes sind Administratorrechte nötig.
+The background service could not be removed.
+= Der Hintergrunddienst ließ sich nicht entfernen.
+The background service could not be removed. Check whether Services or a security product is blocking it, then try again after a restart.
+= Der Hintergrunddienst ließ sich nicht entfernen. Vielleicht blockiert ihn ein Schutzprogramm; nach einem Neustart noch einmal versuchen.
+The elevated helper could not be started.
+= Der Helfer mit Administratorrechten ließ sich nicht starten.
+The Green Curve service is disabled on this PC and Windows refused to start it. ~
+= Der Dienst von Green Curve ist auf diesem PC deaktiviert. Bitte in den Windows-Diensten wieder einschalten oder prüfen, ob eine Richtlinie oder ein Schutzprogramm ihn sperrt.
+The Windows Service Control Manager could not be opened. ~
+= Die Windows-Dienste ließen sich nicht öffnen. Meist verhindert das ein Schutzprogramm oder eine Richtlinie.
+The running Green Curve service did not stop in time, so its binary could not be replaced. Restart Windows and try again.
+= Der laufende Dienst wurde nicht rechtzeitig beendet und konnte nicht ersetzt werden. Bitte Windows neu starten und noch einmal versuchen.
+The service binary could not be written into the program folder. ~
+= Der Dienst ließ sich nicht in den Programmordner schreiben. Ist das Laufwerk voll oder schreibgeschützt, oder blockiert ein Virenscanner die Datei?
+The service could not be registered with Windows. A security product blocking service creation is the usual cause.
+= Der Dienst ließ sich nicht in Windows eintragen. Meist verhindert das ein Schutzprogramm.
+The service was registered but Windows refused to start it.
+= Der Dienst ist eingetragen, aber Windows startet ihn nicht.
+The service was registered but did not finish starting in time. ~
+= Der Dienst ist eingetragen, war aber nicht rechtzeitig bereit. Oft prüft ein Virenscanner gerade die neue Datei; ein zweiter Versuch oder ein Neustart hilft meist.
+Windows denied this program access to the Green Curve service. ~
+= Windows verweigert den Zugriff auf den Dienst von Green Curve. Verbinden können sich nur normal gestartete Programme eines angemeldeten lokalen Kontos.
+Green Curve will not register the background service from this folder, ~
+= Aus diesem Ordner wird der Hintergrunddienst nicht eingerichtet, weil sonst der eigene Schreibzugriff darauf verloren ginge. Bitte greencurve.exe und greencurve-service.exe in einen eigenen Ordner verschieben, zum Beispiel C:\\Program Files\\Green Curve.
+Green Curve is up to date.
+= Green Curve ist aktuell.
+The latest release has no build for this machine's architecture.
+= In der neuesten Version gibt es keine Datei für diesen Prozessor.
+This PC's clock could not be read; check its date and time
+= Die Uhr dieses PCs war nicht lesbar; bitte Datum und Uhrzeit prüfen
+Green Curve windows could not be closed
+= Die Fenster von Green Curve ließen sich nicht schließen

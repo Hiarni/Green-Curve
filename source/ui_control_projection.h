@@ -42,13 +42,9 @@ static inline bool gui_set_window_text_if_changed(HWND hwnd, const char* text) {
     WCHAR nextW[768] = {};
     const size_t cap = sizeof(nextW) / sizeof(nextW[0]);
     int nextLen = gui_utf8_to_wide_buf(next, nextW, cap);
-    WCHAR currentW[768] = {};
-    int length = GetWindowTextLengthW(hwnd);
-    if (length == nextLen && length >= 0 && length < (int)cap) {
-        GetWindowTextW(hwnd, currentW, (int)cap);
-        if (wcscmp(currentW, nextW) == 0) return false;
-    }
-    SetWindowTextW(hwnd, nextW);
+    const std::wstring current = ui_text_original(hwnd);
+    if ((int)current.size() == nextLen && current == nextW) return false;
+    ui_text_set_w(hwnd, nextW);
     return true;
 }
 

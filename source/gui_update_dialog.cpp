@@ -234,7 +234,7 @@ static void gud_set_text(HWND control, const char* text) {
     // SetWindowText invalidates unconditionally -- repainting an unchanged
     // label several times a second is a visible flicker on a themed static.
     if (strcmp(existing, text ? text : "") == 0) return;
-    SetWindowTextA(control, text ? text : "");
+    ui_text_set(control, text ? text : "");
 }
 
 // Project the cached service state onto every control.  Called after each
@@ -469,7 +469,7 @@ GC_NOINLINE static void gud_open_releases_page() {
 }
 
 static HWND gud_label(HWND hwnd, const char* text, int x, int y, int w, int h) {
-    return CreateWindowExA(0, "STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
+    return ui_create_window(0, "STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
         dp(x), dp(y), dp(w), dp(h), hwnd, nullptr, g_app.hInst, nullptr);
 }
 
@@ -477,7 +477,7 @@ GC_NOINLINE static void gud_create_controls(HWND hwnd) {
     // FIRST, before anything can call gud_refresh_controls().
     //
     // This runs from WM_CREATE, which is dispatched from INSIDE
-    // CreateWindowExA -- so the `g_updateDialog.hwnd = CreateWindowExA(...)`
+    // CreateWindowExA -- so the `g_updateDialog.hwnd = ui_create_window(...)`
     // assignment in gui_update_open_dialog() has not happened yet, and
     // WM_DESTROY memset the struct to zero when the dialog was last closed.
     // gud_refresh_controls() opens with `if (!g_updateDialog.hwnd) return;`,
@@ -496,26 +496,26 @@ GC_NOINLINE static void gud_create_controls(HWND hwnd) {
     g_updateDialog.statusLabel = gud_label(hwnd, "", 16, 16, 448, 36);
     g_updateDialog.detailLabel = gud_label(hwnd, "", 16, 56, 448, 52);
 
-    g_updateDialog.autoCheck = CreateWindowExA(0, "BUTTON",
+    g_updateDialog.autoCheck = ui_create_window(0, "BUTTON",
         "Check for updates automatically",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(16), dp(116), dp(260), dp(20), hwnd,
         (HMENU)(INT_PTR)GUD_AUTO_CHECK_ID, g_app.hInst, nullptr);
 
     const int btnTop = 152;
-    g_updateDialog.checkButton = CreateWindowExA(0, "BUTTON", "Check now",
+    g_updateDialog.checkButton = ui_create_window(0, "BUTTON", "Check now",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(16), dp(btnTop), dp(104), dp(28), hwnd,
         (HMENU)(INT_PTR)GUD_CHECK_BTN_ID, g_app.hInst, nullptr);
-    g_updateDialog.installButton = CreateWindowExA(0, "BUTTON", "Install update",
+    g_updateDialog.installButton = ui_create_window(0, "BUTTON", "Install update",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(128), dp(btnTop), dp(120), dp(28), hwnd,
         (HMENU)(INT_PTR)GUD_INSTALL_BTN_ID, g_app.hInst, nullptr);
-    g_updateDialog.releasesButton = CreateWindowExA(0, "BUTTON", "Releases page",
+    g_updateDialog.releasesButton = ui_create_window(0, "BUTTON", "Releases page",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(256), dp(btnTop), dp(120), dp(28), hwnd,
         (HMENU)(INT_PTR)GUD_RELEASES_BTN_ID, g_app.hInst, nullptr);
-    g_updateDialog.closeButton = CreateWindowExA(0, "BUTTON", "Close",
+    g_updateDialog.closeButton = ui_create_window(0, "BUTTON", "Close",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(384), dp(btnTop), dp(80), dp(28), hwnd,
         (HMENU)(INT_PTR)GUD_CLOSE_BTN_ID, g_app.hInst, nullptr);
@@ -725,7 +725,7 @@ void gui_update_open_dialog(HWND parent) {
         main_layout_center_rect(anchor, size.cx, size.cy));
     RECT target = clamp_window_rect_to_work_area(centered, work);
 
-    g_updateDialog.hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, wc.lpszClassName,
+    g_updateDialog.hwnd = ui_create_window(WS_EX_DLGMODALFRAME, wc.lpszClassName,
         "Green Curve Updates",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
         target.left, target.top, target.right - target.left,

@@ -121,7 +121,7 @@ static bool apd_toggle_checkbox(int id) {
 static void apd_set_edit_int(HWND edit, int value) {
     char buf[16] = {};
     StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", value);
-    if (edit) SetWindowTextA(edit, buf);
+    if (edit) ui_text_set(edit, buf);
 }
 
 static int apd_get_edit_int(HWND edit, int fallback) {
@@ -144,7 +144,7 @@ static void apd_set_pattern_text(HWND edit, const char* utf8) {
         debug_log("auto-profile dialog: pattern is not displayable UTF-8; showing it empty\n");
         wide[0] = 0;
     }
-    SetWindowTextW(edit, wide);
+    ui_text_set_w(edit, wide);
 }
 
 // False when the typed pattern does not fit the rule's UTF-8 buffer, so it is
@@ -196,7 +196,7 @@ static void apd_populate() {
         StringCchPrintfA(key, ARRAY_COUNT(key), "slot%d", s);
         char val[64] = {};
         get_config_string(g_app.configPath, "hotkeys", key, "", val, sizeof(val));
-        SetWindowTextA(g_apDialog.hotkeyEdit[s], val);
+        ui_text_set(g_apDialog.hotkeyEdit[s], val);
     }
 }
 
@@ -287,7 +287,7 @@ static bool apd_commit(HWND hwnd) {
 }
 
 static HWND apd_label(HWND hwnd, const char* text, int x, int y, int w, int h) {
-    return CreateWindowExA(0, "STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
+    return ui_create_window(0, "STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
         dp(x), dp(y), dp(w), dp(h), hwnd, nullptr, g_app.hInst, nullptr);
 }
 
@@ -308,7 +308,7 @@ static LRESULT CALLBACK apd_hotkey_subclass_proc(HWND hWnd, UINT uMsg, WPARAM wP
                 return 0;              // a lone modifier — wait for the real key
             }
             if (vk == VK_ESCAPE || vk == VK_BACK || vk == VK_DELETE) {
-                SetWindowTextA(hWnd, "");
+                ui_text_set(hWnd, "");
                 return 0;
             }
             HotkeyBinding b = {};
@@ -321,7 +321,7 @@ static LRESULT CALLBACK apd_hotkey_subclass_proc(HWND hWnd, UINT uMsg, WPARAM wP
             // Require a modifier (a bare global hotkey would hijack that key) and
             // a formattable key; otherwise ignore the press and keep the field.
             if (b.mods != 0 && hotkey_format(&b, text, sizeof(text))) {
-                SetWindowTextA(hWnd, text);
+                ui_text_set(hWnd, text);
                 SendMessageA(hWnd, EM_SETSEL, (WPARAM)0, (LPARAM)-1);
             }
             return 0;   // swallow so the raw key never types into the edit
@@ -344,12 +344,12 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
     apply_system_titlebar_theme(hwnd);
     allow_dark_mode_for_window(hwnd);
 
-    g_apDialog.enableCheck = CreateWindowExA(0, "BUTTON", "Enable auto-profiles",
+    g_apDialog.enableCheck = ui_create_window(0, "BUTTON", "Enable auto-profiles",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(16), dp(16), dp(200), dp(20), hwnd, (HMENU)(INT_PTR)APD_ENABLE_CHECK_ID, g_app.hInst, nullptr);
 
     apd_label(hwnd, "Default profile:", 240, 17, 100, 18);
-    g_apDialog.defaultSlotCombo = CreateWindowExA(0, "COMBOBOX", "",
+    g_apDialog.defaultSlotCombo = ui_create_window(0, "COMBOBOX", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
         dp(344), dp(14), dp(110), dp(200), hwnd, (HMENU)(INT_PTR)APD_DEFAULT_SLOT_COMBO, g_app.hInst, nullptr);
     style_combo_control(g_apDialog.defaultSlotCombo);
@@ -360,18 +360,18 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
     }
 
     apd_label(hwnd, "Debounce (ms):", 16, 48, 100, 18);
-    g_apDialog.debounceEdit = CreateWindowExA(0, "EDIT", "",
+    g_apDialog.debounceEdit = ui_create_window(0, "EDIT", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER,
         dp(120), dp(46), dp(70), dp(22), hwnd, (HMENU)(INT_PTR)APD_DEBOUNCE_EDIT, g_app.hInst, nullptr);
     style_input_control(g_apDialog.debounceEdit);
 
     apd_label(hwnd, "Cooldown (ms):", 210, 48, 100, 18);
-    g_apDialog.cooldownEdit = CreateWindowExA(0, "EDIT", "",
+    g_apDialog.cooldownEdit = ui_create_window(0, "EDIT", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER,
         dp(314), dp(46), dp(70), dp(22), hwnd, (HMENU)(INT_PTR)APD_COOLDOWN_EDIT, g_app.hInst, nullptr);
     style_input_control(g_apDialog.cooldownEdit);
 
-    g_apDialog.suppressCheck = CreateWindowExA(0, "BUTTON", "Pause while this window is open",
+    g_apDialog.suppressCheck = ui_create_window(0, "BUTTON", "Pause while this window is open",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(410), dp(46), dp(280), dp(20), hwnd, (HMENU)(INT_PTR)APD_SUPPRESS_CHECK, g_app.hInst, nullptr);
 
@@ -383,7 +383,7 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
 
     for (int i = 0; i < AUTO_PROFILE_MAX_RULES; i++) {
         int y = 126 + i * 30;
-        g_apDialog.typeCombo[i] = CreateWindowExA(0, "COMBOBOX", "",
+        g_apDialog.typeCombo[i] = ui_create_window(0, "COMBOBOX", "",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
             dp(16), dp(y), dp(132), dp(220), hwnd, (HMENU)(INT_PTR)(APD_RULE_TYPE_BASE + i), g_app.hInst, nullptr);
         style_combo_control(g_apDialog.typeCombo[i]);
@@ -395,17 +395,17 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
 
         // A Unicode edit control: an ANSI one would narrow a pattern to the
         // ANSI code page on every SetWindowTextW/GetWindowTextW round trip.
-        g_apDialog.patternEdit[i] = CreateWindowExW(0, L"EDIT", L"",
+        g_apDialog.patternEdit[i] = ui_create_window_w(0, L"EDIT", L"",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
             dp(156), dp(y), dp(392), dp(22), hwnd, (HMENU)(INT_PTR)(APD_RULE_PATTERN_BASE + i), g_app.hInst, nullptr);
         style_input_control(g_apDialog.patternEdit[i]);
         SendMessageA(g_apDialog.patternEdit[i], EM_SETLIMITTEXT, AUTO_PROFILE_PATTERN_MAX - 1, 0);
 
-        g_apDialog.focusCheck[i] = CreateWindowExA(0, "BUTTON", "",
+        g_apDialog.focusCheck[i] = ui_create_window(0, "BUTTON", "",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
             dp(566), dp(y), dp(30), dp(22), hwnd, (HMENU)(INT_PTR)(APD_RULE_FOCUS_BASE + i), g_app.hInst, nullptr);
 
-        g_apDialog.slotCombo[i] = CreateWindowExA(0, "COMBOBOX", "",
+        g_apDialog.slotCombo[i] = ui_create_window(0, "COMBOBOX", "",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
             dp(606), dp(y), dp(84), dp(200), hwnd, (HMENU)(INT_PTR)(APD_RULE_SLOT_BASE + i), g_app.hInst, nullptr);
         style_combo_control(g_apDialog.slotCombo[i]);
@@ -424,7 +424,7 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
         char label[24] = {};
         StringCchPrintfA(label, ARRAY_COUNT(label), "Slot %d:", s);
         apd_label(hwnd, label, 16, y + 2, 60, 18);
-        g_apDialog.hotkeyEdit[s] = CreateWindowExA(0, "EDIT", "",
+        g_apDialog.hotkeyEdit[s] = ui_create_window(0, "EDIT", "",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
             dp(80), dp(y), dp(200), dp(22), hwnd, (HMENU)(INT_PTR)(APD_HOTKEY_BASE + s), g_app.hInst, nullptr);
         style_input_control(g_apDialog.hotkeyEdit[s]);
@@ -435,10 +435,10 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
     }
 
     int btnTop = hkTop + 22 + CONFIG_NUM_SLOTS * 28 + 12;
-    g_apDialog.saveButton = CreateWindowExA(0, "BUTTON", "Save",
+    g_apDialog.saveButton = ui_create_window(0, "BUTTON", "Save",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(500), dp(btnTop), dp(88), dp(28), hwnd, (HMENU)(INT_PTR)APD_SAVE_ID, g_app.hInst, nullptr);
-    g_apDialog.cancelButton = CreateWindowExA(0, "BUTTON", "Cancel",
+    g_apDialog.cancelButton = ui_create_window(0, "BUTTON", "Cancel",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         dp(600), dp(btnTop), dp(88), dp(28), hwnd, (HMENU)(INT_PTR)APD_CANCEL_ID, g_app.hInst, nullptr);
 
@@ -626,7 +626,7 @@ void auto_profile_open_config_dialog(HWND parent) {
         target.left, target.top, target.right - target.left,
         target.bottom - target.top);
 
-    g_apDialog.hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, wc.lpszClassName,
+    g_apDialog.hwnd = ui_create_window(WS_EX_DLGMODALFRAME, wc.lpszClassName,
         "Configure Auto-Profiles",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
         target.left, target.top, target.right - target.left,

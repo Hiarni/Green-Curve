@@ -30,7 +30,7 @@ static void write_global_control_windows(const ControlState& control,
         char buf[32];
         int gpuOffsetToShow = gui_state_dirty() ? g_app.guiGpuOffsetMHz : g_app.appliedGpuOffsetMHz;
         StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", gpuOffsetToShow);
-        SetWindowTextA(g_app.hGpuOffsetEdit, buf);
+        ui_text_set(g_app.hGpuOffsetEdit, buf);
         EnableWindow(g_app.hGpuOffsetEdit, (serviceReady && g_app.gpuOffsetRangeKnown) ? TRUE : FALSE);
         debug_log_on_change("populate_global_controls: wrote gpu offset edit=%d enabled=%d\n",
             gpuOffsetToShow,
@@ -40,7 +40,7 @@ static void write_global_control_windows(const ControlState& control,
         int excludeToShow = gui_state_dirty() ? g_app.guiGpuOffsetExcludeLowCount : g_app.appliedGpuOffsetExcludeLowCount;
         char excludeBuf[16] = {};
         StringCchPrintfA(excludeBuf, ARRAY_COUNT(excludeBuf), "%d", excludeToShow);
-        SetWindowTextA(g_app.hGpuOffsetExcludeLowEdit, excludeBuf);
+        ui_text_set(g_app.hGpuOffsetExcludeLowEdit, excludeBuf);
         EnableWindow(g_app.hGpuOffsetExcludeLowEdit, (serviceReady && g_app.gpuOffsetRangeKnown) ? TRUE : FALSE);
         debug_log_on_change("populate_global_controls: wrote gpu exclude edit=%d enabled=%d\n",
             excludeToShow,
@@ -52,7 +52,7 @@ static void write_global_control_windows(const ControlState& control,
             gui_state_dirty() ? g_app.guiMemOffsetMHz :
                 (control.hasMemOffset ? control.memOffsetMHz :
                     mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz)));
-        SetWindowTextA(g_app.hMemOffsetEdit, buf);
+        ui_text_set(g_app.hMemOffsetEdit, buf);
         EnableWindow(g_app.hMemOffsetEdit, (serviceReady && g_app.memOffsetRangeKnown) ? TRUE : FALSE);
     }
     if (g_app.hPowerLimitEdit) {
@@ -61,7 +61,7 @@ static void write_global_control_windows(const ControlState& control,
             gui_state_dirty() ? g_app.guiPowerLimitPct :
                 (control.hasPowerLimit ? control.powerLimitPct :
                     g_app.powerLimitPct));
-        SetWindowTextA(g_app.hPowerLimitEdit, buf);
+        ui_text_set(g_app.hPowerLimitEdit, buf);
         // Same gate the GPU/memory fields already use: a domain whose control
         // surface the driver refuses is greyed out rather than left editable
         // and silently inert.  Boards that never report a power target (some

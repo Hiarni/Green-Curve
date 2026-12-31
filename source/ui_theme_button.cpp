@@ -150,9 +150,7 @@ static void draw_themed_button(const DRAWITEMSTRUCT* dis) {
         // Owning its caption is what makes a checkbox labeled -- there is no
         // per-id list to keep in sync (F-CHECKBOX-HIT).  The VF lock checkboxes
         // carry no text and are drawn by draw_lock_checkbox() anyway.
-        char text[64] = {};
-        GetWindowTextA(dis->hwndItem, text, ARRAY_COUNT(text));
-        draw_themed_checkbox_control(dis, checked, text[0] != 0);
+        draw_themed_checkbox_control(dis, checked, GetWindowTextLengthW(dis->hwndItem) > 0);
         return;
     }
     HFONT controlFont = dis->hwndItem ? (HFONT)SendMessageA(dis->hwndItem, WM_GETFONT, 0, 0) : nullptr;

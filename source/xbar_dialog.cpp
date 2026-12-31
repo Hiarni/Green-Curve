@@ -93,8 +93,8 @@ static void xbar_dialog_sync_controls() {
     char buf[128] = {};
     if (!xbarSupported) {
         StringCchPrintfA(buf, 128, "XBAR not available on this GPU / driver");
-        SetWindowTextA(g_xbarDialog.hCurrentLabel, buf);
-        SetWindowTextA(g_xbarDialog.hMeasuredLabel, "");
+        ui_text_set(g_xbarDialog.hCurrentLabel, buf);
+        ui_text_set(g_xbarDialog.hMeasuredLabel, "");
         EnableWindow(g_xbarDialog.hOffsetEdit, FALSE);
         EnableWindow(g_xbarDialog.hMsvddEdit, FALSE);
         if (g_xbarDialog.hSysEdit) EnableWindow(g_xbarDialog.hSysEdit, FALSE);
@@ -116,9 +116,9 @@ static void xbar_dialog_sync_controls() {
     g_xbarDialog.shownMsvddMv = pendingUv / 1000;
     begin_programmatic_edit_update();
     StringCchPrintfA(buf, 32, "%d", pendingKhz / 1000);
-    SetWindowTextA(g_xbarDialog.hOffsetEdit, buf);
+    ui_text_set(g_xbarDialog.hOffsetEdit, buf);
     StringCchPrintfA(buf, 32, "%d", pendingUv / 1000);
-    SetWindowTextA(g_xbarDialog.hMsvddEdit, buf);
+    ui_text_set(g_xbarDialog.hMsvddEdit, buf);
     end_programmatic_edit_update();
 
     // SYS clock pending value: applied side from control/live, draft text wins
@@ -139,7 +139,7 @@ static void xbar_dialog_sync_controls() {
     begin_programmatic_edit_update();
     StringCchPrintfA(buf, 32, "%d", pendingSysKhz / 1000);
     g_xbarDialog.shownSysMHz = pendingSysKhz / 1000;
-    SetWindowTextA(g_xbarDialog.hSysEdit, buf);
+    ui_text_set(g_xbarDialog.hSysEdit, buf);
     end_programmatic_edit_update();
 
     // VIDEO clock pending value (same rules as SYS).
@@ -159,7 +159,7 @@ static void xbar_dialog_sync_controls() {
         begin_programmatic_edit_update();
         StringCchPrintfA(vbuf, 32, "%d", pendingVideoKhz / 1000);
         g_xbarDialog.shownVideoMHz = pendingVideoKhz / 1000;
-        SetWindowTextA(g_xbarDialog.hVideoEdit, vbuf);
+        ui_text_set(g_xbarDialog.hVideoEdit, vbuf);
         end_programmatic_edit_update();
     }
 
@@ -187,7 +187,7 @@ static void xbar_dialog_update_live_values() {
     StringCchPrintfA(buf, 128,
         "Now: XBAR %+d MHz | SYS %+d MHz | VIDEO %+d MHz | MSVDD %+d mV",
         xbarKhz / 1000, sysKhz / 1000, videoKhz / 1000, xbarUv / 1000);
-    SetWindowTextA(g_xbarDialog.hCurrentLabel, buf);
+    ui_text_set(g_xbarDialog.hCurrentLabel, buf);
 
     // All three clocks come from in-app sources now: XBAR/SYS from private
     // CLK_MEASURE domains, VIDEO from the documented public frequency query.
@@ -203,21 +203,21 @@ static void xbar_dialog_update_live_values() {
     if (measuredVolt) StringCchPrintfA(voltTxt, 16, "%.2fV", (double)measuredVolt / 1000000.0);
     StringCchPrintfA(buf, 128, "Measured now: XBAR %s | SYS %s | VIDEO %s | MSVDD %s",
                      xbarTxt, sysTxt, videoTxt, voltTxt);
-    SetWindowTextA(g_xbarDialog.hMeasuredLabel, buf);
+    ui_text_set(g_xbarDialog.hMeasuredLabel, buf);
 
     // Per-row live columns.
     StringCchPrintfA(buf, 32, "%+d MHz", xbarKhz / 1000);
-    SetWindowTextA(g_xbarDialog.hXbarNowLabel, buf);
+    ui_text_set(g_xbarDialog.hXbarNowLabel, buf);
     if (measuredVolt > 0) {
         StringCchPrintfA(buf, 32, "%.2fV (%+d mV)", (double)measuredVolt / 1000000.0, xbarUv / 1000);
     } else {
         StringCchPrintfA(buf, 32, "%+d mV", xbarUv / 1000);
     }
-    SetWindowTextA(g_xbarDialog.hMsvddNowLabel, buf);
+    ui_text_set(g_xbarDialog.hMsvddNowLabel, buf);
     StringCchPrintfA(buf, 32, "%+d MHz", sysKhz / 1000);
-    SetWindowTextA(g_xbarDialog.hSysNowLabel, buf);
+    ui_text_set(g_xbarDialog.hSysNowLabel, buf);
     StringCchPrintfA(buf, 32, "%+d MHz", videoKhz / 1000);
-    SetWindowTextA(g_xbarDialog.hVideoNowLabel, buf);
+    ui_text_set(g_xbarDialog.hVideoNowLabel, buf);
 }
 
 static void xbar_dialog_adopt_edit(int entered, int& value, bool& fromProfile,
@@ -385,10 +385,10 @@ static LRESULT CALLBACK XbarDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case XBAR_RESET_BTN_ID:
             if (HIWORD(wParam) == BN_CLICKED) {
                 begin_programmatic_edit_update();
-                SetWindowTextA(g_xbarDialog.hOffsetEdit, "0");
-                SetWindowTextA(g_xbarDialog.hMsvddEdit, "0");
-                if (g_xbarDialog.hSysEdit) SetWindowTextA(g_xbarDialog.hSysEdit, "0");
-                if (g_xbarDialog.hVideoEdit) SetWindowTextA(g_xbarDialog.hVideoEdit, "0");
+                ui_text_set(g_xbarDialog.hOffsetEdit, "0");
+                ui_text_set(g_xbarDialog.hMsvddEdit, "0");
+                if (g_xbarDialog.hSysEdit) ui_text_set(g_xbarDialog.hSysEdit, "0");
+                if (g_xbarDialog.hVideoEdit) ui_text_set(g_xbarDialog.hVideoEdit, "0");
                 end_programmatic_edit_update();
                 return 0;
             }
@@ -463,7 +463,7 @@ static void open_xbar_dialog() {
     // Disable main window while dialog is open (modal-like) to match license dialog behavior.
     if (g_app.hMainWnd) EnableWindow(g_app.hMainWnd, FALSE);
 
-    g_xbarDialog.hwnd = CreateWindowExA(
+    g_xbarDialog.hwnd = ui_create_window(
         dialogExStyle, XBAR_DIALOG_CLASS, "Advanced",
         dialogStyle,
         target.left, target.top, target.right - target.left, target.bottom - target.top,
@@ -481,30 +481,30 @@ static void open_xbar_dialog() {
     int rowH = dp(22);
     int y0 = dp(16);
 
-    CreateWindowExA(0, "STATIC", "XBAR Clock Offset (MHz):",
+    ui_create_window(0, "STATIC", "XBAR Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y0 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_CURRENT_LABEL_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hXbarNowLabel = CreateWindowExA(0, "STATIC", "---",
+    g_xbarDialog.hXbarNowLabel = ui_create_window(0, "STATIC", "---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin + labelW + dp(8) + editW + dp(10), y0 + dp(2),
         clientW - margin*2 - labelW - editW - dp(18), dp(18),
         g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
-    g_xbarDialog.hOffsetEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0",
+    g_xbarDialog.hOffsetEdit = ui_create_window(WS_EX_CLIENTEDGE, "EDIT", "0",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
         margin + labelW + dp(8), y0, editW, rowH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_OFFSET_EDIT_ID, g_app.hInst, nullptr);
 
     int y1 = y0 + rowH + dp(12);
-    CreateWindowExA(0, "STATIC", "XBAR Voltage Offset (mV):",
+    ui_create_window(0, "STATIC", "XBAR Voltage Offset (mV):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y1 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hMsvddEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0",
+    g_xbarDialog.hMsvddEdit = ui_create_window(WS_EX_CLIENTEDGE, "EDIT", "0",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
         margin + labelW + dp(8), y1, editW, rowH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_MSVDD_EDIT_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hMsvddNowLabel = CreateWindowExA(0, "STATIC", "---",
+    g_xbarDialog.hMsvddNowLabel = ui_create_window(0, "STATIC", "---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin + labelW + dp(8) + editW + dp(10), y1 + dp(2),
         clientW - margin*2 - labelW - editW - dp(18), dp(18),
@@ -512,42 +512,42 @@ static void open_xbar_dialog() {
 
 
     int y2 = y1 + rowH + dp(12);
-    CreateWindowExA(0, "STATIC", "SYS Clock Offset (MHz):",
+    ui_create_window(0, "STATIC", "SYS Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y2 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hSysEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0",
+    g_xbarDialog.hSysEdit = ui_create_window(WS_EX_CLIENTEDGE, "EDIT", "0",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
         margin + labelW + dp(8), y2, editW, rowH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_SYS_EDIT_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hSysNowLabel = CreateWindowExA(0, "STATIC", "---",
+    g_xbarDialog.hSysNowLabel = ui_create_window(0, "STATIC", "---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin + labelW + dp(8) + editW + dp(10), y2 + dp(2),
         clientW - margin*2 - labelW - editW - dp(18), dp(18),
         g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
 
     int y2b = y2 + rowH + dp(12);
-    CreateWindowExA(0, "STATIC", "Video Clock Offset (MHz):",
+    ui_create_window(0, "STATIC", "Video Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y2b + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hVideoEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0",
+    g_xbarDialog.hVideoEdit = ui_create_window(WS_EX_CLIENTEDGE, "EDIT", "0",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
         margin + labelW + dp(8), y2b, editW, rowH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_VIDEO_EDIT_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hVideoNowLabel = CreateWindowExA(0, "STATIC", "---",
+    g_xbarDialog.hVideoNowLabel = ui_create_window(0, "STATIC", "---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin + labelW + dp(8) + editW + dp(10), y2b + dp(2),
         clientW - margin*2 - labelW - editW - dp(18), dp(18),
         g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
 
     int y3 = y2b + rowH + dp(16);
-    g_xbarDialog.hCurrentLabel = CreateWindowExA(0, "STATIC", "Current: ---",
+    g_xbarDialog.hCurrentLabel = ui_create_window(0, "STATIC", "Current: ---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y3, clientW - margin*2, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_CURRENT_LABEL_ID, g_app.hInst, nullptr);
     int y3b = y3 + dp(20);
-    g_xbarDialog.hMeasuredLabel = CreateWindowExA(0, "STATIC", "Measured XBAR: ---",
+    g_xbarDialog.hMeasuredLabel = ui_create_window(0, "STATIC", "Measured XBAR: ---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y3b, clientW - margin*2, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_MEASURED_LABEL_ID, g_app.hInst, nullptr);
@@ -561,7 +561,7 @@ static void open_xbar_dialog() {
         "Click Apply Changes in the main window to apply.",
     };
     for (int i = 0; i < 5; i++) {
-        CreateWindowExA(0, "STATIC", hintLines[i],
+        ui_create_window(0, "STATIC", hintLines[i],
             WS_CHILD | WS_VISIBLE | SS_LEFT,
             margin, y4 + i*dp(16), clientW - margin*2, dp(16),
             g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
@@ -571,15 +571,15 @@ static void open_xbar_dialog() {
     int btnW = dp(80);
     int btnH = dp(26);
     int btnY = clientH - dp(48);
-    g_xbarDialog.hOkBtn = CreateWindowExA(0, "BUTTON", "OK",
+    g_xbarDialog.hOkBtn = ui_create_window(0, "BUTTON", "OK",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         clientW - margin - btnW*2 - dp(8), btnY, btnW, btnH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_OK_BTN_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hCancelBtn = CreateWindowExA(0, "BUTTON", "Cancel",
+    g_xbarDialog.hCancelBtn = ui_create_window(0, "BUTTON", "Cancel",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         clientW - margin - btnW, btnY, btnW, btnH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_CANCEL_BTN_ID, g_app.hInst, nullptr);
-    g_xbarDialog.hResetBtn = CreateWindowExA(0, "BUTTON", "Reset",
+    g_xbarDialog.hResetBtn = ui_create_window(0, "BUTTON", "Reset",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         margin, btnY, btnW, btnH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_RESET_BTN_ID, g_app.hInst, nullptr);

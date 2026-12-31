@@ -53,8 +53,8 @@ static void draw_themed_checkbox_control(
     }
 
     if (labeledCheckbox) {
-        char text[128] = {};
-        GetWindowTextA(dis->hwndItem, text, ARRAY_COUNT(text));
+        WCHAR text[192] = {};
+        GetWindowTextW(dis->hwndItem, text, ARRAY_COUNT(text));
         RECT textRect = rc;
         textRect.left = box.right + ui_theme_checkbox_label_gap(g_dpi);
         // A disabled label is drawn in the ordinary dimmed label colour, exactly
@@ -63,7 +63,7 @@ static void draw_themed_checkbox_control(
         // system grey-text colour and ignores the WM_CTLCOLORSTATIC palette, so
         // one caption came out foreign against the dark theme.
         SetTextColor(hdc, disabled ? COL_LABEL : COL_TEXT);
-        DrawTextA(hdc, text, -1, &textRect,
+        DrawTextW(hdc, text, -1, &textRect,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     }
     if (focused) {
@@ -79,8 +79,8 @@ static void draw_themed_checkbox_control(
 // the measurement fails, so callers keep their static fallback width.
 static int themed_checkbox_label_fit_width(HWND check, int controlHeight) {
     if (!check) return 0;
-    char text[128] = {};
-    int length = GetWindowTextA(check, text, ARRAY_COUNT(text));
+    WCHAR text[192] = {};
+    int length = GetWindowTextW(check, text, ARRAY_COUNT(text));
     if (length <= 0) return 0;
     HDC dc = GetDC(check);
     if (!dc) {
@@ -92,7 +92,7 @@ static int themed_checkbox_label_fit_width(HWND check, int controlHeight) {
     if (!font) font = get_ui_font();
     HFONT oldFont = font ? (HFONT)SelectObject(dc, font) : nullptr;
     SIZE extent = {};
-    BOOL measured = GetTextExtentPoint32A(dc, text, length, &extent);
+    BOOL measured = GetTextExtentPoint32W(dc, text, length, &extent);
     if (oldFont) SelectObject(dc, oldFont);
     ReleaseDC(check, dc);
     if (!measured) {

@@ -17,7 +17,8 @@ static void destroy_edit_controls(HWND hParent) {
             && id != LOGON_LABEL_ID && id != PROFILE_STATUS_ID && id != START_ON_LOGON_CHECK_ID
             && id != SERVICE_ENABLE_CHECK_ID && id != SERVICE_STATUS_ID
             && id != SHARE_ALL_USERS_CHECK_ID && id != SHARED_PROFILES_BTN_ID
-            && id != AUTO_PROFILE_BTN_ID && id != UPDATE_BTN_ID && id != XBAR_ADVANCED_BTN_ID) {
+            && id != AUTO_PROFILE_BTN_ID && id != UPDATE_BTN_ID && id != XBAR_ADVANCED_BTN_ID
+            && id != LANGUAGE_COMBO_ID && id != LANGUAGE_LABEL_ID) {
             DestroyWindow(child);
         }
         child = next;

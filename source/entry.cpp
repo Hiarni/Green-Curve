@@ -19,7 +19,7 @@ static void set_main_window_title(HWND hwnd) {
     if (!hwnd) return;
     char title[128] = {};
     StringCchPrintfA(title, ARRAY_COUNT(title), "%s v%s", APP_NAME, APP_VERSION);
-    SetWindowTextA(hwnd, title);
+    ui_text_set(hwnd, title);
 }
 
 static bool handle_cli(LPWSTR wCmdLine) {
@@ -469,6 +469,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     bool debugEnvExplicitlyDisabled = (debugEnvLen > 0 && debugEnvBuf[0] == '0' && debugEnvBuf[1] == '\0');
     bool debugEnvEnabled = (debugEnvLen > 0 && !debugEnvExplicitlyDisabled);
     bool configExists = config_file_exists();
+    gui_language_load();
     int configDebugEnabled = get_config_int(g_app.configPath, "debug", "enabled", APP_DEBUG_DEFAULT_ENABLED);
     if (debugEnvExplicitlyDisabled) {
         g_debug_logging = false;
@@ -593,7 +594,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     RECT initialRect = main_window_initial_rect(initialSize, &restoredPlacement);
     int winW = initialRect.right - initialRect.left;
     int winH = initialRect.bottom - initialRect.top;
-    g_app.hMainWnd = CreateWindowExA(
+    g_app.hMainWnd = ui_create_window(
         0, APP_CLASS_NAME,
         APP_NAME,
         main_window_style(),
@@ -642,44 +643,46 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     g_app.trayIconState = TRAY_ICON_STATE_DEFAULT;
 
     // Create buttons (positioned by create_edit_controls)
-    g_app.hApplyBtn = CreateWindowExA(
+    g_app.hApplyBtn = ui_create_window(
         0, "BUTTON", "Apply Changes",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(110), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)APPLY_BTN_ID, hInstance, nullptr
     );
 
-    g_app.hRefreshBtn = CreateWindowExA(
+    g_app.hRefreshBtn = ui_create_window(
         0, "BUTTON", "Refresh",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(90), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)REFRESH_BTN_ID, hInstance, nullptr
     );
 
-    g_app.hResetBtn = CreateWindowExA(
+    g_app.hResetBtn = ui_create_window(
         0, "BUTTON", "Reset",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(90), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)RESET_BTN_ID, hInstance, nullptr
     );
 
-    g_app.hLicenseBtn = CreateWindowExA(
+    g_app.hLicenseBtn = ui_create_window(
         0, "BUTTON", "License",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(80), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)LICENSE_BTN_ID, hInstance, nullptr
     );
 
-    g_app.hUpdateBtn = CreateWindowExA(
+    g_app.hUpdateBtn = ui_create_window(
         0, "BUTTON", "Updates", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(84), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)UPDATE_BTN_ID, hInstance, nullptr);
-    g_app.hXbarAdvancedBtn = CreateWindowExA(
+    g_app.hXbarAdvancedBtn = ui_create_window(
         0, "BUTTON", "Advanced...", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(100), dp(30),
         g_app.hMainWnd, (HMENU)(INT_PTR)XBAR_ADVANCED_BTN_ID, hInstance, nullptr);
 
-    g_app.hProfileCombo = CreateWindowExA(
+    create_language_combo(g_app.hMainWnd, hInstance);
+
+    g_app.hProfileCombo = ui_create_window(
         0, "COMBOBOX", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
         0, 0, dp(156), dp(220),
@@ -687,42 +690,42 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     );
     SendMessageA(g_app.hProfileCombo, CB_SETCURSEL, (WPARAM)(CONFIG_DEFAULT_SLOT - 1), 0);
 
-    g_app.hProfileLabel = CreateWindowExA(
+    g_app.hProfileLabel = ui_create_window(
         0, "STATIC", "Profile slot:",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(72), dp(18),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_LABEL_ID, hInstance, nullptr
     );
 
-    g_app.hProfileStateLabel = CreateWindowExA(
+    g_app.hProfileStateLabel = ui_create_window(
         0, "STATIC", "",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(220), dp(18),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_STATE_ID, hInstance, nullptr
     );
 
-    g_app.hProfileLoadBtn = CreateWindowExA(
+    g_app.hProfileLoadBtn = ui_create_window(
         0, "BUTTON", "Load",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(65), dp(22),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_LOAD_ID, hInstance, nullptr
     );
 
-    g_app.hProfileSaveBtn = CreateWindowExA(
+    g_app.hProfileSaveBtn = ui_create_window(
         0, "BUTTON", "Save",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(65), dp(22),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_SAVE_ID, hInstance, nullptr
     );
 
-    g_app.hProfileClearBtn = CreateWindowExA(
+    g_app.hProfileClearBtn = ui_create_window(
         0, "BUTTON", "Clear",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         0, 0, dp(65), dp(22),
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_CLEAR_ID, hInstance, nullptr
     );
 
-    g_app.hAppLaunchCombo = CreateWindowExA(
+    g_app.hAppLaunchCombo = ui_create_window(
         0, "COMBOBOX", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
         0, 0, dp(170), dp(220),
@@ -730,14 +733,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     );
     SendMessageA(g_app.hAppLaunchCombo, CB_SETCURSEL, 0, 0);
 
-    g_app.hAppLaunchLabel = CreateWindowExA(
+    g_app.hAppLaunchLabel = ui_create_window(
         0, "STATIC", "Apply profile on GUI start:",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(170), dp(18),
         g_app.hMainWnd, (HMENU)(INT_PTR)APP_LAUNCH_LABEL_ID, hInstance, nullptr
     );
 
-    g_app.hLogonCombo = CreateWindowExA(
+    g_app.hLogonCombo = ui_create_window(
         0, "COMBOBOX", "",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
         0, 0, dp(170), dp(220),
@@ -745,14 +748,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     );
     SendMessageA(g_app.hLogonCombo, CB_SETCURSEL, 0, 0);
 
-    g_app.hLogonLabel = CreateWindowExA(
+    g_app.hLogonLabel = ui_create_window(
         0, "STATIC", "Apply profile at Windows logon:",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(208), dp(18),
         g_app.hMainWnd, (HMENU)(INT_PTR)LOGON_LABEL_ID, hInstance, nullptr
     );
 
-    g_app.hProfileStatusLabel = CreateWindowExW(
+    g_app.hProfileStatusLabel = ui_create_window_w(
         0, L"STATIC", L"",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(420), dp(18),
@@ -765,7 +768,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     // grey-text colour regardless of WM_CTLCOLORSTATIC, so the greyed caption did
     // not match any other label in the dark window.  layout_main_window() then
     // fits the control to its own text so nothing past the caption is clickable.
-    g_app.hStartOnLogonCheck = CreateWindowExA(
+    g_app.hStartOnLogonCheck = ui_create_window(
         0, "BUTTON", "Start minimized to tray at logon",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(220), dp(20),
@@ -777,7 +780,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     // profile in one action.  Label is set dynamically ("Share slot N with all
     // users") by update_share_all_users_check_state().  Right-click opens an
     // advanced menu for managing the shared bank without changing the default.
-    g_app.hShareAllUsersCheck = CreateWindowExA(
+    g_app.hShareAllUsersCheck = ui_create_window(
         0, "BUTTON", "Share with all users",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(240), dp(22),
@@ -791,7 +794,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     // "Shared profiles" button (any user): lists the admin-published shared
     // profiles and loads the chosen one into the editor read-only, so a
     // restricted user can apply the admin's profile on demand (not just on logon).
-    g_app.hSharedProfilesBtn = CreateWindowExA(
+    g_app.hSharedProfilesBtn = ui_create_window(
         0, "BUTTON", "Shared profiles...",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(150), dp(22),
@@ -801,7 +804,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
 
     // Profiles/tools popup: slot application, auto-profile configuration and
     // explicit passive capture; the tray keeps its existing Profiles submenu.
-    g_app.hAutoProfilesBtn = CreateWindowExA(
+    g_app.hAutoProfilesBtn = ui_create_window(
         0, "BUTTON", "Profiles...",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(160), dp(22),
@@ -810,13 +813,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
 
     // Same F-CHECKBOX-HIT conversion; the caption also switches to
     // "... (repair needed)", so update_background_service_controls() re-fits it.
-    g_app.hServiceEnableCheck = CreateWindowExA(
+    g_app.hServiceEnableCheck = ui_create_window(
         0, "BUTTON", "Background service installed",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(300), dp(20),
         g_app.hMainWnd, (HMENU)(INT_PTR)SERVICE_ENABLE_CHECK_ID, hInstance, nullptr
     );
-    g_app.hServiceStatusLabel = CreateWindowExA(
+    g_app.hServiceStatusLabel = ui_create_window(
         0, "STATIC", "",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         0, 0, dp(460), dp(18),

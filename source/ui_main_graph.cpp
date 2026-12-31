@@ -148,7 +148,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
         const char* msg = g_app.backgroundServiceInstalled
             ? "Background service not responding. Live controls disabled."
             : "Background service not installed. Live controls disabled.";
-        TextOutA(hdc, w / 2 - dp(170), h / 2 - dp(8), msg, (int)strlen(msg));
+        ui_text_out(hdc, w / 2 - dp(170), h / 2 - dp(8), msg);
         gui_live_sensors_forget_painted();
         RestoreDC(hdc, savedDc);
         return;
@@ -158,7 +158,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
         SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, COL_TEXT);
         const char* msg = "Background service running, waiting for GPU snapshot...";
-        TextOutA(hdc, w / 2 - dp(150), h / 2 - dp(8), msg, (int)strlen(msg));
+        ui_text_out(hdc, w / 2 - dp(150), h / 2 - dp(8), msg);
         gui_live_sensors_forget_painted();
         RestoreDC(hdc, savedDc);
         return;
@@ -280,8 +280,8 @@ static void draw_graph(HDC hdc, RECT* rc) {
             char buf[16];
             StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", mv);
             SIZE sz;
-            GetTextExtentPoint32A(hdc, buf, (int)strlen(buf), &sz);
-            TextOutA(hdc, x - sz.cx / 2, mt + ph + dp(4), buf, (int)strlen(buf));
+            sz = ui_text_extent(hdc, buf);
+            ui_text_out(hdc, x - sz.cx / 2, mt + ph + dp(4), buf);
         }
     }
 
@@ -297,8 +297,8 @@ static void draw_graph(HDC hdc, RECT* rc) {
         char buf[16];
         StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", mhz);
         SIZE sz;
-        GetTextExtentPoint32A(hdc, buf, (int)strlen(buf), &sz);
-        TextOutA(hdc, ml - sz.cx - dp(6), y - sz.cy / 2, buf, (int)strlen(buf));
+        sz = ui_text_extent(hdc, buf);
+        ui_text_out(hdc, ml - sz.cx - dp(6), y - sz.cy / 2, buf);
     }
 
     // Axes
@@ -313,8 +313,8 @@ static void draw_graph(HDC hdc, RECT* rc) {
     SetTextColor(hdc, COL_TEXT);
     const char* xTitle = "Voltage (mV)";
     SIZE sz;
-    GetTextExtentPoint32A(hdc, xTitle, (int)strlen(xTitle), &sz);
-    TextOutA(hdc, ml + pw / 2 - sz.cx / 2, mt + ph + dp(24), xTitle, (int)strlen(xTitle));
+    sz = ui_text_extent(hdc, xTitle);
+    ui_text_out(hdc, ml + pw / 2 - sz.cx / 2, mt + ph + dp(24), xTitle);
 
     // The y-axis title is rotated bottom-to-top (font escapement 900) and
     // centred beside the labels, so it can never overlap the top clock label
@@ -325,11 +325,10 @@ static void draw_graph(HDC hdc, RECT* rc) {
         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
     if (hFontRot) {
         HFONT oldRotFont = (HFONT)SelectObject(hdc, hFontRot);
-        GetTextExtentPoint32A(hdc, yTitle, (int)strlen(yTitle), &sz);
+        sz = ui_text_extent(hdc, yTitle);
         // With escapement 900 the text runs upward from the origin, so start
         // it below the vertical centre by half its (horizontal) length.
-        TextOutA(hdc, dp(10), mt + ph / 2 + sz.cx / 2, yTitle,
-            (int)strlen(yTitle));
+        ui_text_out(hdc, dp(10), mt + ph / 2 + sz.cx / 2, yTitle);
         SelectObject(hdc, oldRotFont);
         DeleteObject(hFontRot);
     }
@@ -423,12 +422,11 @@ static void draw_graph(HDC hdc, RECT* rc) {
         char buf[32];
         StringCchPrintfA(buf, ARRAY_COUNT(buf), "%u", pendingMHzForPt[i]);
         SIZE sz2;
-        GetTextExtentPoint32A(hdc, buf, (int)strlen(buf), &sz2);
+        sz2 = ui_text_extent(hdc, buf);
         // Skip a label that would spill left of the plot (the first point sits
         // at the axis floor): it used to waste the left margin.
         if (pendingPts[i].x - sz2.cx / 2 < ml + dp(4)) continue;
-        TextOutA(hdc, pendingPts[i].x - sz2.cx / 2, pendingPts[i].y - dp(19),
-                 buf, (int)strlen(buf));
+        ui_text_out(hdc, pendingPts[i].x - sz2.cx / 2, pendingPts[i].y - dp(19), buf);
     }
 
     // Info line at top: always show live peak from driver readback
@@ -468,7 +466,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
             debug_log("gui live peak: %u MHz @ %u mV\n", peakMHz, peakMv);
         }
     }
-    TextOutA(hdc, dp(MAIN_LAYOUT_SIDE_MARGIN_LOGICAL), dp(13), info, (int)strlen(info));
+    ui_text_out(hdc, dp(MAIN_LAYOUT_SIDE_MARGIN_LOGICAL), dp(13), info);
 
     // Second header row: live sensors right of their checkbox, and a ring on
     // the VF point the voltage estimate names, so "where on the curve am I"

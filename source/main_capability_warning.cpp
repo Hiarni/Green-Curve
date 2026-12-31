@@ -128,7 +128,7 @@ static void show_limited_control_surface_warning(HWND parent) {
 
             int button = 0;
             BOOL verificationChecked = FALSE;
-            HRESULT hr = taskDialogIndirect(&config, &button, nullptr, &verificationChecked);
+            HRESULT hr = ui_text_task_dialog(taskDialogIndirect, config, &button, &verificationChecked);
             if (SUCCEEDED(hr)) {
                 handled = true;
                 suppressWarning = verificationChecked != FALSE;
@@ -220,7 +220,7 @@ static bool show_cmp_board_warning(HWND parent) {
 
             int button = 0;
             BOOL verificationChecked = FALSE;
-            if (SUCCEEDED(taskDialogIndirect(&config, &button, nullptr, &verificationChecked))) {
+            if (SUCCEEDED(ui_text_task_dialog(taskDialogIndirect, config, &button, &verificationChecked))) {
                 handled = true;
                 if (button == IDCANCEL) {
                     debug_log("CMP board warning: user chose to exit\n");

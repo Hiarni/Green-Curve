@@ -124,14 +124,14 @@ static void gc_message_box_draw_button(const DRAWITEMSTRUCT* dis,
     SelectObject(hdc, oldBrush);
     DeleteObject(SelectObject(hdc, oldPen));
 
-    char label[64] = {};
-    GetWindowTextA(dis->hwndItem, label, ARRAY_COUNT(label));
+    WCHAR label[64] = {};
+    GetWindowTextW(dis->hwndItem, label, ARRAY_COUNT(label));
     HFONT oldFont = (HFONT)SelectObject(hdc, state->font ? state->font : get_ui_font());
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, state->palette.buttonText);
     RECT textRc = rc;
     if (pressed) OffsetRect(&textRc, 0, 1);
-    DrawTextA(hdc, label, -1, &textRc,
+    DrawTextW(hdc, label, -1, &textRc,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(hdc, oldFont);
 
@@ -171,10 +171,10 @@ static void gc_message_box_paint(HWND hwnd, GcMessageBoxState* state) {
 
 static void gc_message_box_copy_to_clipboard(HWND hwnd, const GcMessageBoxState* state) {
     if (!hwnd || !state) return;
-    char caption[256] = {};
-    if (GetWindowTextA(hwnd, caption, ARRAY_COUNT(caption)) <= 0) {
-        caption[0] = '\0';
-    }
+    WCHAR captionW[256] = {};
+    GetWindowTextW(hwnd, captionW, ARRAY_COUNT(captionW));
+    const std::string shownCaption = ui_text_narrow(CP_UTF8, captionW);
+    const char* caption = shownCaption.c_str();
 
     size_t needed = message_box_format_clipboard_text(
         caption, state->text, &state->buttons, nullptr, 0);
@@ -351,12 +351,21 @@ struct GcMessageBoxOpen {
     GcMessageBoxOpen& operator=(const GcMessageBoxOpen&) = delete;
 };
 
-int gc_message_box(HWND owner, const char* text, const char* caption,
+int gc_message_box(HWND owner, const char* englishText, const char* englishCaption,
                    unsigned int type) {
+    const std::string shownText = ui_text_shown_utf8(englishText);
+    const std::string shownCaption = ui_text_shown_utf8(englishCaption ? englishCaption : "Green Curve");
+    const char* text = shownText.c_str();
+    const char* caption = shownCaption.c_str();
     const GcMessageBoxOpen open;
     const GcMessageBoxFont ownFont;  // outlives the window below
     GcMessageBoxState state = {};
     state.buttons = message_box_button_set(type);
+    std::string shownLabels[ARRAY_COUNT(state.buttons.label)];
+    for (int i = 0; i < state.buttons.count; i++) {
+        shownLabels[i] = ui_text_shown_utf8(state.buttons.label[i]);
+        state.buttons.label[i] = shownLabels[i].c_str();
+    }
     state.result = state.buttons.escapeId;
     state.text = text ? text : "";
     state.textWide = gc_message_box_utf8_to_wide(state.text);
@@ -395,8 +404,8 @@ int gc_message_box(HWND owner, const char* text, const char* caption,
     int buttonWidth = dp(88);
     for (int i = 0; i < state.buttons.count; i++) {
         SIZE extent = {};
-        const char* label = state.buttons.label[i];
-        if (label && GetTextExtentPoint32A(measureDc, label, (int)strlen(label), &extent)) {
+        const std::wstring label = gc_message_box_utf8_to_wide(state.buttons.label[i]);
+        if (GetTextExtentPoint32W(measureDc, label.c_str(), (int)label.size(), &extent)) {
             int needed = extent.cx + dp(28);
             if (needed > buttonWidth) buttonWidth = needed;
         }
@@ -425,6 +434,7 @@ int gc_message_box(HWND owner, const char* text, const char* caption,
         CW_USEDEFAULT, CW_USEDEFAULT,
         frame.cx, frame.cy,
         owner, nullptr, g_app.hInst, nullptr);
+    if (hwnd) SetWindowTextW(hwnd, gc_message_box_utf8_to_wide(caption).c_str());
     if (!hwnd) {
         debug_log("themed message box: window creation FAILED lastError=%lu; "
                   "falling back to the system message box\n",
@@ -443,6 +453,7 @@ int gc_message_box(HWND owner, const char* text, const char* caption,
             hwnd, (HMENU)(INT_PTR)(GC_MESSAGE_BOX_FIRST_BUTTON_ID + i),
             g_app.hInst, nullptr);
         if (state.button[i]) {
+            SetWindowTextW(state.button[i], gc_message_box_utf8_to_wide(state.buttons.label[i]).c_str());
             SendMessageA(state.button[i], WM_SETFONT, (WPARAM)state.font, TRUE);
         }
     }

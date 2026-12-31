@@ -290,6 +290,8 @@ void init_dpi();
 #define FAN_MODE_COMBO_ID   2032
 #define FAN_CURVE_BTN_ID    2033
 #define XBAR_ADVANCED_BTN_ID 2036
+#define LANGUAGE_COMBO_ID   2048
+#define LANGUAGE_LABEL_ID   2049
 #define GPU_OFFSET_EXCLUDE_LOW_EDIT_ID 2034
 // 2036 and 2038 were the STATIC captions next to the two checkboxes below. Both
 // captions now live inside their own BUTTON (F-CHECKBOX-HIT), so the ids are
@@ -419,6 +421,8 @@ struct AppData {
     HWND hFanModeCombo;
     HWND hFanCurveBtn;
     HWND hXbarAdvancedBtn;
+    HWND hLanguageLabel;
+    HWND hLanguageCombo;
     HWND hProfileCombo;
     HWND hProfileLoadBtn;
     HWND hProfileSaveBtn;

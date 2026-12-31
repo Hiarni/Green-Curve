@@ -295,7 +295,7 @@ static void gui_project_attached_draft_to_controls() {
         int ci = g_app.visibleMap[vi];
         if (ci < 0 || ci >= VF_NUM_POINTS) continue;
         const char* curveText = g_app.guiDraft.curveText[ci];
-        if (g_app.hEditsMhz[vi]) SetWindowTextA(g_app.hEditsMhz[vi],
+        if (g_app.hEditsMhz[vi]) ui_text_set(g_app.hEditsMhz[vi],
             curveText && curveText[0] ? curveText : "");
         if (g_app.hEditsMv[vi])
             set_edit_value(g_app.hEditsMv[vi],
@@ -307,17 +307,17 @@ static void gui_project_attached_draft_to_controls() {
         // background-probe flicker this projection exists to avoid.
     }
     if (g_app.hGpuOffsetEdit)
-        SetWindowTextA(g_app.hGpuOffsetEdit, g_app.guiDraft.gpuOffsetText);
+        ui_text_set(g_app.hGpuOffsetEdit, g_app.guiDraft.gpuOffsetText);
     if (g_app.hGpuOffsetExcludeLowEdit)
-        SetWindowTextA(g_app.hGpuOffsetExcludeLowEdit,
+        ui_text_set(g_app.hGpuOffsetExcludeLowEdit,
             g_app.guiDraft.gpuOffsetExcludeLowText);
     if (g_app.hMemOffsetEdit)
-        SetWindowTextA(g_app.hMemOffsetEdit, g_app.guiDraft.memOffsetText);
+        ui_text_set(g_app.hMemOffsetEdit, g_app.guiDraft.memOffsetText);
     if (g_app.hPowerLimitEdit)
-        SetWindowTextA(g_app.hPowerLimitEdit,
+        ui_text_set(g_app.hPowerLimitEdit,
             g_app.guiDraft.powerLimitText);
     if (g_app.hFanEdit)
-        SetWindowTextA(g_app.hFanEdit, g_app.guiDraft.fanFixedText);
+        ui_text_set(g_app.hFanEdit, g_app.guiDraft.fanFixedText);
     end_programmatic_edit_update();
     gui_set_editor_enabled(true);
 }
@@ -346,9 +346,9 @@ static void gui_invalidate_live_authority(const char* reason) {
         begin_programmatic_edit_update();
         for (int vi = 0; vi < g_app.numVisible; ++vi) {
             if (g_app.hEditsMhz[vi])
-                SetWindowTextA(g_app.hEditsMhz[vi], "");
+                ui_text_set(g_app.hEditsMhz[vi], "");
             if (g_app.hEditsMv[vi])
-                SetWindowTextA(g_app.hEditsMv[vi], "");
+                ui_text_set(g_app.hEditsMv[vi], "");
         }
         HWND liveValueControls[] = {
             g_app.hGpuOffsetEdit, g_app.hGpuOffsetExcludeLowEdit,
@@ -356,7 +356,7 @@ static void gui_invalidate_live_authority(const char* reason) {
             g_app.hFanEdit,
         };
         for (HWND control : liveValueControls)
-            if (control) SetWindowTextA(control, "");
+            if (control) ui_text_set(control, "");
         end_programmatic_edit_update();
     }
     debug_log_on_change("GUI service state: live authority invalid (%s), draftDirty=%d attached=%d detached=%d\n",
@@ -408,16 +408,16 @@ static void gui_draw_service_overlay(HDC hdc, const RECT* client) {
     title.top += dp(18);
     title.left += dp(18);
     title.right -= dp(18);
-    DrawTextA(hdc, gui_service_overlay_title(), -1, &title,
+    ui_text_draw(hdc, gui_service_overlay_title(), &title,
         DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
     SetTextColor(hdc, COL_LABEL);
     RECT detail = title;
     detail.top += dp(30);
-    DrawTextA(hdc,
+    ui_text_draw(hdc,
         gui_state_dirty()
             ? "Hardware actions are disabled. Unsaved draft preserved."
             : "Hardware actions are disabled until one coherent READY snapshot arrives.",
-        -1, &detail, DT_CENTER | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
+        &detail, DT_CENTER | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
     SelectObject(hdc, previous);
 }
 

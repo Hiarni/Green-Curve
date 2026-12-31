@@ -28,8 +28,8 @@ static void gui_auto_restore_notice_flush_balloon() {
     // A warning, but silent: this fires at logon, usually before a game starts.
     nid.dwInfoFlags = NIIF_WARNING | NIIF_NOSOUND;
     StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle),
-                   g_guiAutoApplyBalloonTitle);
-    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), g_guiAutoApplyBalloonBody);
+                   ui_text_shown_ansi(g_guiAutoApplyBalloonTitle).c_str());
+    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), ui_text_shown_ansi(g_guiAutoApplyBalloonBody).c_str());
     if (Shell_NotifyIconA(NIM_MODIFY, &nid)) {
         g_guiAutoApplyBalloonPending = false;
         debug_log("GUI: automatic apply failure tray notice shown\n");

@@ -5,6 +5,12 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: German and English interface
+
+- Window, dialogs, tray, messages and setup show German or English; a list box
+  beside "Advanced..." switches at once (`ui-translation.md`). Checked with
+  example data; setup texts compiled and checked against the table only.
+
 ## 2026-12-31: Main window tidied up
 
 - Framed fields, themed lists, two groups for profiles and start, larger curve

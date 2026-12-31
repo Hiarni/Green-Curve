@@ -38,7 +38,7 @@ static void create_live_sensors_checkbox(HWND parent, HINSTANCE instance) {
     // paints unchecked while the service is offline (no state adoption or graph
     // pass loads it), and the first click flips a "shown" preference to hidden.
     gui_live_sensors_visible();
-    g_app.hLiveSensorsCheck = CreateWindowExA(
+    g_app.hLiveSensorsCheck = ui_create_window(
         0, "BUTTON", "Live sensors", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, dp(110), dp(20), parent, (HMENU)(INT_PTR)LIVE_SENSORS_CHECK_ID,
         instance, nullptr);
@@ -137,16 +137,15 @@ static void gui_draw_live_sensor_row(HDC hdc, int left, int contentWidth,
             ++column;
         }
         if (from >= to) continue;
-        WCHAR wide[96] = {};
-        const int len = gui_utf8_to_wide_buf(text.substr(from, to - from).c_str(),
-                                             wide, ARRAY_COUNT(wide));
+        const std::wstring wide = ui_text_shown(text.substr(from, to - from).c_str());
+        const int len = (int)wide.size();
         if (len <= 0) continue;
         SetTextColor(hdc, !seg.available ? COL_LABEL
             : seg.kind == LIVE_SENSOR_SEG_VOLTAGE ? COL_CURVE_PINNED : COL_TEXT);
         SIZE extent = {};
-        GetTextExtentPoint32W(hdc, wide, len, &extent);
+        GetTextExtentPoint32W(hdc, wide.c_str(), len, &extent);
         if (x + extent.cx > contentWidth - dp(MAIN_LAYOUT_SIDE_MARGIN_LOGICAL)) break;
-        TextOutW(hdc, x, y, wide, len);
+        TextOutW(hdc, x, y, wide.c_str(), len);
         x += extent.cx + dp(14);
     }
 }

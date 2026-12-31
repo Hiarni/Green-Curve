@@ -1,0 +1,188 @@
+# German texts of the status line at start and of the error details.
+(disabled)
+= (aus)
+Custom Curve
+= Eigene Kurve
+Configure Auto-Profiles
+= Automatik einrichten
+%s License
+= Lizenz von %s
+Green Curve Updates
+= Updates für Green Curve
+Green Curve - %s
+= Green Curve - %s
+service unavailable
+= Dienst nicht erreichbar
+synchronizing GPU state
+= Karte wird eingelesen
+GPU disconnected
+= Karte getrennt
+GPU reconnecting
+= Karte wird neu verbunden
+GPU state degraded
+= Zustand der Karte unvollständig
+unsaved draft preserved
+= Entwurf bleibt erhalten
+OC + Custom Fan
+= Takt + Lüfter
+OC
+= Takt
+Custom Fan
+= Eigener Lüfter
+Default
+= Standard
+%s, used at %s
+= %s, benutzt bei %s
+(replace)
+= (ersetzen)
+(empty)
+= (leer)
+Update %s was not completed: %s
+= Update %s wurde nicht abgeschlossen: %s
+Showing current GPU state. Slot %d is selected and saved; click Load to edit its saved values.
+= Gezeigt wird der aktuelle Zustand der Karte. Platz %d ist gewählt; „Laden“ holt seine Werte zum Bearbeiten.
+Showing current GPU state. App start auto-load is disabled.
+= Gezeigt wird der aktuelle Zustand der Karte. Beim Programmstart wird kein Profil geladen.
+Profiles cannot be loaded or saved: %s
+= Profile lassen sich nicht laden oder speichern: %s
+the configuration is in use
+= die Einstellungen sind gerade in Benutzung
+The app-start profile could not be read and was not applied: %s
+= Das Profil für den Programmstart war nicht lesbar und wurde nicht übernommen: %s
+Ready. Skipped app-start auto-load for the logon launch.
+= Bereit. Beim Start durch die Anmeldung wurde kein Profil geladen.
+Waiting for a coherent GPU snapshot before showing live state...
+= Der Zustand der Karte wird eingelesen...
+Restoring the settings from before the update...
+= Die Einstellungen von vor dem Update werden wiederhergestellt...
+Switching to the saved GPU before the app-start profile...
+= Vor dem Profil wird zur gespeicherten Karte gewechselt...
+App-start apply was blocked: %s
+= Das Profil vom Programmstart wurde nicht übernommen: %s
+the previously selected GPU is missing or ambiguous. Select the intended GPU again.
+= die gespeicherte Karte fehlt oder ist nicht eindeutig. Bitte die gewünschte Karte noch einmal wählen.
+App start slot %d was empty and has been disabled.
+= Platz %d vom Programmstart war leer und ist dort abgeschaltet.
+App start slot %d is empty, but disabling its persisted assignment failed.
+= Platz %d vom Programmstart ist leer, ließ sich dort aber nicht abschalten.
+App start load failed: %s
+= Laden beim Programmstart fehlgeschlagen: %s
+App start slot %d was rejected: %s
+= Platz %d vom Programmstart wurde abgelehnt: %s
+App start slot %d is waiting for GPU reconnection.
+= Platz %d vom Programmstart wartet auf die Karte.
+Loaded slot %d into the GUI. Background service already has matching active settings, so app-start apply was skipped.
+= Platz %d ist geladen. Die Karte läuft schon mit diesen Einstellungen.
+App start apply for slot %d could not be queued: %s
+= Platz %d vom Programmstart konnte nicht übernommen werden: %s
+App start slot %d is applying in the background.
+= Platz %d vom Programmstart wird übernommen.
+Loaded slot %d into the GUI and applied it through the background service on app start.
+= Platz %d wurde beim Programmstart geladen und übernommen.
+Slot %d was applied on app start; the values you entered meanwhile were kept.
+= Platz %d wurde beim Programmstart übernommen; die inzwischen eingegebenen Werte sind geblieben.
+App start apply for slot %d failed; coherent live state is being resynchronized: %s
+= Platz %d vom Programmstart konnte nicht übernommen werden, die Karte wird neu eingelesen: %s
+The background service has not produced a ready GPU snapshot yet. ~
+= Der Hintergrunddienst hat die Karte noch nicht eingelesen. Das Profil für die Anmeldung übernimmt er selbst.
+Waiting for the background service and GPU driver before completing tray startup...
+= Warten auf den Hintergrunddienst und den Treiber...
+Started in the tray at Windows logon. The background service applies the configured logon profile.
+= Bei der Anmeldung neben der Uhr gestartet. Das Profil übernimmt der Hintergrunddienst.
+The background service applies the configured logon profile.
+= Das Profil für die Anmeldung übernimmt der Hintergrunddienst.
+Could not start the background service synchronization worker
+= Das Einlesen der Karte konnte nicht gestartet werden
+Failed queuing the background service change.
+= Die Änderung am Hintergrunddienst konnte nicht gestartet werden.
+Latest GPU operation replaced the previous pending request
+= Der neue Auftrag hat den wartenden ersetzt
+Cannot change the background service without a configuration path
+= Ohne Einstellungsdatei lässt sich der Hintergrunddienst nicht ändern
+Queued GPU operation rejected because the client session changed
+= Der wartende Auftrag wurde verworfen, weil sich die Verbindung geändert hat
+Queued GPU operation rejected because the GPU generation changed
+= Der wartende Auftrag wurde verworfen, weil sich die Karte geändert hat
+Another change of the startup task is still running; try again
+= Die Startaufgabe wird gerade geändert; bitte noch einmal versuchen
+Another change of the startup task is still running
+= Die Startaufgabe wird gerade geändert
+The settings file is in use by another program, so the startup task was left as it is
+= Die Einstellungsdatei wird von einem anderen Programm benutzt, deshalb blieb die Startaufgabe unverändert
+Startup task could not be removed without administrator rights
+= Die Startaufgabe lässt sich nur mit Administratorrechten entfernen
+Startup task was created but its definition could not be verified: %s
+= Die Startaufgabe wurde angelegt, ließ sich aber nicht prüfen: %s
+Elevated helper command line is too long.
+= Der Befehl für Administratorrechte ist zu lang.
+# Profiles
+Profile %d is empty
+= Profil %d ist leer
+Invalid gpu_offset_mhz in profile %d
+= Ungültiger GPU-Offset in Profil %d
+Invalid gpu_offset_exclude_low_count in profile %d
+= Ungültige Zahl ausgenommener Punkte in Profil %d
+Invalid lock_ci in profile %d
+= Ungültiger Punkt der Sperre in Profil %d
+Invalid lock_mhz in profile %d
+= Ungültiger Takt der Sperre in Profil %d
+Invalid lock_mode in profile %d
+= Ungültige Art der Sperre in Profil %d
+Invalid mem_offset_mhz in profile %d
+= Ungültiger Speicher-Offset in Profil %d
+Invalid power_limit_pct in profile %d
+= Ungültiges Power-Limit in Profil %d
+power_limit_pct %d is outside the safe range 50..150 in profile %d
+= Das Power-Limit %d liegt außerhalb von 50 bis 150, in Profil %d
+Invalid fan_mode in profile %d
+= Ungültige Lüfterart in Profil %d
+Invalid fan setting in profile %d
+= Ungültige Lüftereinstellung in Profil %d
+Invalid fan_fixed_pct in profile %d
+= Ungültiger fester Lüfterwert in Profil %d
+Profile %d has a non-monotonic curve point at index %d (%u MHz < %u MHz)
+= Die Kurve von Profil %d fällt bei Punkt %d ab (%u MHz < %u MHz)
+Profile %d lock target %u MHz at point %d is below pre-tail point %d (%u MHz). Lower the preceding point or raise the lock target.
+= Profil %d: Die Sperre mit %u MHz an Punkt %d liegt unter Punkt %d (%u MHz). Den Punkt davor senken oder die Sperre erhöhen.
+Power limit %d%% is outside the safe range %d..%d%%; nothing was saved.
+= Das Power-Limit %d%% liegt außerhalb von %d bis %d%%; es wurde nichts gespeichert.
+Failed to acquire the cross-session config lock for profile load
+= Die Einstellungen sind gerade in Benutzung, das Profil wurde nicht geladen
+Failed to acquire the cross-session config lock for profile save
+= Die Einstellungen sind gerade in Benutzung, das Profil wurde nicht gespeichert
+Failed to acquire the cross-session config lock for profile clear
+= Die Einstellungen sind gerade in Benutzung, der Platz wurde nicht geleert
+Shared slot %d publication is incomplete
+= Die Freigabe von Platz %d ist unvollständig
+Shared slot %d has no published GPU binding
+= Zum freigegebenen Platz %d fehlt die Grafikkarte
+Slot %d is empty; there is no profile to publish
+= Platz %d ist leer; es gibt nichts freizugeben
+Cannot publish slot %d without its selected GPU: %s
+= Platz %d lässt sich ohne gewählte Karte nicht freigeben: %s
+select the intended GPU again
+= bitte die gewünschte Karte noch einmal wählen
+Failed publishing machine profile: %s
+= Freigeben fehlgeschlagen: %s
+Failed loading source profile: %s
+= Das Profil konnte nicht geladen werden: %s
+Sharing a profile with all users requires administrator rights
+= Zum Freigeben sind Administratorrechte nötig
+Slot %d is now available to all users, but could not be set as their logon profile: %s
+= Platz %d ist für alle Benutzer freigegeben, gilt aber noch nicht bei deren Anmeldung: %s
+slot %d: %s
+= Platz %d: %s
+matches %d personal slots
+= gleich wie %d eigene Plätze
+Invalid GPU offset
+= Ungültiger GPU-Offset
+Invalid number of excluded points
+= Ungültige Zahl ausgenommener Punkte
+another tool holds both a clock limit and a voltage lock; a fixed pin needs a separate decision
+= ein anderes Programm begrenzt Takt und Spannung zugleich
+another tool caps the clock at %lld MHz without a minimum; only fixed clock locks can be saved
+= ein anderes Programm begrenzt den Takt auf %lld MHz; speichern lassen sich nur feste Sperren
+the driver's voltage lock names no readable curve point
+= die Spannungssperre des Treibers passt zu keinem lesbaren Punkt
+Captured GPU settings
+= Eingelesene Einstellungen

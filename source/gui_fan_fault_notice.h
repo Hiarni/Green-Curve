@@ -27,8 +27,8 @@ static void gui_fan_fault_flush_balloon() {
     nid.uFlags = NIF_INFO;
     // Audible on purpose: unlike a paused automation, this is about cooling.
     nid.dwInfoFlags = NIIF_WARNING;
-    StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), g_guiFanFaultBalloonTitle);
-    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), g_guiFanFaultBalloonBody);
+    StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), ui_text_shown_ansi(g_guiFanFaultBalloonTitle).c_str());
+    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), ui_text_shown_ansi(g_guiFanFaultBalloonBody).c_str());
     if (Shell_NotifyIconA(NIM_MODIFY, &nid)) {
         g_guiFanFaultBalloonPending = false;
         debug_log("GUI: fan fault tray notice shown\n");

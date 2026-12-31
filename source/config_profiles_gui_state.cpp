@@ -82,7 +82,7 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
         if (g_app.hGpuOffsetExcludeLowEdit) {
             char excludeBuf[16] = {};
             StringCchPrintfA(excludeBuf, ARRAY_COUNT(excludeBuf), "%d", desired->gpuOffsetExcludeLowCount);
-            SetWindowTextA(g_app.hGpuOffsetExcludeLowEdit, excludeBuf);
+            ui_text_set(g_app.hGpuOffsetExcludeLowEdit, excludeBuf);
         }
     }
     // Mem offset
@@ -146,7 +146,7 @@ static void populate_desired_into_gui(const DesiredSettings* desired) {
         if (g_app.hFanEdit) {
             char fanText[16] = {};
             StringCchPrintfA(fanText, ARRAY_COUNT(fanText), "%d", g_app.guiFanFixedPercent);
-            SetWindowTextA(g_app.hFanEdit, fanText);
+            ui_text_set(g_app.hFanEdit, fanText);
         }
         refresh_fan_curve_button_text();
         update_fan_controls_enabled_state();
@@ -273,7 +273,7 @@ static void update_profile_state_label() {
     char text[128] = {};
     StringCchPrintfA(text, ARRAY_COUNT(text), "Slot %d is %s%s", slot,
         saved ? "saved" : "empty", roles);
-    SetWindowTextA(g_app.hProfileStateLabel, text);
+    ui_text_set(g_app.hProfileStateLabel, text);
 }
 
 // Every slot, not just the selected one: the combo's CBN_SELCHANGE handler calls

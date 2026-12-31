@@ -59,12 +59,12 @@ static void fan_curve_dialog_sync_controls() {
         if (g_fanCurveDialog.tempEdits[i]) {
             char buf[16] = {};
             StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", g_fanCurveDialog.working.points[i].temperatureC);
-            SetWindowTextA(g_fanCurveDialog.tempEdits[i], buf);
+            ui_text_set(g_fanCurveDialog.tempEdits[i], buf);
         }
         if (g_fanCurveDialog.percentEdits[i]) {
             char buf[16] = {};
             StringCchPrintfA(buf, ARRAY_COUNT(buf), "%d", g_fanCurveDialog.working.points[i].fanPercent);
-            SetWindowTextA(g_fanCurveDialog.percentEdits[i], buf);
+            ui_text_set(g_fanCurveDialog.percentEdits[i], buf);
         }
     }
 
@@ -272,7 +272,7 @@ static void fan_curve_dialog_sanitize_temperature_edit(int pointIndex) {
     char normalized[16] = {};
     StringCchPrintfA(normalized, ARRAY_COUNT(normalized), "%d", value);
     if (strcmp(buf, normalized) != 0) {
-        SetWindowTextA(g_fanCurveDialog.tempEdits[pointIndex], normalized);
+        ui_text_set(g_fanCurveDialog.tempEdits[pointIndex], normalized);
     }
 }
 
@@ -299,7 +299,7 @@ static void fan_curve_dialog_sanitize_percent_edit(int pointIndex) {
     char normalized[16] = {};
     StringCchPrintfA(normalized, ARRAY_COUNT(normalized), "%d", value);
     if (strcmp(buf, normalized) != 0) {
-        SetWindowTextA(g_fanCurveDialog.percentEdits[pointIndex], normalized);
+        ui_text_set(g_fanCurveDialog.percentEdits[pointIndex], normalized);
     }
 }
 
@@ -354,11 +354,11 @@ static void fan_curve_dialog_draw_preview(HWND hwnd, HDC hdc) {
         char label[16] = {};
         StringCchPrintfA(label, ARRAY_COUNT(label), "%d%%", p);
         SIZE textSize = {};
-        GetTextExtentPoint32A(hdc, label, (int)strlen(label), &textSize);
+        textSize = ui_text_extent(hdc, label);
         int y = plot.bottom - 1 - (p * (height - 1)) / 100 - textSize.cy / 2;
         y = nvmax(graph.top, nvmin(graph.bottom - textSize.cy, y));
         int x = nvmax(graph.left, plot.left - dp(6) - textSize.cx);
-        TextOutA(hdc, x, y, label, (int)strlen(label));
+        ui_text_out(hdc, x, y, label);
     }
 
     for (int t = 0; t <= 100; t += 10) {
@@ -404,9 +404,7 @@ static void fan_curve_dialog_draw_preview(HWND hwnd, HDC hdc) {
 
     char summary[128] = {};
     fan_curve_format_summary(&preview, summary, sizeof(summary));
-    WCHAR summaryW[160] = {};
-    int summaryLen = gui_utf8_to_wide_buf(summary, summaryW, ARRAY_COUNT(summaryW));
-    TextOutW(hdc, graph.left, graph.bottom + dp(6), summaryW, summaryLen);
+    ui_text_out(hdc, graph.left, graph.bottom + dp(6), summary);
 
     if (hFont) {
         DeleteObject(SelectObject(hdc, oldFont));
@@ -449,28 +447,28 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
             apply_system_titlebar_theme(hwnd);
             allow_dark_mode_for_window(hwnd);
 
-            CreateWindowExA(0, "STATIC", "Enable", WS_CHILD | WS_VISIBLE | SS_LEFT,
+            ui_create_window(0, "STATIC", "Enable", WS_CHILD | WS_VISIBLE | SS_LEFT,
                 dp(18), dp(252), dp(52), dp(18), hwnd, nullptr, g_app.hInst, nullptr);
-            CreateWindowExW(0, L"STATIC", L"Temp \x00B0" L"C", WS_CHILD | WS_VISIBLE | SS_LEFT,
+            ui_create_window_w(0, L"STATIC", L"Temp \x00B0" L"C", WS_CHILD | WS_VISIBLE | SS_LEFT,
                 dp(110), dp(252), dp(58), dp(18), hwnd, nullptr, g_app.hInst, nullptr);
-            CreateWindowExA(0, "STATIC", "Fan %", WS_CHILD | WS_VISIBLE | SS_LEFT,
+            ui_create_window(0, "STATIC", "Fan %", WS_CHILD | WS_VISIBLE | SS_LEFT,
                 dp(198), dp(252), dp(58), dp(18), hwnd, nullptr, g_app.hInst, nullptr);
 
             for (int i = 0; i < FAN_CURVE_MAX_POINTS; i++) {
                 int y = dp(276 + i * 28);
                 char label[16] = {};
                 StringCchPrintfA(label, ARRAY_COUNT(label), "P%d", i + 1);
-                g_fanCurveDialog.enableChecks[i] = CreateWindowExA(
+                g_fanCurveDialog.enableChecks[i] = ui_create_window(
                     0, "BUTTON", label,
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                     dp(18), y, dp(70), dp(22),
                     hwnd, (HMENU)(INT_PTR)(FAN_DIALOG_ENABLE_BASE + i), g_app.hInst, nullptr);
-                g_fanCurveDialog.tempEdits[i] = CreateWindowExA(
+                g_fanCurveDialog.tempEdits[i] = ui_create_window(
                     0, "EDIT", "",
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER,
                     dp(104), y - dp(2), dp(68), dp(22),
                     hwnd, (HMENU)(INT_PTR)(FAN_DIALOG_TEMP_BASE + i), g_app.hInst, nullptr);
-                g_fanCurveDialog.percentEdits[i] = CreateWindowExA(
+                g_fanCurveDialog.percentEdits[i] = ui_create_window(
                     0, "EDIT", "",
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER,
                     dp(192), y - dp(2), dp(68), dp(22),
@@ -488,9 +486,9 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
                 SendMessageA(g_fanCurveDialog.percentEdits[i], EM_SETLIMITTEXT, 3, 0);
             }
 
-            CreateWindowExA(0, "STATIC", "Poll interval", WS_CHILD | WS_VISIBLE | SS_LEFT,
+            ui_create_window(0, "STATIC", "Poll interval", WS_CHILD | WS_VISIBLE | SS_LEFT,
                 dp(304), dp(276), dp(90), dp(18), hwnd, nullptr, g_app.hInst, nullptr);
-            g_fanCurveDialog.intervalCombo = CreateWindowExA(
+            g_fanCurveDialog.intervalCombo = ui_create_window(
                 0, "COMBOBOX", "",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
                 dp(304), dp(296), dp(150), dp(180),
@@ -504,9 +502,9 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
                 SendMessageA(g_fanCurveDialog.intervalCombo, CB_SETITEMDATA, (WPARAM)index, (LPARAM)value);
             }
 
-            CreateWindowExA(0, "STATIC", "Curve downshift", WS_CHILD | WS_VISIBLE | SS_LEFT,
+            ui_create_window(0, "STATIC", "Curve downshift", WS_CHILD | WS_VISIBLE | SS_LEFT,
                 dp(304), dp(334), dp(150), dp(18), hwnd, nullptr, g_app.hInst, nullptr);
-            g_fanCurveDialog.hysteresisCombo = CreateWindowExW(
+            g_fanCurveDialog.hysteresisCombo = ui_create_window_w(
                 0, L"COMBOBOX", L"",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
                 dp(304), dp(354), dp(150), dp(180),
@@ -519,7 +517,7 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
                 SendMessageW(g_fanCurveDialog.hysteresisCombo, CB_SETITEMDATA, (WPARAM)index, (LPARAM)value);
             }
 
-            g_fanCurveDialog.zeroRpmCheck = CreateWindowExA(
+            g_fanCurveDialog.zeroRpmCheck = ui_create_window(
                 0, "BUTTON", "Native zero-RPM",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                 dp(304), dp(FAN_ZERO_RPM_GUI_CHECK_Y), dp(174),
@@ -529,10 +527,10 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
             apply_ui_font(g_fanCurveDialog.zeroRpmCheck);
             fit_themed_checkbox_to_label(g_fanCurveDialog.zeroRpmCheck);
 
-            CreateWindowExA(0, "STATIC", "Zero-RPM fan-off gap", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
+            ui_create_window(0, "STATIC", "Zero-RPM fan-off gap", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                 dp(304), dp(FAN_ZERO_RPM_GUI_GAP_LABEL_Y), dp(178),
                 dp(FAN_ZERO_RPM_GUI_GAP_LABEL_HEIGHT), hwnd, nullptr, g_app.hInst, nullptr);
-            g_fanCurveDialog.zeroRpmHysteresisCombo = CreateWindowExW(
+            g_fanCurveDialog.zeroRpmHysteresisCombo = ui_create_window_w(
                 0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
                 dp(304), dp(FAN_ZERO_RPM_GUI_GAP_COMBO_Y), dp(150), dp(240),
                 hwnd, (HMENU)(INT_PTR)FAN_DIALOG_ZERO_RPM_HYSTERESIS_ID, g_app.hInst, nullptr);
@@ -546,19 +544,19 @@ static LRESULT CALLBACK FanCurveDialogProc(HWND hwnd, UINT msg, WPARAM wParam, L
                     CB_SETITEMDATA, (WPARAM)index, (LPARAM)value);
             }
 
-            g_fanCurveDialog.zeroRpmDescription = CreateWindowExW(0, L"STATIC", L"",
+            g_fanCurveDialog.zeroRpmDescription = ui_create_window_w(0, L"STATIC", L"",
                 WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP | SS_NOPREFIX,
                 dp(304), dp(FAN_ZERO_RPM_GUI_DESCRIPTION_Y), dp(178),
                 dp(FAN_ZERO_RPM_GUI_DESCRIPTION_HEIGHT), hwnd, nullptr,
                 g_app.hInst, nullptr);
 
-            g_fanCurveDialog.okButton = CreateWindowExA(
+            g_fanCurveDialog.okButton = ui_create_window(
                 0, "BUTTON", "OK",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                 dp(304), dp(FAN_ZERO_RPM_GUI_BUTTON_Y), dp(72),
                 dp(FAN_ZERO_RPM_GUI_BUTTON_HEIGHT),
                 hwnd, (HMENU)(INT_PTR)FAN_DIALOG_OK_ID, g_app.hInst, nullptr);
-            g_fanCurveDialog.cancelButton = CreateWindowExA(
+            g_fanCurveDialog.cancelButton = ui_create_window(
                 0, "BUTTON", "Close",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                 dp(384), dp(FAN_ZERO_RPM_GUI_BUTTON_Y), dp(72),
@@ -765,7 +763,7 @@ static void open_fan_curve_dialog() {
     int x = ownerRect.left + ((ownerRect.right - ownerRect.left) - width) / 2;
     int y = ownerRect.top + dp(40);
 
-    g_fanCurveDialog.hwnd = CreateWindowExA(
+    g_fanCurveDialog.hwnd = ui_create_window(
         WS_EX_DLGMODALFRAME,
         wc.lpszClassName,
         "Custom Fan Curve",

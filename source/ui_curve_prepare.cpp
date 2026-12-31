@@ -51,7 +51,7 @@ static unsigned int gui_curve_window_set_clock(const DesiredSettings* desired,
     const unsigned int draftBefore = gui_pending_graph_lock_target_mhz();
     char text[16] = {};
     StringCchPrintfA(text, ARRAY_COUNT(text), "%u", clockMHz);
-    SetWindowTextA(g_app.hEditsMhz[vi], text);  // EN_CHANGE: a typed edit
+    ui_text_set(g_app.hEditsMhz[vi], text);  // EN_CHANGE: a typed edit
     const unsigned int resolved = gui_pending_graph_lock_target_mhz();
     debug_log("curve-window: lock field ci=%d typed=%u resolved=%u request=%u draftBefore=%u"
               " tracked=%d->%d%s\n", g_app.visibleMap[vi], clockMHz, resolved, desired->lockMHz,
@@ -179,7 +179,7 @@ static bool gui_curve_take_fixes(const DesiredSettings* desired, const CurvePlan
         char text[16] = {};
         StringCchPrintfA(text, ARRAY_COUNT(text), "%u", s.pointFixes[k].toMHz);
         // EN_CHANGE: a typed (absolute) edit, as the user would make it.
-        SetWindowTextA(g_app.hEditsMhz[pointRows[k]], text);
+        ui_text_set(g_app.hEditsMhz[pointRows[k]], text);
         record_ui_action("%s: set point ci=%d to %u MHz (was %u)", what, s.pointFixes[k].ci,
             s.pointFixes[k].toMHz, s.pointFixes[k].fromMHz);
     }
@@ -455,7 +455,7 @@ static bool gui_curve_prepare_accept(const CurvePrefixRepair& repair) {
         StringCchPrintfA(text, ARRAY_COUNT(text), "%u", repair.points[k].newMHz);
         // Not a programmatic update: EN_CHANGE takes the user-edit path and
         // records the point as a typed (absolute) target in the draft.
-        SetWindowTextA(g_app.hEditsMhz[rows[k]], text);
+        ui_text_set(g_app.hEditsMhz[rows[k]], text);
     }
     return true;
 }

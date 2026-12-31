@@ -58,7 +58,7 @@ void gc_set_control_font(HWND control, HFONT font) {
 void gc_set_text_utf8(HWND control, const char* text) {
     WCHAR wide[1024] = {};
     gc_utf8_to_wide(text ? text : "", wide, (int)GC_ARRAY_COUNT(wide));
-    SetWindowTextW(control, wide);
+    ui_text_set_w(control, wide);
 }
 
 void gc_get_text_utf8(HWND control, char* out, size_t outCount) {
@@ -474,7 +474,7 @@ static LRESULT CALLBACK gc_wizard_proc(HWND hwnd, UINT message, WPARAM wParam, L
 // ---------------------------------------------------------------------------
 
 static HWND gc_create_button(GcWizard* wizard, const WCHAR* text, int id) {
-    HWND button = CreateWindowExW(0, L"BUTTON", text,
+    HWND button = ui_create_window_w(0, L"BUTTON", text,
                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                                   0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)id,
                                   wizard->instance, nullptr);
@@ -515,7 +515,7 @@ static bool gc_create_wizard_window(GcWizard* wizard, HINSTANCE instance, const 
     int left = (GetSystemMetrics(SM_CXSCREEN) - width) / 2;
     int top = (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
 
-    wizard->hwnd = CreateWindowExW(0, GC_SETUP_WINDOW_CLASS, title, style,
+    wizard->hwnd = ui_create_window_w(0, GC_SETUP_WINDOW_CLASS, title, style,
                                    left, top, width, height, nullptr, nullptr, instance, nullptr);
     if (!wizard->hwnd) {
         gc_log_fail("ui: CreateWindowEx failed (error %lu)", GetLastError());
@@ -598,7 +598,7 @@ int gc_run_setup_wizard(HINSTANCE instance, const GcInstallerOptions* options,
     gc_enable_dark_controls(wizard->licenseEdit);
     gc_fill_license_text(wizard);
 
-    wizard->acceptCheck = CreateWindowExW(0, L"BUTTON", L"I accept the terms of the MIT license",
+    wizard->acceptCheck = ui_create_window_w(0, L"BUTTON", L"I accept the terms of the MIT license",
                                           WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
                                           0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)GC_ID_ACCEPT,
                                           instance, nullptr);
@@ -617,21 +617,21 @@ int gc_run_setup_wizard(HINSTANCE instance, const GcInstallerOptions* options,
     WCHAR riskLabel[160] = {};
     gc_utf8_to_wide(GC_PATH_PROTECTION_ACKNOWLEDGMENT_LABEL, riskLabel,
                     (int)GC_ARRAY_COUNT(riskLabel));
-    wizard->riskCheck = CreateWindowExW(0, L"BUTTON", riskLabel,
+    wizard->riskCheck = ui_create_window_w(0, L"BUTTON", riskLabel,
                                         WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
                                         0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)GC_ID_RISK_ACCEPT,
                                         instance, nullptr);
     gc_set_control_font(wizard->riskCheck, wizard->fonts.body);
 
-    wizard->startMenuCheck = CreateWindowExW(0, L"BUTTON", L"Create a Start menu shortcut",
+    wizard->startMenuCheck = ui_create_window_w(0, L"BUTTON", L"Create a Start menu shortcut",
                                              WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
                                              0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)GC_ID_START_MENU,
                                              instance, nullptr);
-    wizard->desktopCheck = CreateWindowExW(0, L"BUTTON", L"Create a desktop shortcut",
+    wizard->desktopCheck = ui_create_window_w(0, L"BUTTON", L"Create a desktop shortcut",
                                            WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
                                            0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)GC_ID_DESKTOP,
                                            instance, nullptr);
-    wizard->launchCheck = CreateWindowExW(0, L"BUTTON", L"Start Green Curve when setup finishes",
+    wizard->launchCheck = ui_create_window_w(0, L"BUTTON", L"Start Green Curve when setup finishes",
                                           WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
                                           0, 0, 10, 10, wizard->hwnd, (HMENU)(INT_PTR)GC_ID_LAUNCH,
                                           instance, nullptr);

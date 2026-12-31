@@ -79,11 +79,11 @@ static void gui_draw_apply_in_flight_banner(HDC hdc, const RECT* client) {
     label.right -= inset;
     label.top += dp(9);
     SetTextColor(hdc, COL_TEXT);
-    DrawTextA(hdc, headline, -1, &label,
+    ui_text_draw(hdc, headline, &label,
         DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     label.top += dp(19);
     SetTextColor(hdc, COL_LABEL);
-    DrawTextA(hdc, detail, -1, &label,
+    ui_text_draw(hdc, detail, &label,
         DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     SelectObject(hdc, previous);
 

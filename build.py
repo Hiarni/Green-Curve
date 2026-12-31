@@ -2484,9 +2484,9 @@ def run_source_regression_checks():
     require_text(ui_main_controls_cpp, "SetLastError(ERROR_SUCCESS);", "subclass failure logging does not report a stale Win32 error")
     require_text(cli_options_cpp, "parse_cli_point_arg_w(arg, &idx)", "CLI point parsing is strict")
     require_text(entry_cpp, "set_main_window_title", "window caption helper exists")
-    require_text(entry_cpp, "SetWindowTextA", "window caption uses ANSI text write")
+    require_text(entry_cpp, "ui_text_set(hwnd, title);", "window caption is shown in the chosen language")
     require_text(entry_cpp, "RegisterClassExA", "main window uses ANSI class registration")
-    require_text(entry_cpp, "CreateWindowExA", "main window uses ANSI creation path")
+    require_text(entry_cpp, "g_app.hMainWnd = ui_create_window(", "main window is created through the translated path")
     # The usage text moved to main_cli_help.cpp when entry.cpp hit its ratchet.
     cli_help_cpp = os.path.join(SOURCE_DIR, "main_cli_help.cpp")
     require_text(cli_help_cpp, "--set-machine-logon-slot", "CLI supports setting machine default logon slot")
@@ -3171,8 +3171,8 @@ def run_source_regression_checks():
     # only on change) to cut log spam without losing state transitions.
     require_text(os.path.join(SOURCE_DIR, "app_shared.h"), "debug_log_on_change", "log-on-change dedup helper exists")
     require_text(main_gpu_state_cpp, "debug_log_on_change(\"vf_curve_global_gpu_offset_supported", "GPU-offset support query is deduplicated")
-    # F-15-013: GUI labels go through the ANSI Win32 path (CreateWindowExA "BUTTON"
-    # / SetWindowTextA / DrawTextA), so a non-ASCII char in a button/label literal
+    # F-15-013: GUI labels are ANSI literals (ui_create_window / ui_text_set /
+    # ui_text_draw), so a non-ASCII char in an English button/label literal
     # renders as mojibake (e.g. U+2026 "…" -> "â€¦").  Keep the GUI-label files free
     # of the ellipsis char (use ASCII "..."). (debug_log strings may keep Unicode —
     # they go to a UTF-8 log file, not a window.)
@@ -3905,8 +3905,9 @@ def run_source_regression_checks():
                 "window procedures cannot block on SCM service changes")
     forbid_text(ui_main_window_cpp, "launch_service_admin_helper(",
                 "window procedures cannot wait on elevation helpers")
-    forbid_text(gui_mutation_worker_cpp, "SetWindowText",
-                "worker transport code cannot mutate HWND text")
+    for writer in ("SetWindowText", "ui_text_set"):
+        forbid_text(gui_mutation_worker_cpp, writer,
+                    "worker transport code cannot mutate HWND text")
     forbid_text(gui_mutation_worker_cpp, "EnableWindow",
                 "worker transport code cannot mutate HWND capability state")
     require_text(ui_main_cpp, "CreateDIBSection(nullptr",

@@ -5,6 +5,7 @@
 // Win32 GDI application
 
 #include "app_shared.h"
+#include "ui_text_win.h"
 #include "log_redaction_policy.h"  // F-03-001: tokenizers, visible to every shard
 #include "fan_curve.h"
 #include "lock_checkbox_policy.h"

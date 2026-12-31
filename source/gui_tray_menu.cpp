@@ -70,7 +70,7 @@ static HWND ensure_tray_menu_owner_window() {
     // is this window's only purpose.  A distinct class name keeps the
     // single-instance FindWindowA(APP_CLASS_NAME) lookup from ever landing on
     // it instead of the real main window.
-    HWND owner = CreateWindowExA(
+    HWND owner = ui_create_window(
         WS_EX_TOOLWINDOW, TRAY_MENU_OWNER_CLASS_NAME, "",
         WS_POPUP, 0, 0, 0, 0,
         nullptr, nullptr, g_app.hInst, nullptr);
@@ -123,10 +123,10 @@ static void show_tray_menu(HWND hwnd) {
 
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
-    AppendMenuA(menu, MF_STRING, TRAY_MENU_SHOW_ID,
+    ui_append_menu(menu, MF_STRING, TRAY_MENU_SHOW_ID,
         IsWindowVisible(hwnd) ? "Show Window" : "Open Green Curve");
     HMENU profiles = build_auto_profile_menu();
-    if (profiles) AppendMenuA(menu, MF_POPUP, (UINT_PTR)profiles, "Profiles");
+    if (profiles) ui_append_menu(menu, MF_POPUP, (UINT_PTR)profiles, "Profiles");
     // The update entry appears ONLY when there is news, so the menu never
     // carries a permanently greyed item.  It opens the dialog rather than
     // installing: stopping the service returns the GPU to stock for a few
@@ -145,12 +145,12 @@ static void show_tray_menu(HWND hwnd) {
         if (haveUpdate &&
             gc_update_tray_menu_label(gui_update_alert(), updateValue.availableVersion,
                                       label, sizeof(label))) {
-            AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
-            AppendMenuA(menu, MF_STRING, TRAY_MENU_UPDATE_ID, label);
+            ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
+            ui_append_menu(menu, MF_STRING, TRAY_MENU_UPDATE_ID, label);
         }
     }
-    AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuA(menu, MF_STRING, TRAY_MENU_EXIT_ID, "Exit");
+    ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
+    ui_append_menu(menu, MF_STRING, TRAY_MENU_EXIT_ID, "Exit");
 
     POINT pt = {};
     GetCursorPos(&pt);

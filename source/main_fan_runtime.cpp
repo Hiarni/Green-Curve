@@ -271,6 +271,7 @@ static void update_tray_icon() {
     g_app.trayIconState = state;
     char tip[128] = {};
     build_tray_tooltip(tip, sizeof(tip));
+    StringCchCopyA(tip, ARRAY_COUNT(tip), ui_text_shown_ansi(tip).c_str());
     if (!g_app.trayIconAdded) return;
     if (g_app.trayLastRenderedValid &&
         g_app.trayLastRenderedState == state &&
@@ -403,14 +404,14 @@ static HMENU build_auto_profile_menu() {
         UINT flags = MF_STRING;
         if (!saved) flags |= MF_GRAYED;
         if (s == activeSlot) flags |= MF_CHECKED;
-        AppendMenuA(sub, flags, AUTO_PROFILE_MENU_SLOT_BASE + s, label);
+        ui_append_menu(sub, flags, AUTO_PROFILE_MENU_SLOT_BASE + s, label);
     }
-    AppendMenuA(sub, MF_SEPARATOR, 0, nullptr);
+    ui_append_menu(sub, MF_SEPARATOR, 0, nullptr);
     UINT toggleFlags = MF_STRING;
     if (auto_profile_is_enabled()) toggleFlags |= MF_CHECKED;
-    AppendMenuA(sub, toggleFlags, AUTO_PROFILE_MENU_TOGGLE_ID,
+    ui_append_menu(sub, toggleFlags, AUTO_PROFILE_MENU_TOGGLE_ID,
         auto_profile_is_manual_pinned() ? "Auto-switch profiles (paused, click to resume)" : "Auto-switch profiles");
-    AppendMenuA(sub, MF_STRING, AUTO_PROFILE_MENU_CONFIGURE_ID, "Configure auto-profiles...");
+    ui_append_menu(sub, MF_STRING, AUTO_PROFILE_MENU_CONFIGURE_ID, "Configure auto-profiles...");
     return sub;
 }
 

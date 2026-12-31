@@ -367,7 +367,7 @@ static void style_combo_control(HWND hwnd) {
 
 static bool is_themed_combo_id(UINT id) {
     return id == FAN_MODE_COMBO_ID || id == PROFILE_COMBO_ID || id == APP_LAUNCH_COMBO_ID ||
-           id == LOGON_COMBO_ID || id == FAN_DIALOG_INTERVAL_ID ||
+           id == LOGON_COMBO_ID || id == LANGUAGE_COMBO_ID || id == FAN_DIALOG_INTERVAL_ID ||
            id == FAN_DIALOG_HYSTERESIS_ID ||
            id == FAN_DIALOG_ZERO_RPM_HYSTERESIS_ID;
 }
@@ -404,12 +404,9 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
 
     // Draw the text
     int sel = (int)SendMessageA(hwnd, CB_GETCURSEL, 0, 0);
-    char textBuf[256] = {};
-    if (sel != CB_ERR) {
-        SendMessageA(hwnd, CB_GETLBTEXT, (WPARAM)sel, (LPARAM)textBuf);
-    }
+    const std::wstring textBuf = ui_combo_item_shown(hwnd, sel);
 
-    if (textBuf[0]) {
+    if (!textBuf.empty()) {
         RECT textRc = client;
         textRc.left += dp(6);
         textRc.right = buttonRc.left - dp(4);
@@ -427,7 +424,7 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
                 oldFont = (HFONT)SelectObject(hdc, uiFont);
             }
             
-            DrawTextA(hdc, textBuf, -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            DrawTextW(hdc, textBuf.c_str(), -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             
             if (oldFont) {
                 SelectObject(hdc, oldFont);
@@ -567,13 +564,10 @@ static void draw_themed_combo_item(const DRAWITEMSTRUCT* dis) {
     }
 
     // Get item text
-    char text[256] = {};
-    if (dis->itemID != (UINT)-1) {
-        SendMessageA(dis->hwndItem, CB_GETLBTEXT, dis->itemID, (LPARAM)text);
-    }
+    const std::wstring text = ui_combo_item_shown(dis->hwndItem, (int)dis->itemID);
 
     // Draw text
-    if (text[0]) {
+    if (!text.empty()) {
         SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, textColor);
         HFONT font = (HFONT)SendMessageA(dis->hwndItem, WM_GETFONT, 0, 0);
@@ -581,7 +575,7 @@ static void draw_themed_combo_item(const DRAWITEMSTRUCT* dis) {
         RECT textRc = rc;
         textRc.left += dp(6);
         textRc.right -= dp(6);
-        DrawTextA(hdc, text, -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        DrawTextW(hdc, text.c_str(), -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         SelectObject(hdc, oldFont);
     }
 }

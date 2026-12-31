@@ -52,6 +52,8 @@ static bool service_status_tooltip_info(TOOLINFOA* ti) {
 static void register_service_status_tooltip(HWND tip, HWND) {
     TOOLINFOA ti = {};
     if (!tip || !service_status_tooltip_info(&ti)) return;
+    const std::string shown = ui_text_shown_ansi(s_serviceStatusTooltipText);
+    ti.lpszText = (LPSTR)shown.c_str();
     if (!SendMessageA(tip, TTM_ADDTOOLA, 0, (LPARAM)&ti)) {
         debug_log("service status tooltip registration FAILED: label=%p\n",
                   (void*)g_app.hServiceStatusLabel);
@@ -65,6 +67,15 @@ static void service_status_tooltip_sync_rect() {
     SendMessageA(s_ocRangeTooltip, TTM_NEWTOOLRECTA, 0, (LPARAM)&ti);
 }
 
+// Hands the notice to the tooltip window in the current language.
+static void service_status_tooltip_refresh() {
+    TOOLINFOA ti = {};
+    if (!s_ocRangeTooltip || !service_status_tooltip_info(&ti)) return;
+    const std::string shown = ui_text_shown_ansi(s_serviceStatusTooltipText);
+    ti.lpszText = (LPSTR)shown.c_str();
+    SendMessageA(s_ocRangeTooltip, TTM_UPDATETIPTEXTA, 0, (LPARAM)&ti);
+}
+
 // An empty text shows nothing on hover, which is the no-notice state.
 static void service_status_tooltip_set(const char* text) {
     if (!text) text = "";
@@ -73,9 +84,7 @@ static void service_status_tooltip_set(const char* text) {
         ARRAY_COUNT(s_serviceStatusTooltipText), text);
     debug_log("service status tooltip: %s (%u chars)\n",
         text[0] ? "notices present" : "cleared", (unsigned int)strlen(text));
-    TOOLINFOA ti = {};
-    if (!s_ocRangeTooltip || !service_status_tooltip_info(&ti)) return;
-    SendMessageA(s_ocRangeTooltip, TTM_UPDATETIPTEXTA, 0, (LPARAM)&ti);
+    service_status_tooltip_refresh();
 }
 
 // Drop every binding to controls that are about to be (or have just been)
@@ -116,7 +125,8 @@ static void oc_range_update_tooltip_text(HWND edit, const char* text) {
     ti.cbSize = sizeof(ti);
     ti.hwnd = GetParent(edit);
     ti.uId = (UINT_PTR)edit;
-    ti.lpszText = (LPSTR)text;
+    const std::string shown = ui_text_shown_ansi(text);
+    ti.lpszText = (LPSTR)shown.c_str();
     SendMessageA(s_ocRangeTooltip, TTM_UPDATETIPTEXTA, 0, (LPARAM)&ti);
 }
 

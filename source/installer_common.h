@@ -68,6 +68,7 @@
 #include <string.h>
 
 #include "theme_palette.h"
+#include "ui_text_win.h"
 #include "installer_archive_policy.h"
 #include "installer_cli_policy.h"
 #include "installer_plan_policy.h"

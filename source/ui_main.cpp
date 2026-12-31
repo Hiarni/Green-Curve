@@ -255,7 +255,7 @@ static void set_edit_value(HWND hEdit, unsigned int value) {
     get_window_text_safe(hEdit, current, sizeof(current));
     if (strcmp(buf, current) == 0) return;
     begin_programmatic_edit_update();
-    SetWindowTextA(hEdit, buf);
+    ui_text_set(hEdit, buf);
     end_programmatic_edit_update();
 }
 
@@ -539,7 +539,7 @@ static void create_lock_tooltips(HWND hParent) {
         }
         s_commonControlsInit = true;
     }
-    HWND tip = CreateWindowExA(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr,
+    HWND tip = ui_create_window(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr,
         WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
         CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
         hParent, nullptr, hParent ? (HINSTANCE)GetWindowLongPtrA(hParent, GWLP_HINSTANCE) : g_app.hInst, nullptr);
@@ -570,5 +570,6 @@ static void create_lock_tooltips(HWND hParent) {
 
 #include "ui_profile_save_notice.cpp"
 #include "gui_profile_commands.cpp"
+#include "gui_language.cpp"
 #include "ui_main_window.cpp"
 #include "gui_process_cleanup.cpp"

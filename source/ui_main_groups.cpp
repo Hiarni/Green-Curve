@@ -25,7 +25,7 @@ static void main_layout_draw_groups(HDC hdc) {
         RECT rc = main_layout_group_rect(s_mainLayoutPlan, group);
         OffsetRect(&rc, -s_mainLayoutScrollX, -s_mainLayoutScrollY);
         RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, dp(8), dp(8));
-        TextOutA(hdc, rc.left + dp(12), rc.top + dp(6), titles[group], (int)strlen(titles[group]));
+        ui_text_out(hdc, rc.left + dp(12), rc.top + dp(6), titles[group]);
     }
     SelectObject(hdc, oldFont);
     SelectObject(hdc, oldBrush);

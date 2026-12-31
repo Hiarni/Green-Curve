@@ -40,21 +40,21 @@ static LRESULT gui_profile_dialog_color(GuiProfileDialogBrushes& brushes, UINT m
 }
 static HWND gui_profile_dialog_label(HWND parent, const char* text, int id = 0, DWORD extra = 0) {
     GcWideUtf8Arg wide(text ? text : "");
-    HWND label = CreateWindowExW(0, L"STATIC", wide.value ? wide.value : L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | extra,
+    HWND label = ui_create_window_w(0, L"STATIC", wide.value ? wide.value : L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | extra,
         0, 0, 1, 1, parent, (HMENU)(INT_PTR)id, g_app.hInst, nullptr);
     return label;
 }
 static void gui_profile_dialog_set_text(HWND control, const char* text) {
     if (!control) return;
     GcWideUtf8Arg wide(text ? text : "");
-    SetWindowTextW(control, wide.value ? wide.value : L"");
+    ui_text_set_w(control, wide.value ? wide.value : L"");
 }
 static HWND gui_profile_dialog_button(HWND parent, const char* text, int id) {
-    return CreateWindowExA(0, "BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+    return ui_create_window(0, "BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         0, 0, 1, 1, parent, (HMENU)(INT_PTR)id, g_app.hInst, nullptr);
 }
 static HWND gui_profile_dialog_combo(HWND parent, int id) {
-    HWND combo = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+    HWND combo = ui_create_window_w(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
         0, 0, 1, dp(220), parent, (HMENU)(INT_PTR)id, g_app.hInst, nullptr);
     style_combo_control(combo);
     return combo;
@@ -117,7 +117,7 @@ static HWND gui_profile_dialog_create(const wchar_t* className, const char* titl
     RECT target = clamp_window_rect_to_work_area(main_layout_rect_to_win32(
         main_layout_center_rect(anchor, size.cx, size.cy)), work);
     GcWideUtf8Arg wideTitle(title);
-    HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, className, wideTitle.value ? wideTitle.value : L"Green Curve",
+    HWND hwnd = ui_create_window_w(WS_EX_DLGMODALFRAME, className, wideTitle.value ? wideTitle.value : L"Green Curve",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, target.left, target.top, target.right - target.left,
         target.bottom - target.top, owner, nullptr, g_app.hInst, nullptr);
     if (!hwnd) return nullptr;

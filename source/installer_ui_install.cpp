@@ -119,7 +119,7 @@ void gc_browse_for_folder(GcWizard* wizard) {
     if (SUCCEEDED(dialog->GetOptions(&options))) {
         dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM);
     }
-    dialog->SetTitle(L"Select the folder that should contain \"Green Curve\"");
+    dialog->SetTitle(ui_text_shown_w(L"Select the folder that should contain \"Green Curve\"").c_str());
     if (SUCCEEDED(dialog->Show(wizard->hwnd))) {
         IShellItem* item = nullptr;
         if (SUCCEEDED(dialog->GetResult(&item)) && item) {

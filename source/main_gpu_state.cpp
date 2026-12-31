@@ -41,7 +41,7 @@ static bool show_best_guess_support_warning(HWND parent) {
 
             int button = 0;
             BOOL verificationChecked = FALSE;
-            HRESULT hr = taskDialogIndirect(&config, &button, nullptr, &verificationChecked);
+            HRESULT hr = ui_text_task_dialog(taskDialogIndirect, config, &button, &verificationChecked);
             if (SUCCEEDED(hr)) {
                 handled = true;
                 if (button == IDCANCEL) {

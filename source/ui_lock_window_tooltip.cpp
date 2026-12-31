@@ -67,6 +67,7 @@ GC_NOINLINE static bool gui_lock_tooltip_notify(LPARAM lParam) {
         StringCchCatA(s_lockTipText, ARRAY_COUNT(s_lockTipText), "\r\n\r\n");
         StringCchCatA(s_lockTipText, ARRAY_COUNT(s_lockTipText), window);
     }
+    StringCchCopyA(s_lockTipText, ARRAY_COUNT(s_lockTipText), ui_text_shown_ansi(s_lockTipText).c_str());
     info->lpszText = s_lockTipText;
     info->hinst = nullptr;
     return true;

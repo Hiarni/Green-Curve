@@ -33,9 +33,9 @@ static void show_lock_context_menu(HWND hwnd, int vi, POINT screenPt) {
     refresh_menu_theme_cache();
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
-    AppendMenuA(menu, MF_STRING, LOCK_CTX_NONE_ID, "No lock");
-    AppendMenuA(menu, MF_STRING, LOCK_CTX_FLATTEN_ID, "Flatten (cap tail)");
-    AppendMenuA(menu, MF_STRING, LOCK_CTX_PIN_ID, "Pin (hard lock)");
+    ui_append_menu(menu, MF_STRING, LOCK_CTX_NONE_ID, "No lock");
+    ui_append_menu(menu, MF_STRING, LOCK_CTX_FLATTEN_ID, "Flatten (cap tail)");
+    ui_append_menu(menu, MF_STRING, LOCK_CTX_PIN_ID, "Pin (hard lock)");
     UINT currentId = current == LOCK_MODE_HARD ? LOCK_CTX_PIN_ID
                    : current == LOCK_MODE_FLATTEN ? LOCK_CTX_FLATTEN_ID
                    : LOCK_CTX_NONE_ID;
@@ -147,17 +147,17 @@ static void show_machine_logon_context_menu(HWND hwnd, POINT screenPt) {
     char publishText[64] = {};
     StringCchPrintfA(publishText, ARRAY_COUNT(publishText),
         "Publish slot %d to all users", selectedSlot);
-    AppendMenuA(menu, MF_STRING, MACHINE_LOGON_MENU_PUBLISH_ID, publishText);
+    ui_append_menu(menu, MF_STRING, MACHINE_LOGON_MENU_PUBLISH_ID, publishText);
 
     char clearText[64] = {};
     StringCchPrintfA(clearText, ARRAY_COUNT(clearText),
         "Clear machine-wide slot %d", selectedSlot);
-    AppendMenuA(menu, MF_STRING, MACHINE_LOGON_MENU_CLEAR_MACHINE_SLOT_ID, clearText);
+    ui_append_menu(menu, MF_STRING, MACHINE_LOGON_MENU_CLEAR_MACHINE_SLOT_ID, clearText);
 
-    AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
+    ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
     bool restrictOn = false;
     get_machine_restrict_policy(&restrictOn);
-    AppendMenuA(menu, MF_STRING | (restrictOn ? MF_CHECKED : MF_UNCHECKED),
+    ui_append_menu(menu, MF_STRING | (restrictOn ? MF_CHECKED : MF_UNCHECKED),
         MACHINE_LOGON_MENU_RESTRICT_ID, "Restrict standard users to shared profiles");
 
     SetForegroundWindow(hwnd);
@@ -271,17 +271,17 @@ static void show_shared_profiles_menu(HWND hwnd, POINT screenPt) {
         if (!is_machine_profile_slot_saved(s)) continue;
         char text[64] = {};
         StringCchPrintfA(text, ARRAY_COUNT(text), "Load shared profile %d (read-only)", s);
-        AppendMenuA(menu, MF_STRING, SHARED_PROFILE_MENU_BASE + s, text);
+        ui_append_menu(menu, MF_STRING, SHARED_PROFILE_MENU_BASE + s, text);
         shared++;
     }
     if (shared == 0) {
-        AppendMenuA(menu, MF_STRING | MF_GRAYED, 0, "No profiles shared by an administrator");
+        ui_append_menu(menu, MF_STRING | MF_GRAYED, 0, "No profiles shared by an administrator");
     } else {
         // To auto-apply a shared profile at logon, the user picks it in the unified
         // "Apply profile after user log in:" dropdown (one always-visible control
         // for the per-account logon choice).  Point them there from here.
-        AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuA(menu, MF_STRING | MF_GRAYED, 0,
+        ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
+        ui_append_menu(menu, MF_STRING | MF_GRAYED, 0,
             "To apply one at logon, use the \"Apply profile at Windows logon\" list");
     }
 

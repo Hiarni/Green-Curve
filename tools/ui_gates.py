@@ -6,9 +6,12 @@ here imports build.py, so the dependency runs one way only.
 
 `ctx` is any object exposing SOURCE_DIR.
 """
+import glob
 import os
 import re
 import sys
+
+import ui_text_build
 
 
 def _p(ctx, name):
@@ -1544,6 +1547,23 @@ def check_right_anchored_controls(ctx, require_text, forbid_text):
         "the GPU selector uses the canonical side inset, not its own 12 px")
 
 
+def check_shown_texts(ctx, forbid_text):
+    """Shown text goes through ui_text_win.h, so no place stays English."""
+    for problem in ui_text_build.check():
+        print(f"UI gate FAILED: translation table: {problem}")
+        sys.exit(1)
+    direct = ("CreateWindowExA(", "CreateWindowExW(", "SetWindowTextA(", "SetWindowTextW(",
+              "TextOutA(", "DrawTextA(", "AppendMenuA(", "AppendMenuW(", "GetTextExtentPoint32A(")
+    # The message box translates its texts once at the top.
+    exempt = {"ui_text_win.h", "ui_message_box.cpp"}
+    for path in sorted(glob.glob(os.path.join(ctx.SOURCE_DIR, "*.[ch]*"))):
+        name = os.path.basename(path)
+        if name in exempt or name.startswith(("installer", "linux")):
+            continue
+        for call in direct:
+            forbid_text(path, call, f"shown text must use the ui_text_win.h function instead of {call}...)")
+
+
 def check_themed_fields_and_lists(ctx, require_text, forbid_text):
     """Input fields and list boxes are painted by the program itself.
 
@@ -2014,7 +2034,7 @@ def check_live_sensor_row(ctx, require_text, forbid_text):
     # before the checkbox exists (an offline service never loads it otherwise).
     ctx.require_order_in_operation(
         _p(ctx, "gui_live_sensors.cpp"), "static void create_live_sensors_checkbox(",
-        "gui_live_sensors_visible();", "g_app.hLiveSensorsCheck = CreateWindowExA(",
+        "gui_live_sensors_visible();", "g_app.hLiveSensorsCheck = ui_create_window(",
         "the live sensor preference is loaded before its checkbox first paints")
     forbid_text(_p(ctx, "gui_live_sensors.cpp"), "g_nvml_api.",
                 "the GUI row formats adopted state and never reads NVML itself")
@@ -2059,6 +2079,8 @@ def check_all(ctx, require_text, forbid_text):
     check_auto_profile_log_privacy(ctx)
     check_owner_draw_checkbox_repaint(ctx, require_text, forbid_text)
     check_right_anchored_controls(ctx, require_text, forbid_text)
+    check_themed_fields_and_lists(ctx, require_text, forbid_text)
+    check_shown_texts(ctx, forbid_text)
     check_labeled_checkbox_hit_area(ctx, require_text, forbid_text)
     check_themed_message_box(ctx, require_text, forbid_text)
     check_overclock_range_hints(ctx, require_text, forbid_text)
@@ -2328,11 +2350,11 @@ def check_preview_stock_base_crosstalk_protection(ctx, require_text, forbid_text
                 "GC_DEGREE must stay UTF-8 on every platform rather than raw CP-1252 0xB0")
     forbid_text(_p(ctx, "fan_curve_dialog.cpp"), "\\xB0",
                 "fan curve dialog must not embed raw CP-1252 0xB0 bytes that corrupt CJK locales")
-    require_text(_p(ctx, "ui_main_controls.cpp"), 'CreateWindowExW(\n        0, L"BUTTON", L"Edit Curve..."',
+    require_text(_p(ctx, "ui_main_controls.cpp"), 'ui_create_window_w(\n        0, L"BUTTON", L"Edit Curve..."',
                  "fan curve button is a Unicode window so °C survives non-CP1252 Windows code pages")
     require_text(_p(ctx, "ui_theme_button.cpp"), "DrawTextW(hdc, text, -1, &textRc,",
                  "themed owner-draw buttons paint captions via wide DrawTextW")
-    require_text(_p(ctx, "entry.cpp"), 'g_app.hProfileStatusLabel = CreateWindowExW(',
+    require_text(_p(ctx, "entry.cpp"), 'g_app.hProfileStatusLabel = ui_create_window_w(',
                  "profile status label is a Unicode window so UTF-8 status text survives non-CP1252 locales")
     require_text(_p(ctx, "main_startup_profiles.cpp"), "startup_logon_skipped_app_launch_slot(",
                  "logon launch preserves service logon status when app-start auto-load is already disabled")

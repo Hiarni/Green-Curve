@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
+// SPDX-License-Identifier: MIT
+
+#ifndef GREEN_CURVE_UI_TEXT_H
+#define GREEN_CURVE_UI_TEXT_H
+
+#include <stddef.h>
+#include <string.h>
+
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+// The program, the service and every log speak English.  A text becomes German
+// at the one moment it is shown, so nothing that is compared, stored, logged or
+// sent between processes depends on the language.  The table holds the English
+// text exactly as the source writes it, including its format codes; a shown
+// text is matched against that pattern and its values are carried over.
+namespace ui_text {
+
+enum Language { ENGLISH = 0, GERMAN = 1 };
+
+struct Entry { const char* en; const char* de; };
+
+// "auto" follows the system; anything unknown does too.
+static inline Language choose(const char* setting, bool systemIsGerman) {
+    if (setting && strcmp(setting, "de") == 0) return GERMAN;
+    if (setting && strcmp(setting, "en") == 0) return ENGLISH;
+    return systemIsGerman ? GERMAN : ENGLISH;
+}
+
+// Length of the format code at `p`, 0 for none.  "%%" is a plain percent sign.
+static inline size_t code_length(const char* p, char* kind) {
+    if (*p != '%' || p[1] == '%') return 0;
+    size_t n = 1;
+    while (p[n] && strchr("-+#0123456789.*", p[n])) ++n;
+    while (p[n] && strchr("hlzjtIL", p[n])) ++n;
+    if (!p[n] || !strchr("diuxXcsSfgeEGp", p[n])) return 0;
+    *kind = p[n];
+    return n + 1;
+}
+
+static inline bool fits_code(char kind, const std::string& value) {
+    if (kind == 's' || kind == 'S') return true;
+    if (value.empty()) return false;
+    if (kind == 'c') return value.size() == 1;
+    const char* allowed = kind == 'x' || kind == 'X' || kind == 'p'
+        ? "0123456789abcdefABCDEFx" : "0123456789+-. e";
+    return value.find_first_not_of(allowed) == std::string::npos;
+}
+
+static inline bool match(const char* pattern, const std::string& text, std::vector<std::string>* values) {
+    values->clear();
+    size_t at = 0;
+    char open = 0;  // the format code that waits for the next fixed part
+    for (const char* p = pattern;;) {
+        std::string fixed;
+        char kind = 0;
+        size_t code = 0;
+        while (*p && (code = code_length(p, &kind)) == 0) {
+            fixed += *p;
+            p += *p == '%' && p[1] == '%' ? 2 : 1;
+        }
+        const bool last = *p == 0;
+        if (open) {
+            // Two codes side by side cannot be told apart.
+            if (fixed.empty() && !last) return false;
+            size_t end = last && fixed.empty() ? text.size()
+                : last ? (text.size() >= at + fixed.size() ? text.size() - fixed.size() : std::string::npos)
+                : text.find(fixed, at);
+            if (end == std::string::npos || text.compare(end, fixed.size(), fixed) != 0) return false;
+            values->push_back(text.substr(at, end - at));
+            if (!fits_code(open, values->back())) return false;
+            at = end + fixed.size();
+        } else {
+            if (text.compare(at, fixed.size(), fixed) != 0) return false;
+            at += fixed.size();
+        }
+        if (last) return at == text.size();
+        open = kind;
+        p += code;
+    }
+}
+
+class Translator {
+public:
+    Translator(const Entry* entries, size_t count) : entries_(entries), count_(count) {}
+    void set(Language language) { language_ = language; shown_.clear(); }
+    Language language() const { return language_; }
+
+    std::string operator()(const std::string& text) const {
+        if (language_ == ENGLISH || text.find_first_of(kLetters) == std::string::npos) return text;
+        const auto known = shown_.find(text);
+        if (known != shown_.end()) return known->second;
+        if (shown_.size() >= 512) shown_.clear();  // changing numbers would let it grow
+        return shown_[text] = translate(text, 0);
+    }
+
+private:
+    static constexpr const char* kLetters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    static constexpr int kMaxDepth = 6;
+
+    // A text put together from several: line by line, then part by part.
+    std::string translate(const std::string& text, int depth) const {
+        std::string out;
+        if (depth > kMaxDepth || whole(text, &out, depth)) return depth > kMaxDepth ? text : out;
+        if (text[0] == ' ') return " " + translate(text.substr(1), depth);
+        for (const char* separator : { "\r\n", "\n", "  |  ", " | " }) {
+            const size_t cut = text.find(separator);
+            if (cut == std::string::npos) continue;
+            const size_t next = cut + strlen(separator);
+            return (cut ? translate(text.substr(0, cut), depth) : std::string()) + separator +
+                (next < text.size() ? translate(text.substr(next), depth) : std::string());
+        }
+        // Sentences: the longest known beginning first.
+        for (size_t cut = text.rfind(". "); cut != std::string::npos; cut = cut ? text.rfind(". ", cut - 1) : std::string::npos)
+            if (whole(text.substr(0, cut + 1), &out, depth)) return out + " " + translate(text.substr(cut + 2), depth);
+        const size_t first = text.find(". ");
+        if (first != std::string::npos) return text.substr(0, first + 2) + translate(text.substr(first + 2), depth);
+        const size_t comma = text.find(", ");
+        std::string rest;
+        if (comma != std::string::npos && whole(text.substr(0, comma), &out, depth) &&
+            whole(text.substr(comma + 2), &rest, depth)) return out + ", " + rest;
+        return text;
+    }
+
+    bool whole(const std::string& text, std::string* out, int depth) const {
+        for (size_t i = 0; i < count_; ++i)
+            if (text == entries_[i].en) { *out = entries_[i].de; return true; }
+        std::vector<std::string> values;
+        for (size_t i = 0; i < count_; ++i) {
+            if (!strchr(entries_[i].en, '%') || !match(entries_[i].en, text, &values)) continue;
+            out->clear();
+            size_t used = 0;
+            char kind = 0;
+            for (const char* p = entries_[i].de; *p;) {
+                const size_t code = code_length(p, &kind);
+                if (!code) { *out += *p; p += *p == '%' && p[1] == '%' ? 2 : 1; continue; }
+                const bool drop = p[1] == '.' && p[2] == '0';  // "%.0s": an English plural s
+                if (used < values.size() && !drop && !values[used].empty()) *out += translate(values[used], depth + 1);
+                ++used;
+                p += code;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    const Entry* entries_;
+    size_t count_;
+    Language language_ = ENGLISH;
+    mutable std::unordered_map<std::string, std::string> shown_;
+};
+
+}  // namespace ui_text
+
+#endif // GREEN_CURVE_UI_TEXT_H

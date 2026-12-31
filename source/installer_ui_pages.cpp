@@ -132,7 +132,7 @@ void gc_update_page_controls(GcWizard* wizard) {
 #endif
     if (wizard->page == GC_PAGE_CONFIRM_REMOVE) nextLabel = L"Uninstall";
     if (done) nextLabel = L"Finish";
-    SetWindowTextW(wizard->nextButton, nextLabel);
+    ui_text_set_w(wizard->nextButton, nextLabel);
 #if !defined(GREEN_CURVE_UNINSTALLER)
     bool folderReady = wizard->page != GC_PAGE_FOLDER ||
         !gc_path_protection_requires_acknowledgment(&wizard->folderProtection.verdict) ||
@@ -156,13 +156,12 @@ static void gc_draw_text(HDC dc, HFONT font, COLORREF colour, const char* text,
     // Matches the folder page's `notes` buffer: the path-protection remedy is
     // the longest string any page draws, and a short buffer would cut a
     // pasteable command in half.
-    WCHAR wide[4352] = {};
-    gc_utf8_to_wide(text ? text : "", wide, (int)GC_ARRAY_COUNT(wide));
+    const std::wstring wide = ui_text_shown(text);
     RECT rect = {left, top, left + width, top + height};
     HFONT oldFont = (HFONT)SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, colour);
-    DrawTextW(dc, wide, -1, &rect, format | DT_NOPREFIX);
+    DrawTextW(dc, wide.c_str(), -1, &rect, format | DT_NOPREFIX);
     SelectObject(dc, oldFont);
 }
 

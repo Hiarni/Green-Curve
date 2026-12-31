@@ -425,6 +425,8 @@ static void main_layout_place_controls(
         plan.contentWidth, xbarW + dp(8) + updateW + dp(8) + licenseW, margin, rowFloor);
     main_layout_move(&batch, g_app.hXbarAdvancedBtn, xbarX, plan.buttonsY,
         xbarW, buttonH);
+    main_layout_move(&batch, g_app.hLanguageLabel, xbarX - dp(182), plan.buttonsY + dp(7), dp(60), dp(18));
+    main_layout_move(&batch, g_app.hLanguageCombo, xbarX - dp(120), plan.buttonsY + dp(3), dp(104), comboDropH);
     main_layout_move(&batch, g_app.hUpdateBtn, updateX, plan.buttonsY,
         updateW, buttonH);
     main_layout_move(&batch, g_app.hLicenseBtn,

@@ -117,7 +117,7 @@ static void show_license_dialog(HWND parent) {
     int y = parent ? ownerRect.top + dp(30) : CW_USEDEFAULT;
 
     g_licenseDialog.owner = parent;
-    g_licenseDialog.hwnd = CreateWindowExA(
+    g_licenseDialog.hwnd = ui_create_window(
         WS_EX_DLGMODALFRAME,
         wc.lpszClassName,
         APP_NAME " License",
@@ -152,11 +152,11 @@ static LRESULT CALLBACK LicenseDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LP
             apply_system_titlebar_theme(hwnd);
             allow_dark_mode_for_window(hwnd);
 
-            g_licenseDialog.textEdit = CreateWindowExA(
+            g_licenseDialog.textEdit = ui_create_window(
                 WS_EX_CLIENTEDGE, "EDIT", APP_LICENSE_TEXT,
                 WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY,
                 0, 0, 0, 0, hwnd, (HMENU)(INT_PTR)LICENSE_DIALOG_TEXT_ID, g_app.hInst, nullptr);
-            g_licenseDialog.closeButton = CreateWindowExA(
+            g_licenseDialog.closeButton = ui_create_window(
                 0, "BUTTON", "Close",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                 0, 0, 0, 0, hwnd, (HMENU)(INT_PTR)LICENSE_DIALOG_CLOSE_ID, g_app.hInst, nullptr);

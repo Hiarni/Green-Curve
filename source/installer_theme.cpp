@@ -302,11 +302,7 @@ void gc_draw_progress_bar(HDC dc, const RECT* bounds, int percent) {
 // exactly once at the end of a failed run, where matching the system dialog is
 // more useful than matching the wizard.
 void gc_show_message(HWND owner, const char* text, const char* caption, bool error) {
-    WCHAR wideText[1024] = {};
-    WCHAR wideCaption[128] = {};
-    gc_utf8_to_wide(text ? text : "", wideText, (int)GC_ARRAY_COUNT(wideText));
-    gc_utf8_to_wide(caption ? caption : GC_SETUP_PRODUCT_NAME, wideCaption,
-                    (int)GC_ARRAY_COUNT(wideCaption));
-    MessageBoxW(owner, wideText, wideCaption,
+    MessageBoxW(owner, ui_text_shown(text).c_str(),
+                ui_text_shown(caption ? caption : GC_SETUP_PRODUCT_NAME).c_str(),
                 MB_OK | (error ? MB_ICONERROR : MB_ICONINFORMATION) | MB_SETFOREGROUND);
 }

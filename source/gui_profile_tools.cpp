@@ -30,9 +30,9 @@ static void gui_profile_tools_append_menu(HMENU menu) {
     const bool busy = g_app.applyInFlight || gui_profile_capture_active() || gui_profile_transfer_active();
     bool anySaved = false;
     for (int slot = 1; slot <= CONFIG_NUM_SLOTS && !anySaved; ++slot) anySaved = is_profile_slot_saved(g_app.configPath, slot);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING | (gui_service_model_ready(&g_app.guiServiceModel) && !busy ? 0 : MF_GRAYED),
-        PROFILE_CAPTURE_ID, L"Import current GPU settings...");
-    AppendMenuW(menu, MF_STRING | (busy ? MF_GRAYED : 0), PROFILE_IMPORT_ID, L"Import profiles from file...");
-    AppendMenuW(menu, MF_STRING | (busy || !anySaved ? MF_GRAYED : 0), PROFILE_EXPORT_ID, L"Export profiles to file...");
+    ui_append_menu(menu, MF_SEPARATOR, 0, nullptr);
+    ui_append_menu(menu, MF_STRING | (gui_service_model_ready(&g_app.guiServiceModel) && !busy ? 0 : MF_GRAYED),
+        PROFILE_CAPTURE_ID, "Import current GPU settings...");
+    ui_append_menu(menu, MF_STRING | (busy ? MF_GRAYED : 0), PROFILE_IMPORT_ID, "Import profiles from file...");
+    ui_append_menu(menu, MF_STRING | (busy || !anySaved ? MF_GRAYED : 0), PROFILE_EXPORT_ID, "Export profiles to file...");
 }

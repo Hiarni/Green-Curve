@@ -162,8 +162,8 @@ static bool gui_update_tell_unfinished_install() {
     nid.uID = 1;
     nid.uFlags = NIF_INFO;
     nid.dwInfoFlags = NIIF_WARNING | NIIF_NOSOUND;
-    StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), "Green Curve was not updated");
-    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), state.detail);
+    StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), ui_text_shown_ansi("Green Curve was not updated").c_str());
+    StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), ui_text_shown_ansi(state.detail).c_str());
     s_balloonTold = Shell_NotifyIconA(NIM_MODIFY, &nid) != FALSE;
     return s_balloonTold;
 }
@@ -210,8 +210,8 @@ static void gui_update_refresh_alert_presentation() {
             // is usually playing on, and a chime for "there is a new version"
             // is how a tray icon earns a right-click and a Quit.
             nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
-            StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), title);
-            StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), body);
+            StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), ui_text_shown_ansi(title).c_str());
+            StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), ui_text_shown_ansi(body).c_str());
             if (Shell_NotifyIconA(NIM_MODIFY, &nid)) {
                 s_notified = true;
                 debug_log("gui update: tray notification shown (\"%s\" / \"%s\")\n",
@@ -247,8 +247,8 @@ static void gui_update_refresh_alert_presentation() {
                 nid.uID = 1;
                 nid.uFlags = NIF_INFO;
                 nid.dwInfoFlags = NIIF_WARNING | NIIF_NOSOUND;
-                StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), title);
-                StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), body);
+                StringCchCopyA(nid.szInfoTitle, ARRAY_COUNT(nid.szInfoTitle), ui_text_shown_ansi(title).c_str());
+                StringCchCopyA(nid.szInfo, ARRAY_COUNT(nid.szInfo), ui_text_shown_ansi(body).c_str());
                 if (Shell_NotifyIconA(NIM_MODIFY, &nid)) {
                     s_channelNotified = true;
                     debug_log("gui update: channel warning shown (state=%d): %s\n",

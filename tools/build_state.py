@@ -80,7 +80,7 @@ def iter_build_fingerprint_inputs(script_dir, source_dir):
             yield path
     for root, _dirs, files in os.walk(source_dir):
         for name in sorted(files):
-            if name.endswith((".cpp", ".h")):
+            if name.endswith((".cpp", ".h", ".inc")):
                 yield os.path.join(root, name)
     tools_dir = os.path.join(script_dir, "tools")
     for root, _dirs, files in os.walk(tools_dir):

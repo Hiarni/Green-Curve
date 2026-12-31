@@ -1,0 +1,592 @@
+# German texts of the dialogs and questions (same format as de_main.txt).
+# Auto-profiles
+Rule %d's pattern is too long once stored as text; shorten it.
+= Das Muster von Regel %d ist zu lang; bitte kürzen.
+Rule %d needs a pattern for its match type.
+= Regel %d braucht für diese Art ein Muster.
+Hotkey for slot %d must include a modifier, e.g. ctrl+alt+f%d.
+= Die Taste für Platz %d braucht eine Zusatztaste, z. B. ctrl+alt+f%d.
+Slots %d and %d have the same hotkey; each needs its own.
+= Platz %d und %d haben dieselbe Taste; jeder braucht eine eigene.
+Failed to save auto-profile configuration.
+= Die Automatik konnte nicht gespeichert werden.
+The auto-profile rules could not be read. Please try again.
+= Die Regeln der Automatik konnten nicht gelesen werden. Bitte noch einmal versuchen.
+Enable auto-profiles
+= Automatik einschalten
+Default profile:
+= Standardprofil:
+Debounce (ms):
+= Wartezeit (ms):
+Cooldown (ms):
+= Pause (ms):
+Pause while this window is open
+= Pausieren, solange dieses Fenster offen ist
+Rules (evaluated top-down; the first match wins):
+= Regeln (von oben nach unten; die erste passende gilt):
+Match
+= Art
+Pattern (exe name / title / class substring)
+= Muster (Teil von Programmname, Titel oder Klasse)
+Focus
+= Fokus
+Profile
+= Profil
+Process (.exe)
+= Programm (.exe)
+Window title
+= Fenstertitel
+Window class
+= Fensterklasse
+Fullscreen app
+= Vollbild
+Global hotkeys (click a field and press a key combo; press the same hotkey twice to resume auto):
+= Tastenkürzel (Feld anklicken und Tasten drücken; zweimal dieselben setzt die Automatik fort):
+press a key combo
+= Tasten drücken
+# Fan curve
+Custom Fan Curve
+= Eigene Lüfterkurve
+No fan curve config
+= Keine Lüfterkurve vorhanden
+Fan curve poll interval must be 0.25s to 5.0s in 0.25s steps
+= Die Abfrage muss zwischen 0.25 s und 5.0 s liegen, in Schritten von 0.25 s
+Fan curve native zero-RPM flag is invalid
+= Die Einstellung für den Lüfterstopp ist ungültig
+Fan curve percentages must be between 0%% and 100%%
+= Die Lüfterwerte müssen zwischen 0%% und 100%% liegen
+Enable at least two fan curve points
+= Mindestens zwei Punkte einschalten
+Enabled fan curve temperatures must be strictly increasing
+= Die Temperaturen der Punkte müssen ansteigen
+Enabled fan curve percentages must be nondecreasing
+= Die Lüfterwerte dürfen nicht kleiner werden
+Fan point %d temperature must be %s
+= Die Temperatur von Punkt %d muss %s sein
+Fan point %d temperature must be between %s
+= Die Temperatur von Punkt %d muss in diesem Bereich liegen: %s
+Fan point %d percentage must be %d%%
+= Der Lüfterwert von Punkt %d muss %d%% sein
+Fan point %d percentage must be between %d%% and %d%%
+= Der Lüfterwert von Punkt %d muss zwischen %d%% und %d%% liegen
+Invalid temperature for fan point %d
+= Ungültige Temperatur bei Punkt %d
+Invalid fan percentage for fan point %d
+= Ungültiger Lüfterwert bei Punkt %d
+At least two fan curve points must remain enabled.
+= Mindestens zwei Punkte müssen eingeschaltet bleiben.
+The fan settings changed while this window was open, for example by a profile switch.
+= Die Lüftereinstellung hat sich geändert, während dieses Fenster offen war, zum Beispiel durch einen Profilwechsel.
+Replace them with the curve shown here?
+= Durch die hier gezeigte Kurve ersetzen?
+Enable
+= Aktiv
+Fan %
+= Lüfter %
+Poll interval
+= Abfrage alle
+Curve downshift
+= Absenken erst nach
+Native zero-RPM
+= Lüfterstopp der Karte
+Zero-RPM fan-off gap
+= Abstand bis Lüfterstopp
+Fan ON: %s (first point)
+= Lüfter AN: %s (erster Punkt)
+Fan OFF: %s (%s gap)
+= Lüfter AUS: %s (%s Abstand)
+# Advanced
+XBAR not available on this GPU / driver
+= XBAR gibt es mit dieser Karte oder diesem Treiber nicht
+Now: XBAR %+d MHz | SYS %+d MHz | VIDEO %+d MHz | MSVDD %+d mV
+= Jetzt: XBAR %+d MHz | SYS %+d MHz | VIDEO %+d MHz | MSVDD %+d mV
+Measured now: XBAR %s | SYS %s | VIDEO %s | MSVDD %s
+= Gemessen: XBAR %s | SYS %s | VIDEO %s | MSVDD %s
+Current: ---
+= Jetzt: ---
+Measured XBAR: ---
+= Gemessen: ---
+Invalid XBAR clock offset. Use integer MHz.
+= Ungültiger XBAR-Takt. Bitte ganze MHz eingeben.
+Invalid XBAR voltage offset. Use integer mV.
+= Ungültige XBAR-Spannung. Bitte ganze mV eingeben.
+XBAR clock offset must be between -1000 and 1000 MHz.
+= Der XBAR-Takt muss zwischen -1000 und 1000 MHz liegen.
+XBAR voltage offset must be between -100 and 100 mV.
+= Die XBAR-Spannung muss zwischen -100 und 100 mV liegen.
+Invalid SYS clock offset. Use integer MHz.
+= Ungültiger SYS-Takt. Bitte ganze MHz eingeben.
+SYS clock offset must be between -1000 and 1000 MHz.
+= Der SYS-Takt muss zwischen -1000 und 1000 MHz liegen.
+Invalid VIDEO clock offset. Use integer MHz.
+= Ungültiger Video-Takt. Bitte ganze MHz eingeben.
+VIDEO clock offset must be between -1000 and 1000 MHz.
+= Der Video-Takt muss zwischen -1000 und 1000 MHz liegen.
+XBAR Clock Offset (MHz):
+= XBAR-Takt-Offset (MHz):
+XBAR Voltage Offset (mV):
+= XBAR-Spannungs-Offset (mV):
+SYS Clock Offset (MHz):
+= SYS-Takt-Offset (MHz):
+Video Clock Offset (MHz):
+= Video-Takt-Offset (MHz):
+Requires driver support. Background service required.
+= Braucht einen passenden Treiber und den Hintergrunddienst.
+Clock offset moves the XBAR domain; voltage offset
+= Der Takt verschiebt den XBAR-Bereich, die Spannung
+adjusts its MSVDD rail. Start with small values
+= seine MSVDD-Schiene. Mit kleinen Werten beginnen
+(e.g. +50 MHz / +10 mV) and test stability.
+= (z. B. +50 MHz / +10 mV) und die Stabilität testen.
+Click Apply Changes in the main window to apply.
+= Mit „Übernehmen“ im Hauptfenster anwenden.
+# Ranges
+unknown (driver did not report)
+= unbekannt (vom Treiber nicht gemeldet)
+GPU core clock offset.
+= Offset für den GPU-Takt.
+Supported: %s
+= Möglich: %s
+Values outside this range are rejected before anything is written to the GPU.
+= Werte außerhalb werden abgelehnt, bevor die Karte geändert wird.
+Memory clock offset in actual MHz (the effective data rate moves twice as far).
+= Offset für den Speichertakt in echten MHz (die Datenrate ändert sich doppelt so stark).
+Driver hint: %s
+= Angabe des Treibers: %s
+Advisory only: NVIDIA reports a conservative memory range, ~
+= Nur ein Anhaltspunkt: NVIDIA gibt einen vorsichtigen Bereich an. Green Curve übernimmt auch höhere Werte, und der Treiber begrenzt oder verweigert sie.
+Power limit as a percentage of the card's default board power.
+= Power-Limit in Prozent der normalen Leistung der Karte.
+Supported: %d..%d %%
+= Möglich: %d..%d %%
+Derived from the driver's milliwatt constraints and capped to the enforced %d..%d %% gate.
+= Aus den Grenzen des Treibers berechnet und auf %d..%d %% begrenzt.
+# Updates
+Update status is not available yet.
+= Der Stand der Updates ist noch nicht bekannt.
+Checking for updates...
+= Suche nach Updates...
+Downloading %s...
+= %s wird heruntergeladen...
+Verifying the downloaded package...
+= Das heruntergeladene Paket wird geprüft...
+Installing... Green Curve will restart.
+= Wird installiert... Green Curve startet neu.
+Version %s is downloaded and verified, ready to install.
+= Version %s ist geladen und geprüft und kann installiert werden.
+Update failed: %s
+= Update fehlgeschlagen: %s
+Version %s is available (you have %s).
+= Version %s ist verfügbar (installiert ist %s).
+Version %s must be installed manually from the releases page.
+= Version %s muss von Hand von der Release-Seite installiert werden.
+The latest release has no build for this machine.
+= Für diesen PC gibt es in der neuesten Version keine Datei.
+Green Curve %s is up to date.
+= Green Curve %s ist aktuell.
+Green Curve has not checked for updates yet.
+= Es wurde noch nicht nach Updates gesucht.
+No update information available.
+= Keine Angaben zu Updates vorhanden.
+This is a portable copy, so updates cannot be installed automatically. ~
+= Dies ist die portable Fassung, sie aktualisiert sich nicht selbst. Eine neue Version gibt es auf der Release-Seite.
+Automatic checking is not enabled yet. ~
+= Die automatische Suche ist noch aus. Sie fragt bei GitHub nach; dabei sind IP-Adresse, Version und Prozessorart sichtbar.
+The last %u attempt(s) failed; Green Curve will retry less often until one succeeds.
+= Die letzten %u Versuche sind fehlgeschlagen; bis zum nächsten Erfolg wird seltener gesucht.
+Installing stops Green Curve briefly and restores your settings afterwards. Do not install while gaming.
+= Beim Installieren wird Green Curve kurz beendet, danach gelten die Einstellungen wieder. Nicht während eines Spiels installieren.
+The downloaded package is still verified, so Install update can be tried again.
+= Das geladene Paket ist weiterhin geprüft; „Update installieren“ geht noch einmal.
+The update has not been downloaded yet. Use Check now to download it, then Install update.
+= Das Update ist noch nicht geladen. „Jetzt suchen“ lädt es, danach „Update installieren“.
+%s failed:
+= %s: fehlgeschlagen
+The update request
+= Die Anfrage zum Update
+Checking for updates
+= Die Suche nach Updates
+Installing the update
+= Das Installieren des Updates
+Saving the update preference
+= Das Speichern der Update-Einstellung
+Check for updates automatically
+= Automatisch nach Updates suchen
+Check now
+= Jetzt suchen
+Install update
+= Update installieren
+Releases page
+= Release-Seite
+Should Green Curve check for updates automatically?
+= Soll Green Curve automatisch nach Updates suchen?
+It checks GitHub once a day using your current version and architecture. ~
+= Einmal am Tag wird bei GitHub nachgesehen, dabei werden Version und Prozessorart übermittelt. Eine neue Version wird geladen und geprüft, aber erst nach Bestätigung installiert.
+You can change this later under Updates.
+= Das lässt sich später unter „Updates“ ändern.
+Another update request is still running
+= Eine andere Anfrage zum Update läuft noch
+Green Curve could not save your currently applied settings for this update. ~
+= Die aktuellen Einstellungen konnten für das Update nicht gesichert werden. Die Karte läuft mit Standardwerten, sobald der Dienst beendet wird. Trotzdem installieren?
+The settings from before the update are active again.
+= Die Einstellungen von vor dem Update gelten wieder.
+The settings from before the update could not be restored; load a profile and press Apply.
+= Die Einstellungen von vor dem Update konnten nicht wiederhergestellt werden; bitte ein Profil laden und „Übernehmen“ drücken.
+The update is installed, but the settings that were active before it could not be restored. ~
+= Das Update ist installiert, aber die vorherigen Einstellungen konnten nicht wiederhergestellt werden. Die Karte läuft vielleicht mit Standardwerten.
+Load a profile and press Apply to use it again.
+= Zum Weiterbenutzen ein Profil laden und „Übernehmen“ drücken.
+Green Curve was not updated
+= Green Curve wurde nicht aktualisiert
+Update request failed
+= Die Anfrage zum Update ist fehlgeschlagen
+Not enough memory
+= Nicht genug Speicher
+Get update %s (manual install)...
+= Update %s holen (von Hand)...
+Update to %s...
+= Update auf %s...
+Update %s (manual)
+= Update %s (von Hand)
+Green Curve update available
+= Update für Green Curve verfügbar
+Green Curve update ready
+= Update für Green Curve bereit
+Version %s must be installed manually. Open Green Curve to get it.
+= Version %s muss von Hand installiert werden. In Green Curve steht, wo es sie gibt.
+Version %s is ready to install. Open Green Curve to install it.
+= Version %s kann installiert werden. Dazu Green Curve öffnen.
+Green Curve update check
+= Suche nach Updates
+A fullscreen application appears to be running.
+= Es läuft anscheinend ein Programm im Vollbild.
+Install the update now?
+= Update jetzt installieren?
+Green Curve will close, the background service will restart, and your applied settings will be restored afterwards. ~
+= Green Curve wird beendet, der Hintergrunddienst startet neu, danach gelten die Einstellungen wieder. Während des Updates läuft die Karte einige Sekunden mit Standardwerten.
+Green Curve also closes for other signed-in users and has to be opened again there.
+= Green Curve wird auch bei anderen angemeldeten Benutzern beendet und muss dort neu geöffnet werden.
+You have changes that are not applied. They will be lost unless you apply or save them first.
+= Es gibt Änderungen, die noch nicht übernommen sind. Ohne Übernehmen oder Speichern gehen sie verloren.
+A Green Curve window is still running and could not be closed; the update was not installed
+= Ein Fenster von Green Curve ist noch offen und ließ sich nicht schließen; das Update wurde nicht installiert
+Could not prove every Green Curve window was closed; the update was not installed
+= Es war nicht sicher, dass alle Fenster von Green Curve geschlossen sind; das Update wurde nicht installiert
+# Fan faults
+the driver controls the fan again
+= der Treiber steuert den Lüfter wieder
+the driver refused it back, so the fan was forced to 100%
+= der Treiber hat ihn nicht übernommen, deshalb läuft der Lüfter mit 100%
+neither driver control nor 100% could be confirmed
+= weder die Steuerung durch den Treiber noch 100% ließ sich bestätigen
+its state is unknown
+= sein Zustand ist unbekannt
+Fan %u stopped turning at %u%%: custom fan control is off and %s.
+= Lüfter %u steht trotz %u%%: Die eigene Steuerung ist aus, %s.
+Check GPU cooling now.
+= Bitte sofort die Kühlung der Karte prüfen.
+Check the fan.
+= Bitte den Lüfter prüfen.
+GPU fan stopped turning
+= Lüfter der Karte steht
+Fan %u read stopped for %u s at %u%%. Custom fan control is off and %s. Check the fan before applying a custom fan setting again.
+= Lüfter %u stand %u s lang trotz %u%%. Die eigene Steuerung ist aus, %s. Vor einer neuen Lüftereinstellung bitte den Lüfter prüfen.
+Custom fan control stopped after repeated fan errors: %s.
+= Die eigene Lüftersteuerung ist nach mehreren Fehlern aus: %s.
+Custom fan control stopped
+= Eigene Lüftersteuerung beendet
+Fan writes or temperature reads kept failing (%s). Custom fan control is off and %s.
+= Lüfter oder Temperatur ließen sich mehrmals nicht ansprechen (%s). Die eigene Steuerung ist aus, %s.
+no detail recorded
+= keine Einzelheiten
+this GPU reports no fan that Green Curve can control (its cooling is managed by the system), so only fan mode Auto can be applied. Nothing was changed.
+= diese Karte meldet keinen steuerbaren Lüfter (die Kühlung regelt das System), deshalb geht nur „Automatisch“. Es wurde nichts geändert.
+Custom fan runtime failed repeatedly
+= Die eigene Lüftersteuerung ist mehrmals fehlgeschlagen
+GPU temperature unsupported
+= Die Karte meldet keine Temperatur
+Fan readback did not confirm %d%%
+= Der Lüfter hat %d%% nicht bestätigt
+Fan curve temperature poll failed
+= Die Temperatur für die Lüfterkurve war nicht lesbar
+Fan curve runtime apply failed
+= Die Lüfterkurve konnte nicht angewendet werden
+Fan forced to 100%.
+= Der Lüfter läuft mit 100%.
+Forcing the fan to 100% also failed.
+= Auch 100% ließen sich nicht einstellen.
+%s See the Green Curve error log.
+= %s Näheres steht im Fehlerprotokoll von Green Curve.
+# Capture of the current settings
+(recommended)
+= (empfohlen)
+Replaces the profile saved in slot %s.
+= Ersetzt das Profil auf Platz %s.
+Slot %s is empty.
+= Platz %s ist leer.
+Saving does not change your GPU; apply the slot to let Green Curve manage these settings.
+= Das Speichern ändert die Karte nicht; erst mit dem Übernehmen des Platzes verwaltet Green Curve diese Werte.
+The GPU is not ready. Wait for the background service, then read again.
+= Die Karte ist nicht bereit. Auf den Hintergrunddienst warten und neu einlesen.
+Restart Green Curve before reading again.
+= Vor dem nächsten Einlesen Green Curve neu starten.
+Reading the settings currently on your GPU...
+= Die Einstellungen der Karte werden eingelesen...
+The GPU session changed while reading. Read again.
+= Die Verbindung zur Karte hat sich beim Einlesen geändert. Bitte neu einlesen.
+The GPU settings changed while reading. Read again.
+= Die Einstellungen haben sich beim Einlesen geändert. Bitte neu einlesen.
+No GPU settings could be read. Check that the background service is running and read again.
+= Es konnten keine Einstellungen gelesen werden. Läuft der Hintergrunddienst? Dann neu einlesen.
+Choose what to include and where to save it.
+= Auswählen, was gespeichert wird und wohin.
+Not enough memory to read the GPU settings. Read again.
+= Nicht genug Speicher zum Einlesen. Bitte noch einmal versuchen.
+The GPU session changed. Read again once it is ready.
+= Die Verbindung zur Karte hat sich geändert. Bitte neu einlesen, sobald sie bereit ist.
+Sampling clocks under load...
+= Der Takt unter Last wird gemessen...
+clock sampling is unavailable
+= der Takt lässt sich nicht messen
+No clock lock detected: %s
+= Keine Taktsperre erkannt: %s
+A clock lock was detected but cannot be saved for this GPU.
+= Eine Taktsperre wurde erkannt, lässt sich für diese Karte aber nicht speichern.
+Detected a clock lock under load. Check the frequency before saving.
+= Unter Last wurde eine Taktsperre erkannt. Vor dem Speichern den Takt prüfen.
+Cannot save: %s
+= Speichern nicht möglich: %s
+Saving failed: %s
+= Speichern fehlgeschlagen: %s
+Saved the GPU's current settings to slot %d. Apply it to let Green Curve manage them.
+= Die Einstellungen der Karte sind in Platz %d gespeichert. Mit dem Übernehmen verwaltet Green Curve sie.
+Finish the open profile dialog or GPU operation first.
+= Erst das offene Profilfenster oder den laufenden Auftrag beenden.
+Could not open the capture dialog.
+= Das Fenster zum Einlesen konnte nicht geöffnet werden.
+Core clock
+= GPU-Takt
+Memory clock
+= Speichertakt
+Power limit
+= Power-Limit
+Advanced clocks
+= Weitere Takte
+choose at least one setting to save
+= mindestens eine Einstellung auswählen
+the GPU's curve could not be read completely; read again
+= die Kurve der Karte war nicht vollständig lesbar; bitte neu einlesen
+# Import and export
+Two profiles go to the same slot. Choose a different slot for one of them.
+= Zwei Profile haben denselben Platz. Für eines bitte einen anderen wählen.
+Logon, app start and hotkeys keep using these slots.
+= Anmeldung, Programmstart und Tasten benutzen diese Plätze weiter.
+Profile %s needs this GPU to be ready before it can be applied.
+= Profil %s kann erst übernommen werden, wenn diese Karte bereit ist.
+Choose the profiles to save. You pick the file name next.
+= Die Profile zum Speichern auswählen. Danach kommt der Dateiname.
+Saved profile
+= Gespeichertes Profil
+Into slot %s
+= Auf Platz %s
+Restart Green Curve before transferring again.
+= Vor dem nächsten Vorgang Green Curve neu starten.
+Reading the file...
+= Die Datei wird gelesen...
+Importing...
+= Wird importiert...
+Writing the file...
+= Die Datei wird geschrieben...
+Not readable and left out: %s
+= Nicht lesbar und ausgelassen: %s
+Older Green Curve settings file. Choose where each profile goes.
+= Ältere Einstellungsdatei von Green Curve. Für jedes Profil den Platz wählen.
+Choose where each profile goes.
+= Für jedes Profil den Platz wählen.
+This older file does not say how some values were saved. Answer the question above.
+= In dieser älteren Datei steht nicht, wie manche Werte gemeint sind. Bitte die Frage oben beantworten.
+Cannot import this file: %s
+= Diese Datei lässt sich nicht importieren: %s
+the file could not be processed
+= die Datei konnte nicht verarbeitet werden
+Import failed: %s
+= Import fehlgeschlagen: %s
+Export failed: %s
+= Export fehlgeschlagen: %s
+Nothing was changed.
+= Es wurde nichts geändert.
+Imported %u profile%s into slot%s %s. Load a slot to edit it.
+= %u Profil(e)%.0s importiert, Platz%.0s %s. Zum Bearbeiten einen Platz laden.
+Exported %u profile%s to %s.
+= %u Profil(e)%.0s exportiert nach %s.
+Wait until the file operation finishes.
+= Bitte warten, bis der Dateivorgang fertig ist.
+Could not open the profile dialog.
+= Das Profilfenster konnte nicht geöffnet werden.
+could not read the file
+= die Datei konnte nicht gelesen werden
+the file contains no profiles
+= die Datei enthält keine Profile
+the file is not a Green Curve profile file
+= die Datei ist keine Profildatei von Green Curve
+the file contains no Green Curve profiles
+= die Datei enthält keine Profile von Green Curve
+Import profiles from file
+= Profile aus Datei importieren
+Export profiles to file
+= Profile in Datei exportieren
+Green Curve profiles (*.gcprofile)
+= Profile von Green Curve (*.gcprofile)
+Older Green Curve settings (*.ini)
+= Ältere Einstellungen von Green Curve (*.ini)
+All files
+= Alle Dateien
+# Notes after saving
+Saved slot %d, but without the GPU's current VF curve.
+= Platz %d ist gespeichert, aber ohne die aktuelle VF-Kurve der Karte.
+That curve was not set by Green Curve (%d programmed point%s, the first at %u mV), so the slot holds ~
+= Diese Kurve stammt nicht von Green Curve (%d Punkte%.0s, der erste bei %u mV). Der Platz enthält deshalb nur Offsets, Power-Limit und Lüfter; beim Laden kommt die Kurve nicht zurück.
+Open Import current GPU settings now?
+= „Aktuelle Einstellungen der Karte übernehmen“ jetzt öffnen?
+The %d curve point%s below it (the first at %u mV) were set by that tool too ~
+= Die %d Punkte%.0s darunter (der erste bei %u mV) stammen auch von diesem Programm und fehlen im Platz. Beim Laden gilt die Abflachung daher auf der normalen Kurve unter %u mV.
+Saved slot %d with the %u MHz flatten at %u mV that another tool set.
+= Platz %d ist mit der Abflachung bei %u MHz und %u mV eines anderen Programms gespeichert.
+Open Import current GPU settings for a reviewed copy of the whole curve?
+= Für eine geprüfte Kopie der ganzen Kurve „Aktuelle Einstellungen der Karte übernehmen“ öffnen?
+Saved slot %d with a %u MHz flatten at %u mV that was detected from the GPU's current curve, not set in Green Curve.
+= Platz %d ist mit einer Abflachung bei %u MHz und %u mV gespeichert, die an der Karte erkannt und nicht in Green Curve eingestellt wurde.
+%d lower point%s keep offsets read from the GPU. ~
+= %d Punkte%.0s darunter behalten die an der Karte gelesenen Werte. Das ist eine erkannte Annäherung; bitte nach dem Laden prüfen.
+# Questions about the curve
+Adjust Lock
+= Sperre anpassen
+Adjust Curve
+= Kurve anpassen
+Prepare Compatible Curve
+= Passende Kurve vorbereiten
+The lock clock could not be placed in the editor, so the draft was not changed. Refresh and try again.
+= Der Takt der Sperre konnte nicht eingetragen werden, der Entwurf ist unverändert. Aktualisieren und noch einmal versuchen.
+The editor's lock now reads %u MHz instead of the offered %u MHz. Check the lock before pressing Apply.
+= Die Sperre steht jetzt auf %u MHz statt auf %u MHz. Vor dem Übernehmen bitte prüfen.
+Check the lock clock in the editor before pressing Apply.
+= Vor dem Übernehmen bitte den Takt der Sperre prüfen.
+The editor changed while the dialog was open, so the draft was not modified.
+= Die Werte haben sich während der Frage geändert, der Entwurf ist unverändert.
+Lock set to %u MHz and %d point%s moved in the draft. Review, then press Apply.
+= Sperre auf %u MHz gesetzt und %d Punkte%.0s verschoben. Bitte prüfen, dann „Übernehmen“ drücken.
+Lock set to %u MHz in the draft. Review, then press Apply.
+= Sperre auf %u MHz gesetzt. Bitte prüfen, dann „Übernehmen“ drücken.
+%d point%s set to clocks that hold in the draft. Review, then press Apply.
+= %d Punkte%.0s auf haltbare Takte gesetzt. Bitte prüfen, dann „Übernehmen“ drücken.
+Lock switched to Pin at %u MHz in the draft. Review, then press Apply.
+= Sperre auf Pin bei %u MHz umgestellt. Bitte prüfen, dann „Übernehmen“ drücken.
+Yes: set %s.
+= Ja: %s einstellen.
+No: pin %u MHz instead (Pin holds a fixed clock through NVML).
+= Nein: stattdessen %u MHz mit Pin festhalten (fester Takt über NVML).
+Cancel: change nothing.
+= Abbrechen: nichts ändern.
+Set %s in the editor? Review it, then press Apply.
+= %s eintragen? Danach prüfen und „Übernehmen“ drücken.
+Switch this lock to Pin (hard lock) at %u MHz in the editor? Review it, then press Apply.
+= Diese Sperre auf Pin (fester Takt) bei %u MHz umstellen? Danach prüfen und „Übernehmen“ drücken.
+Yes: set %s in the editor.
+= Ja: %s eintragen.
+No: apply as asked. Apply checks it exactly after resetting the curve; if it cannot work, the GPU is left at default settings.
+= Nein: so übernehmen. Nach dem Zurücksetzen der Kurve wird genau geprüft; geht es nicht, bleibt die Karte bei den Standardwerten.
+Yes: switch this lock to Pin (hard lock) at %u MHz in the editor (Pin holds a fixed clock through NVML).
+= Ja: diese Sperre auf Pin bei %u MHz umstellen (fester Takt über NVML).
+Apply cancelled: this voltage cannot hold that lock. Nothing was changed.
+= Abgebrochen: Diese Spannung kann den Takt nicht halten. Es wurde nichts geändert.
+Apply cancelled: some points ask for clocks they cannot hold. Nothing was changed.
+= Abgebrochen: Einige Punkte können ihren Takt nicht halten. Es wurde nichts geändert.
+Apply cancelled. Nothing was changed.
+= Abgebrochen. Es wurde nichts geändert.
+Apply %u MHz anyway?
+= %u MHz trotzdem übernehmen?
+Yes: set the %s to %u MHz.
+= Ja: %s auf %u MHz setzen.
+No: apply the %s at %u MHz anyway.
+= Nein: %s trotzdem mit %u MHz übernehmen.
+flat tail
+= das flache Ende
+Apply cancelled: earlier points rise above the lock. Nothing was changed.
+= Abgebrochen: Frühere Punkte liegen über der Sperre. Es wurde nichts geändert.
+Apply refused: earlier points rise above the lock. Nothing was changed.
+= Nicht übernommen: Frühere Punkte liegen über der Sperre. Es wurde nichts geändert.
+The prepared points could not be placed in the editor, so the draft was not changed. Refresh and try again.
+= Die Punkte konnten nicht eingetragen werden, der Entwurf ist unverändert. Aktualisieren und noch einmal versuchen.
+Prepared compatible curve: %d point%s lowered in the draft. Review, then press Apply.
+= Passende Kurve vorbereitet: %d Punkte%.0s gesenkt. Bitte prüfen, dann „Übernehmen“ drücken.
+This GPU shares one memory pool with the CPU (unified memory).
+= Diese Karte teilt sich den Speicher mit dem Prozessor.
+You are about to apply a memory clock offset of %+d MHz. ~
+= Der Speichertakt soll um %+d MHz verschoben werden. Bei einer eigenen Grafikkarte beträfe das nur deren Speicher. Hier ist es der Arbeitsspeicher, den Windows und alle Programme benutzen: Ein instabiler Wert kann Daten beschädigen oder den ganzen PC einfrieren.
+Green Curve will still attempt the write if you continue.
+= Beim Fortfahren wird es trotzdem versucht.
+Apply the memory offset anyway?
+= Speicher-Offset trotzdem übernehmen?
+# Cards with limits
+Green Curve - Untested Integrated GPU
+= Green Curve - Nicht getestete eingebaute Grafik
+Green Curve - Reduced Control Surface
+= Green Curve - Weniger Einstellungen
+This is an integrated GPU, not a discrete card
+= Das ist eine eingebaute Grafik, keine eigene Karte
+This GPU exposes fewer controls than a discrete board
+= Diese Karte bietet weniger Einstellungen als üblich
+Do not show this warning again for this GPU
+= Für diese Karte nicht mehr anzeigen
+%s shares one memory pool with the CPU, so it is an integrated part ~
+= %s teilt sich den Speicher mit dem Prozessor, ist also eine eingebaute Grafik und keine eigene Karte, auch wenn der Name bekannt klingt.
+Every control Green Curve uses did answer on this system, ~
+= Alle Einstellungen haben auf diesem PC geantwortet, also funktioniert es normal. Karten dieser Art wurden aber nicht getestet, und der Speichertakt betrifft hier den Arbeitsspeicher.
+Check applied clocks and offsets carefully after changes.
+= Nach Änderungen die Takte und Offsets genau prüfen.
+Show this warning again on next launch?
+= Diesen Hinweis beim nächsten Start wieder zeigen?
+(Select No to disable this warning)
+= („Nein“ schaltet ihn ab)
+%s reports a reduced control surface (%s).
+= %s bietet weniger Einstellungen (%s).
+The driver refused or does not expose: %s.
+= Der Treiber verweigert oder kennt nicht: %s.
+This is expected on integrated Grace/Blackwell parts, ~
+= Das ist normal bei eingebauter Grafik, die sich Speicher und Leistung mit dem Prozessor teilt, und bei Notebooks, deren Hersteller Leistung und oft auch den Lüfter selbst regelt.
+Everything else still works, and Green Curve will attempt the domains that did answer.
+= Alles andere funktioniert.
+%s is an NVIDIA CMP mining card. ~
+= %s ist eine Mining-Karte (NVIDIA CMP). Sie lässt sich nur mit einem veränderten NVIDIA-Treiber einstellen und wurde nur auf einer CMP 40HX von Nutzern erprobt.
+Clocks, voltages, power and fan control may not behave like on a GeForce card, ~
+= Takt, Spannung, Leistung und Lüfter können sich anders verhalten als bei einer GeForce, und ein stabiles Profil kann mit einem anderen Treiber instabil sein.
+Check applied clocks and stability carefully after changes.
+= Nach Änderungen Takte und Stabilität genau prüfen.
+Green Curve - CMP Mining Card
+= Green Curve - CMP-Mining-Karte
+Experimental support for an NVIDIA CMP mining card
+= Unterstützung für Mining-Karten ist ein Versuch
+Do not show this warning again for CMP cards
+= Für CMP-Karten nicht mehr anzeigen
+Continue with this GPU?
+= Mit dieser Karte fortfahren?
+- Yes: Continue this time
+= - Ja: diesmal fortfahren
+- No: Continue and do not show this warning again
+= - Nein: fortfahren und nicht mehr fragen
+- Cancel: Exit
+= - Abbrechen: beenden
+Detected an unrecognized NVIDIA GPU family (%s, %s).
+= Unbekannte NVIDIA-Grafikkarte (%s, %s).
+Green Curve will allow best-effort support for a new NVIDIA GPU family ~
+= Green Curve benutzt dafür allgemeine Einstellungen für Takt und Spannung. Ändern ist möglich, diese Bauart wurde aber noch nicht getestet.
+Green Curve - Unrecognized GPU Support
+= Green Curve - Unbekannte Grafikkarte
+Do not show this warning again for unrecognized GPUs
+= Für unbekannte Karten nicht mehr anzeigen
+Best-effort support for an unrecognized GPU
+= Unbekannte Karte: Unterstützung nach bestem Bemühen
+unknown error
+= unbekannter Fehler
+unknown reason
+= unbekannter Grund
