@@ -83,7 +83,7 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         "the restore of the write test checks the card first")
     ctx.require_order_in_operation(
         new_card, "static bool gui_new_card_on_write(",
-        "g_newCardTest = NEW_CARD_TEST_RESTORING;", "gui_new_card_try_restore(true);",
+        "gui_new_card_begin_restoring();", "gui_new_card_try_restore(true);",
         "every finished test write is followed by the restore, also a refused one")
     ctx.require_order_in_operation(
         os.path.join(src, "ui_mutation_completion.cpp"), "static void handle_gui_mutation_completion(",
