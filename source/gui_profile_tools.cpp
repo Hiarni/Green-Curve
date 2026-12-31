@@ -12,17 +12,20 @@
 static bool gui_profile_transfer_active();
 #include "gui_profile_capture.cpp"
 #include "gui_profile_transfer.cpp"
+#include "gui_profile_name_dialog.cpp"
 
 static void gui_profile_tools_service_changed() { gui_profile_capture_service_changed(); }
 static bool gui_profile_tools_route_message(MSG& message) {
     gui_profile_transfer_drain();
-    return gui_profile_dialog_route(g_transferDialog.hwnd, message) || gui_profile_dialog_route(g_captureDialog.hwnd, message);
+    return gui_profile_dialog_route(g_transferDialog.hwnd, message) || gui_profile_dialog_route(g_captureDialog.hwnd, message) ||
+        gui_profile_dialog_route(g_profileNameDialog.hwnd, message);
 }
 // Closing the app closes the tool dialogs; only a file write in progress waits.
 static bool gui_profile_tools_can_exit() {
     if (g_transferDialog.writing) return false;
     if (g_transferDialog.hwnd) DestroyWindow(g_transferDialog.hwnd);
     if (g_captureDialog.hwnd) DestroyWindow(g_captureDialog.hwnd);
+    if (g_profileNameDialog.hwnd) DestroyWindow(g_profileNameDialog.hwnd);
     return true;
 }
 static void gui_profile_tools_append_menu(HMENU menu) {

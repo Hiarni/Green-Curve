@@ -166,11 +166,10 @@ static bool gui_profile_dialog_route(HWND dialog, MSG& message) {
     }
     return IsDialogMessageW(dialog, &message) != FALSE;
 }
-// "Slot 3 - Empty" / "Slot 1 - Saved, applied at logon"
+// "Slot 3 - Empty" / "Slot 1 - Saved, used at logon" / "1 · Quiet, used at logon"
 static std::string gui_profile_slot_label(int slot) {
-    std::string label = "Slot " + std::to_string(slot) + " - ";
-    if (!is_profile_slot_saved(g_app.configPath, slot)) return label + "Empty";
-    label += "Saved";
+    const std::string label = profile_slot_list_label(slot);
+    if (!is_profile_slot_saved(g_app.configPath, slot)) return label;
     std::string roles;
     if (get_config_int(g_app.configPath, "profiles", "logon_slot", 0) == slot) roles += "logon";
     if (get_config_int(g_app.configPath, "profiles", "app_launch_slot", 0) == slot) roles += roles.empty() ? "app start" : " and app start";

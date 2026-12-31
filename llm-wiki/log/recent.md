@@ -11,6 +11,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   the clock; the card's own curve is a thin line; Undo and Ctrl+Z; five minutes
   of temperature, clock and power (`windows-ui-layout.md`, 15411-15413).
   Checked with example data only, not with a card.
+- Profile slots can carry a name (`config-profiles.md`, 15414). The language list
+  had the command number of a menu entry; numbers are now checked for doubles.
 
 ## 2026-12-31: German and English interface
 

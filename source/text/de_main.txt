@@ -56,6 +56,12 @@ Share with all users
 = Für alle Benutzer freigeben
 Share slot %d with all users
 = Platz %d für alle Benutzer freigeben
+Share \"%s\" with all users
+= „%s“ für alle Benutzer freigeben
+\"%s\" is %s
+= „%s“ ist %s
+%d · %s - Empty
+= %d · %s - leer
 Shared profiles (%d)...
 = Freigegebene Profile (%d)...
 Shared profiles...
@@ -446,6 +452,10 @@ Apply Slot %d%s
 = Platz %d übernehmen%s
 Apply Slot %d
 = Platz %d übernehmen
+Apply %d · %s (empty)
+= %d · %s übernehmen (leer)
+Apply %d · %s
+= %d · %s übernehmen
 Auto-switch profiles (paused, click to resume)
 = Profile automatisch wechseln (pausiert, Klick setzt fort)
 Auto-switch profiles

@@ -289,3 +289,7 @@
 { "Best-effort support for an unrecognized GPU", "Unbekannte Karte: Unterstützung nach bestem Bemühen" },
 { "unknown error", "unbekannter Fehler" },
 { "unknown reason", "unbekannter Grund" },
+{ "Name profile", "Profil benennen" },
+{ "Name for slot %d:", "Name für Platz %d:" },
+{ "Shown in the window, beside the clock and in automatic switching. Empty means \"Slot %d\" again.", "Erscheint im Fenster, neben der Uhr und bei der Automatik. Leer heißt wieder „Platz %d“." },
+{ "The name could not be saved.", "Der Name konnte nicht gespeichert werden." },

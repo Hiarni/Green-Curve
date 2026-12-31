@@ -67,7 +67,7 @@ static void apd_combo_select(HWND combo, int value) {
 }
 
 static void apd_combo_add(HWND combo, const char* text, int data) {
-    int index = (int)SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)text);
+    int index = (int)ui_combo_add(combo, text);
     SendMessageA(combo, CB_SETITEMDATA, (WPARAM)index, (LPARAM)data);
 }
 
@@ -353,11 +353,12 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
         dp(344), dp(14), dp(110), dp(200), hwnd, (HMENU)(INT_PTR)APD_DEFAULT_SLOT_COMBO, g_app.hInst, nullptr);
     style_combo_control(g_apDialog.defaultSlotCombo);
+    bool anyName = false;
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-        char text[16] = {};
-        StringCchPrintfA(text, ARRAY_COUNT(text), "Slot %d", s);
-        apd_combo_add(g_apDialog.defaultSlotCombo, text, s);
+        apd_combo_add(g_apDialog.defaultSlotCombo, profile_name_label(s, profile_name(s)).c_str(), s);
+        anyName = anyName || !profile_name(s).empty();
     }
+    SendMessageA(g_apDialog.defaultSlotCombo, CB_SETDROPPEDWIDTH, (WPARAM)dp(210), 0);
 
     apd_label(hwnd, "Debounce (ms):", 16, 48, 100, 18);
     g_apDialog.debounceEdit = ui_create_window(0, "EDIT", "",
@@ -410,10 +411,9 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
             dp(606), dp(y), dp(84), dp(200), hwnd, (HMENU)(INT_PTR)(APD_RULE_SLOT_BASE + i), g_app.hInst, nullptr);
         style_combo_control(g_apDialog.slotCombo[i]);
         for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-            char text[16] = {};
-            StringCchPrintfA(text, ARRAY_COUNT(text), "Slot %d", s);
-            apd_combo_add(g_apDialog.slotCombo[i], text, s);
+            apd_combo_add(g_apDialog.slotCombo[i], profile_name_label(s, profile_name(s)).c_str(), s);
         }
+        SendMessageA(g_apDialog.slotCombo[i], CB_SETDROPPEDWIDTH, (WPARAM)dp(210), 0);
     }
 
     int hkTop = 126 + AUTO_PROFILE_MAX_RULES * 30 + 12;
@@ -421,12 +421,10 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
         16, hkTop, 680, 18);
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         int y = hkTop + 22 + (s - 1) * 28;
-        char label[24] = {};
-        StringCchPrintfA(label, ARRAY_COUNT(label), "Slot %d:", s);
-        apd_label(hwnd, label, 16, y + 2, 60, 18);
+        apd_label(hwnd, (profile_name_label(s, profile_name(s)) + ":").c_str(), 16, y + 2, anyName ? 190 : 60, 18);
         g_apDialog.hotkeyEdit[s] = ui_create_window(0, "EDIT", "",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-            dp(80), dp(y), dp(200), dp(22), hwnd, (HMENU)(INT_PTR)(APD_HOTKEY_BASE + s), g_app.hInst, nullptr);
+            dp(anyName ? 212 : 80), dp(y), dp(200), dp(22), hwnd, (HMENU)(INT_PTR)(APD_HOTKEY_BASE + s), g_app.hInst, nullptr);
         style_input_control(g_apDialog.hotkeyEdit[s]);
         SendMessageA(g_apDialog.hotkeyEdit[s], EM_SETLIMITTEXT, 40, 0);
         // Capture key combos instead of requiring typed text.

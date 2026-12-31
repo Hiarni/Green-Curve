@@ -2026,6 +2026,16 @@ def check_live_sensor_row(ctx, require_text, forbid_text):
     graph draws it, and its preference is read from config.ini once."""
     require_text(_p(ctx, "gui_service_state.cpp"), "gui_live_sensors_invalidate_if_changed();",
                  "every adopted service state re-checks the live sensor row")
+    # Two controls with one number answer each other's clicks.
+    numbers = {}
+    with open(_p(ctx, "app_shared.h"), encoding="utf-8") as header:
+        for name, number in re.findall(r"^#define (\w+_ID)\s+(\d{4})\b", header.read(), re.M):
+            if number in numbers:
+                print(f"UI gate FAILED: {name} and {numbers[number]} share the command number {number}")
+                sys.exit(1)
+            numbers[number] = name
+    require_text(_p(ctx, "config_profile_names.cpp"), "ui_text_translator().keep(",
+                 "Profile names are never translated")
     # Mouse, undo and history of the main window
     require_text(_p(ctx, "gui_graph_interaction.cpp"), "g_app.stockBaseEstimate.guessed[ci]",
                  "The card default line shows only known values")

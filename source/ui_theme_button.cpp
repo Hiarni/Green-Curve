@@ -56,6 +56,7 @@ static bool is_themed_button_id(UINT id) {
         case XBAR_ADVANCED_BTN_ID:
         case UPDATE_BTN_ID:
         case PROFILE_LOAD_ID:
+        case PROFILE_NAME_BTN_ID:
         case PROFILE_SAVE_ID:
         case PROFILE_CLEAR_ID:
         case FAN_CURVE_BTN_ID:

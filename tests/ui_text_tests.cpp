@@ -41,6 +41,10 @@ int run_ui_text_tests() {
         { "", "" },
     };
     for (const auto& c : cases) if (tr(c.in) != c.out) return 15408;
+    // A word of the user stays as it is, also inside a text of the program.
+    tr.keep({ "", "unsaved" });
+    if (tr("unsaved") != "unsaved" || tr("Apply failed: unsaved") != "Anwenden fehlgeschlagen: unsaved" ||
+        tr("Load") != "Laden") return 15408;
     if (ui_text::choose("auto", true) != ui_text::GERMAN || ui_text::choose("en", true) != ui_text::ENGLISH ||
         ui_text::choose("de", false) != ui_text::GERMAN || ui_text::choose(nullptr, false) != ui_text::ENGLISH) return 15408;
     return 0;

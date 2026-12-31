@@ -4,10 +4,12 @@
 // 15411: the mouse on the VF graph means the point it is over, and a drag asks
 // for whole clock steps that lead back to the start clock.
 // 15412: one field or one drag is one undo step, the oldest goes first.
+// 15414: names of the profile slots.
 // 15413: five minutes of values, no line across a gap, noise does not fill the row.
 
 #include "editor_undo_policy.h"
 #include "graph_interaction_policy.h"
+#include "profile_name_policy.h"
 #include "sensor_history_policy.h"
 
 int run_graph_interaction_tests() {
@@ -75,5 +77,18 @@ int run_graph_interaction_tests() {
         sensor_history_x(newest, newest - SENSOR_HISTORY_SPAN_MS, 10, 300) != 10) return 15413;
     // A clock that went back starts over.
     if (!sensor_history_add(history, sample(5, 50, true)) || history.count != 1) return 15413;
+
+    // Trimmed, one line, no separator of a status text, no quotes the file drops.
+    if (profile_name_clean("  Leise \t") != "Leise" || profile_name_clean("\"Spiele\"") != "Spiele" ||
+        profile_name_clean("a|b\nc") != "a/b c" || !profile_name_clean(" \" ' ").empty()) return 15414;
+    // Cut between characters, never inside one; broken bytes are left out.
+    std::string umlauts;
+    for (int i = 0; i < 30; ++i) umlauts += "\xC3\xBC";
+    if (profile_name_clean(umlauts).size() != 2 * PROFILE_NAME_MAX_CHARS || profile_name_clean("a\xC3") != "a" ||
+        profile_name_clean("\xFF" "b") != "b") return 15414;
+    if (profile_name_label(2, "") != "Slot 2" || profile_name_label(2, "Leise") != "2 \xC2\xB7 Leise" ||
+        profile_name_list_label(3, "", true) != "Slot 3 - Saved" || profile_name_list_label(3, "", false) != "Slot 3 - Empty" ||
+        profile_name_list_label(3, "X", true) != "3 \xC2\xB7 X" ||
+        profile_name_list_label(3, "X", false) != "3 \xC2\xB7 X - Empty") return 15414;
     return 0;
 }

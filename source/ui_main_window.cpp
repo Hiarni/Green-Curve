@@ -296,6 +296,7 @@ static GC_NOINLINE bool handle_main_window_profile_clear() {
         write_error_report_log_for_user_failure("Startup task update failed after profile clear", err[0] ? err : "Unknown error");
         gc_message_box(g_app.hMainWnd, err[0] ? err : "Failed to update startup task after profile clear", "Green Curve", MB_OK | MB_ICONWARNING);
     }
+    if (!profile_name(slot).empty()) profile_name_save(slot, "");  // the name goes with what it named
     refresh_profile_controls_from_config();
     update_background_service_controls();
     char cleared[160];
@@ -577,6 +578,8 @@ static GC_NOINLINE bool handle_main_window_command(HWND hwnd, WPARAM wParam) {
         update_profile_action_buttons();
         update_tray_icon();
         set_profile_status_text("Selected slot %d for save/load actions.", slot);
+    } else if (LOWORD(wParam) == PROFILE_NAME_BTN_ID) {
+        gui_profile_name_begin(selected_profile_slot_from_combo());
     } else if (LOWORD(wParam) == PROFILE_LOAD_ID) {
         gui_profile_load_command();
     } else if (LOWORD(wParam) == PROFILE_SAVE_ID) {

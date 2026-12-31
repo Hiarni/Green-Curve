@@ -67,6 +67,15 @@ static void ensure_tray_profile_cache() {
         g_app.trayProfileCacheProfilePart,
         ARRAY_COUNT(g_app.trayProfileCacheProfilePart),
         appliedSlot, kind, sourceSlot, CONFIG_NUM_SLOTS);
+    // The slot the text names, by the name the user gave it.
+    char numbered[32] = {};
+    for (int slot = 1; slot <= CONFIG_NUM_SLOTS; ++slot) {
+        StringCchPrintfA(numbered, ARRAY_COUNT(numbered), "Profile %d", slot);
+        if (strcmp(g_app.trayProfileCacheProfilePart, numbered) != 0 || profile_name(slot).empty()) continue;
+        StringCchCopyA(g_app.trayProfileCacheProfilePart, ARRAY_COUNT(g_app.trayProfileCacheProfilePart),
+            profile_name_label(slot, profile_name(slot)).c_str());
+        break;
+    }
     debug_log_on_change("tray profile: applied slot=%d source=%u sourceSlot=%d authoritative=%d -> \"%s\"\n",
         appliedSlot, (unsigned int)g_app.serviceActiveProfileSource, sourceSlot,
         g_app.serviceSnapshotAuthoritative ? 1 : 0,
@@ -134,7 +143,7 @@ static void build_tray_tooltip_base(char* tip, size_t tipSize) {
 // gc_update_compose_tray_tooltip() for why that inversion is deliberate.
 static void build_tray_tooltip(char* tip, size_t tipSize) {
     if (!tip || tipSize == 0) return;
-    char base[128] = {};
+    char base[256] = {};
     build_tray_tooltip_base(base, ARRAY_COUNT(base));
 
     char suffix[64] = {};

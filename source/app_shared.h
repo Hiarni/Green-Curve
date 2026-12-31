@@ -291,8 +291,9 @@ void init_dpi();
 #define FAN_CURVE_BTN_ID    2033
 #define XBAR_ADVANCED_BTN_ID 2036
 #define UNDO_BTN_ID         2035
-#define LANGUAGE_COMBO_ID   2048
-#define LANGUAGE_LABEL_ID   2049
+#define LANGUAGE_COMBO_ID   2055
+#define LANGUAGE_LABEL_ID   2056
+#define PROFILE_NAME_BTN_ID 2057
 #define GPU_OFFSET_EXCLUDE_LOW_EDIT_ID 2034
 // 2036 and 2038 were the STATIC captions next to the two checkboxes below. Both
 // captions now live inside their own BUTTON (F-CHECKBOX-HIT), so the ids are
@@ -426,6 +427,7 @@ struct AppData {
     HWND hLanguageLabel;
     HWND hLanguageCombo;
     HWND hProfileCombo;
+    HWND hProfileNameBtn;
     HWND hProfileLoadBtn;
     HWND hProfileSaveBtn;
     HWND hProfileClearBtn;
@@ -853,8 +855,8 @@ struct AppData {
     bool trayProfileCacheValid;
     bool trayLastRenderedValid;
     int trayLastRenderedState;
-    char trayProfileCacheProfilePart[64];
-    char trayLastRenderedTip[128];
+    char trayProfileCacheProfilePart[128];
+    char trayLastRenderedTip[256];
     // GcUpdateAlert last PAINTED onto the Updates button, held as an int so
     // this header does not have to order itself against the enum's definition.
     // The button is owner-drawn and stores no state of its own, so the only way

@@ -1,5 +1,15 @@
 # Config and Profiles
 
+## Slot names (2026-12-31)
+
+- `config.ini [profile_names] slotN`, set with the "..." button beside the
+  profile list (`gui_profile_name_dialog.cpp`). Cleaning, length (24
+  characters) and labels are pure (`profile_name_policy.h`).
+- A name is only shown. Files, logs, requests and exports keep the slot number;
+  the shared bank has no names. Clearing a slot drops its name.
+- The translator never translates a name (`Translator::keep`), and lists take
+  UTF-8 through `ui_combo_add`.
+
 ## Linux TUI loaded-slot verdict and unsaved-edit baseline (2026-12-07)
 
 Source anchors: `source/linux_tui_draft_origin.h` (`tui_draft_dirty()`,

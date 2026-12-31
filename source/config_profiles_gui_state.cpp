@@ -270,9 +270,10 @@ static void update_profile_state_label() {
     else if (isAppLaunch) StringCchCopyA(roles, ARRAY_COUNT(roles), " | app start");
     else if (isLogon) StringCchCopyA(roles, ARRAY_COUNT(roles), " | logon");
 
-    char text[128] = {};
-    StringCchPrintfA(text, ARRAY_COUNT(text), "Slot %d is %s%s", slot,
-        saved ? "saved" : "empty", roles);
+    char text[256] = {};
+    const std::string name = profile_name(slot);
+    if (name.empty()) StringCchPrintfA(text, ARRAY_COUNT(text), "Slot %d is %s%s", slot, saved ? "saved" : "empty", roles);
+    else StringCchPrintfA(text, ARRAY_COUNT(text), "\"%s\" is %s%s", name.c_str(), saved ? "saved" : "empty", roles);
     ui_text_set(g_app.hProfileStateLabel, text);
 }
 
@@ -353,6 +354,7 @@ static void update_profile_action_buttons() {
         saved && profileEdit && !captureOpen);
     gui_set_window_enabled_if_changed(g_app.hProfileSaveBtn, localEdit && profileEdit);
     gui_set_window_enabled_if_changed(g_app.hProfileCombo, localEdit);
+    gui_set_window_enabled_if_changed(g_app.hProfileNameBtn, localEdit);
     gui_set_window_enabled_if_changed(g_app.hAutoProfilesBtn, localEdit);
     // Re-asserted from the cached count with the SAME expression its owner
     // (update_share_all_users_check_state) uses.  That function runs after this

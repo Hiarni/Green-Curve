@@ -71,6 +71,11 @@ inline std::string ui_text_shown_ansi(const char* english) {
         : ui_text_narrow(CP_ACP, ui_text_shown(english).c_str());
 }
 
+// An entry in UTF-8: a name typed by the user does not depend on the code page.
+inline LRESULT ui_combo_add(HWND combo, const char* english) {
+    return SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)ui_text_widen_source(english ? english : "").c_str());
+}
+
 // Lists keep their English entries; the painter asks here.
 inline std::wstring ui_combo_item_shown(HWND combo, int index) {
     const LRESULT length = index < 0 ? CB_ERR : SendMessageW(combo, CB_GETLBTEXTLEN, (WPARAM)index, 0);

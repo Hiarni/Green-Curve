@@ -269,23 +269,24 @@ static void update_tray_icon() {
     int state = gui_apply_in_flight_tray_icon_state(tray_apply_in_flight(),
         hasCustomOc, hasCustomFan);
     g_app.trayIconState = state;
-    char tip[128] = {};
+    char tip[256] = {};
     build_tray_tooltip(tip, sizeof(tip));
-    StringCchCopyA(tip, ARRAY_COUNT(tip), ui_text_shown_ansi(tip).c_str());
+    // UTF-8: a profile name need not exist in the code page.
+    StringCchCopyA(tip, ARRAY_COUNT(tip), ui_text_shown_utf8(tip).c_str());
     if (!g_app.trayIconAdded) return;
     if (g_app.trayLastRenderedValid &&
         g_app.trayLastRenderedState == state &&
         strcmp(g_app.trayLastRenderedTip, tip) == 0) {
         return;
     }
-    NOTIFYICONDATAA nid = {};
+    NOTIFYICONDATAW nid = {};
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_app.hMainWnd;
     nid.uID = 1;
     nid.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     nid.hIcon = g_app.trayIcons[state] ? g_app.trayIcons[state] : LoadIcon(nullptr, IDI_APPLICATION);
-    StringCchCopyA(nid.szTip, ARRAY_COUNT(nid.szTip), tip);
-    if (Shell_NotifyIconA(NIM_MODIFY, &nid)) {
+    StringCchCopyW(nid.szTip, ARRAY_COUNT(nid.szTip), ui_text_widen_source(tip).c_str());
+    if (Shell_NotifyIconW(NIM_MODIFY, &nid)) {
         g_app.trayLastRenderedValid = true;
         g_app.trayLastRenderedState = state;
         StringCchCopyA(g_app.trayLastRenderedTip, ARRAY_COUNT(g_app.trayLastRenderedTip), tip);
@@ -396,11 +397,14 @@ static HMENU build_auto_profile_menu() {
         sync_applied_profile_from_service_metadata();
     }
 #endif
+    profile_names_load();
     int activeSlot = auto_profile_active_slot();
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
         bool saved = is_profile_slot_saved(g_app.configPath, s);
-        char label[48] = {};
-        StringCchPrintfA(label, ARRAY_COUNT(label), "Apply Slot %d%s", s, saved ? "" : " (empty)");
+        char label[160] = {};
+        const std::string name = profile_name(s);
+        if (name.empty()) StringCchPrintfA(label, ARRAY_COUNT(label), "Apply Slot %d%s", s, saved ? "" : " (empty)");
+        else StringCchPrintfA(label, ARRAY_COUNT(label), "Apply %s%s", profile_name_label(s, name).c_str(), saved ? "" : " (empty)");
         UINT flags = MF_STRING;
         if (!saved) flags |= MF_GRAYED;
         if (s == activeSlot) flags |= MF_CHECKED;

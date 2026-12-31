@@ -442,6 +442,7 @@ static void main_layout_place_controls(
     const int leftEnd = profiles.right - inset, rightEnd = atStart.right - inset;
     main_layout_move(&batch, g_app.hProfileLabel, left, plan.profileY + dp(4), dp(76), dp(18));
     main_layout_move(&batch, g_app.hProfileCombo, left + dp(80), plan.profileY, dp(160), comboDropH);
+    main_layout_move(&batch, g_app.hProfileNameBtn, left + dp(246), plan.profileY, dp(28), smallH);
     HWND profileButtons[] = { g_app.hProfileLoadBtn, g_app.hProfileSaveBtn, g_app.hProfileClearBtn };
     for (int i = 0; i < 3; ++i)
         main_layout_move(&batch, profileButtons[i],

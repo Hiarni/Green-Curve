@@ -534,6 +534,9 @@ static bool gui_has_pending_curve_or_lock_edits() {
 static bool gui_has_pending_global_edits() {
     return g_app.guiStateDirty;
 }
+#include "profile_name_policy.h"
+static bool is_profile_slot_saved(const char* path, int slot);
+#include "config_profile_names.cpp"
 #include "tray_presentation.cpp"
 static int clamp_percent(int value) {
     if (value < 0) return 0;

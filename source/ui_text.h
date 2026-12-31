@@ -87,6 +87,8 @@ public:
     Translator(const Entry* entries, size_t count) : entries_(entries), count_(count) {}
     void set(Language language) { language_ = language; shown_.clear(); }
     Language language() const { return language_; }
+    // Words of the user, never translated.
+    void keep(const std::vector<std::string>& words) { kept_ = words; shown_.clear(); }
 
     std::string operator()(const std::string& text) const {
         if (language_ == ENGLISH || text.find_first_of(kLetters) == std::string::npos) return text;
@@ -103,6 +105,7 @@ private:
     // A text put together from several: line by line, then part by part.
     std::string translate(const std::string& text, int depth) const {
         std::string out;
+        for (const std::string& word : kept_) if (!word.empty() && word == text) return text;
         if (depth > kMaxDepth || whole(text, &out, depth)) return depth > kMaxDepth ? text : out;
         for (const char* mark : { " ", "[x] ", "[ ] " })
             if (text.compare(0, strlen(mark), mark) == 0) return mark + translate(text.substr(strlen(mark)), depth);
@@ -151,6 +154,7 @@ private:
     const Entry* entries_;
     size_t count_;
     Language language_ = ENGLISH;
+    std::vector<std::string> kept_;
     mutable std::unordered_map<std::string, std::string> shown_;
 };
 

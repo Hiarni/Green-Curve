@@ -691,7 +691,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
         g_app.hMainWnd, (HMENU)(INT_PTR)PROFILE_COMBO_ID, hInstance, nullptr
     );
     SendMessageA(g_app.hProfileCombo, CB_SETCURSEL, (WPARAM)(CONFIG_DEFAULT_SLOT - 1), 0);
-
+    create_profile_name_button(g_app.hMainWnd, hInstance);
     g_app.hProfileLabel = ui_create_window(
         0, "STATIC", "Profile slot:",
         WS_CHILD | WS_VISIBLE | SS_LEFT,

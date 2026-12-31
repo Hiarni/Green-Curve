@@ -60,8 +60,10 @@ static void update_share_all_users_check_state() {
         if (sel < 0 || sel > CONFIG_NUM_SLOTS - 1) sel = CONFIG_DEFAULT_SLOT - 1;
         slot = sel + 1;
         bool shared = is_machine_profile_slot_saved(slot) && g_app.machineLogonSlotCache == slot;
-        char label[64] = {};
-        StringCchPrintfA(label, ARRAY_COUNT(label), "Share slot %d with all users", slot);
+        char label[160] = {};
+        const std::string name = profile_name(slot);
+        if (name.empty()) StringCchPrintfA(label, ARRAY_COUNT(label), "Share slot %d with all users", slot);
+        else StringCchPrintfA(label, ARRAY_COUNT(label), "Share \"%s\" with all users", name.c_str());
         bool changed = gui_set_window_text_if_changed(
             g_app.hShareAllUsersCheck, label);
         // Keep the clickable rectangle on the caption after a slot change
@@ -219,6 +221,7 @@ static void handle_share_all_users_toggle() {
 // would leave the combo (and so Save/Clear) on a different slot than the editor.
 static void refresh_profile_controls_selecting(int selectedOverride) {
     if (!g_app.hProfileCombo) return;
+    profile_names_load();
     g_app.profileSlotCacheValid = false;
     refresh_machine_logon_slot_cache();
     int selectedSlot = selectedOverride >= 1 && selectedOverride <= CONFIG_NUM_SLOTS
@@ -236,10 +239,7 @@ static void refresh_profile_controls_selecting(int selectedOverride) {
     SendMessageA(g_app.hProfileCombo, WM_SETREDRAW, FALSE, 0);
     SendMessageA(g_app.hProfileCombo, CB_RESETCONTENT, 0, 0);
     for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-        char label[32] = {};
-        StringCchPrintfA(label, ARRAY_COUNT(label), "Slot %d - %s", s,
-            is_profile_slot_saved(g_app.configPath, s) ? "Saved" : "Empty");
-        SendMessageA(g_app.hProfileCombo, CB_ADDSTRING, 0, (LPARAM)label);
+        ui_combo_add(g_app.hProfileCombo, profile_slot_list_label(s).c_str());
     }
     SendMessageA(g_app.hProfileCombo, CB_SETDROPPEDWIDTH, (WPARAM)dp(170), 0);
 
@@ -248,10 +248,7 @@ static void refresh_profile_controls_selecting(int selectedOverride) {
         SendMessageA(g_app.hAppLaunchCombo, CB_RESETCONTENT, 0, 0);
         SendMessageA(g_app.hAppLaunchCombo, CB_ADDSTRING, 0, (LPARAM)"Disabled");
         for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-            char label[32] = {};
-            StringCchPrintfA(label, ARRAY_COUNT(label), "Slot %d - %s", s,
-                is_profile_slot_saved(g_app.configPath, s) ? "Saved" : "Empty");
-            SendMessageA(g_app.hAppLaunchCombo, CB_ADDSTRING, 0, (LPARAM)label);
+            ui_combo_add(g_app.hAppLaunchCombo, profile_slot_list_label(s).c_str());
         }
         SendMessageA(g_app.hAppLaunchCombo, CB_SETDROPPEDWIDTH, (WPARAM)dp(180), 0);
     }
@@ -288,10 +285,7 @@ static void refresh_profile_controls_selecting(int selectedOverride) {
 
         if (!restrictedShared) {
             for (int s = 1; s <= CONFIG_NUM_SLOTS; s++) {
-                char label[40] = {};
-                StringCchPrintfA(label, ARRAY_COUNT(label), "Slot %d - %s", s,
-                    is_profile_slot_saved(g_app.configPath, s) ? "Saved" : "Empty");
-                SendMessageA(g_app.hLogonCombo, CB_ADDSTRING, 0, (LPARAM)label);
+                ui_combo_add(g_app.hLogonCombo, profile_slot_list_label(s).c_str());
                 SendMessageA(g_app.hLogonCombo, CB_SETITEMDATA, (WPARAM)comboIndex, (LPARAM)s);
                 if (logonSharedSlot == 0 && logonSlot == s) logonSelIndex = comboIndex;
                 comboIndex++;
