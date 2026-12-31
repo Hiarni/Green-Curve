@@ -178,11 +178,8 @@ ConfigSectionCommitFn g_configSectionCommit = nullptr;
 static bool write_config_value_locked(const char* path, const char* section, const char* key, const char* value) {
     if (!g_configSectionCommit) return gc_WritePrivateProfileStringUtf8(section, key, value, path) != FALSE;
     std::string text;
-    char why[256] = {};
-    if (!config_profile_text::read_for_rewrite(path, text, why, sizeof(why))) {
-        debug_log("config write: %s in %s not stored: %s\n", key, section, why);
-        return false;
-    }
+    // The callers report a value that was not stored.
+    if (!config_profile_text::read_for_rewrite(path, text, nullptr, 0)) return false;
     return g_configSectionCommit(path, section,
         config_profile_text::section_with_value(text, section, key, value).c_str());
 }
