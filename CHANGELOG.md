@@ -16,6 +16,7 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, die Update-Funk
 ### Behoben
 
 - **Lüfter nach fehlgeschlagenem Anwenden:** Nimmt der Treiber den Lüfter nicht zurück, läuft er jetzt mit 100 % und die Meldung sagt es, statt bei der letzten Handdrehzahl zu bleiben.
+- **Lüfter nach abgelehntem Anwenden:** Eine laufende Lüfterkurve regelt weiter, wenn das Anwenden vor der ersten Änderung stoppt, und während eines Updates läuft der Lüfter mit 100 %, falls der Treiber ihn nicht übernimmt.
 - **Erreichbarkeit des Dienstes:** Ein Programm, das sich verbindet und sofort wieder geht, kostet den Dienst keinen Verbindungsplatz mehr.
 - **Update-Einstellungen:** Sie werden in einem Schritt gespeichert, eine Unterbrechung hinterlässt nichts Halbes, und ein Fehler wird gemeldet.
 - **Profile speichern:** Sehr große Abschnitte anderer Profile bleiben vollständig erhalten, sonst bricht das Speichern mit einer Meldung ab.

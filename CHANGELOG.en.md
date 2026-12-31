@@ -41,6 +41,7 @@ Reliability and security fixes for the background service, the updater and the L
 ### Fixed
 
 - **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.
+- **Fan after a refused Apply:** a running fan curve keeps regulating when an Apply stops before it changes anything, and during an update the fan runs at 100% if the driver does not take it back.
 - **Service availability:** a program that connects and leaves at once no longer costs the service a connection slot.
 - **Update settings:** they are written in one step, so an interruption cannot leave them half saved, and a failed save is reported.
 - **Saving profiles:** very large sections of other profiles are carried over completely, or the save stops with an error.

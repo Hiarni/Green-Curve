@@ -306,10 +306,12 @@ static bool service_apply_desired_settings(const DesiredSettings* desired, bool 
         // tell a refusal that wrote nothing (the previous profile is still in
         // force) from a failed write.  Its callers can: every one of them
         // (pipe APPLY, lifecycle logon/standby/driver restore) calls
-        // service_disable_automatic_restore() when `hardwareWriteAttempted`
-        // is set, which retires this intent, its profile identity and the
-        // restart snapshot written below -- the rollback has returned the GPU
-        // to safe defaults, so the previous profile is no longer what runs.
+        // service_disable_automatic_restore_keeping_fan() when
+        // `hardwareWriteAttempted` is set, which retires this intent, its
+        // profile identity and the restart snapshot written below -- the
+        // rollback has returned the GPU to safe defaults, so the previous
+        // profile is no longer what runs.  Only a fan runtime that no rollback
+        // stopped stays owned.
         // (The earlier "RC3" rationale here, keeping the intent so a later
         // recovery could replay it, no longer holds: a failed write latches
         // the automatic-restore lockout, and nothing replays past it.)

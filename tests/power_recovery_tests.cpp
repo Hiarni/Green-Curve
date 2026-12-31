@@ -190,6 +190,16 @@ static int run_fan_handback_tests() {
     fanAutoFails = fanManualFails = true;
     apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
     if (!std::strstr(message, "check GPU cooling now")) return 15004;
+    // A long driver detail is shortened; the fan warning at the end is not.
+    for (size_t length : {(size_t)300, (size_t)400, (size_t)511}) {
+        char reason[512] = {};
+        std::memset(reason, 'x', length);
+        curve_running();
+        fanAutoFails = true;
+        apply_recover_clock_failure(ceiling, reason, message, sizeof(message));
+        if (std::strncmp(message, "xxxx", 4) || !std::strstr(message, "run Reset.") ||
+            !std::strstr(message, "Recovery")) return 15005;
+    }
     return 0;
 }
 

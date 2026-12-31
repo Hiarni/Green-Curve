@@ -367,7 +367,7 @@ switch (request->command) {
             lockoutEvent.type = SERVICE_LIFECYCLE_EVENT_LOCKOUT;
             service_lifecycle_reduce_locked(&lockoutEvent);
             LeaveCriticalSection(&g_appLock);
-            service_disable_automatic_restore(SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
+            service_disable_automatic_restore_keeping_fan(SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
                 explicitUserApply
                     ? "explicit apply hardware write did not complete"
                     : "automatic apply hardware write did not complete");

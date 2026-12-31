@@ -156,6 +156,13 @@ static bool app_fan_control_known_absent() {
 }
 static bool live_fan_policy_readback_complete() { return resetFanPolicyComplete; }
 static bool live_fan_policy_readback_unsupported() { return resetFanPolicyUnsupported; }
+static DWORD disabledReason;
+static int disabledCalls, disabledKeepingFan;
+static void service_disable_automatic_restore(DWORD reason, const char*, bool keepRunningFan) {
+    disabledReason = reason;
+    ++disabledCalls;
+    disabledKeepingFan = keepRunningFan ? 1 : 0;
+}
 #include "main_service_reset_fan.h"
 
 static void reset(bool service) {
@@ -349,6 +356,32 @@ static int run_stall_cases() {
     g_app.fanFixedRuntimeActive = false;
     tick_until(200000, 1000);
     if (fanReads) return 12879;
+    return 0;
+}
+
+// A failed write must never leave a manual duty that nothing regulates.
+static int run_failed_write_fan_cases() {
+    reset(true);
+    own_running_curve(true);
+    disabledCalls = 0;
+    service_disable_automatic_restore_keeping_fan(7, "refused before the first write");
+    if (disabledCalls != 1 || disabledReason != 7 || !disabledKeepingFan ||
+        !g_app.fanCurveRuntimeActive || runtimeStops || !g_serviceHasActiveDesired ||
+        !g_serviceActiveDesired.hasFan || g_serviceActiveDesired.hasPowerLimit ||
+        g_serviceActiveDesired.fanMode != FAN_MODE_CURVE ||
+        g_serviceActiveProfileSource != SERVICE_PROFILE_SOURCE_NONE ||
+        g_serviceActiveProfileSlot) return 15090;
+    // After a rollback no runtime is left, so nothing is retained.
+    reset(true);
+    service_disable_automatic_restore_keeping_fan(7, "rolled back");
+    if (disabledCalls != 2 || disabledKeepingFan || g_serviceHasActiveDesired) return 15091;
+    g_app.activeFanMode = FAN_MODE_CURVE;
+    if (!service_force_emergency_fan("test:", "refused") || manualWrites != 1 ||
+        lastManualPct != FAN_RUNTIME_EMERGENCY_PERCENT || g_app.fanIsAuto ||
+        g_app.activeFanMode != FAN_MODE_FIXED ||
+        g_app.activeFanFixedPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15092;
+    emergencyRefused = true;
+    if (service_force_emergency_fan("test:", "refused")) return 15093;
     return 0;
 }
 
@@ -595,6 +628,7 @@ static int run_standby_stash_cases() {
 
 static int run() {
     if (int failure = run_reset_handoff_cases()) return failure;
+    if (int failure = run_failed_write_fan_cases()) return failure;
     InitializeCriticalSection(&g_appLock);
     // Repeated failures in the service: the driver takes the fan back, the
     // owned intent stops claiming the curve, and the clients get a record.

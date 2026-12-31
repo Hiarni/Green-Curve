@@ -42,6 +42,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **Fan ownership after a failed write:** an Apply refused before its rollback
+  keeps the live fan runtime (and only the fan intent), the update handback
+  forces 100% when Auto is not confirmed, and long failure reasons are shortened
+  so the fan warning always reaches the client (15005, 15090-15093).
 - **Two languages:** the English changelog moved to `CHANGELOG.en.md` (still the
   source of the release page), `CHANGELOG.md` is German; archives, packages and
   the installer payload carry `README.en.md` beside `README.md`.

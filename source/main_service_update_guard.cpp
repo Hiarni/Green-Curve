@@ -9,6 +9,7 @@
 // so a queued APPLY cannot begin between the updater's check and CreateProcess.
 
 #include "update_install_fan_policy.h"
+#include "main_service_reset_fan.h"
 
 static volatile LONG g_serviceUpdateInstallReserved = 0;
 
@@ -77,16 +78,21 @@ static void service_update_hand_fans_to_driver_for_install() {
     stop_fan_curve_runtime(true);
     char fanDetail[128] = {};
     bool readOk = nvml_read_fans(fanDetail, sizeof(fanDetail));
+    const bool handedBack = g_app.fanIsAuto;
+    // The reservation blocks the fan pulse, so nothing would raise a duty the
+    // driver did not take over.
+    const bool forced = !handedBack &&
+        service_force_emergency_fan("update install:", fanDetail);
     populate_control_state(&g_serviceControlState);
     g_serviceControlStateValid = true;
     debug_log("update install: handed the %s fan runtime (fixed=%d%%) to driver auto for the"
               " install; readback=%d driverAuto=%d%s%s\n",
         update_install_fan_runtime_name(g_updateInstallFanHandback.runtime),
         g_updateInstallFanHandback.fixedPercent, readOk ? 1 : 0,
-        g_app.fanIsAuto ? 1 : 0, fanDetail[0] ? " detail=" : "", fanDetail);
-    if (!g_app.fanIsAuto) {
-        debug_log("update install: WARNING driver auto fan could not be confirmed; the last"
-                  " manual duty may persist until setup stops the service\n");
+        handedBack ? 1 : 0, fanDetail[0] ? " detail=" : "", fanDetail);
+    if (!handedBack && !forced) {
+        debug_log("update install: WARNING neither driver auto nor maximum fan could be set; the"
+                  " last manual duty may persist until setup stops the service\n");
     }
 }
 

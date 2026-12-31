@@ -480,7 +480,7 @@ service_watchdog_loop:
                     lifecycleState,
                     lifecycleState == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS);
                 lock_service_runtime();
-                service_disable_automatic_restore(
+                service_disable_automatic_restore_keeping_fan(
                     SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
                     "long-lived lifecycle worker terminated unexpectedly");
                 unlock_service_runtime();

@@ -36,6 +36,22 @@ static bool service_reset_fan_to_driver(char* detail, size_t detailSize) {
     return true;
 }
 
+// A driver that would not take the fan back leaves it at its last manual duty
+// with no runtime raising it: force maximum cooling instead.
+static bool service_force_emergency_fan(const char* context, const char* autoDetail) {
+    char emergencyDetail[192] = {};
+    const bool emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT,
+        nullptr, emergencyDetail, sizeof(emergencyDetail));
+    if (emergencyOk) {
+        g_app.fanIsAuto = false;
+        g_app.activeFanMode = FAN_MODE_FIXED;
+        g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
+    }
+    debug_log("%s fan Auto failed (%s); emergency %d%% ok=%d (%s)\n", context,
+        autoDetail, FAN_RUNTIME_EMERGENCY_PERCENT, emergencyOk ? 1 : 0, emergencyDetail);
+    return emergencyOk;
+}
+
 // Called with the runtime lock after the pipe workers have drained. Cooling
 // handback is independent of the clock Reset and its VF preflight.
 static bool service_shutdown_owned_fan() {
@@ -44,12 +60,7 @@ static bool service_shutdown_owned_fan() {
         return true;
     char fanDetail[192] = {};
     if (service_reset_fan_to_driver(fanDetail, sizeof(fanDetail))) return true;
-    char emergencyDetail[192] = {};
-    const bool emergencyOk = nvml_set_fan_manual(FAN_RUNTIME_EMERGENCY_PERCENT,
-        nullptr, emergencyDetail, sizeof(emergencyDetail));
-    debug_log("service_main: shutdown fan Auto failed (%s); emergency %d%% ok=%d (%s)\n",
-        fanDetail, FAN_RUNTIME_EMERGENCY_PERCENT, emergencyOk ? 1 : 0, emergencyDetail);
-    return emergencyOk;
+    return service_force_emergency_fan("service_main: shutdown", fanDetail);
 }
 
 static void service_reset_retain_owned_fan(int fanMode, int fanPercent, const FanCurveConfig* fanCurve) {
@@ -69,4 +80,20 @@ static void service_reset_retain_running_fan() {
     service_reset_retain_owned_fan(
         g_app.fanCurveRuntimeActive ? FAN_MODE_CURVE : FAN_MODE_FIXED,
         g_app.activeFanFixedPercent, &g_app.activeFanCurve);
+}
+
+// A failed write retires the clock intent and its profile identity.  An Apply
+// that stopped before its rollback still has a live fan runtime: keep that and
+// only that, because retiring it too would leave the duty unregulated.
+static void service_disable_automatic_restore_keeping_fan(DWORD lockoutReason,
+    const char* context) {
+    const bool fanRunning = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
+    if (fanRunning) {
+        service_reset_retain_running_fan();
+        g_serviceActiveProfileSource = SERVICE_PROFILE_SOURCE_NONE;
+        g_serviceActiveProfileSlot = 0;
+        debug_log("automatic restore: failed write left the %s fan runtime live; keeping it\n",
+            g_app.fanCurveRuntimeActive ? "curve" : "fixed");
+    }
+    service_disable_automatic_restore(lockoutReason, context, fanRunning);
 }

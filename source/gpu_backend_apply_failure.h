@@ -68,6 +68,25 @@ static bool apply_plan_mem_offset_write(const AppState& app, int targetMemkHz) {
 
 // All prerequisite failures leave normal finalization immediately. Recovery
 // owns the only permitted release; scope destruction cannot release again.
+// The recovery verdict and the fan warning must survive a long driver detail:
+// shorten the reason, never the end of the message.  512 is the size of
+// ServiceResponse::message, which carries it to the clients.
+static void apply_write_recovery_message(char* failure, const char* recoveryText,
+    const char* fanText, char* result, size_t resultSize) {
+    const size_t limit = resultSize < 512 ? resultSize : 512;
+    const size_t reserved = strlen(recoveryText) + strlen(fanText) + 4;  // ". " "." NUL
+    size_t length = strlen(failure);
+    if (reserved + 3 < limit && length > limit - reserved) {
+        length = limit - reserved - 3;
+        while (length > 0 && ((unsigned char)failure[length] & 0xC0) == 0x80) --length;
+        memcpy(failure + length, "...", 4);
+        length += 3;
+    }
+    // Planner refusals are whole sentences; older details are fragments.
+    const char* joint = length > 0 && failure[length - 1] == '.' ? " " : ". ";
+    set_message(result, resultSize, "%s%s%s.%s", failure, joint, recoveryText, fanText);
+}
+
 static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
     const char* reason, char* result, size_t resultSize) {
     char failure[512] = {};
@@ -136,7 +155,6 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
             ? " The driver did not take the fan back, so it was forced to 100%; run Reset."
             : " The driver did not take the fan back and forcing it to 100% failed;"
               " check GPU cooling now and run Reset.";
-    set_message(result, resultSize, "%s%s%s.%s", failure, joint, recoveryText, fanText);
     debug_log("apply prerequisite failed: %s; recovery scalar=%d curve=%d released=%d"
               " memoryAttempted=%d memoryVerified=%d powerAttempted=%d"
               " powerVerified=%d fanAttempted=%d fanVerified=%d fanForcedMax=%d\n",
@@ -145,6 +163,7 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
         recovery.memory.verified, recovery.power.attempted,
         recovery.power.verified, recovery.fan.attempted, recovery.fan.verified,
         recovery.fanForcedToMaximum);
+    apply_write_recovery_message(failure, recoveryText, fanText, result, resultSize);
     return false;
 }
 #endif
