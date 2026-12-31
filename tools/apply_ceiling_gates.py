@@ -1208,7 +1208,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
     # A late handoff can name another LUID than its session: compare again once
     # both name the same logon, before anything is read or written for it.
     require_order_in_operation(_p(ctx, "main_service_lifecycle_apply.cpp"),
-                               "static void service_lifecycle_attempt_logon() {",
+                               "static void service_lifecycle_attempt_logon(",
                                "const bool alreadyServed = service_lifecycle_identity_equal(",
                                "service_resolve_session_config_context(",
                                "a late logon handoff does not overwrite a newer explicit request")
@@ -1223,7 +1223,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "a prepared internal restart wakes only the main thread")
     ctx.forbid_text(_p(ctx, "main.cpp"), "SetEvent(g_serviceStopEvent)",
                     "an internal restart never signals the workers' stop event")
-    require_order_in_operation(service_host_cpp, "service_watchdog_loop:",
+    require_order_in_operation(service_host_cpp, "static void WINAPI service_main(",
                                'service_lock_runtime_for_stop("runtime lock");',
                                "service_internal_restart_was_called_off(",
                                "a called-off restart is decided under the runtime lock")
