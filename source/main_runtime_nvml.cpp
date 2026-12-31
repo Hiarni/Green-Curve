@@ -163,8 +163,11 @@ static bool nvml_read_clock_offsets(char* detail, size_t detailSize) {
     return gpuOk || memOk;
 }
 
-static bool nvml_set_clock_offset_domain(unsigned int domain, int offsetMHz, bool* exactApplied, char* detail, size_t detailSize) {
+// `notSupportedOut`: every setter form is missing or answers NOT_SUPPORTED.
+static bool nvml_set_clock_offset_domain(unsigned int domain, int offsetMHz, bool* exactApplied, char* detail, size_t detailSize,
+                                         bool* notSupportedOut = nullptr) {
     if (exactApplied) *exactApplied = false;
+    if (notSupportedOut) *notSupportedOut = false;
     if (!nvml_ensure_ready()) {
         set_message(detail, detailSize, "NVML not ready");
         return false;
@@ -189,6 +192,7 @@ static bool nvml_set_clock_offset_domain(unsigned int domain, int offsetMHz, boo
         if (r == NVML_SUCCESS) g_app.offsetReadPstate = (int)info.pstate;
     }
 
+    const bool perStateFormAbsent = r == NVML_ERROR_NOT_SUPPORTED;
     if (r != NVML_SUCCESS) {
         if (domain == NVML_CLOCK_GRAPHICS && g_nvml_api.setGpcClkVfOffset) {
             r = g_nvml_api.setGpcClkVfOffset(g_app.nvmlDevice, offsetMHz);
@@ -200,6 +204,7 @@ static bool nvml_set_clock_offset_domain(unsigned int domain, int offsetMHz, boo
     }
 
     if (r != NVML_SUCCESS) {
+        if (notSupportedOut) *notSupportedOut = perStateFormAbsent && r == NVML_ERROR_NOT_SUPPORTED;
         set_message(detail, detailSize, "%s", nvml_err_name(r));
         return false;
     }

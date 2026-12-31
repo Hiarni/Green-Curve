@@ -35,7 +35,7 @@ static bool reset_oc_before_gui_apply(const DesiredSettings* desired,
     const gc_u32 namedSurface = incoming ? incoming : preparedOutgoing;
     if (desired && (desired->hasGpuOffset || preparedOutgoing) &&
         (namedSurface ? !nvapi_set_gpu_offset_precise(0, namedSurface, true)
-            : !vf_curve_global_gpu_offset_supported() && !nvapi_set_gpu_offset(0, true))) {
+            : !vf_curve_global_gpu_offset_supported() && !nvapi_reset_unnamed_gpu_offset())) {
         set_message(result, resultSize, "GPU offset did not reset before curve reset");
         return false;
     }

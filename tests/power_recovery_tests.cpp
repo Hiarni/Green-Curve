@@ -92,6 +92,7 @@ static BOOL WINAPI fixture_create_process(LPCWSTR, LPWSTR,
 
 static bool vf_curve_global_gpu_offset_supported() { return true; }
 static bool nvapi_set_gpu_offset(int, bool = false) { return true; }
+static void apply_recover_owned_advanced_clocks(char*, size_t) {}
 static bool nvapi_reset_graphics_scalar_controls(bool) { return nvapi_set_gpu_offset(0, true); }
 static bool nvapi_verify_graphics_scalar_recovery(bool) { return !g_app.gpuOffsetRecoverySurfaces; }
 static bool nvapi_set_mem_offset(int, bool = false) { return true; }
@@ -349,6 +350,11 @@ static int run() {
     g_app.powerLimitWriteUncertain = true;
     if (nvapi_set_power_limit(150, true) || powerWrites != 0)
         return 7626;
+    // 15264: 251000 of 250000 mW rounds to 100% and is still not the default.
+    initialize();
+    hardwareCurrentmW = 251000;
+    if (!nvml_read_power_limit() || g_app.powerLimitPct != 100) return 15264;
+    if (!rollback_to_safe_defaults().power.verified || hardwareCurrentmW != 250000) return 15264;
     int boundary = run_fan_handback_tests();
     if (!boundary) boundary = run_write_boundary_tests();
     return boundary ? boundary : run_precise_ratio_tests();

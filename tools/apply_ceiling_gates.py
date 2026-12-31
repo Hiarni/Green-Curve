@@ -612,7 +612,7 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
         require_text(_p(ctx, "gpu_backend.cpp"), function + "\n    g_applyScalarShiftEvidence.clear();",
                      "GPU session changes invalidate retained NVML composition evidence")
     require_order_in_operation(
-        _p(ctx, "gpu_backend.cpp"), "static bool nvapi_set_gpu_offset(int offsetkHz, bool forceWrite)",
+        _p(ctx, "gpu_backend.cpp"), "static bool nvapi_set_gpu_offset(int offsetkHz, bool forceWrite, bool* notSupportedOut)",
         "g_applyScalarShiftEvidence.clear();", "bool ok = nvml_set_clock_offset_domain(",
         "a scalar write invalidates old measurement evidence before reaching the driver")
     require_order_in_operation(

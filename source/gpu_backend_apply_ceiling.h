@@ -85,6 +85,8 @@ struct ApplyClockCeilingGuard {
     bool writeAttempted = false;
     ApplyClockCeilingArmResult armResult = APPLY_CEILING_ARM_NOT_NEEDED;
     bool installedGuardRequired = false;
+    // Left standing by an earlier recovery that could not prove the curve.
+    const bool capRetainedBefore = g_app.transitionClockCapActive;
     unsigned int outgoingCeilingMHz = 0;
 
     explicit ApplyClockCeilingGuard(const DesiredSettings* desired, bool releasesCurveCeiling = false,

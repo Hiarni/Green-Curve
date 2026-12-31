@@ -1275,6 +1275,20 @@ The apply flow still proceeds in phases:
    - Fan settings when included
 6. Report per-phase success/failure with details
 
+Ownership at the edges of an Apply (2026-12-31, 15261-15268):
+
+- An Apply lifts a clock cap only when it owns it
+  (`apply_may_lift_clock_cap()`); one it kept is named in the result.
+- The lock markers end with an Apply only when it really ended the lock
+  (`service_apply_ends_lock_markers()`).
+- A failed Apply returns the auxiliary clocks this program set before the
+  rollback of the core domains (`apply_recover_owned_advanced_clocks()`), and
+  says when only a Reset can finish the job.
+- The correction loop leaves the points from a hard lock's anchor on alone.
+- Reset writes the power target only when the live one differs, and returns a
+  GPU offset no request ever named (`nvapi_reset_unnamed_gpu_offset()`). A driver
+  that does not know the call is no failure.
+
 ### Verified VF writer judges only a fresh table (2026-11-19)
 
 Source anchors: `source/gpu_backend_curve_write.h`

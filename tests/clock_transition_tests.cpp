@@ -258,6 +258,7 @@ static ApplyRecoveryResult rollback_to_safe_defaults(){
 #define ARRAY_COUNT(x) (sizeof(x)/sizeof((x)[0]))
 static void StringCchCopyA(char* dst,size_t n,const char* s){std::snprintf(dst,n,"%s",s);}
 static void invalidate_scalar_readbacks(int*){}
+static void apply_recover_owned_advanced_clocks(char*,size_t){}
 static void refresh_global_state(char*,size_t){}
 #include "gpu_backend_apply_failure.h"
 #undef ARRAY_COUNT
@@ -268,6 +269,14 @@ static void refresh_global_state(char*,size_t){}
 static int run(){
  // One explicit F-APPLY-CEILING transaction per scenario; `tx = {}` starts the next.
  LinuxApplyCeilingTransaction tx = {};
+ // A cap left by a failed recovery goes only with a curve this Apply proved;
+ // without one the usual owners release it.
+ CHECK(!apply_may_lift_clock_cap(false,false,true,false)); // fan or power only
+ CHECK(!apply_may_lift_clock_cap(false,true,true,false));  // memory only
+ CHECK(!apply_may_lift_clock_cap(true,false,true,false));  // offset only
+ CHECK(apply_may_lift_clock_cap(true,true,true,true));
+ CHECK(apply_may_lift_clock_cap(true,false,false,false)&&apply_may_lift_clock_cap(false,true,false,false));
+ CHECK(!apply_may_lift_clock_cap(false,false,false,true));
  CHECK(apply_clock_requires_unavailable_scalar_guard(true,true,true,150,0,true,150000));
  CHECK(apply_clock_requires_unavailable_scalar_guard(true,true,true,150,0,false,0));
  CHECK(apply_clock_requires_unavailable_scalar_guard(true,true,true,-100,0,true,0));

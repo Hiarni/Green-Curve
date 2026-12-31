@@ -940,7 +940,7 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
             correction.originalCurvePopulated = originalCurvePopulated;
             gc_bool8 correctionPresent[VF_NUM_POINTS] = {}, correctionOffset[VF_NUM_POINTS] = {};
             apply_bind_correction_curve_intent(&correction, &verifyDesired,
-                correctionPresent, correctionOffset);
+                correctionPresent, correctionOffset, lockMode);
             correction.targetOffsetKHz = targetCurveOffsets;
             if (curveRequest) {
                 curveRequestOk = verify_curve_request(curveVerifyDetail, sizeof(curveVerifyDetail));
@@ -1269,8 +1269,11 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
     // curve has verified, including a VF curve preserved across a VRAM write.
     bool replacesLockDomain =
         service_request_replaces_lock_domain(desired);
-    const bool releasesTransitionCeiling =
-        replacesLockDomain || clockCeiling.armed || g_app.transitionClockCapActive;
+    const bool releasesTransitionCeiling = apply_may_lift_clock_cap(replacesLockDomain,
+        clockCeiling.armed, clockCeiling.capRetainedBefore,
+        desired->resetOcBeforeApply || (curveRequest && curveTouched && curveRequestOk));
+    if (lockMode != LOCK_MODE_HARD && clockCeiling.capRetainedBefore && !releasesTransitionCeiling)
+        apply_note_clock_cap_kept(curveVerifySummary, sizeof(curveVerifySummary));
     if (lockMode != LOCK_MODE_HARD && releasesTransitionCeiling &&
         apply_clock_control_proven_absent(
             g_app.gpuFamily == GPU_FAMILY_PASCAL,
@@ -1281,16 +1284,12 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
                   " retained transition cap exists\n");
     } else if (lockMode != LOCK_MODE_HARD && releasesTransitionCeiling &&
                g_nvml_api.resetGpuLockedClocks) {
-        // CT-02.  The release used to be unconditional on anything except the
-        // lock mode.  Its justifying comment -- "by now the flatten tail is the
-        // ceiling" -- is only true when the flatten tail was actually written
-        // AND verified.  When the curve failed, releasing handed the user the
-        // partially-written raised curve with nothing capping it, which is the
-        // precise shape of the 2026-09-13 incident.
+        // CT-02.  "By now the flatten tail is the ceiling" is only true when
+        // that tail was written AND verified; releasing after a failed curve
+        // would leave a partially written, raised curve with nothing capping it.
         //
-        // curveTouched is part of the test because a request that never wrote
-        // the curve at all has no raised state to protect: releasing a stale
-        // external pin there is correct and is long-standing behaviour.
+        // A request that never wrote the curve keeps curveRequestOk: releasing
+        // a stale external pin there is correct.
         const bool curveStateProvenSafe = failCount == 0 && curveRequestOk;
         if (!curveStateProvenSafe) {
             clockCeiling.retain("the VF curve did not verify; releasing the clamp"
@@ -1456,7 +1455,8 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
             displayedLockMHz,
             lock_mode_name(lockMode),
             desired->lockTracksAnchor ? 1 : 0);
-    } else if (app_is_service_process() && coreFailCount == 0 && (curveTouched || desired->hasGpuOffset || hasCurveEdits)) {
+    } else if (app_is_service_process() && coreFailCount == 0 && (curveTouched || desired->hasGpuOffset || hasCurveEdits) &&
+               service_apply_ends_lock_markers(g_app, replacesLockDomain, clockCeiling.adopted)) {
         service_clear_lock_markers(&g_app);
         debug_log("post-apply lock clear: no lock requested; cleared stale service lock markers\n");
     }

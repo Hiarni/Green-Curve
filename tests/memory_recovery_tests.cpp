@@ -38,7 +38,14 @@ static void Sleep(unsigned long) {}
 static bool nvml_ensure_ready() { return true; }
 static const char* nvml_err_name(int) { return "fixture"; }
 static bool vf_curve_global_gpu_offset_supported() { return vfGlobal; }
-static bool nvapi_set_gpu_offset(int, bool) { ++graphicsLegacyWrites; return !coreFails; }
+static bool graphicsSetterAbsent;
+static bool nvapi_set_gpu_offset(int, bool, bool* notSupportedOut = nullptr) {
+    ++graphicsLegacyWrites;
+    if (notSupportedOut) *notSupportedOut = graphicsSetterAbsent;
+    return !coreFails && !graphicsSetterAbsent;
+}
+static const char* advancedLeftText = "";
+static void apply_recover_owned_advanced_clocks(char* out, size_t size) { std::snprintf(out, size, "%s", advancedLeftText); }
 static bool nvapi_read_curve() { g_app.curve[0].freq_kHz = 2000000; return true; }
 static bool apply_curve_offsets_verified(const int*, const bool*, int) { return !coreFails; }
 static bool nvml_set_clock_offset_domain(unsigned int, int value, bool* exact, char*, size_t) {
@@ -150,7 +157,7 @@ static void initialize(bool canVerifyReset) {
     p0HardwareMHz = p0Writes = 0;
     p0SetFails = p0ReadFails = p0BadMetadata = p0ConservativeRange = false;
     p0ReadFailsAfterSet = false;
-    vfGlobal = true; graphicsLegacyWrites = 0;
+    vfGlobal = true; graphicsLegacyWrites = 0; graphicsSetterAbsent = false; advancedLeftText = "";
     durableGraphicsSurfaces = 0; durableGraphicsStores = 0; durableGraphicsStoreFails = false;
     globalGraphicsClobbersP0 = false;
 }
@@ -552,6 +559,26 @@ static int run() {
     if (!std::strstr(message, "memory defaults") ||
         !std::strstr(message, "clock protection retained") || releases ||
         std::strstr(message, GC_APPLY_RECOVERY_VERIFIED_TEXT)) return 7559;
+    // 15261: a GPU without any scalar setter still gets its VF curve reset;
+    // a refused setter, a claimed surface or a live offset keep blocking.
+    initialize(true);
+    vfGlobal = false; graphicsSetterAbsent = true;
+    recovery = rollback_to_safe_defaults();
+    if (graphicsLegacyWrites != 1 || !recovery.curve.verified || !recovery.gpuOffset.verified ||
+        !recovery.restrictionReleased) return 15261;
+    p0HardwareMHz = 90;
+    if (nvapi_reset_unnamed_gpu_offset()) return 15262;
+    p0HardwareMHz = 0;
+    g_app.gpuOffsetUncertainSurface = CLOCK_OFFSET_SURFACE_GLOBAL;
+    if (nvapi_reset_unnamed_gpu_offset()) return 15262;
+    g_app.gpuOffsetUncertainSurface = 0; graphicsSetterAbsent = false; coreFails = true;
+    if (nvapi_reset_unnamed_gpu_offset()) return 15262;
+    // 15263: advanced clocks that stayed are named, never called "verified".
+    initialize(true);
+    advancedLeftText = " Still not back at default: SYS clock; run Reset.";
+    apply_recover_clock_failure(ceiling, "fixture failure", message, sizeof(message));
+    if (std::strstr(message, GC_APPLY_RECOVERY_VERIFIED_TEXT) ||
+        !std::strstr(message, "restored core clocks. Still not back at default: SYS clock")) return 15263;
     initialize(true);
     setterFails = true;
     if (nvapi_set_mem_offset(1500000, false) || !g_app.memOffsetWriteUncertain) return 7555;

@@ -108,6 +108,17 @@ static int run() {
             p.lockMode != LOCK_MODE_NONE) return 12246;
     }
 
+    // 15268: a memory-only Apply leaves a HARD pin in NVML, so its markers stay
+    // until the pin was released or replaced.
+    {
+        AppLock app = applied_flatten_lock();
+        if (!service_apply_ends_lock_markers(app, false, false)) return 15268;
+        app.appliedLockMode = LOCK_MODE_HARD;
+        if (service_apply_ends_lock_markers(app, false, false) ||
+            !service_apply_ends_lock_markers(app, true, false) ||
+            !service_apply_ends_lock_markers(app, false, true)) return 15268;
+    }
+
     // A Reset that kept a clock restriction keeps the markers: they are what a
     // retried Reset consults to know a restriction may still be active, and
     // the snapshot keeps reporting the lock that is still holding the clocks.

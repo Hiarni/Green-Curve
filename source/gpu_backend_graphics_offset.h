@@ -113,6 +113,21 @@ static bool nvapi_verify_graphics_scalar_recovery(bool retireCoverage) {
     }
     return true;
 }
+// The scalar no named surface claims.  A driver without any setter for it has
+// no scalar to undo; that must not keep the VF curve from being reset.
+static bool nvapi_reset_unnamed_gpu_offset() {
+    bool notSupported = false;
+    if (nvapi_set_gpu_offset(0, true, &notSupported)) return true;
+    if (!notSupported || g_app.gpuOffsetOwnedSurface || g_app.gpuOffsetUncertainSurface ||
+        g_app.gpuOffsetRecoverySurfaces) return false;
+    constexpr gc_u32 surfaces[]{CLOCK_OFFSET_SURFACE_P0, CLOCK_OFFSET_SURFACE_GLOBAL};
+    for (gc_u32 surface : surfaces) {
+        const auto read = nvml_exact_clock_read(g_nvml_api, g_app.nvmlDevice, NVML_CLOCK_GRAPHICS, surface);
+        if (read.valid && read.value != 0) return false;
+    }
+    debug_log("graphics-offset: no setter exists and nothing is offset; continuing with the VF curve\n");
+    return true;
+}
 static bool nvapi_reset_graphics_scalar_controls(bool retireCoverage) {
     const gc_u32 mask = g_app.gpuOffsetRecoverySurfaces |
         graphics_scalar_recovery_bit(g_app.gpuOffsetUncertainSurface) |
@@ -125,6 +140,6 @@ static bool nvapi_reset_graphics_scalar_controls(bool retireCoverage) {
         if (!nvapi_write_named_gpu_offset(0, surface)) return false;
         if (g_app.gpuOffsetOwnedSurface == surface) g_app.gpuOffsetOwnedSurface = 0;
     }
-    if (!vf_curve_global_gpu_offset_supported() && !nvapi_set_gpu_offset(0, true)) return false;
+    if (!vf_curve_global_gpu_offset_supported() && !nvapi_reset_unnamed_gpu_offset()) return false;
     return nvapi_verify_graphics_scalar_recovery(retireCoverage);
 }

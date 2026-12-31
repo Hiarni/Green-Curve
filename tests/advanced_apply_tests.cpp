@@ -4,6 +4,7 @@
 // driver. A failed setter deliberately mutates the live block before failing.
 #include "app_shared.h"
 #include "desired_advanced_domains_policy.h"
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
@@ -13,6 +14,9 @@ static void debug_log(const char*, ...) {}
 static void StringCchCatA(char* out, size_t size, const char* text) {
     const size_t used = std::strlen(out);
     if (used < size) std::snprintf(out + used, size - used, "%s", text);
+}
+static void set_message(char* out, size_t size, const char* fmt, ...) {
+    va_list ap; va_start(ap, fmt); std::vsnprintf(out, size, fmt, ap); va_end(ap);
 }
 #define XBAR_LOG debug_log
 #include "gpu_backend_xbar.h"
@@ -149,6 +153,23 @@ static int run() {
     initialize(); success = failed = recovered = 0; risk = false;
     if (!apply_advanced_clock_transaction(&desired, success, failed, risk,
             detail, sizeof(detail), [&]() { ++recovered; }) || recovered || failed) return 7512;
+    // 15265: a failed Apply returns the offsets an earlier profile left, and
+    // only those; what stays is named.
+    char left[128] = {};
+    initialize();
+    xbar_put_i32(live, freq_field(XBAR_PINNED_SYS_ENTRY_INDEX), 30000);
+    xbar_put_i32(live, freq_field(XBAR_PINNED_VIDEO_ENTRY_INDEX), 123000);
+    apply_recover_owned_advanced_clocks(left, sizeof(left));
+    if (writes || left[0]) return 15265;
+    g_app.appliedAdvancedOwnedSysClk = true;
+    apply_recover_owned_advanced_clocks(left, sizeof(left));
+    if (xbar_get_u32(live, freq_field(XBAR_PINNED_SYS_ENTRY_INDEX)) || left[0] ||
+        xbar_get_u32(live, freq_field(XBAR_PINNED_VIDEO_ENTRY_INDEX)) != 123000 ||
+        g_app.appliedAdvancedOwnedSysClk) return 15265;
+    g_app.appliedAdvancedOwnedSysClk = true;
+    functionsAvailable = false;
+    apply_recover_owned_advanced_clocks(left, sizeof(left));
+    if (!std::strstr(left, "SYS clock") || std::strstr(left, "XBAR")) return 15266;
     return run_portable_field_tests();
 }
 } // namespace advanced_apply_fixture

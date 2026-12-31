@@ -7,11 +7,18 @@
 // Map captured presence onto its offset predicate without assigning sampled
 // MHz or treating the captured offset as a graphics-scalar projection.
 static void apply_bind_correction_curve_intent(ApplyCorrectionRequest* correction,
-    DesiredSettings* desired, gc_bool8* present, gc_bool8* offset) {
+    DesiredSettings* desired, gc_bool8* present, gc_bool8* offset, LockMode lockMode = LOCK_MODE_NONE) {
     for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
         present[ci] = gc_bool8_from_bool(desired_curve_point_present(desired, ci));
         offset[ci] = gc_bool8_from_bool(desired->curvePointCaptured[ci] ||
             desired->curvePointFromGpuOffset[ci]);
+    }
+    // A HARD lock pins the clock through NVML: from the anchor up the points
+    // keep the offsets of the first write.  Only FLATTEN has a floor to repeat.
+    if (correction->hasLock && lockMode == LOCK_MODE_HARD) {
+        correction->hasLock = false;
+        for (int ci = correction->lockCi < 0 ? 0 : correction->lockCi; ci < VF_NUM_POINTS; ++ci)
+            present[ci] = gc_bool8_from_bool(false);
     }
     correction->hasCurvePoint = present;
     correction->curvePointMHz = desired->curvePointMHz;

@@ -22,6 +22,7 @@
 // The caller needs the per-domain outcome, so it is returned rather than
 // logged: "the curve reset failed" and "the cap is gone" must not be two
 // independent facts that nothing correlates.
+#include "reset_live_readback_policy.h"
 static bool app_fan_control_known_absent();  // main_fan_apply.h
 static ApplyRecoveryResult rollback_to_safe_defaults() {
     ApplyRecoveryResult recovery = {};
@@ -60,7 +61,9 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
     // Reset power limit to default. A failed write may have changed hardware
     // while leaving the cached percentage unknown, so use the forced path and
     // retain the last complete surface evidence for its denominator.
-    if (g_app.powerLimitPct != 100 || g_app.powerLimitWriteUncertain) {
+    // The percentage is rounded, so the limit itself has the last word.
+    if (g_app.powerLimitPct != 100 || g_app.powerLimitWriteUncertain ||
+        reset_power_target_differs(g_app.powerLimitCurrentmW, g_app.powerLimitDefaultmW)) {
         recovery.power.attempted = true;
         recovery.power.verified = retry_op(
             [&]() { return nvapi_set_power_limit(100, true); }, 3,

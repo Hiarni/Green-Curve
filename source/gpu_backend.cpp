@@ -540,14 +540,14 @@ static bool nvapi_read_pstates() {
     else if (curveRangeAnyFound) set_curve_offset_range_khz(curveRangeAnyMinkHz, curveRangeAnyMaxkHz);
     return true;
 }
-static bool nvapi_set_gpu_offset(int offsetkHz, bool forceWrite) {
+static bool nvapi_set_gpu_offset(int offsetkHz, bool forceWrite, bool* notSupportedOut) {
     if (!vf_curve_global_gpu_offset_supported()) {
         if (!forceWrite && g_app.readback.gpuOffset && g_app.gpuClockOffsetkHz == offsetkHz) return true;
         g_applyScalarShiftEvidence.clear();
         bool exact = false;
         char detail[128] = {};
         set_last_apply_phase("GPU offset NVML write");
-        bool ok = nvml_set_clock_offset_domain(NVML_CLOCK_GRAPHICS, offsetkHz / 1000, &exact, detail, sizeof(detail));
+        bool ok = nvml_set_clock_offset_domain(NVML_CLOCK_GRAPHICS, offsetkHz / 1000, &exact, detail, sizeof(detail), notSupportedOut);
         if (!ok) return false;
         nvml_read_clock_offsets(detail, sizeof(detail));
         const bool freshGpuMatch = g_app.readback.gpuOffset &&

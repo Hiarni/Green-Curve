@@ -115,6 +115,12 @@ int run_captured_intent_runtime_tests() {
 
     gc_bool8 present[VF_NUM_POINTS]{}, fromOffset[VF_NUM_POINTS]{};
     ApplyCorrectionRequest correction{};
+    // A HARD lock leaves the points from its anchor up out of the correction.
+    correction.hasLock = true; correction.lockCi = 0;
+    apply_bind_correction_curve_intent(&correction, &desired, present, fromOffset, LOCK_MODE_HARD);
+    for (int ci = 0; ci < VF_NUM_POINTS; ++ci) if (present[ci]) return 15267;
+    if (correction.hasLock) return 15267;
+    correction.lockCi = -1;
     apply_bind_correction_curve_intent(&correction, &desired, present, fromOffset);
     if (!present[22] || !present[23] || !fromOffset[22] || !fromOffset[23] ||
         correction.curvePointMHz[22]) return 8058;

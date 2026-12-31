@@ -87,6 +87,18 @@ static void apply_write_recovery_message(char* failure, const char* recoveryText
     set_message(result, resultSize, "%s%s%s.%s", failure, joint, recoveryText, fanText);
 }
 
+// Resets the XBAR, MSVDD, SYS and VIDEO offsets Green Curve wrote and names the
+// ones that stayed (gpu_backend_apply_advanced.h).
+static void apply_recover_owned_advanced_clocks(char* leftText, size_t leftTextSize);
+
+// The user has to know why the clocks stay limited after a successful Apply.
+static void apply_note_clock_cap_kept(char* summary, size_t summarySize) {
+    const size_t used = strlen(summary);
+    if (used < summarySize) set_message(summary + used, summarySize - used,
+        " The clock limit left by an earlier failed Apply is still active; run Reset to remove it.");
+    debug_log("apply: keeping the retained clock cap; this request does not prove the VF curve\n");
+}
+
 static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
     const char* reason, char* result, size_t resultSize) {
     char failure[512] = {};
@@ -106,6 +118,9 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
         }
     }
     ceiling.retain("clock prerequisite failed; recovering under protection");
+    char tail[320] = {};
+    apply_recover_owned_advanced_clocks(tail, sizeof(tail));
+    const bool advancedLeft = tail[0] != 0;
     ApplyRecoveryResult recovery = rollback_to_safe_defaults();
     if (recovery.restrictionReleased) ceiling.adopt("verified recovery released cap");
     invalidate_scalar_readbacks(&g_app.readback);
@@ -145,8 +160,8 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
         }
     } else {
         recoveryText = coreReleased
-            ? GC_APPLY_RECOVERY_VERIFIED_TEXT
-            : "Recovery could not verify core defaults; clock protection retained";
+            ? advancedLeft ? "Recovery restored core clocks" : GC_APPLY_RECOVERY_VERIFIED_TEXT
+            : "Recovery could not verify core defaults; clock protection retained; run Reset";
     }
     // Independent of the clock verdict: a fan the driver would not take back
     // must never hide behind "recovery verified".
@@ -155,15 +170,16 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
             ? " The driver did not take the fan back, so it was forced to 100%; run Reset."
             : " The driver did not take the fan back and forcing it to 100% failed;"
               " check GPU cooling now and run Reset.";
+    set_message(tail + strlen(tail), sizeof(tail) - strlen(tail), "%s", fanText);
     debug_log("apply prerequisite failed: %s; recovery scalar=%d curve=%d released=%d"
               " memoryAttempted=%d memoryVerified=%d powerAttempted=%d"
-              " powerVerified=%d fanAttempted=%d fanVerified=%d fanForcedMax=%d\n",
+              " powerVerified=%d fanAttempted=%d fanVerified=%d fanForcedMax=%d advancedLeft=%d\n",
         failure, recovery.gpuOffset.verified, recovery.curve.verified,
         recovery.restrictionReleased, recovery.memory.attempted,
         recovery.memory.verified, recovery.power.attempted,
         recovery.power.verified, recovery.fan.attempted, recovery.fan.verified,
-        recovery.fanForcedToMaximum);
-    apply_write_recovery_message(failure, recoveryText, fanText, result, resultSize);
+        recovery.fanForcedToMaximum, advancedLeft ? 1 : 0);
+    apply_write_recovery_message(failure, recoveryText, tail, result, resultSize);
     return false;
 }
 #endif

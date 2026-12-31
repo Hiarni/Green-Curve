@@ -196,6 +196,32 @@ static void apply_advanced_clock_domains(const DesiredSettings* desired,
     }
 }
 
+// A failed Apply returns what Green Curve owns: these offsets came from an
+// earlier profile, and with its intent gone nothing else would ever clear them.
+// Offsets of other tools carry no ownership and stay.
+static void apply_recover_owned_advanced_clocks(char* leftText, size_t leftTextSize) {
+    DesiredSettings stock = {};
+    stock.hasXbarOffsetKhz = gc_bool8_from_bool(g_app.appliedAdvancedOwnedXbar);
+    stock.hasXbarMsvddOffsetUv = gc_bool8_from_bool(g_app.appliedAdvancedOwnedMsvdd);
+    stock.hasSysClkOffsetKhz = gc_bool8_from_bool(g_app.appliedAdvancedOwnedSysClk);
+    stock.hasVideoClkOffsetKhz = gc_bool8_from_bool(g_app.appliedAdvancedOwnedVideoClk);
+    if (!stock.hasXbarOffsetKhz && !stock.hasXbarMsvddOffsetUv &&
+        !stock.hasSysClkOffsetKhz && !stock.hasVideoClkOffsetKhz) return;
+    int recovered = 0, failed = 0;
+    bool risk = false;
+    char detail[256] = {};
+    apply_advanced_clock_domains(&stock, false, recovered, failed, risk, detail, sizeof(detail), true);
+    if (failed)
+        set_message(leftText, leftTextSize, " Still not back at default:%s%s%s%s; run Reset.",
+            g_app.appliedAdvancedOwnedXbar ? " XBAR clock" : "",
+            g_app.appliedAdvancedOwnedMsvdd ? " MSVDD voltage" : "",
+            g_app.appliedAdvancedOwnedSysClk ? " SYS clock" : "",
+            g_app.appliedAdvancedOwnedVideoClk ? " VIDEO clock" : "");
+    debug_log("apply recovery: owned advanced clocks xbar=%d msvdd=%d sys=%d video=%d verified=%d failed=%d (%s)\n",
+        stock.hasXbarOffsetKhz, stock.hasXbarMsvddOffsetUv, stock.hasSysClkOffsetKhz,
+        stock.hasVideoClkOffsetKhz, recovered, failed, detail);
+}
+
 // Execute the same boundary in production and hardware-free driver tests.
 // Cleanup includes failed setters: their cached readback may still be stale.
 template<class RecoverCore>

@@ -482,6 +482,15 @@ struct ApplyRecoveryDomain {
     bool verified;
 };
 
+// Which Apply may lift the locked-clock cap.  A cap a failed recovery left
+// behind (`capRetainedBefore`) guards a curve nobody proved: only an Apply that
+// reset or wrote and verified the curve itself may lift it.  Preserving that
+// curve across a memory write proves nothing, and fan or power never touch it.
+static inline bool apply_may_lift_clock_cap(bool replacesLockDomain, bool armedHere,
+    bool capRetainedBefore, bool curveProvenHere) {
+    return capRetainedBefore ? curveProvenHere : replacesLockDomain || armedHere;
+}
+
 static inline bool apply_recovery_domain_is_uncertain(
     const ApplyRecoveryDomain& d) {
     return d.attempted && !d.verified;

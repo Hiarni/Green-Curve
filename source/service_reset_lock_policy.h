@@ -47,6 +47,16 @@ static inline void service_clear_lock_markers(AppState* app) {
     app->guiLockTracksAnchor = true;
 }
 
+// Whether a successful Apply without a lock ends the markers.  A memory-only
+// Apply rewrites the curve but leaves a HARD pin in NVML; without its markers
+// the next switch would take the raw curve peak for the old limit.
+template <class AppState>
+static inline bool service_apply_ends_lock_markers(const AppState& app,
+    bool requestReplacesLock, bool clockCapReleased) {
+    return requestReplacesLock || clockCapReleased ||
+        (app.lockMode != LOCK_MODE_HARD && app.appliedLockMode != LOCK_MODE_HARD);
+}
+
 // Whether any lock marker still claims a lock.  Used for the Reset diagnostic.
 template <class AppState>
 static inline bool service_lock_markers_claim_lock(const AppState& app) {
