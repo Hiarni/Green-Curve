@@ -290,6 +290,7 @@ void init_dpi();
 #define FAN_MODE_COMBO_ID   2032
 #define FAN_CURVE_BTN_ID    2033
 #define XBAR_ADVANCED_BTN_ID 2036
+#define UNDO_BTN_ID         2035
 #define LANGUAGE_COMBO_ID   2048
 #define LANGUAGE_LABEL_ID   2049
 #define GPU_OFFSET_EXCLUDE_LOW_EDIT_ID 2034
@@ -410,6 +411,7 @@ struct AppData {
     HWND hApplyBtn;
     HWND hRefreshBtn;
     HWND hResetBtn;
+    HWND hUndoBtn;
     HWND hLicenseBtn;
     HWND hUpdateBtn;
     HWND hGpuOffsetEdit;

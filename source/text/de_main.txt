@@ -682,3 +682,27 @@ Warning: %s (hover for details).
 = Achtung: %s (Maus darauf zeigt mehr).
 Note: %s (hover for details).
 = Hinweis: %s (Maus darauf zeigt mehr).
+
+# Kurve mit der Maus
+Point %d
+= Punkt %d
+%u mV, %u MHz
+= %u mV · %u MHz
+Stock %u MHz (%+d)
+= Standard %u MHz (%+d)
+Drag changes the clock
+= Ziehen ändert den Takt
+Click jumps to the table
+= Klick springt in die Tabelle
+Card default
+= Standard der Karte
+Undo
+= Rückgängig
+Last 5 minutes
+= Verlauf (5 Minuten)
+Temperature
+= Temperatur
+GPU clock
+= GPU-Takt
+Power
+= Leistung

@@ -187,7 +187,7 @@ static void draw_curve_polyline_smooth(HDC hdc, const POINT* pts, int count, int
             s_fnMakePen(colorref_to_argb(color), (float)nvmax(1, widthPx), GDP_UNIT_PX, &pen);
             if (pen && dashed) s_fnSetPenDash(pen, GDP_DASH_STYLE_DASH);
             if (pen) {
-                if (count < 3) {
+                if (count < 3 || count > VF_NUM_POINTS) {  // longer lines are measured series, drawn as they are
                     s_fnLines(gfx, pen, pts, count);
                 } else {
                     POINT bez[VF_NUM_POINTS * 3] = {};

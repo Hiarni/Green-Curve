@@ -172,6 +172,8 @@ static void reset_gui_gdi_generation(const char* reason) {
             RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
+#include "gui_graph_interaction.cpp"
+#include "gui_sensor_history.cpp"
 #include "ui_main_graph.cpp"
 
 static void draw_gui_scene(HDC hdc, RECT* rc) {
@@ -514,6 +516,7 @@ static void unlock_all() {
 }
 
 #include "ui_lock_checkbox.cpp"
+#include "gui_editor_undo.cpp"
 #include "ui_oc_hints.cpp"
 
 // Create (or recreate) the hover tooltip that explains the tri-state lock

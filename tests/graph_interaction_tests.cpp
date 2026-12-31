@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
+// SPDX-License-Identifier: MIT
+//
+// 15411: the mouse on the VF graph means the point it is over, and a drag asks
+// for whole clock steps that lead back to the start clock.
+// 15412: one field or one drag is one undo step, the oldest goes first.
+// 15413: five minutes of values, no line across a gap, noise does not fill the row.
+
+#include "editor_undo_policy.h"
+#include "graph_interaction_policy.h"
+#include "sensor_history_policy.h"
+
+int run_graph_interaction_tests() {
+    const GraphView view = { true, 70, 66, 1080, 400, 700, 1250, 0, 3500 };
+    if (graph_view_x(view, 700) != 70 || graph_view_x(view, 1250) != 1150 || graph_view_x(view, 2000) != 1150 ||
+        graph_view_y(view, 0) != 466 || graph_view_y(view, 3500) != 66) return 15411;
+
+    const GraphPoint points[] = { { 100, 100, 4, 900 }, { 108, 100, 5, 910 }, { 300, 200, 9, 1500 } };
+    if (graph_nearest_point(points, 3, 101, 101, 9) != 0 || graph_nearest_point(points, 3, 107, 98, 9) != 1 ||
+        graph_nearest_point(points, 3, 200, 100, 9) != -1 || graph_nearest_point(nullptr, 0, 0, 0, 9) != -1) return 15411;
+
+    if (graph_drag_started(3, 4) || !graph_drag_started(-4, 4)) return 15411;
+    if (graph_drag_mhz(view, 2647, 200, 200) != 2647 || graph_drag_mhz(view, 2647, 200, 199) != 2662 ||
+        graph_drag_mhz(view, 2647, 200, 202) != 2632) return 15411;
+    // Never below one step, never above the axis, never down to a clock it did not have.
+    if (graph_drag_mhz(view, 30, 200, 900) != 15 || graph_drag_mhz(view, 3400, 200, -900) != 3500) return 15411;
+    GraphView none = view;
+    none.valid = false;
+    if (graph_drag_mhz(none, 2647, 200, 100) != 2647) return 15411;
+
+    // The box stays inside the plot on every side.
+    if (graph_box_left(view, 200, 150, 18) != 218 || graph_box_left(view, 1140, 150, 18) != 972 ||
+        graph_box_left(view, 238, 150, 18) != 70 ||
+        graph_box_top(view, 70, 100) != 66 || graph_box_top(view, 460, 100) != 366) return 15411;
+
+    EditorUndoLog log = {};
+    if (editor_undo_take(log) != -1) return 15412;
+    if (editor_undo_note(log, 1070, 0) != EDITOR_UNDO_PUSH || editor_undo_note(log, 1070, 0) != EDITOR_UNDO_MERGE ||
+        editor_undo_note(log, 1070, 3) != EDITOR_UNDO_PUSH || editor_undo_note(log, 1070, 3) != EDITOR_UNDO_MERGE ||
+        editor_undo_note(log, 1070, 4) != EDITOR_UNDO_PUSH || editor_undo_note(log, 2010, 0) != EDITOR_UNDO_PUSH ||
+        log.count != 4) return 15412;
+    // A button or menu is always its own step, and so is what follows an undo.
+    if (editor_undo_note(log, EDITOR_UNDO_NO_FIELD, 0) != EDITOR_UNDO_PUSH ||
+        editor_undo_note(log, EDITOR_UNDO_NO_FIELD, 0) != EDITOR_UNDO_PUSH) return 15412;
+    if (editor_undo_take(log) != 5 || editor_undo_take(log) != 4 ||
+        editor_undo_note(log, 2010, 0) != EDITOR_UNDO_PUSH || log.count != 5) return 15412;
+    while (log.count < EDITOR_UNDO_STEPS) editor_undo_note(log, EDITOR_UNDO_NO_FIELD, 0);
+    if (editor_undo_note(log, 7, 0) != EDITOR_UNDO_SHIFT_PUSH || log.count != EDITOR_UNDO_STEPS ||
+        log.field[0] != 1070 || log.gesture[0] != 3 || log.field[EDITOR_UNDO_STEPS - 1] != 7) return 15412;
+    editor_undo_clear(log);
+    if (editor_undo_take(log) != -1) return 15412;
+
+    static SensorHistory history = {};
+    const auto sample = [](unsigned long long ms, int temperature, bool valid) {
+        SensorHistorySample s = {};
+        s.timeMs = ms;
+        s.value[SENSOR_HISTORY_TEMPERATURE] = temperature;
+        s.valid[SENSOR_HISTORY_TEMPERATURE] = valid;
+        return s;
+    };
+    if (sensor_history_range(history, SENSOR_HISTORY_TEMPERATURE, 10).valid) return 15413;
+    if (!sensor_history_add(history, sample(1000, 60, true)) || sensor_history_add(history, sample(1500, 99, true)) ||
+        !sensor_history_add(history, sample(2000, 62, true)) || !sensor_history_add(history, sample(9000, 61, true)) ||
+        !sensor_history_add(history, sample(10000, 0, false))) return 15413;
+    const SensorHistoryRange range = sensor_history_range(history, SENSOR_HISTORY_TEMPERATURE, 10);
+    if (!range.valid || range.low != 56 || range.high != 66 || sensor_history_y(range, 61, 100, 40) != 120 ||
+        sensor_history_y(range, 66, 100, 40) != 100) return 15413;
+    if (!sensor_history_joined(sensor_history_at(history, 0), sensor_history_at(history, 1), 0) ||
+        sensor_history_joined(sensor_history_at(history, 1), sensor_history_at(history, 2), 0) ||
+        sensor_history_joined(sensor_history_at(history, 2), sensor_history_at(history, 3), 0)) return 15413;
+    for (int i = 0; i < 2000; ++i) sensor_history_add(history, sample(20000 + i * 950ull, 50, true));
+    const unsigned long long newest = sensor_history_at(history, history.count - 1).timeMs;
+    if (newest != 20000 + 1999 * 950ull || newest - sensor_history_at(history, 0).timeMs > SENSOR_HISTORY_SPAN_MS ||
+        history.count < 310 || sensor_history_x(newest, newest, 10, 300) != 310 ||
+        sensor_history_x(newest, newest - SENSOR_HISTORY_SPAN_MS, 10, 300) != 10) return 15413;
+    // A clock that went back starts over.
+    if (!sensor_history_add(history, sample(5, 50, true)) || history.count != 1) return 15413;
+    return 0;
+}

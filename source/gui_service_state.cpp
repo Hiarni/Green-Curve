@@ -274,8 +274,8 @@ static void gui_set_editor_enabled(bool ready) {
         if (control) EnableWindow(control, allowDraft ? TRUE : FALSE);
     }
     if (g_app.hResetBtn) EnableWindow(g_app.hResetBtn, allowLive ? TRUE : FALSE);
-    // Apply additionally needs something to apply (F-PENDING).  Reset stays
-    // ungated: returning the GPU to stock is meaningful with a clean editor.
+    gui_editor_undo_update_button();
+    // Apply needs something to apply (F-PENDING); Reset also means something without.
     if (g_app.hApplyBtn)
         EnableWindow(g_app.hApplyBtn,
             gui_pending_apply_button_enabled(allowDraft, gui_pending_summary())

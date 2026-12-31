@@ -2026,6 +2026,15 @@ def check_live_sensor_row(ctx, require_text, forbid_text):
     graph draws it, and its preference is read from config.ini once."""
     require_text(_p(ctx, "gui_service_state.cpp"), "gui_live_sensors_invalidate_if_changed();",
                  "every adopted service state re-checks the live sensor row")
+    # Mouse, undo and history of the main window
+    require_text(_p(ctx, "gui_graph_interaction.cpp"), "g_app.stockBaseEstimate.guessed[ci]",
+                 "The card default line shows only known values")
+    require_text(_p(ctx, "main_runtime_ui.cpp"), "count > VF_NUM_POINTS",
+                 "A line longer than the curve never enters the fixed curve buffer")
+    require_text(_p(ctx, "gui_editor_base.cpp"), "gui_editor_undo_clear(why);",
+                 "A clean or discarded draft ends the undo history")
+    require_text(_p(ctx, "ui_mutation_completion.cpp"), "if (canCommitSuccess) gui_editor_undo_clear(",
+                 "A finished write ends the undo history")
     require_text(_p(ctx, "ui_main_graph.cpp"), "gui_draw_live_sensor_row(hdc,",
                  "the graph header draws the live sensor row")
     require_text(_p(ctx, "gui_live_sensors.cpp"), "if (!g_guiLiveSensorsPrefLoaded) {",

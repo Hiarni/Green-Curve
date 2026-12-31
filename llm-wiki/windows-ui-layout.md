@@ -1116,6 +1116,28 @@ covers. The real dialog flow has not been exercised on a window.
 - **Tray:** the Advanced offsets count as overclocking (15335), and an elevated
   window lets `TaskbarCreated` through.
 
+## Mouse, undo and history on the graph (2026-12-31)
+
+- `draw_graph()` stores the transform and the points it painted
+  (`GraphView`, `gui_graph_interaction.cpp`), so a hit always means what is on
+  screen. Hit test, drag steps (15 MHz) and box placement are pure
+  (`graph_interaction_policy.h`).
+- A drag only writes into the point's MHz field. Ownership, draft and lock follow
+  from the field's change notice, exactly as for typed numbers.
+- The card default line takes `stockBaseEstimate` without its guessed points: a
+  guessed base under a flattened curve is the applied clock itself.
+- Undo (`gui_editor_undo.cpp`): a step is the whole editor state from before an
+  edit. `GuiEditorUndoScope` stands around every user edit path (`WM_COMMAND`,
+  lock menu, fan and advanced dialogs); a new editor field belongs into
+  `gui_editor_state_each()`. One field or one drag is one step
+  (`editor_undo_policy.h`). The history ends with a finished write, a clean or
+  discarded draft, another GPU or another curve layout.
+- History (`gui_sensor_history.cpp`, `sensor_history_policy.h`): fed by the
+  adopted telemetry, no reads of its own, switched with "Live sensors", left out
+  where the curves need the corner. No line across more than 5 s without values.
+- Lines longer than the VF table are drawn straight: the curve smoothing has a
+  buffer for `VF_NUM_POINTS`.
+
 ## Service status notices live in a tooltip (2026-09-23)
 
 The background-service status label is one clipped 18 px line, but up to four

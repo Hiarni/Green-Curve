@@ -416,6 +416,7 @@ static void fan_curve_dialog_draw_preview(HWND hwnd, HDC hdc) {
 }
 
 static bool fan_curve_dialog_commit(HWND hwnd) {
+    GuiEditorUndoScope undo;
     FanCurveConfig validated = {};
     char err[256] = {};
     if (!fan_curve_dialog_capture_working(true, true, &validated, err, sizeof(err))) {

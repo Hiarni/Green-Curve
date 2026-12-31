@@ -410,6 +410,7 @@ static void main_layout_place_controls(
     main_layout_move(&batch, g_app.hApplyBtn, margin, plan.buttonsY, dp(140), buttonH);
     main_layout_move(&batch, g_app.hRefreshBtn, margin + dp(148), plan.buttonsY, dp(110), buttonH);
     main_layout_move(&batch, g_app.hResetBtn, margin + dp(266), plan.buttonsY, dp(110), buttonH);
+    main_layout_move(&batch, g_app.hUndoBtn, margin + dp(384), plan.buttonsY, dp(110), buttonH);
     // Updates and License share the right edge of the button row.  Updates is
     // anchored as if it were the full pair (its own width plus the gap plus
     // License), so the two stay adjacent at every window width instead of
@@ -417,7 +418,7 @@ static void main_layout_place_controls(
     // button above is right-anchored rather than placed at a fixed x.
     const int licenseW = dp(90);
     const int updateW = dp(90);
-    const int rowFloor = margin + dp(266) + dp(110) + dp(8);
+    const int rowFloor = margin + dp(384) + dp(110) + dp(8);
     const int updateX = main_layout_right_anchored_x(
         plan.contentWidth, updateW + dp(8) + licenseW, margin, rowFloor);
     const int xbarW = dp(100);

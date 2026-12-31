@@ -66,6 +66,9 @@ static void gui_editor_base_reset(const char* why) {
     g_app.guiEditorBaseSlot = 0;
     g_app.guiEditorLegacySlotOwnershipValid = false;
     gui_editor_base_clear_typed();
+#ifndef GREEN_CURVE_SERVICE_BINARY
+    gui_editor_undo_clear(why);
+#endif
 }
 
 static const DesiredSettings* gui_editor_base_current() {

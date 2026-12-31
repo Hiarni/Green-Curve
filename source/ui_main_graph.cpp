@@ -131,6 +131,7 @@ static void log_gui_locked_tail_display_drift_if_needed() {
 
 static void draw_graph(HDC hdc, RECT* rc) {
     (void)rc;
+    gui_graph_forget_points();
     int w = main_layout_content_width();
     int h = main_layout_graph_height();
     int savedDc = SaveDC(hdc);
@@ -241,6 +242,8 @@ static void draw_graph(HDC hdc, RECT* rc) {
         mb = dp(55);
     int pw = w - ml - mr;
     int ph = h - mt - mb;
+    g_graphView = { pw > 0 && ph > 0 && MAX_VOLT_mV > MIN_VOLT_mV && MAX_FREQ_MHz > MIN_FREQ_MHz, ml, mt, pw, ph,
+                    MIN_VOLT_mV, MAX_VOLT_mV, MIN_FREQ_MHz, MAX_FREQ_MHz };
 
     // Helper: map voltage mV to X pixel
     auto volt_to_x = [&](unsigned int mv) -> int {
@@ -368,6 +371,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
         unsigned int pendingMHz = pending_curve_mhz_for_gui_point(i);
         if (plot_point(pendingMHz, volt_mv, &pendingPts[nPending])) {
             pendingMHzForPt[nPending] = pendingMHz;
+            g_graphPoints[nPending] = { (int)pendingPts[nPending].x, (int)pendingPts[nPending].y, vi, pendingMHz };
             if (showPending && (gui_pending_curve_point_is_changed(i) ||
                                 hardPinPending)) {
                 pendingChangedForPt[nPending] = true;
@@ -379,6 +383,9 @@ static void draw_graph(HDC hdc, RECT* rc) {
         if (plot_point(appliedMHz, volt_mv, &appliedPts[nApplied])) nApplied++;
     }
 
+    g_graphPointCount = nPending;
+    if (g_graphView.valid) gui_graph_draw_stock_curve(hdc, hFontSmall);
+    SelectObject(hdc, oldPen);
     if (nApplied > 1) {
         draw_curve_polyline_smooth(hdc, appliedPts, nApplied, dp(2),
                                    appliedColor);
@@ -412,6 +419,17 @@ static void draw_graph(HDC hdc, RECT* rc) {
             SelectObject(hdc, oldPen);
         }
     }
+
+    // Before the labels, which may reach into its corner.
+    if (g_graphView.valid)
+        gui_sensor_history_draw(hdc, hFontSmall, [&](int fromX) {
+            int lowest = g_graphView.top;
+            for (int i = 0; i < nPending; ++i)
+                if (pendingPts[i].x >= fromX) lowest = nvmax(lowest, (int)pendingPts[i].y);
+            for (int i = 0; i < nApplied; ++i)
+                if (appliedPts[i].x >= fromX) lowest = nvmax(lowest, (int)appliedPts[i].y);
+            return nvmax(lowest, gui_graph_stock_lowest_y(fromX)) + dp(30);
+        });
 
     // Frequency labels on the curve the editor holds (every ~10th plotted point).
     // Coloured per point, not per graph: a label only reads as pending when that
@@ -485,6 +503,8 @@ static void draw_graph(HDC hdc, RECT* rc) {
         SelectObject(hdc, prevPen);
         DeleteObject(ringPen);
     }
+
+    if (g_graphView.valid) gui_graph_draw_hover(hdc, hFontSmall);
 
     // Cleanup
     SelectObject(hdc, oldFont);

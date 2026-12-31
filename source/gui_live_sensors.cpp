@@ -16,6 +16,8 @@
 
 #include <string>
 
+static void gui_sensor_history_note(const LiveSensorReadout& r);  // gui_sensor_history.cpp
+
 static bool g_guiLiveSensorsPrefLoaded = false;
 static char g_guiLiveSensorsPainted[256] = {};
 static int g_guiLiveSensorsPaintedPoint = -2;
@@ -70,6 +72,7 @@ static void gui_live_sensors_invalidate_if_changed() {
     int point = -1;
     if (gui_live_sensors_visible()) {
         const LiveSensorReadout r = gui_live_sensor_readout();
+        gui_sensor_history_note(r);
         LiveSensorStrip strip;
         if (live_sensor_strip_format(r, 200, &strip))
             StringCchCopyA(text, ARRAY_COUNT(text), strip.text);

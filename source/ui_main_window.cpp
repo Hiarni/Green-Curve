@@ -496,6 +496,8 @@ static GC_NOINLINE bool handle_main_window_command(HWND hwnd, WPARAM wParam) {
         refresh_curve();
     } else if (LOWORD(wParam) == RESET_BTN_ID) {
         reset_curve();
+    } else if (LOWORD(wParam) == UNDO_BTN_ID) {
+        gui_editor_undo();
     } else if (LOWORD(wParam) == FAN_MODE_COMBO_ID && HIWORD(wParam) == CBN_SELCHANGE) {
         int selection = (int)SendMessageA(g_app.hFanModeCombo, CB_GETCURSEL, 0, 0);
         if (selection >= FAN_MODE_AUTO && selection <= FAN_MODE_CURVE) {
@@ -1005,6 +1007,18 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             auto_profile_on_hotkey(hwnd, (int)wParam);
             return 0;
 
+        case WM_MOUSEMOVE:
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
+        case WM_MOUSELEAVE:
+        case WM_CAPTURECHANGED:
+            if (gui_graph_mouse(hwnd, msg, lParam)) return 0;
+            break;
+
+        case WM_SETCURSOR:
+            if (gui_graph_set_cursor(hwnd, wParam, lParam)) return TRUE;
+            break;
+
         case WM_PAINT:
             if (gui_top_level_paint_suppressed()) {
                 handle_main_window_paint_suppressed(hwnd);
@@ -1041,8 +1055,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return (LRESULT)gui_main_ctlcolor_edit((HDC)wParam, (HWND)lParam);
 
         case WM_COMMAND:
+        {
+            GuiEditorUndoScope undo(HIWORD(wParam) == EN_CHANGE ? LOWORD(wParam) : EDITOR_UNDO_NO_FIELD);
             if (!handle_main_window_command(hwnd, wParam)) break;
             return 0;
+        }
 
         case WM_NOTIFY:
             if (gui_lock_tooltip_notify(lParam)) return 0;
@@ -1061,6 +1078,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     pt.x = rc.left;
                     pt.y = rc.bottom;
                 }
+                GuiEditorUndoScope undo;
                 show_lock_context_menu(hwnd, vi, pt);
                 return 0;
             }

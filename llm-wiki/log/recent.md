@@ -5,6 +5,13 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Mouse, undo and history on the graph
+
+- Point under the mouse shows its values, click jumps to the field, drag changes
+  the clock; the card's own curve is a thin line; Undo and Ctrl+Z; five minutes
+  of temperature, clock and power (`windows-ui-layout.md`, 15411-15413).
+  Checked with example data only, not with a card.
+
 ## 2026-12-31: German and English interface
 
 - Window, dialogs, tray, messages and setup show German or English; a list box

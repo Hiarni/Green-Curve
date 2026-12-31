@@ -20,6 +20,7 @@
 #include "ui_theme_metrics.h"
 #include "gui_mutation_forward.h"
 #include "reconnect_state_forward.h"
+#include "gui_editor_undo.h"
 #include "gui_render_forward.h"
 #include "gui_tray_callback_policy.h"
 #include <dbghelp.h>

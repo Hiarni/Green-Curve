@@ -228,6 +228,7 @@ static void xbar_dialog_adopt_edit(int entered, int& value, bool& fromProfile,
 }
 
 static bool xbar_dialog_commit(HWND hwnd) {
+    GuiEditorUndoScope undo;
     char offsetBuf[64] = {};
     char msvddBuf[64] = {};
     GetWindowTextA(g_xbarDialog.hOffsetEdit, offsetBuf, 64);

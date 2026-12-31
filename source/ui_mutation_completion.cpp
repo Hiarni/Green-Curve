@@ -210,6 +210,7 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     const bool mayReplaceDraft = gui_mutation_may_replace_draft(gui_state_dirty(),
         work.draftEdits, g_app.guiDraftEdits, work.context == GUI_MUTATION_CONTEXT_AUTO_PROFILE &&
             !service_apply_origin_is_explicit(work.origin));
+    if (canCommitSuccess) gui_editor_undo_clear("a write finished");
     if (canCommitSuccess && !mayReplaceDraft)
         debug_log("GUI draft: kept unsaved input over a finished operation=%llu context=%d edits=%u/%u\n",
             (unsigned long long)work.request.operationId, (int)work.context, work.draftEdits, g_app.guiDraftEdits);

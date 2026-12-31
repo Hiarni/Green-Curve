@@ -51,6 +51,7 @@ static bool is_themed_button_id(UINT id) {
         case APPLY_BTN_ID:
         case REFRESH_BTN_ID:
         case RESET_BTN_ID:
+        case UNDO_BTN_ID:
         case LICENSE_BTN_ID:
         case XBAR_ADVANCED_BTN_ID:
         case UPDATE_BTN_ID:

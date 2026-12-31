@@ -664,6 +664,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
         g_app.hMainWnd, (HMENU)(INT_PTR)RESET_BTN_ID, hInstance, nullptr
     );
 
+    create_undo_button(g_app.hMainWnd, hInstance);
+
     g_app.hLicenseBtn = ui_create_window(
         0, "BUTTON", "License",
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
@@ -869,7 +871,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
     // Message loop
     MSG msg = {};
     while (GetMessageA(&msg, nullptr, 0, 0)) {
-        if (gui_profile_tools_route_message(msg) || auto_profile_dialog_route_message(msg)) continue;
+        if (gui_profile_tools_route_message(msg) || auto_profile_dialog_route_message(msg) || gui_editor_undo_route_key(msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
