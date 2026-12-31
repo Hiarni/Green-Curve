@@ -48,7 +48,7 @@ deb)
     OLD=$(one "/old/greencurve-*-debian-*.deb"); NEW=$(one "/new/greencurve-*-debian-*.deb")
     export DEBIAN_FRONTEND=noninteractive
     pm_install() { apt-get install -y --no-install-recommends "$1"; }
-    pm_remove() { apt-get purge -y greencurve; }
+    pm_remove() { apt-get remove -y greencurve; }  # a purge deletes the settings, see below
     installed_ver() { dpkg-query -W -f='${Status} ${Version}' greencurve 2>/dev/null |
                       sed -n 's/^install ok installed \([^-]*\)-.*/\1/p'; }
     pm_verify() { dpkg -V greencurve; }

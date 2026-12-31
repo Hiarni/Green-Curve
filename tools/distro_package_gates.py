@@ -54,6 +54,8 @@ def check_distro_package_release_gates(ctx, require_text):
                  "signed openSUSE installs run without --allow-unsigned-rpm")
     require_text(inner, "signatures OK",
                  "signed runs require rpm -K to report a good signature")
+    require_text(inner, "pm_remove() { apt-get remove -y greencurve; }",
+                 "the kept settings are checked after a removal, not after a purge")
     require_text(check, "@sha256:",
                  "container images are pinned by digest")
 
