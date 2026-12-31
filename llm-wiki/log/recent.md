@@ -31,6 +31,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Offset limits** remember the card they were read from (15176, 15177).
 - **Linux startup copy:** every client path that writes a slot reports it to the
   daemon, import and capture included (15182-15185).
+- **Safety records:** lockout and recovery ledger use locks without a name
+  (`service_process_lock.h`, 15189-15191).
 - **Pipe rights:** clients of the service pipe are granted, and request, only the
   rights they use (`service_pipe_access_policy.h`, tests 15010-15019). A client
   binary older than the service it talks to asks for more and is refused; the

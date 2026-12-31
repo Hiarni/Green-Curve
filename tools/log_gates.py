@@ -355,3 +355,10 @@ def check_auto_apply_failure_notice(ctx, require_text):
     require_text(_p(ctx, "main_service_driver_recovery.cpp"),
                  "service_drop_provisional_recovery_intent(",
                  "a refused controlled recovery leaves no REAPPLYING state behind")
+    # The records behind those lockouts are serialized by a lock without a name:
+    # nothing another account can open or create decides whether the service runs on.
+    for name in ("main_service_persist.cpp", "main_service_recovery_ledger.cpp"):
+        require_text(_p(ctx, name), "return service_process_lock_acquire(&",
+                     f"{name} takes a lock only the service can reach")
+        for call in ("CreateMutex", "OpenMutex"):
+            ctx.forbid_text(_p(ctx, name), call, f"{name} creates or opens no lock of its own")

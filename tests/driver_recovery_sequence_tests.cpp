@@ -22,6 +22,7 @@
 #include "service_recovery_policy.h"
 #include "ownership_handback_policy.h"
 #include "driver_recovery_flow.h"
+#include "service_process_lock.h"
 
 namespace {
 
@@ -446,9 +447,52 @@ int update_install_and_lost_intent() {
     return 0;
 }
 
+#ifdef _WIN32
+// The locks around the service's safety records.
+PVOID volatile g_testLock = nullptr;
+int g_testCount = 0;
+
+DWORD WINAPI count_under_lock(void*) {
+    for (int i = 0; i < 2000; ++i) {
+        HANDLE outer = service_process_lock_acquire(&g_testLock);
+        HANDLE inner = service_process_lock_acquire(&g_testLock);  // same thread again
+        const int before = g_testCount;
+        SwitchToThread();
+        g_testCount = before + 1;
+        service_process_lock_release(inner);
+        service_process_lock_release(outer);
+    }
+    return 0;
+}
+
+DWORD WINAPI end_while_holding(void*) {
+    return service_process_lock_acquire(&g_testLock) ? 0 : 1;
+}
+
+int process_lock_serializes_and_survives_a_lost_thread() {
+    HANDLE threads[3] = {};
+    for (HANDLE& thread : threads) thread = CreateThread(nullptr, 0, count_under_lock, nullptr, 0, nullptr);
+    for (HANDLE thread : threads) if (!thread) return fail(15189, "test thread");
+    WaitForMultipleObjects(3, threads, TRUE, INFINITE);
+    for (HANDLE thread : threads) CloseHandle(thread);
+    if (g_testCount != 6000) return fail(15190, "one thread at a time changes a safety record");
+    HANDLE lost = CreateThread(nullptr, 0, end_while_holding, nullptr, 0, nullptr);
+    if (!lost) return fail(15189, "test thread");
+    WaitForSingleObject(lost, INFINITE);
+    CloseHandle(lost);
+    HANDLE after = service_process_lock_acquire(&g_testLock);
+    if (!after) return fail(15191, "a thread that ended while holding the lock does not keep it");
+    service_process_lock_release(after);
+    return 0;
+}
+#endif
+
 }  // namespace
 
 int run_driver_recovery_sequence_tests() {
+#ifdef _WIN32
+    if (int r = process_lock_serializes_and_survives_a_lost_thread()) return r;
+#endif
     if (int r = old_process_to_fresh_start()) return r;
     if (int r = immature_proof_with_driver_update()) return r;
     if (int r = immature_proof_same_driver()) return r;

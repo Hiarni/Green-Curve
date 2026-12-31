@@ -469,6 +469,12 @@ Recovery evidence is deduplicated in one protected persisted ledger. Automatic
 success does not erase its history. Only a successful explicit Apply clears the
 ledger and sticky lockout.
 
+The ledger and the lockout are each serialized by `service_process_lock.h`: a
+mutex without a name, recursive per thread and released when a thread ends while
+holding it (15189-15191). Only the service changes these records and the files
+are replaced atomically, so no lock is shared with other processes; an object
+other accounts can open must never decide whether the service runs on.
+
 ## Controlled process restart
 
 Green Curve may need a fresh service process after a confirmed driver fault.

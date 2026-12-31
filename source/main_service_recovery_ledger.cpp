@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 //
-// One protected, process-independent ledger owns driver-recovery spam counting.
+// One protected ledger, kept across service processes, owns driver-recovery spam counting.
 // Entries carry evidence keys so corroborating observations of one recovery
 // (for example removal/rearrival followed by the controlled restart request)
 // are counted once.
@@ -14,6 +14,8 @@
 #define SERVICE_RECOVERY_LEDGER_MAGIC     0x4743524Cu /* 'GCRL' */
 #define SERVICE_RECOVERY_LEDGER_VERSION   2u
 #define SERVICE_OLD_RESTART_HISTORY_MAGIC 0x47435248u /* 'GCRH' */
+
+#include "service_process_lock.h"
 
 static void service_latch_auto_restore_lockout(DWORD reason, const char* context);
 
@@ -40,22 +42,14 @@ struct ServiceRecoveryLedger {
 static ServiceRecoveryEvidenceKey g_serviceCurrentRecoveryEvidence = {};
 static volatile LONG g_serviceRecoveryLedgerWriteFailed = 0;
 
+static PVOID volatile g_serviceRecoveryLedgerLock = nullptr;
+
 static HANDLE service_acquire_recovery_ledger_mutex() {
-    HANDLE mutex = CreateMutexW(nullptr, FALSE,
-        L"Global\\GreenCurve-RecoveryLedger-v1");
-    if (!mutex) return nullptr;
-    DWORD wait = WaitForSingleObject(mutex, INFINITE);
-    if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
-        CloseHandle(mutex);
-        return nullptr;
-    }
-    return mutex;
+    return service_process_lock_acquire(&g_serviceRecoveryLedgerLock);
 }
 
 static void service_release_recovery_ledger_mutex(HANDLE mutex) {
-    if (!mutex) return;
-    ReleaseMutex(mutex);
-    CloseHandle(mutex);
+    service_process_lock_release(mutex);
 }
 
 static bool service_generate_random_bytes(void* buffer, ULONG size) {
