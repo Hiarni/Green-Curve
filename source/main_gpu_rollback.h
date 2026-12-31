@@ -22,6 +22,7 @@
 // The caller needs the per-domain outcome, so it is returned rather than
 // logged: "the curve reset failed" and "the cap is gone" must not be two
 // independent facts that nothing correlates.
+static bool app_fan_control_known_absent();  // main_fan_apply.h
 static ApplyRecoveryResult rollback_to_safe_defaults() {
     ApplyRecoveryResult recovery = {};
     debug_log("rollback_to_safe_defaults: partial apply detected, reverting to safe defaults\n");
@@ -73,7 +74,10 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
     if (app_is_service_process() && g_serviceFanThread) {
         stop_service_fan_runtime_thread();
     }
-    if (!g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_AUTO) {
+    // A GPU without a controllable fan has nothing to hand back, and claiming a
+    // failed handback there would raise a false cooling alarm.
+    if (!app_fan_control_known_absent() &&
+        (!g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_AUTO)) {
         char fanDetail[128] = {};
         recovery.fan.attempted = true;
         if (nvml_set_fan_auto(fanDetail, sizeof(fanDetail))) {

@@ -118,6 +118,8 @@ static nvmlReturn_t release_locked_clocks(nvmlDevice_t) {
     return NVML_SUCCESS;
 }
 
+static bool fanKnownAbsent;
+static bool app_fan_control_known_absent() { return fanKnownAbsent; }
 #include "clock_reset_policy.h"
 #include "main_gpu_rollback.h"
 
@@ -144,7 +146,7 @@ static void initialize() {
     pciLocationValid = true;
     setterFails = launchSawUncertainty = false;
     fallbackLaunches = 0;
-    fanAutoFails = fanManualFails = false;
+    fanAutoFails = fanManualFails = fanKnownAbsent = false;
     fanAutoWrites = fanManualWrites = fanManualPct = 0;
     g_app.fanIsAuto = true;
     g_app.activeFanMode = FAN_MODE_AUTO;
@@ -190,6 +192,11 @@ static int run_fan_handback_tests() {
     fanAutoFails = fanManualFails = true;
     apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
     if (!std::strstr(message, "check GPU cooling now")) return 15004;
+    // No controllable fan: nothing to hand back, so no cooling alarm.
+    curve_running();
+    fanAutoFails = fanManualFails = fanKnownAbsent = true;
+    apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
+    if (fanAutoWrites || fanManualWrites || std::strstr(message, "fan")) return 15006;
     // A long driver detail is shortened; the fan warning at the end is not.
     for (size_t length : {(size_t)300, (size_t)400, (size_t)511}) {
         char reason[512] = {};

@@ -90,6 +90,8 @@ static bool nvml_set_fan_auto(char*, size_t) { return true; }
 static bool nvml_set_fan_manual(int, bool*, char*, size_t) { return true; }
 static void clear_runtime_selective_gpu_offset_request() {}
 static int release(nvmlDevice_t) { ++releases; return NVML_SUCCESS; }
+static bool fanKnownAbsent;
+static bool app_fan_control_known_absent() { return fanKnownAbsent; }
 #include "main_gpu_rollback.h"
 struct ApplyClockCeilingGuard {
     struct { bool required = false; } plan;
