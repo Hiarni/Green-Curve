@@ -2750,6 +2750,8 @@ def run_source_regression_checks():
     require_text(service_server_cpp, "(SERVICE_PIPE_SDDL,", "the listener uses the shared pipe ACL")
     require_text(service_connection_cpp, "SERVICE_PIPE_CLIENT_ACCESS,",
                  "the client asks for exactly the rights the pipe ACL grants")
+    require_text(service_pipe_listener_cpp, "if (DisconnectNamedPipe(pipe)) continue;",
+                 "a client that leaves early does not end a pipe worker")
     require_text_count(service_server_cpp, "FILE_FLAG_FIRST_PIPE_INSTANCE", 1,
                        "only one listener creation claims first-pipe-instance")
     # Per-user logon task is registered for the REQUESTING user, not the

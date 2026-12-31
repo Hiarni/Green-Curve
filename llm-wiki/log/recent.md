@@ -17,6 +17,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   rights they use (`service_pipe_access_policy.h`, tests 15010-15019). A client
   binary older than the service it talks to asks for more and is refused; the
   installer always replaces both.
+- **Departed pipe clients:** `ERROR_NO_DATA` from `ConnectNamedPipe` recycles the
+  instance instead of ending the worker (tests 15020-15028).
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

@@ -194,6 +194,13 @@ static DWORD WINAPI service_pipe_worker_thread_proc(void* parameter) {
             // A client slipped in between CreateNamedPipe and ConnectNamedPipe:
             // the connection is already established, so fall through and serve
             // it. (No assignment needed here -- nothing reads `connected`.)
+        } else if (service_pipe_connect_error_is_departed_client(connectErr)) {
+            debug_log("pipe_server: worker %d client left before it was served; listening again\n",
+                index);
+            if (DisconnectNamedPipe(pipe)) continue;
+            debug_log("pipe_server: worker %d could not recycle its instance (error %lu)\n",
+                index, GetLastError());
+            break;
         } else if (!connected) {
             debug_log("pipe_server: worker %d ConnectNamedPipe failed (error %lu)\n",
                 index, connectErr);

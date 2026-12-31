@@ -81,10 +81,46 @@ int run_access_rights() {
     return result;
 }
 
+// A client that connects and leaves before the listener looks must cost nothing
+// but a disconnect: the same instance then serves the next client.
+int run_departed_client() {
+    WCHAR name[96];
+    pipe_name(name, ARRAY_COUNT(name));
+    Pipe server(create_server(name, nullptr, true));
+    if (!server.valid()) return 15020;
+    {
+        Pipe client(open_client(name, SERVICE_PIPE_CLIENT_ACCESS));
+        if (!client.valid()) return 15021;
+    }
+    OVERLAPPED ov = {};
+    ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ov.hEvent) return 15022;
+    int result = 0;
+    if (ConnectNamedPipe(server.handle, &ov) ||
+        !service_pipe_connect_error_is_departed_client(GetLastError())) result = 15023;
+    else if (!DisconnectNamedPipe(server.handle)) result = 15024;
+    else if (ConnectNamedPipe(server.handle, &ov) || GetLastError() != ERROR_IO_PENDING) result = 15025;
+    else {
+        Pipe next(open_client(name, SERVICE_PIPE_CLIENT_ACCESS));
+        DWORD bytes = 0;
+        if (!next.valid()) {
+            CancelIoEx(server.handle, &ov);
+            result = 15026;
+        }
+        if (!GetOverlappedResult(server.handle, &ov, &bytes, TRUE) && !result) result = 15027;
+    }
+    CloseHandle(ov.hEvent);
+    if (result) return result;
+    if (service_pipe_connect_error_is_departed_client(ERROR_PIPE_CONNECTED) ||
+        service_pipe_connect_error_is_departed_client(ERROR_INVALID_HANDLE)) return 15028;
+    return 0;
+}
+
 } // namespace
 
 int run_service_pipe_access_tests() {
-    return run_access_rights();
+    if (int failure = run_access_rights()) return failure;
+    return run_departed_client();
 }
 #else
 int run_service_pipe_access_tests() { return 0; }
