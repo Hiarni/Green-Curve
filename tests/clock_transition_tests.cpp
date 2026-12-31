@@ -72,7 +72,8 @@ static bool refuseArm=false;
 // GPU can hold, declined this time); NVML_ERROR_NOT_SUPPORTED is a GPU that has
 // no locked-clock control at all, which the two cases must not be confused.
 static int armRefusalCode=1;
-static int setCap(int,unsigned int,unsigned int hi){++armCalls;if(refuseArm)return armRefusalCode;cap=hi;return 0;}
+static bool refuseOpen;
+static int setCap(int,unsigned int lo,unsigned int hi){++armCalls;if(refuseOpen&&!lo)return NVML_ERROR_NOT_SUPPORTED;if(refuseArm)return armRefusalCode;cap=hi;return 0;}
 static int resetRefusalCode=NVML_ERROR_NOT_SUPPORTED;
 static int resetCap(int){++resets;if(refuseReset)return resetRefusalCode;cap=0;return 0;}
 enum ServiceMutationDomain : gc_u32 {

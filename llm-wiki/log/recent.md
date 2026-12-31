@@ -23,6 +23,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   read, applies boot settings once the GPU is there and reads an unreadable
   startup policy again; packages say what they leave behind
   (`linux-scaffold.md`, `fan-control.md`, 15373-15380).
+- **Rollback on Linux** keeps an installed N..N clamp when the driver refuses
+  the 0..N form (`linux_backend_rollback.h`, 15387).
 - **Second look:** a fan worker without work retires instead of sleeping, and a
   neighbouring file no longer cancels the logon retry (15381-15383).
 - **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership

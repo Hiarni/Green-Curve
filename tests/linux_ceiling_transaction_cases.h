@@ -95,5 +95,22 @@ static int linux_ceiling_transaction_cases() {
     if (linux_apply_write_final_lock(&c, tc, &flat) || tc.clockControlAbsent) return 15299;
     refuseArm = refuseReset = false; armRefusalCode = resetRefusalCode = NVML_ERROR_NOT_SUPPORTED;
     resetCap(0);
+    // 15387: the driver takes N..N but not 0..N. A rollback keeps the clamp the
+    // Apply installed, and the pin that was there before it.
+    refuseOpen = true;
+    for (int hadPin = 0; hadPin < 2; ++hadPin) {
+        LinuxGpuState s{};
+        s.nvml = a.nvml; s.curve[0].freq_kHz = 3600000;
+        LinuxApplyCeilingTransaction ts = {};
+        linux_apply_ceiling_begin(ts, hadPin ? &old : nullptr);
+        ts.outgoingCeilingMHz = 2500;
+        cap = 2500;
+        if (!hadPin) { ts.armed = true; ts.plan.ceilingMHz = 2500; s.retainedTransitionCeilingMHz = 2500; }
+        before = resets;
+        (void)linux_backend_restore_snapshot(&s, ts, &snapshot, LINUX_MUTATION_LOCK, err, sizeof(err));
+        if (resets != before || cap != 2500 || !ts.armed || s.retainedTransitionCeilingMHz != 2500) return 15387;
+    }
+    refuseOpen = false;
+    resetCap(0);
     return 0;
 }

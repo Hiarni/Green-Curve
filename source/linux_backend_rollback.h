@@ -47,11 +47,13 @@ bool linux_backend_restore_snapshot(LinuxGpuState* g, LinuxApplyCeilingTransacti
         const bool mayArm = !noClockControl && bound > 0 && g->nvml.setGpuLockedClocks;
         const int armRc = mayArm ? (int)g->nvml.setGpuLockedClocks(g->nvmlDevice, 0, bound) : -1;
         bool protectedRestore = armRc == NVML_SUCCESS;
-        // The operation may have failed before any release asked. Only a refused
-        // clamp asks now, so a restriction that works is never let go here.
-        if (armRc == NVML_ERROR_NOT_SUPPORTED && linux_release_locked_clocks(g, t))
+        // A refused 0..N form does not mean that nothing is installed: N..N may
+        // be. Only without any restriction, ours or earlier, does a release ask
+        // whether the control exists, so one that works is never let go here.
+        const bool mayBeRestricted = t.armed || g->retainedTransitionCeilingMHz || t.outgoingHadHardPin;
+        if (armRc == NVML_ERROR_NOT_SUPPORTED && !mayBeRestricted && linux_release_locked_clocks(g, t))
             noClockControl = linux_clock_control_proven_absent(g, t);
-        if (!protectedRestore && bound > 0 && t.outgoingHadHardPin &&
+        if (!protectedRestore && bound > 0 && mayBeRestricted &&
             g->nvml.setGpuLockedClocks)
             protectedRestore = g->nvml.setGpuLockedClocks(
                 g->nvmlDevice, bound, bound) == NVML_SUCCESS;
