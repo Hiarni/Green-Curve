@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "linux_tui_internal.h"
+#include "linux_tui_input_parse.h"
 
 #include "linux_debug_log.h"
 #include "linux_gpu_selection.h"

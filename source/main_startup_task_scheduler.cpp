@@ -100,15 +100,17 @@ static bool startup_task_wait(HANDLE object, DWORD timeoutMs) {
 // A scheduler that does not answer is left alone after the timeout; the call
 // owns its data and may still finish, so the outcome counts as unknown.
 static HRESULT startup_task_call(StartupTaskAction action, const WCHAR* name, std::wstring* xml) {
-    std::unique_ptr<std::shared_ptr<StartupTaskCall>> param(
-        new std::shared_ptr<StartupTaskCall>(std::make_shared<StartupTaskCall>()));
-    const std::shared_ptr<StartupTaskCall> call = *param;
+    const std::shared_ptr<StartupTaskCall> call = std::make_shared<StartupTaskCall>();
     call->action = action;
     call->name = name ? name : L"";
     if (xml && action == STARTUP_TASK_REGISTER) call->xml = *xml;
-    HANDLE thread = CreateThread(nullptr, 0, startup_task_call_thread, param.get(), 0, nullptr);
-    if (!thread) return HRESULT_FROM_WIN32(GetLastError());
-    (void)param.release();  // owned by the thread now
+    auto* param = new std::shared_ptr<StartupTaskCall>(call);  // the thread deletes it
+    HANDLE thread = CreateThread(nullptr, 0, startup_task_call_thread, param, 0, nullptr);
+    if (!thread) {
+        const HRESULT failed = HRESULT_FROM_WIN32(GetLastError());
+        delete param;
+        return failed;
+    }
     const bool finished = startup_task_wait(thread, STARTUP_TASK_CALL_TIMEOUT_MS);
     CloseHandle(thread);
     const HRESULT result = finished ? call->result : HRESULT_FROM_WIN32(ERROR_TIMEOUT);

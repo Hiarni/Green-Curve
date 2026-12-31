@@ -30,9 +30,6 @@
 #include <taskschd.h>
 #include "task_scheduler_ids.h"
 
-static const GUID GC_IID_EXEC_ACTION =
-    {0x4c3d624d, 0xfd6b, 0x49a3, {0xb9, 0xb7, 0x09, 0xcb, 0x3c, 0xd3, 0xf0, 0x47}};
-
 // Bounded like every other helper setup runs: a wedged Task Scheduler must not
 // hang an unattended silent uninstall.
 #define GC_SCHTASKS_TIMEOUT_MS 15000
@@ -372,6 +369,9 @@ static void gc_retarget_run_value(HKEY hive, const WCHAR* subKey, const WCHAR* w
     }
     RegCloseKey(key);
 }
+
+static const GUID GC_IID_EXEC_ACTION =
+    {0x4c3d624d, 0xfd6b, 0x49a3, {0xb9, 0xb7, 0x09, 0xcb, 0x3c, 0xd3, 0xf0, 0x47}};
 
 // Only the program path and its working folder change; account, rights and
 // arguments stay what the user registered.

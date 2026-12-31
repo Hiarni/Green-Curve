@@ -188,6 +188,6 @@ void tui_render(TuiState* state);
 // Bound a candidate VF scroll offset to [0, last page of populated points].
 int tui_clamp_vf_scroll(const TuiState& state, int candidate);
 bool tui_read_input(TuiState* state);
-bool tui_parse_next_event(std::string* buffer, TuiInputEvent* event);
+// tui_parse_next_event(): linux_tui_input_parse.h
 
 #endif
