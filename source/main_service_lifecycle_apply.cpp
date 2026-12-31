@@ -692,9 +692,11 @@ static void service_lifecycle_attempt_standby_restore() {
             service_selected_gpu_capture_write_epoch();
         gc_u32 applySeverity = (gc_u32)SERVICE_OUTCOME_SEVERITY_ERROR;
         if (service_selected_gpu_write_epoch_is_current(gpuEpoch)) {
+            const ServiceFanFault faultBefore = service_fan_fault_before_replay();
             success = service_apply_desired_settings(&desired, false,
                 detail, sizeof(detail), &writeAttempted, true, nullptr,
                 &applySeverity, replayFanStash);
+            if (!replayFanStash) service_fan_fault_after_replay(faultBefore, "standby restore");
         } else {
             StringCchCopyA(detail, ARRAY_COUNT(detail),
                 "Selected GPU changed/was removed immediately before standby restore");

@@ -27,7 +27,9 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
   stored profile first and loses its fan afterwards; the other way round it
   would no longer be that profile and the previous one's values would stay. An
   emergency duty stays with it, as part of the new intent (15397): returning the
-  fan would count as a deliberate fan write and clear the record.
+  fan would count as a deliberate fan write and clear the record. That holds for
+  whole profiles, whose plan is built from the request alone (15399), and for
+  standby and driver recovery, which write the owned intent again (15400).
 - **A worker without work retires.** It never sleeps without a limit: after 3 s
   it looks again under the runtime lock and signals its own stop event, so the
   next curve or fixed duty joins it and gets a fresh worker. A sleeping one would

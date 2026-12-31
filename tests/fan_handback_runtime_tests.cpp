@@ -461,6 +461,9 @@ static int run_unreturned_fan_cases() {
     if (service_shutdown_owned_fan() || g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return 15398;
     g_app.adapterCount = 1;
     g_app.adapters[0] = g_app.selectedGpu;
+    g_app.adapters[0].pciInfoValid = false;
+    if (service_shutdown_owned_fan() || g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return 15398;
+    g_app.adapters[0].pciInfoValid = true;
     if (!service_shutdown_owned_fan() || g_app.fanUnreturned != FAN_UNRETURNED_NONE) return 15398;
     // A rollback that could not return the fan keeps it as intent and on record.
     reset(true);
@@ -485,6 +488,30 @@ static int run_unreturned_fan_cases() {
     write.hasFan = write.fanAuto = true;
     if (!service_keep_stalled_fan_duty(&write, &profile, "test") || write.hasFan || !profile.hasFan ||
         profile.fanAuto || profile.fanPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15397;
+    // A whole profile is planned again from the request alone; the duty stays there too.
+    DesiredSettings whole = {};
+    whole.lockCi = -1;
+    whole.hasPowerLimit = true;
+    whole.powerLimitPct = 90;
+    whole.applicationScope = DESIRED_SCOPE_REPLACE_PROFILE;
+    ServiceScopedApplyPlan plan = {};
+    char planError[160] = {};
+    if (!service_build_scoped_apply_plan(&g_serviceActiveDesired, whole, nullptr, {}, false, &plan,
+            planError, sizeof(planError)) || !plan.hardware.hasFan) return 15399;
+    if (!service_scoped_keep_running_fan(&plan, &profile, whole) || plan.hardware.hasFan || !plan.owned.hasFan ||
+        plan.owned.fanAuto || plan.owned.fanPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15399;
+    whole.hasFan = true;
+    if (service_scoped_keep_running_fan(&plan, &profile, whole) ||
+        service_scoped_keep_running_fan(&plan, nullptr, write)) return 15399;
+    // 15400: writing the same intent again after standby is no decision either.
+    const ServiceFanFault stall = service_fan_fault_before_replay();
+    service_fan_fault_clear("test");
+    service_fan_fault_after_replay(stall, "test");
+    if (g_serviceFanFault.kind != SERVICE_FAN_FAULT_STALL || g_serviceFanFault.serial != stall.serial) return 15400;
+    g_serviceFanFault.kind = SERVICE_FAN_FAULT_REPEATED_FAILURES;
+    service_fan_fault_after_replay(stall, "test");
+    if (g_serviceFanFault.kind != SERVICE_FAN_FAULT_REPEATED_FAILURES) return 15400;
+    g_serviceFanFault.kind = SERVICE_FAN_FAULT_STALL;
     profile.hasFan = false;
     g_app.selectedGpu.pciBus = 9;
     if (service_keep_stalled_fan_duty(&write, &profile, "test") || profile.hasFan) return 15397;

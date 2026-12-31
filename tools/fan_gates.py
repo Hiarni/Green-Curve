@@ -445,6 +445,14 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
     require_text(_p(ctx, "main_service_lifecycle_apply.cpp"), "service_keep_stalled_fan_duty(&applyRequest, &desired,",
                  "a logon profile leaves the emergency duty of a stalled fan")
     ctx.require_order_in_operation(
+        _p(ctx, "main_service_apply_runtime.cpp"), "static bool service_apply_desired_settings(",
+        "service_scoped_keep_running_fan(&scopedPlan, replacementIntent, *desired)",
+        "replacementIntent = &scopedPlan.owned;",
+        "a scoped plan keeps the duty its caller left running")
+    for name in ("main_service_lifecycle_apply.cpp", "main_service_driver_recovery.cpp"):
+        require_text(_p(ctx, name), "service_fan_fault_after_replay(faultBefore,",
+                     "writing the owned intent again keeps a stall on record")
+    ctx.require_order_in_operation(
         _p(ctx, "main_service_ownership_handback.cpp"), "static bool service_ownership_handback_run_locked(",
         "owned GPU not ready; stays pending", "bool fanOk = true;",
         "a handback on another GPU reads that GPU before its fan is returned")

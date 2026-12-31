@@ -116,6 +116,8 @@ static bool service_apply_desired_settings(const DesiredSettings* desired, bool 
         if (!service_build_scoped_apply_plan(g_serviceHasActiveDesired ? &g_serviceActiveDesired : nullptr,
                 *desired, g_app.curve, g_app.vfFloorBinding.floor,
                 vf_curve_global_gpu_offset_supported(), &scopedPlan, result, resultSize)) return false;
+        if (service_scoped_keep_running_fan(&scopedPlan, replacementIntent, *desired))
+            debug_log("apply-scope: the running fan duty stays at %d%%\n", scopedPlan.owned.fanPercent);
         if (scopedPlan.hardware.memOffsetPrecise) {
             nvml_read_clock_offsets(result, resultSize);
             if (!g_app.readback.memOffset || !service_bind_scoped_memory_surface(

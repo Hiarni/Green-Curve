@@ -73,6 +73,21 @@ static inline gc_u32 service_upgrade_legacy_scalar_scope(const DesiredSettings* 
     return kept;
 }
 
+// The caller's intent names a fan the request leaves out: that duty is already
+// running and stays (service_keep_stalled_fan_duty).  The plan knows only the
+// request and would otherwise release it.
+static inline bool service_scoped_keep_running_fan(ServiceScopedApplyPlan* plan, const DesiredSettings* intent,
+                                                   const DesiredSettings& requested) {
+    if (!plan || !intent || !intent->hasFan || requested.hasFan) return false;
+    plan->owned.hasFan = true;
+    plan->owned.fanAuto = intent->fanAuto;
+    plan->owned.fanMode = intent->fanMode;
+    plan->owned.fanPercent = intent->fanPercent;
+    plan->owned.fanCurve = intent->fanCurve;
+    plan->hardware.hasFan = false;
+    return true;
+}
+
 static inline bool service_bind_scoped_memory_surface(ServiceScopedApplyPlan* p,
     gc_u32 surface, char* why, size_t whySize) {
     if (!p || !p->hardware.memOffsetPrecise) return p != nullptr;

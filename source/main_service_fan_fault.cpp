@@ -136,6 +136,25 @@ static bool service_keep_stalled_fan_duty(DesiredSettings* hardwareRequest, Desi
     return true;
 }
 
+// Standby and driver recovery write the owned intent again, emergency duty
+// included.  Nobody decided anything about the fan there, so a stall stays on
+// record; a fault published meanwhile is newer and wins.
+static ServiceFanFault service_fan_fault_before_replay() {
+    EnterCriticalSection(&g_appLock);
+    const ServiceFanFault before = g_serviceFanFault;
+    LeaveCriticalSection(&g_appLock);
+    return before;
+}
+
+static void service_fan_fault_after_replay(const ServiceFanFault& before, const char* origin) {
+    if (before.kind != SERVICE_FAN_FAULT_STALL) return;
+    EnterCriticalSection(&g_appLock);
+    const bool restore = g_serviceFanFault.kind == SERVICE_FAN_FAULT_NONE;
+    if (restore) g_serviceFanFault = before;
+    LeaveCriticalSection(&g_appLock);
+    if (restore) debug_log("fan fault: %s keeps the stall on record\n", origin);
+}
+
 // Called by the runtime handback in the service process, WITHOUT g_appLock and
 // with the service runtime lock held (the fan worker's pulse, or the runtime
 // start inside an Apply), which is what serializes the owned intent.

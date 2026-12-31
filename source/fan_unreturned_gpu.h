@@ -25,11 +25,13 @@ static inline bool fan_unreturned_here(const AppData& app) {
 }
 
 // A GPU that is no longer listed took its fan along.  An empty list only says
-// that the GPUs could not be read.
+// that the GPUs could not be read, and without PCI data none can be ruled out.
 static inline bool fan_unreturned_forget_gone(AppData& app) {
-    if (app.fanUnreturned == FAN_UNRETURNED_NONE || !app.fanUnreturnedGpu.valid || !app.adapterCount) return false;
+    if (app.fanUnreturned == FAN_UNRETURNED_NONE || !app.fanUnreturnedGpu.valid ||
+        !app.fanUnreturnedGpu.pciInfoValid || !app.adapterCount) return false;
     for (unsigned int i = 0; i < app.adapterCount && i < MAX_GPU_ADAPTERS; ++i)
-        if (gpu_adapter_is_same_write_target(&app.fanUnreturnedGpu, &app.adapters[i], app.adapterCount)) return false;
+        if (!app.adapters[i].pciInfoValid ||
+            gpu_adapter_is_same_write_target(&app.fanUnreturnedGpu, &app.adapters[i], app.adapterCount)) return false;
     app.fanUnreturned = FAN_UNRETURNED_NONE;
     return true;
 }

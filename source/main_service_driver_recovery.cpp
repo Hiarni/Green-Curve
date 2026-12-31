@@ -109,8 +109,11 @@ struct ServiceDriverRecoveryRuntime {
         return service_selected_gpu_write_epoch_is_current(gpuEpoch);
     }
     bool apply_full_intent(char* detail, size_t detailSize, bool* writeAttempted) {
-        return service_apply_desired_settings(&desired, false,
+        const ServiceFanFault faultBefore = service_fan_fault_before_replay();
+        const bool ok = service_apply_desired_settings(&desired, false,
             detail, detailSize, writeAttempted, true);
+        service_fan_fault_after_replay(faultBefore, "driver recovery");
+        return ok;
     }
     void refresh_target_after_success() {
         service_refresh_selected_gpu_notification_best_effort(
