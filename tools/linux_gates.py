@@ -1180,7 +1180,7 @@ def check_auto_restore(ctx, require_text, forbid_text, require_order):
                  "the resume restore waits for the driver's own resume unit, not for a delay")
     require_text(install_policy_h, "LINUX_SERVICE_STEP_ENABLE_RESUME",
                  "enabling the resume unit is a named install step")
-    require_text(install_cpp, "unlink(GC_RESUME_UNIT_PATH);",
+    require_text(install_cpp, "service_remove_file(GC_RESUME_UNIT_PATH);",
                  "--service-remove removes the resume unit")
     require_text(cli_cpp, "--resume-restore",
                  "the resume edge is reachable from the CLI")
