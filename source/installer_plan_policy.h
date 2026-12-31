@@ -148,6 +148,16 @@ static inline bool gc_install_directory_is_acceptable(const char* path, const ch
             return false;
         }
     }
+    // Windows drops a trailing dot or space from a folder name, so everything
+    // installed there would report another folder than the one asked for.
+    for (size_t i = 1; i < length; i++) {
+        const bool atComponentEnd = i + 1 == length || path[i + 1] == '\\' || path[i + 1] == '/';
+        const bool relative = path[i - 1] == '\\' || path[i - 1] == '/' || path[i - 1] == '.';
+        if (atComponentEnd && !relative && (path[i] == '.' || path[i] == ' ')) {
+            if (reasonOut) *reasonOut = "A folder name cannot end with a dot or a space.";
+            return false;
+        }
+    }
     // Relative components would be resolved later, against a different base
     // than the one shown to the user.
     for (size_t i = 0; i + 1 < length; i++) {

@@ -75,14 +75,25 @@ bool gc_launch_installed_gui(const WCHAR* installDirectory,
                         STARTUPINFOW startup = {};
                         startup.cb = sizeof(startup);
                         PROCESS_INFORMATION process = {};
-                        if (CreateProcessWithTokenW(primaryToken, 0, exePath, commandLine, 0, nullptr,
-                                                    installDirectory, &startup, &process)) {
+                        // The user's environment, not that of the administrator
+                        // who approved setup.
+                        LPVOID environment = nullptr;
+                        if (!CreateEnvironmentBlock(&environment, primaryToken, FALSE)) {
+                            gc_log_step("launch: CreateEnvironmentBlock failed (error %lu)", GetLastError());
+                            environment = nullptr;
+                        }
+                        const BOOL started = environment && CreateProcessWithTokenW(primaryToken, 0,
+                            exePath, commandLine, CREATE_UNICODE_ENVIRONMENT, environment,
+                            installDirectory, &startup, &process);
+                        const DWORD startError = started ? 0 : GetLastError();
+                        if (environment) DestroyEnvironmentBlock(environment);
+                        if (started) {
                             CloseHandle(process.hProcess);
                             CloseHandle(process.hThread);
                             gc_log_step("launch: started %s as the interactive user", gc_log_path(exePath));
                             return true;
                         }
-                        gc_log_step("launch: CreateProcessWithTokenW failed (error %lu)", GetLastError());
+                        gc_log_step("launch: CreateProcessWithTokenW did not start it (error %lu)", startError);
                     }
                 }
             }

@@ -155,17 +155,32 @@ static inline void gc_installer_reject(GcInstallerOptions* options, const char* 
 // Unknown switches are rejected rather than ignored.  A silent updater that
 // passes a misspelled flag must fail loudly at the command line instead of
 // quietly installing with defaults the caller did not ask for.
+static inline bool gc_installer_arg_is_silent(const char* arg) {
+    return gc_installer_arg_equals(arg, "/S") || gc_installer_arg_equals(arg, "--silent") ||
+           gc_installer_arg_equals(arg, "/silent");
+}
+
+// Whether `arg` is the rest of an unquoted path that Windows split at a space.
+// Every switch starts with "/" or "-"; a lone "-" is part of a folder name.
+static inline bool gc_installer_arg_continues_path(const char* arg) {
+    return arg && arg[0] && arg[0] != '/' && (arg[0] != '-' || arg[1] == 0);
+}
+
 static inline void gc_installer_parse_options(int argc, const char* const* argv,
                                               GcInstallerOptions* options) {
     if (!options) return;
     gc_installer_options_defaults(options);
+    // Known before the first refusal, wherever the switch stands: a silent run
+    // must answer a wrong argument with its exit code, never with a window.
+    for (int i = 0; argv && i < argc; i++) {
+        if (argv[i] && gc_installer_arg_is_silent(argv[i])) options->silent = true;
+    }
     for (int i = 0; i < argc; i++) {
         const char* arg = argv ? argv[i] : nullptr;
         if (!arg || !arg[0]) continue;
         const char* rest = nullptr;
 
-        if (gc_installer_arg_equals(arg, "/S") || gc_installer_arg_equals(arg, "--silent") ||
-            gc_installer_arg_equals(arg, "/silent")) {
+        if (gc_installer_arg_is_silent(arg)) {
             options->silent = true;
         } else if (gc_installer_arg_equals(arg, "/?") || gc_installer_arg_equals(arg, "-h") ||
                    gc_installer_arg_equals(arg, "--help") || gc_installer_arg_equals(arg, "/help")) {
@@ -173,9 +188,17 @@ static inline void gc_installer_parse_options(int argc, const char* const* argv,
         } else if (gc_installer_arg_equals(arg, "--uninstall") || gc_installer_arg_equals(arg, "/uninstall")) {
             options->mode = GC_INSTALLER_MODE_UNINSTALL;
         } else if (gc_installer_arg_prefix(arg, "/D=", &rest)) {
-            // NSIS spelling: everything after "=" is the path, unquoted and
-            // taken verbatim so spaces need no escaping.
-            if (!gc_installer_copy_arg(options->directory, sizeof(options->directory), rest)) {
+            // NSIS spelling: the path is unquoted, so the pieces Windows cut
+            // it into are joined again, up to the next switch.
+            bool fits = gc_installer_copy_arg(options->directory, sizeof(options->directory), rest);
+            while (fits && i + 1 < argc && gc_installer_arg_continues_path(argv[i + 1])) {
+                const size_t used = strlen(options->directory);
+                fits = used + 1 < sizeof(options->directory) &&
+                    gc_installer_copy_arg(options->directory + used + 1,
+                                          sizeof(options->directory) - used - 1, argv[++i]);
+                if (fits) options->directory[used] = ' ';
+            }
+            if (!fits) {
                 gc_installer_reject(options, "Missing or overlong path after ", "/D=");
                 return;
             }

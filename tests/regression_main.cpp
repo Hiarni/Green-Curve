@@ -14012,6 +14012,18 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         if (!options.valid || !options.silent) return 1776;
 
         // The NSIS spelling is kept so existing scripts keep working.
+        // The same path as Windows hands it over when it is not quoted.
+        const char* splitDir[] = {"/S", "/D=C:\\Program", "Files", "-", "x\\Green", "Curve", "--no-launch"};
+        gc_installer_parse_options(7, splitDir, &options);
+        if (!options.valid || strcmp(options.directory, "C:\\Program Files - x\\Green Curve") ||
+            options.launchAfterInstall != GC_TOGGLE_OFF) return 15160;
+        // A wrong switch stays an error, and stays quiet, on either side of /S.
+        const char* wrongAfter[] = {"/S", "--nolaunch"};
+        const char* wrongBefore[] = {"--nolaunch", "/S"};
+        gc_installer_parse_options(2, wrongAfter, &options);
+        if (options.valid || !options.silent) return 15161;
+        gc_installer_parse_options(2, wrongBefore, &options);
+        if (options.valid || !options.silent) return 15162;
         const char* nsisDir[] = {"/D=C:\\Tools\\Green Curve"};
         gc_installer_parse_options(1, nsisDir, &options);
         if (!options.valid || !options.hasDirectory ||
@@ -14086,6 +14098,9 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         const char* reason = nullptr;
         if (gc_install_directory_is_acceptable("C:\\", &reason)) return 1787;
         if (gc_install_directory_is_acceptable("Green Curve", &reason)) return 1787;
+        if (gc_install_directory_is_acceptable("C:\\Program Files\\Green Curve.", &reason) ||
+            gc_install_directory_is_acceptable("C:\\Tools \\Green Curve", &reason) ||
+            !gc_install_directory_is_acceptable("C:\\Tools v1.2\\Green Curve", &reason)) return 15159;
         if (gc_install_directory_is_acceptable("C:\\Apps\\..\\Green Curve", &reason)) return 1787;
         if (gc_install_directory_is_acceptable("C:\\Apps\\Green*Curve", &reason)) return 1787;
         if (!gc_install_directory_is_acceptable("C:\\Program Files\\Green Curve", &reason)) return 1788;

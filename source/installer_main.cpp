@@ -313,7 +313,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
 
     if (!argumentsOk) {
         gc_log_fail("arguments: %s", argumentError);
-        gc_show_message(nullptr, argumentError, GC_INSTALLER_CAPTION, true);
+        if (!options.silent) gc_show_message(nullptr, argumentError, GC_INSTALLER_CAPTION, true);
         gc_log_flush_on_failure();
         return GC_EXIT_BAD_ARGUMENTS;
     }
@@ -321,7 +321,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         gc_log_fail("arguments: %s", options.error);
         char message[512] = {};
         snprintf(message, sizeof(message), "%s\n\n%s", options.error, GC_USAGE_TEXT);
-        gc_show_message(nullptr, message, GC_INSTALLER_CAPTION, true);
+        if (!options.silent) gc_show_message(nullptr, message, GC_INSTALLER_CAPTION, true);
         gc_log_flush_on_failure();
         return GC_EXIT_BAD_ARGUMENTS;
     }
