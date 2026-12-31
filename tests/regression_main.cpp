@@ -5550,6 +5550,12 @@ static int run_all_tests(int argc, char** argv) {
             if (midEnable.stopService || midEnable.disableService || !midEnable.disableResume ||
                 !midEnable.reenableService || midEnable.reenableResume || midEnable.startService)
                 return 1279;
+            // A removal reports what it left; a never installed unit is success.
+            if (linux_service_removal_leftover(true, true, false, true) ||
+                linux_service_removal_leftover(false, true, false, true)) return 15113;
+            if (!linux_service_removal_leftover(false, true, true, true) ||
+                !linux_service_removal_leftover(false, false, false, true) ||
+                !linux_service_removal_leftover(true, true, false, false)) return 15114;
         }
     }
 

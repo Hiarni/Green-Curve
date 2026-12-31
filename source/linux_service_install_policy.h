@@ -99,6 +99,19 @@ static inline LinuxServiceRollbackPlan linux_service_rollback_plan(
     return plan;
 }
 
+// What a removal left behind, or null when nothing did.  A unit that was never
+// installed cannot be disabled either, so only its state decides.
+static inline const char* linux_service_removal_leftover(
+    bool disabled, bool stateKnown, bool active, bool filesRemoved) {
+    if (active) return "The Green Curve daemon is still running; stop it with "
+                       "'systemctl stop greencurve.service' and remove it again";
+    if (!disabled && !stateKnown)
+        return "systemd did not answer, so the Green Curve daemon may still be running";
+    if (!filesRemoved)
+        return "A Green Curve systemd unit or program link could not be deleted";
+    return nullptr;
+}
+
 // ---------------------------------------------------------------------------
 // What to tell the user about greencurve group membership after a successful
 // install.

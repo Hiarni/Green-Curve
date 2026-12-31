@@ -154,6 +154,15 @@ static int run_systemctl(char* const argv[]) {
     return run_root_command("/bin/systemctl", argv);
 }
 
+// systemd counts a requested start against the unit's start limit as well.
+// Not fatal: a unit without a failure on record makes this a no-op.
+static void service_install_reset_start_limit() {
+    char* args[] = {(char*)"systemctl", (char*)"reset-failed",
+                    (char*)"greencurve.service", nullptr};
+    const int result = run_systemctl(args);
+    dlog("service-install: start limit reset before start, exit=%d\n", result);
+}
+
 struct LinuxServiceActivationContext {
     ServiceResponse verifiedResponse;
 };
@@ -188,6 +197,8 @@ static bool run_service_activation_step(
         case LINUX_SERVICE_STEP_RESTART: {
             // Deliberately unconditional: `enable --now` leaves an already
             // running old executable/protocol resident after an upgrade.
+            // A crash loop of the previous version must not refuse this one.
+            service_install_reset_start_limit();
             char* args[] = {(char*)"systemctl", (char*)"restart",
                             (char*)"greencurve.service", nullptr};
             commandResult = run_systemctl(args);
@@ -562,6 +573,7 @@ int linux_service_install(char* err, size_t errSize,
                 restored &= service_install_unit_command("reenable", "greencurve.service") == 0;
             if (rollback.reenableResume)
                 restored &= service_install_unit_command("reenable", GC_RESUME_UNIT_NAME) == 0;
+            if (rollback.startService) service_install_reset_start_limit();
             if (rollback.startService)
                 restored &= service_install_unit_command("start", "greencurve.service") == 0;
         }
@@ -644,6 +656,12 @@ void linux_describe_group_enrollment(char* out, size_t outSize) {
         account, out, outSize);
 }
 
+static bool service_remove_file(const char* path) {
+    if (unlink(path) == 0 || errno == ENOENT) return true;
+    dlog("service-remove: cannot remove %s (%s)\n", path, strerror(errno));
+    return false;
+}
+
 int linux_service_remove(char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     if (geteuid() != 0) {
@@ -657,13 +675,18 @@ int linux_service_remove(char* err, size_t errSize) {
                                  (char*)GC_RESUME_UNIT_NAME, nullptr};
     if (run_systemctl(disableResumeArgs) != 0)
         dlog("service-remove: resume unit disable failed (non-fatal)\n");
-    unlink(GC_RESUME_UNIT_PATH);
+    bool filesRemoved = service_remove_file(GC_RESUME_UNIT_PATH);
     char* disableArgs[] = {(char*)"systemctl", (char*)"disable", (char*)"--now",
                            (char*)"greencurve.service", nullptr};
-    if (run_systemctl(disableArgs) != 0)
-        dlog("service-remove: disable failed (non-fatal)\n");
-    unlink(GC_UNIT_PATH);
-    unlink(GC_SYMLINK_BIN);
+    const bool disabled = run_systemctl(disableArgs) == 0;
+    bool active = false;
+    char stateErr[160] = {};
+    const bool stateKnown = service_install_unit_state(
+        "is-active", "greencurve.service", &active, stateErr, sizeof(stateErr));
+    dlog("service-remove: disabled=%d stateKnown=%d active=%d %s\n",
+         (int)disabled, (int)stateKnown, (int)active, stateErr);
+    filesRemoved &= service_remove_file(GC_UNIT_PATH);
+    filesRemoved &= service_remove_file(GC_SYMLINK_BIN);
     char* reloadArgs[] = {(char*)"systemctl", (char*)"daemon-reload", nullptr};
     if (run_systemctl(reloadArgs) != 0)
         dlog("service-remove: daemon-reload failed (non-fatal)\n");
@@ -676,5 +699,10 @@ int linux_service_remove(char* err, size_t errSize) {
                          (char*)GC_RESUME_UNIT_NAME, nullptr};
     if (run_systemctl(resetArgs) != 0)
         dlog("service-remove: reset-failed failed (non-fatal)\n");
+    const char* leftover = linux_service_removal_leftover(disabled, stateKnown, active, filesRemoved);
+    if (leftover) {
+        gc_strlcpy(err, errSize, leftover);
+        return 1;
+    }
     return 0;
 }
