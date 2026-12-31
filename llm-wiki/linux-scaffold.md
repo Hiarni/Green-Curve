@@ -410,7 +410,7 @@ Source anchors: `tools/linux_payload.py` (shared payload, names, glibc floor),
 
 Arch Linux packaging template files are provided under `packaging/arch/`:
 - `PKGBUILD`: Builds `greencurve` from source using `python build.py --target linux --arch <arch> --no-package`, installs binaries to `/usr/bin/greencurve`, and exports hicolor icons.
-- `PKGBUILD.bin`: Packages official release tarballs (`greencurve-<ver>-linux-<arch>.tar.xz`) verified against exact sha256 checksums.
+- `PKGBUILD.bin`: Packages official release tarballs (`greencurve-<ver>-linux-<arch>.tar.xz`) verified against exact sha256 checksums. `check_release_dir()` ties its source folder to `release_archive_root()`.
 - `greencurve.service`: Hardened systemd daemon unit running `/usr/bin/greencurve --daemon` with sandboxing matching the internal installer (`ProtectSystem=full`, `ProtectHome=yes`, `NoNewPrivileges=yes`, `UMask=0077`, etc.).
 - `greencurve-resume.service`: Standby-resume restore unit running `/usr/bin/greencurve --resume-restore`.
 - `greencurve.sysusers`: Declarative group registration for `systemd-sysusers`: `g greencurve -`.

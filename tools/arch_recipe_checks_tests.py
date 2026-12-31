@@ -91,6 +91,17 @@ class ArchRecipeTests(unittest.TestCase):
                                           'package() {\n    cd "$_srcname"\n}\n')
         arch_recipe_checks.check_recipe(recipe)
 
+    def test_release_archive_folder_must_match_the_packager(self):
+        text = self.text.replace("$url/payload.tar.xz",
+                                 "$url/releases/download/$pkgver/greencurve-$pkgver-linux-x64.tar.xz")
+        body = 'package() {\n    local _src="%s"\n}\n'
+        self.recipe.write_text(text + body % "greencurve", encoding="utf-8")
+        arch_recipe_checks.check_recipe(self.recipe)
+        for broken in (body % "greencurve-$pkgver-linux-x64", ""):
+            self.recipe.write_text(text + broken, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "folder in the release archive"):
+                arch_recipe_checks.check_recipe(self.recipe)
+
     def test_tag_archive_without_cd_is_rejected(self):
         recipe = self._tag_archive_recipe('build() {\n    true\n}\n')
         with self.assertRaisesRegex(ValueError, "no cd"):

@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import shlex
 
+import release_manifest
+
 
 _DIGEST_RELEASE = re.compile(r"(?m)^# Remote digests verified for release: (\S+)$")
 _PKGVER = re.compile(r"(?m)^pkgver=(\S+)$")
@@ -58,6 +60,7 @@ def check_recipe(path):
             if actual != expected:
                 raise ValueError(f"{path.name}: {source} checksum differs from its current bytes")
     check_source_dir(path, text)
+    check_release_dir(path, text)
     return remote_digest_drift(path, text) if remote else None
 
 
@@ -79,6 +82,17 @@ def check_source_dir(path, text):
             d = srcname.group(1)
         if d != expected:
             raise ValueError(f"{path.name}: cd \"{d}\" but the tag archive unpacks to {expected}")
+
+
+def check_release_dir(path, text):
+    """A Linux release archive unpacks to the folder release_archive_root()
+    names, not to its own file name."""
+    if "/releases/download/$pkgver/" not in text:
+        return
+    expected = release_manifest.release_archive_root("linux")
+    folder = re.search(r'(?m)^\s*(?:local )?_src="([^"]+)"', text)
+    if not folder or folder.group(1) != expected:
+        raise ValueError(f"{path.name}: _src must be \"{expected}\", the folder in the release archive")
 
 
 def check_all(directory):

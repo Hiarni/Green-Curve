@@ -41,13 +41,8 @@ sha256sums_x86_64=('d3b3289b38a16a31183f1a6b32c0ed3e183129b4d89ef4e5a4a45743e715
 sha256sums_aarch64=('ea55d6e88cbd3fc8839b1cd4168a8a558141e73cbd5519bebf0a319295686f0f')
 
 package() {
-    local _gc_arch
-    case "$CARCH" in
-        x86_64)  _gc_arch="x64" ;;
-        aarch64) _gc_arch="arm64" ;;
-    esac
-
-    local _src="greencurve-$pkgver-linux-${_gc_arch}"
+    # Every Linux release archive unpacks to this folder, whatever its name.
+    local _src="greencurve"
 
     # Binary
     install -Dm755 "$srcdir/$_src/greencurve" "$pkgdir/usr/bin/greencurve"
