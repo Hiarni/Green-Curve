@@ -700,6 +700,20 @@ int run_linux_daemon_commit_rollback_tests() {
     ctl.gpuReady = false;
     daemon_apply_boot_policy(ctl);
     if (fixture.applyCalls || !ctl.bootRestoreDeferred || ctl.stateUncertain) return 15380;
+    // 15388: the same with a named clock offset: it waits as well, and an
+    // Apply that comes first does not overlook what may be active.
+    fixture.disk.graphicsControlSurfaces = GRAPHICS_SCALAR_RECOVERY_P0;
+    ctl.bootRestoreDeferred = false;
+    daemon_apply_boot_policy(ctl);
+    if (!ctl.bootRestoreDeferred || ctl.stateUncertain) return 15388;
+    {
+        LinuxDaemonStateRecord prior = {};
+        bool captured = false;
+        char why[256] = {};
+        if (capture_prior_record(ctl, false, &prior, &captured, why, sizeof(why)) || !captured ||
+            !std::strstr(why, "requires Reset")) return 15388;
+    }
+    fixture.disk.graphicsControlSurfaces = 0;
     ctl.gpuReady = true;
     const ServiceRequest resumeLate = fixture_resume_req();
     resp = ServiceResponse{};

@@ -34,7 +34,7 @@ static void daemon_apply_boot_policy(LinuxGpuController& ctl, bool deferred = fa
             break;
         case LINUX_DAEMON_BOOT_PROFILE:
             if (!apply_startup_profile_policy(ctl, load == LINUX_DAEMON_STATE_LOADED ? &saved : nullptr) &&
-                saved.graphicsControlSurfaces && !ctl.stateUncertain)
+                saved.graphicsControlSurfaces && !ctl.stateUncertain && !ctl.bootRestoreDeferred)
                 daemon_enter_uncertain_state(ctl, "saved named graphics controls were not transitioned");
             break;
         case LINUX_DAEMON_BOOT_RESTORE_LAST: {
@@ -43,7 +43,8 @@ static void daemon_apply_boot_policy(LinuxGpuController& ctl, bool deferred = fa
                 &saved.targetGpu, &saved.desired, (GpuLocationRole)saved.targetLocationRole,
                 &saved.targetUuid, &saved);
             if (!outcome.success) {
-                if (saved.graphicsControlSurfaces && !ctl.stateUncertain)
+                // Deferred: not refused, only waiting for the GPU.
+                if (saved.graphicsControlSurfaces && !ctl.stateUncertain && !ctl.bootRestoreDeferred)
                     daemon_enter_uncertain_state(ctl, "saved named graphics controls were not restored");
                 dlog("daemon: startup reapply did not commit -> %s\n",
                      outcome.message[0] ? outcome.message : "unknown reason");

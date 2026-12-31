@@ -65,10 +65,13 @@ static bool capture_prior_record(LinuxGpuController& ctl, bool uncertain, LinuxD
         *captured = result == LINUX_DAEMON_STATE_LOADED && record->state == LINUX_DAEMON_RECORD_ACTIVE;
         dlog("daemon state: saved intent not loaded at start captured=%d load=%d\n",
              *captured ? 1 : 0, (int)result);
-        return true;
+        // Boot settings still waiting for the GPU: their named controls may be
+        // active on the card and nobody has taken them over yet.
+        if (!ctl.bootRestoreDeferred) return true;
+    } else {
+        *captured = result == LINUX_DAEMON_STATE_LOADED;
+        if (*captured && !daemon_uncertain_record_allows_selected_gpu(ctl, *record, err, errSize)) return false;
     }
-    *captured = result == LINUX_DAEMON_STATE_LOADED;
-    if (*captured && !daemon_uncertain_record_allows_selected_gpu(ctl, *record, err, errSize)) return false;
     if (*captured && record->graphicsControlSurfaces) {
         if (!linux_graphics_adopt_pending_record(&ctl.gpu, record, forReset)) {
             gc_strlcpy(err, errSize, "Pending named graphics recovery requires Reset on its bound GPU");
@@ -77,7 +80,7 @@ static bool capture_prior_record(LinuxGpuController& ctl, bool uncertain, LinuxD
             return false;
         }
     }
-    dlog("daemon state: prior uncertain intent captured=%d load=%d\n",
+    if (uncertain) dlog("daemon state: prior uncertain intent captured=%d load=%d\n",
          *captured ? 1 : 0, (int)result);
     return true;
 }
