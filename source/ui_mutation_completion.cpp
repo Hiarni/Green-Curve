@@ -6,6 +6,7 @@
 static bool g_guiCloseWhenIdle = false;
 // A confirmed operation that lost its turn and still has to be reported.
 static GuiMutationUiContext g_guiDroppedOperation = GUI_MUTATION_CONTEXT_NONE;
+static bool g_guiDroppedOperationShown = false;
 static int g_guiCompletionDepth = 0;
 
 static bool gui_mutation_queue_busy() {
@@ -35,7 +36,7 @@ static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const 
 }
 
 static void gui_finish_deferred_close() {
-    if (!g_guiCloseWhenIdle || gui_mutation_queue_busy() ||
+    if (!g_guiCloseWhenIdle || gui_mutation_queue_busy() || g_guiDroppedOperationShown ||
         g_guiDroppedOperation != GUI_MUTATION_CONTEXT_NONE) return;
     g_guiCloseWhenIdle = false;
     PostMessageW(g_app.hMainWnd, WM_CLOSE, 0, 0);
@@ -44,11 +45,15 @@ static void gui_finish_deferred_close() {
 // Says that a confirmed operation did not run.  Waits until no completion is on
 // the stack: that one may have its own window open.
 static void gui_present_dropped_operation() {
-    const char* text = gui_dropped_operation_text(g_guiDroppedOperation);
-    if (!text || g_guiCompletionDepth > 0) return;
-    g_guiDroppedOperation = GUI_MUTATION_CONTEXT_NONE;
-    set_profile_status_text("%s", text);
-    gc_message_box(g_app.hMainWnd, text, "Green Curve", MB_OK | MB_ICONWARNING);
+    if (g_guiCompletionDepth > 0 || g_guiDroppedOperationShown) return;
+    // Another one may be lost, and the window may be told to close, meanwhile.
+    while (const char* text = gui_dropped_operation_text(g_guiDroppedOperation)) {
+        g_guiDroppedOperation = GUI_MUTATION_CONTEXT_NONE;
+        g_guiDroppedOperationShown = true;
+        set_profile_status_text("%s", text);
+        gc_message_box(g_app.hMainWnd, text, "Green Curve", MB_OK | MB_ICONWARNING);
+        g_guiDroppedOperationShown = false;
+    }
     gui_finish_deferred_close();
 }
 
