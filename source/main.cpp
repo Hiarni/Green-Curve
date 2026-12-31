@@ -564,6 +564,9 @@ static bool fan_manual_control_available(char* detail, size_t detailSize);
 static bool validate_manual_fan_percent_for_runtime(int pct, char* detail, size_t detailSize);
 static bool validate_fan_curve_for_runtime(const FanCurveConfig* curve, char* detail, size_t detailSize);
 static void update_fan_controls_enabled_state();
+#ifndef GREEN_CURVE_SERVICE_BINARY
+static bool gui_profile_capture_active();
+#endif
 static void update_tray_icon();
 static void ensure_tray_profile_cache();
 static bool ensure_tray_icon();

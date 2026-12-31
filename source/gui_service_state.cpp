@@ -267,9 +267,9 @@ static void gui_set_editor_enabled(bool ready) {
     }
     HWND liveControls[] = {
         g_app.hGpuOffsetEdit, g_app.hGpuOffsetExcludeLowEdit,
-        g_app.hMemOffsetEdit, g_app.hPowerLimitEdit, g_app.hFanEdit,
-        g_app.hFanModeCombo, g_app.hFanCurveBtn, g_app.hXbarAdvancedBtn,
+        g_app.hMemOffsetEdit, g_app.hPowerLimitEdit, g_app.hXbarAdvancedBtn,
     };
+    gui_project_fan_controls(allowDraft);
     for (HWND control : liveControls) {
         if (control) EnableWindow(control, allowDraft ? TRUE : FALSE);
     }

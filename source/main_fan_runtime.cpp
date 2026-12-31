@@ -201,7 +201,8 @@ static void update_fan_controls_enabled_state() {
     // Every control below is a child of the main window.
     if (!app_main_window()) return;
     bool serviceReady = gui_service_model_ready(&g_app.guiServiceModel) &&
-        g_app.guiDraft.attached && !g_app.guiDraft.detached;
+        g_app.guiDraft.attached && !g_app.guiDraft.detached &&
+        !gui_profile_capture_active();
     if (g_app.hFanModeCombo) {
         bool dropdownOpen = SendMessageA(g_app.hFanModeCombo, CB_GETDROPPEDSTATE, 0, 0) != 0;
         if (!dropdownOpen && SendMessageA(g_app.hFanModeCombo,
@@ -228,6 +229,17 @@ static void update_fan_controls_enabled_state() {
             g_app.guiFanMode == FAN_MODE_CURVE);
         refresh_fan_curve_button_text();
     }
+}
+// The fan part of an editor enable pass.  Which of the three may be used also
+// depends on the fan mode, so the pass must not switch them on wholesale: they
+// stayed usable until the next telemetry tick corrected it.
+static void gui_project_fan_controls(bool allowDraft) {
+    if (allowDraft) {
+        update_fan_controls_enabled_state();
+        return;
+    }
+    for (HWND control : {g_app.hFanModeCombo, g_app.hFanEdit, g_app.hFanCurveBtn})
+        if (control) EnableWindow(control, FALSE);
 }
 static void update_tray_icon() {
     if (!app_main_window()) return;

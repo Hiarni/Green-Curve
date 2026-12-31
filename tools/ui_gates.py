@@ -1739,6 +1739,8 @@ def check_read_miss_is_not_a_disconnect(ctx, require_text, forbid_text):
             ctx, stale_read_cpp, "static void gui_service_handle_stale_read(",
             forbidden,
             "a stale read must not %s" % forbidden)
+    require_text(state_cpp, "gui_project_fan_controls(allowDraft);",
+                 "the editor enable pass leaves the fan controls to the fan mode rule")
     require_text(state_cpp, "} else if (!gui_service_handle_refused_read(completion)) {",
                  "a refusal does not count as fresh values")
     require_text(connection_cpp, "sendOutcome.incompatible = true;",
