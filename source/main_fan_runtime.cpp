@@ -455,7 +455,7 @@ static bool acquire_single_instance_mutex() {
     if (g_app.startHiddenToTray) {
         debug_log("single instance: duplicate tray-autostart process exited without reopening the resident window\n");
     } else if (!activate_existing_instance_window() && mutexError == ERROR_ACCESS_DENIED) {
-        MessageBoxA(nullptr, "Green Curve is already running as administrator. Open it from its tray icon.",
+        gc_message_box(nullptr, "Green Curve is already running as administrator. Open it from its tray icon.",
             "Green Curve", MB_OK | MB_ICONINFORMATION);
     }
     return false;

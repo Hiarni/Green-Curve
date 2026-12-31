@@ -5,6 +5,17 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Tools, packages and gates
+
+- **Release tools:** files go up as a draft before the tag exists, a stopped
+  metadata upload can be completed, the clock is compared before signing.
+- **Linux packages:** package and setup script leave each other alone, purge and
+  reinstall behave as dpkg means them (`linux-scaffold.md`); the shipped scripts
+  run in `tools/linux_install_script_tests.py`.
+- **build.py:** combinations that dropped a check are refused, `--check` keeps
+  its symbols to itself, one run per checkout (`build.md`).
+- **Gates** no longer meet themselves (`testing.md`, "What a source gate may read").
+
 ## 2026-12-31: Service follow-ups after 0.35.0
 
 - **Hangs:** reads run inside the watchdog's scope and a stop no longer waits

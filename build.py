@@ -116,6 +116,7 @@ import driver_inspect  # noqa: E402  (same one-way dependency as security_gates)
 import gpu_support_gates  # noqa: E402  (same one-way dependency as security_gates)
 import static_analysis  # noqa: E402  (same one-way dependency as security_gates)
 import build_scheduler  # noqa: E402  (same one-way dependency as security_gates)
+import gate_text  # noqa: E402  (same one-way dependency as security_gates)
 import build_modes  # noqa: E402  (same one-way dependency as security_gates)
 import build_variants
 import build_state  # noqa: E402  (same one-way dependency as security_gates)
@@ -1625,6 +1626,7 @@ def run_build_script_regression_tests():
     msvc_toolchain.run_self_tests()
     build_variants.run_self_tests()
     build_modes.run_self_tests(_run_compiler)
+    gate_text.run_self_tests()
     return security_gates.run_build_script_regression_tests(_gate_ctx())
 
 
@@ -1743,7 +1745,7 @@ def check_cet_instrumentation(binary_path=None):
 
 def require_text(path, needle, label):
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        text = handle.read()
+        text = gate_text.searchable(path, handle.read())
     if needle not in text:
         print(f"Regression source check FAILED: {label}")
         sys.exit(1)
@@ -1763,14 +1765,7 @@ def _tracked_repository_files():
     The check that uses this must not fail a legitimate build just because git
     is missing, so an unavailable index is treated as "cannot assess".
     """
-    try:
-        result = subprocess.run(["git", "ls-files"], cwd=SCRIPT_DIR,
-                                text=True, capture_output=True)
-    except (OSError, ValueError):
-        return None
-    if result.returncode != 0:
-        return None
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    return gate_text.list_tracked(SCRIPT_DIR)
 
 
 def require_text_in_surface(paths, needle, label):
@@ -2511,7 +2506,7 @@ def run_source_regression_checks():
     # --- Static analysis and CI coverage (audit F-GATES)
     build_script_path = os.path.join(SCRIPT_DIR, "build.py")
     ci_workflow = os.path.join(SCRIPT_DIR, ".github", "workflows", "ci.yml")
-    require_text(build_script_path, "--tidy",
+    require_text(build_script_path, "static_analysis.add_arguments(parser)",
                  "build.py exposes the clang-tidy entry point")
     # The harness lives in tests/ as real C++, not as a string literal in this
     # script.  Keep it there so it retains LSP/clang-format/clang-tidy coverage.
@@ -2579,9 +2574,9 @@ def run_source_regression_checks():
                  "the MSVC-ABI toolchain compiles the shared Windows sources minus the MinGW-only glue")
     require_text(build_script, "msvc_toolchain.windows_link_flags",
                  "clang-cl links go through the hardened flag builder, not ad-hoc command lines")
-    require_text(build_script, '"-cetcompat"',
-                 "the MSVC-ABI x64 link opts into CET shadow stacks")
     msvc_toolchain_py = os.path.join(SCRIPT_DIR, "tools", "msvc_toolchain.py")
+    require_text(msvc_toolchain_py, 'flags.append("-cetcompat")',
+                 "the MSVC-ABI x64 link opts into CET shadow stacks")
     require_text(msvc_toolchain_py, '"-flto=thin"',
                  "MSVC-ABI x64 compiles opt into ThinLTO for optimization parity with the release toolchain")
     require_text(msvc_toolchain_py, '"-opt:lldlto=2"',

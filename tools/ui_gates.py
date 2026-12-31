@@ -220,14 +220,14 @@ def check_themed_message_box(ctx, require_text, forbid_text):
 
     # Every GUI shard that prompts must go through the themed box.  entry.cpp is
     # excluded on purpose (see the docstring); ui_message_box.cpp holds the
-    # fallback itself.
-    for name in ("ui_main_window.cpp", "ui_main_apply.cpp", "ui_main.cpp",
-                 "ui_mutation_completion.cpp", "config_profiles_gui_state.cpp",
-                 "gui_service_state.cpp", "fan_curve_dialog.cpp",
-                 "auto_profile_dialog.cpp", "auto_profile_win32.cpp",
-                 "main_gpu_state.cpp"):
-        forbid_text(_p(ctx, name), "MessageBoxA(",
-                    f"{name} prompts through the themed gc_message_box")
+    # fallback itself, and the installer has its own.
+    for name in sorted(os.listdir(ctx.SOURCE_DIR)):
+        if name in ("entry.cpp", "ui_message_box.cpp") or name.startswith("installer_") or \
+                not name.endswith((".cpp", ".h")):
+            continue
+        with open(_p(ctx, name), encoding="utf-8", errors="replace") as handle:
+            if re.search(r"\bMessageBox(?:Ex|Indirect)?[AW]?\s*\(", handle.read()):
+                raise SystemExit(f"ui gate: {name} must prompt through the themed gc_message_box")
 
 
 def check_pending_changes(ctx, require_text, forbid_text):
@@ -1974,8 +1974,12 @@ def check_wndproc_stack_discipline(ctx, require_text, forbid_text):
         "handle_main_window_app_message",
         "handle_main_window_destroy",
     ):
-        require_text(window_cpp, f"GC_NOINLINE", f"{helper} keeps WndProc stack compact")
-        require_text(window_cpp, f"{helper}(", f"WndProc delegates to {helper}")
+        with open(window_cpp, encoding="utf-8") as handle:
+            text = handle.read()
+        if not re.search(rf"^static GC_NOINLINE \w+ {helper}\(", text, re.MULTILINE):
+            raise SystemExit(f"ui gate: {helper} may be inlined into WndProc")
+        if not re.search(rf"^ +.*\b{helper}\(hwnd", text, re.MULTILINE):
+            raise SystemExit(f"ui gate: WndProc no longer delegates to {helper}")
     require_text(_p(ctx, "profile_destination_review.h"), "profile_destination_review_reset(",
                  "review reset clears large structs without stack temporaries")
     require_text(_p(ctx, "profile_domain_conversions.h"), "profile_conversion_plan_reset(",

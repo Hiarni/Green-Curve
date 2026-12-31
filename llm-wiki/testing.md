@@ -3289,6 +3289,16 @@ The table below names the physical source shard that owns each rule:
   directly includes selected pure implementation/policy files such as task XML,
   lifecycle, recovery, PnP identity, auto-profile, and layout helpers.
 
+## What a source gate may read
+
+- `require_text()` on a Python file ignores `require_*`/`forbid_*` calls
+  (`tools/gate_text.py`), so a rule is never met by its own search pattern.
+- A rule names behaviour, not a comment. A `forbid_text` pattern must be able to
+  occur in valid code; prefer requiring the call that has to be there.
+- Tracked files are listed with `git ls-files -z` and read in UTF-8, UTF-16 or
+  the ANSI code page. Only a file with NUL bytes counts as binary.
+- To check a new rule, break the code it guards and watch `--gates` fail.
+
 ## Static analysis and CI release gates
 
 `python build.py --tidy` is a hard ratchet implemented by

@@ -642,8 +642,11 @@ def check_startup_policy(ctx, require_text, forbid_text):
         policy_h, "static void daemon_handle_set_startup_policy(",
         "linux_daemon_startup_store(", "ctl.startupPolicy = record;",
         "an unpersisted startup policy is never advertised as committed")
-    require_text(policy_h, "// per daemon start, only for the exact GPU identity recorded with the policy,",
-                 "the boot write is a configured event, not drift correction")
+    calls = sum(open(_p(ctx, name), encoding="utf-8").read().count("apply_startup_profile_policy(ctl,")
+                for name in os.listdir(ctx.SOURCE_DIR) if name.startswith("linux_"))
+    if calls != 1:
+        raise SystemExit("linux gate: the boot write is one configured event per start, "
+                         f"but it is called from {calls} places")
     require_text(cli_cpp, "--startup-profile",
                  "the startup policy is reachable from the CLI")
     # F-LNX-STARTUP-SYNC: the boot snapshot must follow the profile it names.
@@ -1189,8 +1192,11 @@ def check_auto_restore(ctx, require_text, forbid_text, require_order):
     require_text(_p(ctx, "linux_output_directory.h"),
                  "!linux_output_directory_may_follow_link((unsigned int)link.st_uid,",
                  "root follows only a link root placed in a root-only directory")
-    require_text(runtime_h, "F-PREP-NO-UNCERTAIN",
-                 "a pre-write GPU-not-available failure does not poison the daemon state")
+    with open(runtime_h, encoding="utf-8") as handle:
+        branch = handle.read().split("if (!auto_restore_prepare_backend(ctl, target", 1)[1].split(
+            "return outcome;", 1)[0]
+    if "daemon_enter_uncertain_state(" in branch or "stateUncertain =" in branch:
+        raise SystemExit("linux gate: a pre-write GPU-not-available failure poisons the daemon state")
 
     # --- resume ------------------------------------------------------------
     require_text(protocol_h, "SERVICE_CMD_RESUME_RESTORE = 15",
@@ -1303,7 +1309,8 @@ def check_mem_offset_migration(ctx, require_text, forbid_text, require_order):
         forbid_text(_p(ctx, windows_surface), "linux_mem_migrated",
                     "the Windows profile code must not read or stamp the "
                     "Linux-only stored-unit marker")
-    require_text(regression_cpp, "F-MEM-MIGRATION",
+    require_text(os.path.join(ctx.SCRIPT_DIR, "tests", "profile_ini_slot_tests.cpp"),
+                 'memory("[meta]\\nlinux_mem_migrated=0',
                  "the stored-unit migration keeps its regression coverage")
 
 

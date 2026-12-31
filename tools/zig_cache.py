@@ -413,7 +413,7 @@ def _self_test_repair(failures):
                         "\\compiler_rt.lib': No such file or directory")
         calls = []
 
-        def runner(cmd, cwd=None, text=None, capture_output=None):
+        def runner(cmd, cwd=None, **_):
             calls.append(cmd)
             if len(calls) == 1:
                 return _FakeResult(1, stdout=failure_line)
@@ -438,7 +438,7 @@ def _self_test_repair(failures):
         other_root = os.path.join(temp, "zig-local-cache")
         os.makedirs(other_root)
 
-        def stubborn_runner(cmd, cwd=None, text=None, capture_output=None):
+        def stubborn_runner(cmd, cwd=None, **_):
             return _FakeResult(1, stderr="ld.lld: error: undefined symbol: foo")
 
         messages = []
@@ -459,8 +459,7 @@ def _self_test_repair(failures):
             failures.append("the audit must pass a clean failure through")
         rc = run_zig_link(["zig", "c++"], cwd=temp, cache_roots=[root],
                           log=messages.append,
-                          runner=lambda cmd, cwd=None, text=None,
-                          capture_output=None: _FakeResult(
+                          runner=lambda cmd, cwd=None, **_: _FakeResult(
                               0, stderr="duplicate symbol: __guard_check_icall_fptr"),
                           audit=audit)
         if rc != 5:
@@ -473,7 +472,7 @@ def _self_test_repair(failures):
         keep_line = (f"ld.lld: error: cannot open {kept}\\o\\{digest}"
                      "\\libcompiler_rt.a: No such file or directory")
 
-        def keep_runner(cmd, cwd=None, text=None, capture_output=None):
+        def keep_runner(cmd, cwd=None, **_):
             return _FakeResult(1, stdout=keep_line)
 
         run_zig_link(["zig", "c++"], cwd=temp, cache_roots=[kept],

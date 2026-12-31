@@ -145,9 +145,13 @@ def check_install_requires_consent(ctx, require_text, forbid_text):
     require_text(worker, "gate.userConsented = true",
                  "the install gate records consent explicitly")
     # The automatic tick may start a check/download job and nothing else.
-    forbid_text(worker,
-                "service_update_start_worker(GC_UPDATE_WORK_INSTALL, err",
-                "the automatic update tick must never start an install")
+    for name in sorted(os.listdir(ctx.SOURCE_DIR)):
+        if name != "main_service_update_commands.cpp" and name.endswith((".cpp", ".h")):
+            forbid_text(_p(ctx, name), "service_update_start_worker(GC_UPDATE_WORK_INSTALL",
+                        f"only the user's command starts an install, never {name}")
+    require_text(_p(ctx, "main_service_update_worker_thread.cpp"),
+                 "service_update_start_worker(GC_UPDATE_WORK_CHECK_AUTOMATIC,",
+                 "the automatic update tick only checks")
 
 
 def check_no_client_supplied_target(ctx, require_text, forbid_text):

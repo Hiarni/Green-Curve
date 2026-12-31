@@ -306,9 +306,11 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
     for switch in sorted(set(re.findall(r'L"(--[a-z-]+)"', helper))):
         if f'L"{switch}"' not in parser and f'L"{switch}"' not in entry:
             raise SystemExit(f"persistence gate: the helper switch {switch} is unknown to the command line parser")
-    for logger in ("debug_log_path", "json_snapshot_path", "effective_error_log_path"):
-        forbid_text(_p(ctx, "main_diagnostics.cpp"), "last-resort relative path",
-                    f"{logger}() never names a file in the current folder")
+    for logger, resolved in (("json_snapshot_path", "return g_jsonPath;"),
+                             ("effective_error_log_path", "return g_errorLogPath;")):
+        require_text(_p(ctx, "main_diagnostics.cpp"), resolved, f"{logger}() returns the resolved path")
+    for bare in ("return APP_", 'return "g'):
+        forbid_text(_p(ctx, "main_diagnostics.cpp"), bare, "no log path names a file in the current folder")
     require_text(_p(ctx, "main_diagnostics.cpp"), "return g_debugLogPath;",
                  "no debug log rather than one in the current folder")
     require_text(_p(ctx, "ui_curve_prepare.cpp"), "gui_curve_window_verify(input, &moved);",

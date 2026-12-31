@@ -42,6 +42,8 @@ import re
 import subprocess
 import sys
 
+import gate_text
+
 PRIVATE_WIKI_PREFIXES = ("llm-wiki/private/",)
 IGNORE_RULES_REQUIRED = ("/llm-wiki/private/",)
 
@@ -89,7 +91,7 @@ _TOKEN_RES = (
     ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("API secret key", re.compile(r"\bsk-[A-Za-z0-9]{32,}\b")),
-    ("PEM private key", re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----")),
+    ("PEM private key", re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY(?: BLOCK)?-----")),
 )
 
 # Third-party tool denylist, stored as SHA-256 digests so that this tracked file
@@ -326,6 +328,10 @@ def third_party_tool_errors(rel, text, singles=None, multis=None):
     return errors
 
 
+def contains_token(text):
+    return any(pattern.search(text) for _, pattern in _TOKEN_RES)
+
+
 def is_public_text_path(path):
     rel = normalize_rel(path)
     return rel == "agents.md" or (
@@ -402,11 +408,7 @@ def check_all(ctx, tracked):
         errors += agent_file_identity_errors(agents_mode, agents_data)
     account = current_account_name()
     for path in tracked:
-        try:
-            with open(os.path.join(root, path), "r", encoding="utf-8") as handle:
-                text = handle.read()
-        except (OSError, UnicodeDecodeError):
-            text = ""  # binary or unreadable: only the path is checked
+        text = gate_text.read_tracked(root, path) or ""  # binary: only the path is checked
         errors += third_party_tool_errors(path, text)
         if is_public_text_path(path):
             errors += public_text_errors(path, text, account)

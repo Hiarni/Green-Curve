@@ -100,8 +100,8 @@ def check_runtime_failsafe(ctx, require_text, forbid_text, require_order):
                  "fan wake condition is bound to an explicit clock")
     require_text(linux_daemon_lifecycle_h, "CLOCK_MONOTONIC",
                  "fan wake condition uses CLOCK_MONOTONIC, not the default realtime clock")
-    forbid_text(linux_daemon_lifecycle_h, "PTHREAD_COND_INITIALIZER = ",
-                "fan wake condition is not left on the default realtime clock")
+    require_text(linux_daemon_cpp, "if (!init_fan_wake_condition()) {",
+                 "fan wake condition is not left on the default realtime clock")
 
     # Telemetry loss and refused writes share one escalation ladder on both
     # platforms; the Linux daemon previously ignored temperature-read failures.

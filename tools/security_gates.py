@@ -27,6 +27,7 @@ import regression_sources
 import release_manifest  # same one-way dependency: it never imports build.py
 import static_analysis  # ditto; owns the clang-tidy ratchet's own self-tests
 import build_scheduler
+import gate_text  # ditto; owns what the gates read
 import update_signing  # ditto; owns the update signer's RFC 6979 vectors
 import toolchain  # ditto; owns pinned-toolchain verification
 import zig_cache  # ditto; owns the cross-process Zig link lock + cache repair
@@ -736,7 +737,7 @@ _ALLOWED_PROFILE_NAMES = frozenset({
     "<username>", "<admin>", "<youruser>",
 })
 
-_PROFILE_PATH_RE = re.compile(r"(?:[a-z]:[\\/]{1,2}|[\\]{2}[^\\/\s]+[\\/]c\$[\\/])Users[\\/]{1,2}([^\\/\s\"'`)<>]+|<[^>]+>)", re.IGNORECASE)
+_PROFILE_PATH_RE = re.compile(r"(?:[a-z]:[\\/]{1,2}|(?<![a-z0-9_])/(?:mnt/)?[a-z]/|[\\]{2}[^\\/\s]+[\\/]c\$[\\/])Users[\\/]{1,2}([^\\/\s\"'`)<>]+|<[^>]+>)", re.IGNORECASE)
 
 # The POSIX and macOS spelling of the same thing.  The pattern above requires
 # a `C:` drive letter, so it only ever sees the Windows form -- but a home
@@ -754,7 +755,7 @@ _POSIX_HOME_PATH_RE = re.compile(
 _SIGNING_KEY_NAME_RE = re.compile(
     r"(signing-key|update-key|private-key)|\.(pem|p8|pfx|p12)$", re.IGNORECASE)
 # A PEM private key block, in any of the spellings OpenSSL emits.
-_PEM_PRIVATE_RE = re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----")
+_PEM_PRIVATE_RE = re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY(?: BLOCK)?-----")
 # A line that is nothing but 64 hex characters is what a raw P-256 scalar looks
 # like on disk.  Deliberately anchored to the WHOLE line: SHA-256 digests are
 # also 64 hex characters and appear legitimately in the manifest fixtures and
@@ -791,12 +792,9 @@ def check_no_signing_key_material(ctx, tracked):
         if _SIGNING_KEY_NAME_RE.search(base):
             offenders.append(f"{rel}: filename looks like private key material")
             continue
-        path = os.path.join(ctx.SCRIPT_DIR, rel)
-        try:
-            with open(path, "r", encoding="utf-8") as handle:
-                text = handle.read()
-        except (OSError, UnicodeDecodeError):
-            continue  # binary fuzz corpora and unreadable files hold no PEM
+        text = gate_text.read_tracked(ctx.SCRIPT_DIR, rel)
+        if text is None:
+            continue
         if _PEM_PRIVATE_RE.search(text):
             offenders.append(f"{rel}: contains a PEM private key block")
             continue
@@ -823,6 +821,20 @@ def check_public_wiki(ctx, tracked):
     wiki_public_gates.check_all(ctx, tracked)
 
 
+def _self_test_private_data_patterns():
+    # Put together here: this file is checked as well.
+    homes = [drive + "/Users/" for drive in ("/c", "/mnt/c", "C:")] + ["/home/"]
+    for path in (home + "somebody/x" for home in homes):
+        if not (_PROFILE_PATH_RE.search(path) or _POSIX_HOME_PATH_RE.search(path)):
+            raise AssertionError(f"a home directory was not recognized: {path}")
+    if _PROFILE_PATH_RE.search("https://example.com/docs/Users/guide"):
+        raise AssertionError("a URL counts as a home directory")
+    for kind in ("", "EC ", "PGP "):
+        header = "-----BEGIN " + kind + "PRIVATE " + "KEY" + (" BLOCK" if kind == "PGP " else "") + "-----"
+        if not _PEM_PRIVATE_RE.search(header) or not wiki_public_gates.contains_token(header):
+            raise AssertionError(f"a private key header was not recognized: {kind!r}")
+
+
 def check_no_developer_profile_paths(ctx, tracked):
     """Fail if a tracked text file hardcodes somebody's real home directory.
 
@@ -841,16 +853,14 @@ def check_no_developer_profile_paths(ctx, tracked):
     `tracked` is build.py's tracked-file list, or None when git is unavailable
     (tarball/export build), in which case this cannot be assessed and must not
     fail an otherwise legitimate build."""
+    _self_test_private_data_patterns()
     if tracked is None:
         return
     offenders = []
     for rel in tracked:
-        path = os.path.join(ctx.SCRIPT_DIR, rel)
-        try:
-            with open(path, "r", encoding="utf-8") as handle:
-                text = handle.read()
-        except (OSError, UnicodeDecodeError):
-            continue  # binary fuzz corpora and unreadable files are not docs
+        text = gate_text.read_tracked(ctx.SCRIPT_DIR, rel)
+        if text is None:
+            continue
         for line_no, line in enumerate(text.splitlines(), 1):
             for match in itertools.chain(
                     _PROFILE_PATH_RE.finditer(line),
@@ -876,6 +886,12 @@ def check_no_developer_profile_paths(ctx, tracked):
         for offender in offenders[:20]:
             print(f"  {offender}")
         sys.exit(1)
+
+
+def _scans_full_history(workflow):
+    """The job that scans for secrets is the one that must fetch everything."""
+    return any("fetch-depth: 0" in job and "python3 tools/secret_scan.py" in job
+               for job in re.split(r"^  [\w-]+:\n", workflow, flags=re.MULTILINE))
 
 
 def _workflow_structure_errors(path, text):
@@ -970,7 +986,7 @@ def check_workflow_structure(ctx):
     with open(release_path, encoding="utf-8") as handle:
         release_text = handle.read()
     for path, workflow in ((ci_path, ci_text), (release_path, release_text)):
-        if "fetch-depth: 0" not in workflow or "python3 tools/secret_scan.py" not in workflow:
+        if not _scans_full_history(workflow):
             all_errors.append(f"{path}: full-history secret scanning is mandatory")
     for command in ("python build.py --test", "python build.py --fuzz --fuzz-runs 5000"):
         if "run: " + command + "\n" not in release_text:
@@ -985,6 +1001,13 @@ def check_workflow_structure(ctx):
                _workflow_structure_errors("fixture.yml", malformed)):
         print("Build-script regression FAILED: workflow indentation checker "
               "accepted a file-scope step")
+        sys.exit(1)
+
+    shallow = ("jobs:\n  secrets:\n    steps:\n      - run: python3 tools/secret_scan.py\n"
+               "  other:\n    with:\n      fetch-depth: 0\n")
+    if _scans_full_history(shallow) or not _scans_full_history(
+            shallow.replace("    steps:\n", "    steps:\n      fetch-depth: 0\n")):
+        print("Build-script regression FAILED: a secret scan over one commit was accepted")
         sys.exit(1)
 
     # The runner check must reject the floating label and accept pinned images.
