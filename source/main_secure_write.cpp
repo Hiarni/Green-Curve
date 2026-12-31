@@ -198,6 +198,12 @@ static bool write_text_file_atomic_service_scoped(const char* path, const char* 
     // finalize sequence. In particular, do not share DELETE: allowing it would
     // permit the directory itself to be renamed/replaced while this handle is
     // supposedly anchoring the verified scope.
+    // A folder the user has not needed so far is made with the user's own
+    // rights, once its name is known to lie in the profile.  The machine
+    // folders carry protected permissions and are created elsewhere.
+    if (scope == GC_SERVICE_WRITE_CALLER_PROFILE &&
+        (!service_path_is_within_resolved_profile(parentDir, err, errSize) ||
+         !ensure_parent_directory_for_file(path, err, errSize))) return false;
     ScopedHandle parentHandle(gc_CreateFileUtf8(parentDir,
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -243,8 +249,6 @@ static bool write_text_file_atomic_service_scoped(const char* path, const char* 
                            scope == GC_SERVICE_WRITE_MACHINE_DATA ? "machine-data-scoped" : "caller-scoped";
     debug_log("write_text_file_atomic_service: %s parent directory verified (%s)\n",
               scopeTag, gc_log_path(parentFinalPath));
-
-    if (!ensure_parent_directory_for_file(path, err, errSize)) return false;
 
     char tempPath[MAX_PATH] = {};
     HANDLE h = INVALID_HANDLE_VALUE;
