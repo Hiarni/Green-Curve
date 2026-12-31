@@ -202,6 +202,7 @@ static void draw_gui_scene(HDC hdc, RECT* rc) {
         SelectObject(hdc, previous);
     }
     DeleteObject(separator);
+    main_layout_draw_groups(hdc);
 }
 
 // ============================================================================

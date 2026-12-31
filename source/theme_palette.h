@@ -30,6 +30,14 @@
 #define COL_BUTTON_PRESSED  RGB(0x23, 0x36, 0x52)
 #define COL_BUTTON_BORDER   RGB(0x78, 0x9A, 0xD8)
 #define COL_BUTTON_DISABLED RGB(0x2A, 0x2A, 0x38)
+// The quiet frame around input fields and list boxes.
+#define COL_INPUT_BORDER    RGB(0x62, 0x6C, 0x90)
+#define COL_INPUT_HOT       RGB(0x8C, 0x9A, 0xC8)
+#define COL_BUTTON_HOT      RGB(0x37, 0x54, 0x80)
+#define COL_PRIMARY_HOT     RGB(0x29, 0x78, 0x50)
+// The one button that writes to the graphics card.
+#define COL_PRIMARY         RGB(0x1F, 0x5E, 0x3E)
+#define COL_PRIMARY_PRESSED RGB(0x19, 0x4B, 0x32)
 // The greyed border/label shade every disabled owner-drawn control shares.
 #define COL_DISABLED_BORDER RGB(0x56, 0x56, 0x64)
 // The bright caption colour an enabled owner-drawn button paints its label in.

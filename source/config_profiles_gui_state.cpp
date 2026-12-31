@@ -427,7 +427,7 @@ static void update_background_service_controls() {
             StringCchPrintfA(text, ARRAY_COUNT(text), "%s background service...",
                 g_app.backgroundServiceToggleTargetEnabled ? "Installing and starting" : "Stopping and removing");
         } else if (!g_app.backgroundServiceInstalled) {
-            StringCchCopyA(text, ARRAY_COUNT(text), "Background service not installed. Click checkbox to install it.");
+            StringCchCopyA(text, ARRAY_COUNT(text), "Tuning needs the background service. Click the checkbox to install it.");
         } else if (g_app.serviceReadStale &&
                 gui_service_model_ready(&g_app.guiServiceModel)) {
             // F-READ-MISS: the service is reachable but did not answer inside

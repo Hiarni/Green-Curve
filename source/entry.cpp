@@ -823,14 +823,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrev*/, LPSTR /*lpCmdLine*/
         g_app.hMainWnd, (HMENU)(INT_PTR)SERVICE_STATUS_ID, hInstance, nullptr
     );
 
-    g_app.hLogonHintLabel = CreateWindowExA(
-        0, "STATIC",
-        "OC, UV, power, and custom fan control require the background service.\r\nWhen the service is unavailable, live tuning controls stay disabled until it is running again.",
-        WS_CHILD | WS_VISIBLE | SS_LEFT,
-        0, 0, dp(900), dp(34),
-        g_app.hMainWnd, (HMENU)(INT_PTR)LOGON_HINT_ID, hInstance, nullptr
-    );
-
     apply_ui_font_to_children(g_app.hMainWnd);
 
     layout_bottom_buttons(g_app.hMainWnd);

@@ -2252,8 +2252,7 @@ static int run_all_tests(int argc, char** argv) {
                           plan.globalControlsY < plan.buttonsY &&
                           plan.buttonsY < plan.profileY &&
                           plan.profileY < plan.autoY && plan.autoY < plan.sharedY &&
-                          plan.sharedY < plan.serviceY && plan.serviceY < plan.hintY &&
-                          plan.hintY < plan.statusY && plan.statusY < plan.contentHeight)) return 711;
+                          plan.sharedY < plan.serviceY && plan.serviceY < plan.statusY && plan.statusY < plan.contentHeight)) return 711;
                     if (plan.horizontalOverflow != (plan.contentWidth > testWidth) ||
                         plan.verticalOverflow != (plan.contentHeight > testHeight)) return 712;
                     MainLayoutPointCell previous = {};
@@ -2275,17 +2274,17 @@ static int run_all_tests(int argc, char** argv) {
                     int margin = main_layout_scale_px(
                         MAIN_LAYOUT_SIDE_MARGIN_LOGICAL, testDpi);
                     int gpuW = main_layout_scale_px(420, testDpi);
-                    int fanW = main_layout_scale_px(160, testDpi);
-                    int licenseW = main_layout_scale_px(118, testDpi);
+                    int fanW = main_layout_scale_px(228, testDpi);
+                    int licenseW = main_layout_scale_px(90, testDpi);
                     int gpuX = main_layout_right_anchored_x(
                         plan.contentWidth, gpuW, margin,
                         margin + main_layout_scale_px(42 + 6, testDpi));
                     int fanX = main_layout_right_anchored_x(
                         plan.contentWidth, fanW, margin,
-                        main_layout_scale_px(1006, testDpi));
+                        margin + main_layout_scale_px(924, testDpi));
                     int licenseX = main_layout_right_anchored_x(
                         plan.contentWidth, licenseW, margin,
-                        margin + main_layout_scale_px(254 + 98 + 8, testDpi));
+                        margin + main_layout_scale_px(266 + 110 + 8, testDpi));
                     if (gpuX + gpuW != plan.contentWidth - margin) return 716;
                     if (fanX + fanW != plan.contentWidth - margin) return 1660;
                     if (licenseX + licenseW != plan.contentWidth - margin) return 1661;
@@ -2293,9 +2292,9 @@ static int run_all_tests(int argc, char** argv) {
                     // every row, including the point grid's own left edge.
                     if (main_layout_point_cell(plan, 0).left != margin) return 1662;
                     // The fan-curve button never overlaps hFanEdit, which ends
-                    // at dp(942) + dp(56), and the GPU selector always leaves
+                    // at margin + dp(866) + dp(46), and the GPU selector always leaves
                     // room for its "GPU:" label.
-                    if (fanX < main_layout_scale_px(942 + 56, testDpi)) return 1663;
+                    if (fanX < margin + main_layout_scale_px(866 + 46, testDpi)) return 1663;
                     if (gpuX < margin + main_layout_scale_px(42 + 6, testDpi)) return 1664;
                     if (plan.graphHeight - main_layout_scale_px(35 + 55, testDpi) <
                         main_layout_scale_px(160, testDpi)) return 717;

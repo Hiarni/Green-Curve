@@ -13,7 +13,7 @@ Source anchors: `source/gui_live_sensors.cpp`, `source/main_layout_policy.h`
   beside it, and a light-blue ring on the VF point the voltage estimate names.
   It sits directly above the curve being edited and stays visible while the VF
   grid and every scalar field below are edited; the graph absorbs the height
-  (it flexes 260..520 px), so no feature row moved. The checkbox is a child
+  (it flexes with the window), so no feature row moved. The checkbox is a child
   window, so the row is part of `MAIN_LAYOUT_GRAPH_TOP_MARGIN_LOGICAL`
   (selector row + sensor row): the in-flight banner and the plot both start
   below it, the same reason the selector row was folded in originally. The
@@ -151,8 +151,20 @@ under the cursor; later launches restore the last validated normal placement.
 - The content canvas is never narrower than 1180 logical pixels. This preserves
   label/edit widths; narrow effective viewports scroll horizontally instead of
   truncating controls.
+- **Two framed groups below the buttons** (`ui_main_groups.cpp`): "Profiles" on
+  the left, "At start" on the right. `main_layout_group_rect()` is the one source
+  for the frame and for the controls inside it. The rows are `profileY`, `autoY`
+  and `sharedY`; `serviceY` and `statusY` follow below, full width.
+- **Fields and lists are painted by the program.** `style_input_control()` puts
+  the frame into the non-client area (`ui_theme_input.cpp`), which also centres
+  the text; a read-only field has no frame, so the frame means "editable".
+  `themed_combo_wndproc()` paints the whole closed list, because the system draws
+  it as a white 3D box without visual styles. `COMBOBOXINFO::rcButton` is already
+  relative to the control. Height: 24 logical px for all of them.
+- **Hover:** `ui_theme_hover.cpp` keeps the one control under the mouse; buttons
+  join when they are first painted. Apply is the only green button.
 - **One side inset governs both gutters.** `MAIN_LAYOUT_SIDE_MARGIN_LOGICAL`
-  (8 logical px) is the left inset every row starts at *and* the right inset
+  (12 logical px) is the left inset every row starts at *and* the right inset
   every right-anchored control ends at. The column-count `sideAllowance` is
   derived from it (`2 *`), not written out again.
 - **Right-anchored controls share one right edge.** The GPU selector, the
@@ -160,17 +172,15 @@ under the cursor; later launches restore the last validated normal placement.
   `main_layout_right_anchored_x(contentWidth, controlWidth, margin, minX)` — a
   pure, physical-pixel decision — so they line up vertically at
   `contentWidth - margin` at every DPI and width. `minX` is an overlap floor
-  against each one's left neighbour (the "GPU:" label, `hFanEdit` ending at
-  `dp(998)`, the Reset button); none binds at the 1180-logical base canvas.
-  Before this, the three used three different rules — a 12 px inset, a hardcoded
-  `dp(1006)`, and the correct 8 px — and the fan-curve button never tracked
-  `contentWidth` at all, so its gap to the edge grew on every wider window.
+  against each one's left neighbour (the "GPU:" label, `hFanEdit`, the Reset
+  button); none binds at the 1180-logical base canvas.
   Arguments are physical pixels on both sides so runtime callers can pass `dp()`
   values and tests can pass `main_layout_scale_px()` values without either
   caring which DPI source the other uses.
 - VF columns range from the number actually needed up to a capacity of 12. The
   rows-per-column calculation and visible header count always agree.
-- Graph height stays within 260..520 logical pixels. Its axes, labels, and full
+- Graph height stays within 254..1100 logical pixels, so a tall window gives its
+  spare room to the curve instead of an empty strip at the bottom. Its axes, labels, and full
   voltage/frequency domain remain visible at the minimum.
 - Scrollbars are resolved iteratively because showing one changes the
   perpendicular client dimension and may require the other.

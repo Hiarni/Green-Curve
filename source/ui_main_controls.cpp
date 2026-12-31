@@ -22,11 +22,11 @@ static void create_edit_controls(HWND hParent, HINSTANCE hInst) {
             x + labelW + gap, y, cbW, headerH,
             hParent, nullptr, hInst, nullptr);
         HWND mhzHeader = CreateWindowExA(0, "STATIC", "MHz",
-            WS_CHILD | WS_VISIBLE | SS_CENTER,
+            WS_CHILD | WS_VISIBLE | SS_RIGHT,
             x + labelW + cbW + gap * 2, y, editW, headerH,
             hParent, nullptr, hInst, nullptr);
         HWND mvHeader = CreateWindowExA(0, "STATIC", "mV",
-            WS_CHILD | WS_VISIBLE | SS_CENTER,
+            WS_CHILD | WS_VISIBLE | SS_RIGHT,
             x + labelW + cbW + gap * 2 + editW + gap, y, editW, headerH,
             hParent, nullptr, hInst, nullptr);
         main_layout_register_point_header(col, 0, lockHeader);

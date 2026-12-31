@@ -315,6 +315,9 @@ static void draw_curve_points_ringed(HDC hdc, const POINT* pts, int count, int i
     DeleteObject(ringPen);
 }
 
+#include "ui_theme_hover.cpp"
+#include "ui_theme_input.cpp"
+
 static void style_input_control(HWND hwnd) {
     if (!hwnd) return;
     LONG_PTR exStyle = GetWindowLongPtrA(hwnd, GWL_EXSTYLE);
@@ -323,6 +326,7 @@ static void style_input_control(HWND hwnd) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     apply_ui_font(hwnd);
+    install_input_frame(hwnd);
 }
 
 static void style_combo_control(HWND hwnd) {
@@ -355,6 +359,8 @@ static void style_combo_control(HWND hwnd) {
     }
     install_themed_combo_subclass(hwnd);
     apply_ui_font(hwnd);
+    SendMessageA(hwnd, CB_SETITEMHEIGHT, (WPARAM)-1, dp(24) - 6);  // the control adds 6 pixels at every scaling
+    SendMessageA(hwnd, CB_SETITEMHEIGHT, 0, dp(20));
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
@@ -366,90 +372,6 @@ static bool is_themed_combo_id(UINT id) {
            id == FAN_DIALOG_ZERO_RPM_HYSTERESIS_ID;
 }
 
-static void paint_themed_combo_overlay(HWND hwnd, HDC hdc) {
-    if (!hwnd || !hdc) return;
-    COMBOBOXINFO info = {};
-    info.cbSize = sizeof(info);
-    if (!GetComboBoxInfo(hwnd, &info)) return;
-
-    RECT client = {};
-    GetClientRect(hwnd, &client);
-    RECT buttonRc = info.rcButton;
-    MapWindowPoints(nullptr, hwnd, (POINT*)&buttonRc, 2);
-    bool disabled = !IsWindowEnabled(hwnd);
-    bool dropped = SendMessageA(hwnd, CB_GETDROPPEDSTATE, 0, 0) != 0;
-
-    // Ensure buttonRc has valid coordinates
-    if (buttonRc.right <= buttonRc.left || buttonRc.bottom <= buttonRc.top) {
-        buttonRc.left = client.right - dp(20);
-        buttonRc.right = client.right;
-        buttonRc.top = client.top;
-        buttonRc.bottom = client.bottom;
-    }
-
-    // Paint over the button area with our theming
-    HRGN hOldClip = CreateRectRgn(0, 0, 0, 0);
-    int clipResult = GetClipRgn(hdc, hOldClip);
-    HRGN hButtonRegion = CreateRectRgnIndirect(&buttonRc);
-    SelectClipRgn(hdc, hButtonRegion);
-    DeleteObject(hButtonRegion);
-
-    // Fill button area with panel color (or pressed color when dropped)
-    HBRUSH buttonBr = CreateSolidBrush(dropped ? COL_BUTTON_PRESSED : COL_PANEL);
-    FillRect(hdc, &buttonRc, buttonBr);
-    DeleteObject(buttonBr);
-
-    // Draw separator line between text and button
-    HPEN sepPen = CreatePen(PS_SOLID, 1, disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER);
-    HPEN oldSepPen = (HPEN)SelectObject(hdc, sepPen);
-    MoveToEx(hdc, buttonRc.left, buttonRc.top + 1, nullptr);
-    LineTo(hdc, buttonRc.left, buttonRc.bottom - 1);
-    SelectObject(hdc, oldSepPen);
-    DeleteObject(sepPen);
-
-    // Draw dropdown arrow triangle (theme-matched muted blue-gray)
-    int centerX = buttonRc.left + (buttonRc.right - buttonRc.left) / 2;
-    int centerY = buttonRc.top + (buttonRc.bottom - buttonRc.top) / 2;
-    
-    POINT tri[3] = {
-        { centerX - dp(3), centerY - dp(2) },
-        { centerX + dp(3), centerY - dp(2) },
-        { centerX, centerY + dp(2) }
-    };
-    COLORREF arrowColor = disabled ? COL_LABEL : RGB(0xB0, 0xC0, 0xD0);
-    HBRUSH arrowBr = CreateSolidBrush(arrowColor);
-    HBRUSH oldArrowBrush = (HBRUSH)SelectObject(hdc, arrowBr);
-    HPEN oldArrowPen = (HPEN)SelectObject(hdc, GetStockObject(NULL_PEN));
-    Polygon(hdc, tri, 3);
-    SelectObject(hdc, oldArrowPen);
-    SelectObject(hdc, oldArrowBrush);
-    DeleteObject(arrowBr);
-
-    // Restore clipping
-    if (clipResult == 1) {
-        SelectClipRgn(hdc, hOldClip);
-    } else {
-        SelectClipRgn(hdc, nullptr);
-    }
-    DeleteObject(hOldClip);
-
-    // Paint over Windows' default border with our themed border
-    HBRUSH borderBrush = CreateSolidBrush(disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER);
-    // Top edge
-    RECT topEdge = { client.left, client.top, client.right, client.top + 1 };
-    FillRect(hdc, &topEdge, borderBrush);
-    // Bottom edge  
-    RECT bottomEdge = { client.left, client.bottom - 1, client.right, client.bottom };
-    FillRect(hdc, &bottomEdge, borderBrush);
-    // Left edge
-    RECT leftEdge = { client.left, client.top + 1, client.left + 1, client.bottom - 1 };
-    FillRect(hdc, &leftEdge, borderBrush);
-    // Right edge
-    RECT rightEdge = { client.right - 1, client.top + 1, client.right, client.bottom - 1 };
-    FillRect(hdc, &rightEdge, borderBrush);
-    DeleteObject(borderBrush);
-}
-
 static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
     if (!hwnd || !hdc) return;
     COMBOBOXINFO info = {};
@@ -458,8 +380,7 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
 
     RECT client = {};
     GetClientRect(hwnd, &client);
-    RECT buttonRc = info.rcButton;
-    MapWindowPoints(nullptr, hwnd, (POINT*)&buttonRc, 2);
+    RECT buttonRc = info.rcButton;  // already relative to the control
     bool disabled = !IsWindowEnabled(hwnd);
     bool dropped = SendMessageA(hwnd, CB_GETDROPPEDSTATE, 0, 0) != 0;
 
@@ -477,7 +398,7 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
     DeleteObject(bgBrush);
 
     // Fill button area with panel color (or pressed color when dropped)
-    HBRUSH buttonBr = CreateSolidBrush(dropped ? COL_BUTTON_PRESSED : COL_PANEL);
+    HBRUSH buttonBr = CreateSolidBrush(dropped ? COL_BUTTON_PRESSED : COL_INPUT);
     FillRect(hdc, &buttonRc, buttonBr);
     DeleteObject(buttonBr);
 
@@ -497,7 +418,8 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
         
         if (textRc.right > textRc.left) {
             SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, disabled ? COL_LABEL : COL_TEXT);
+            SetTextColor(hdc, hwnd == g_app.hFanModeCombo
+                ? gui_main_input_text_color(hwnd) : disabled ? COL_LABEL : COL_TEXT);
             
             HFONT uiFont = get_ui_font();
             HFONT oldFont = nullptr;
@@ -513,34 +435,22 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
         }
     }
 
-    // Draw separator line between text and button
-    HPEN sepPen = CreatePen(PS_SOLID, 1, disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER);
-    HPEN oldSepPen = (HPEN)SelectObject(hdc, sepPen);
-    MoveToEx(hdc, buttonRc.left, buttonRc.top + 1, nullptr);
-    LineTo(hdc, buttonRc.left, buttonRc.bottom - 1);
-    SelectObject(hdc, oldSepPen);
-    DeleteObject(sepPen);
-
-    // Draw dropdown arrow triangle (theme-matched muted blue-gray)
-    int centerX = buttonRc.left + (buttonRc.right - buttonRc.left) / 2;
-    int centerY = buttonRc.top + (buttonRc.bottom - buttonRc.top) / 2;
-    
-    POINT tri[3] = {
-        { centerX - dp(3), centerY - dp(2) },
-        { centerX + dp(3), centerY - dp(2) },
-        { centerX, centerY + dp(2) }
-    };
-    COLORREF arrowColor = disabled ? COL_LABEL : RGB(0xB0, 0xC0, 0xD0);
-    HBRUSH arrowBr = CreateSolidBrush(arrowColor);
-    HBRUSH oldArrowBrush = (HBRUSH)SelectObject(hdc, arrowBr);
-    HPEN oldArrowPen = (HPEN)SelectObject(hdc, GetStockObject(NULL_PEN));
-    Polygon(hdc, tri, 3);
+    // A plain chevron; the whole field opens the list, so no separate button.
+    const int centerX = (buttonRc.left + buttonRc.right) / 2;
+    const int centerY = (buttonRc.top + buttonRc.bottom) / 2;
+    HPEN arrowPen = CreatePen(PS_SOLID, nvmax(1, dp(1)), disabled ? COL_DISABLED_BORDER : COL_TEXT);
+    HPEN oldArrowPen = (HPEN)SelectObject(hdc, arrowPen);
+    const int arm = dp(4), drop = arm / 2;
+    MoveToEx(hdc, centerX - arm, centerY - drop, nullptr);
+    LineTo(hdc, centerX, centerY - drop + arm);
+    LineTo(hdc, centerX + arm + 1, centerY - drop - 1);
     SelectObject(hdc, oldArrowPen);
-    SelectObject(hdc, oldArrowBrush);
-    DeleteObject(arrowBr);
+    DeleteObject(arrowPen);
 
     // Draw themed border around entire control
-    HBRUSH borderBrush = CreateSolidBrush(disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER);
+    HBRUSH borderBrush = CreateSolidBrush(disabled ? COL_BUTTON_DISABLED
+        : (dropped || GetFocus() == hwnd) ? COL_BUTTON_BORDER
+        : theme_control_is_hot(hwnd) ? COL_INPUT_HOT : COL_INPUT_BORDER);
     // Top edge
     RECT topEdge = { client.left, client.top, client.right, client.top + 1 };
     FillRect(hdc, &topEdge, borderBrush);
@@ -559,26 +469,41 @@ static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {
 static LRESULT CALLBACK themed_combo_wndproc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     WNDPROC original = (WNDPROC)GetPropA(hwnd, "GreenCurveComboOrigProc");
     if (!original) return DefWindowProcA(hwnd, msg, wParam, lParam);
+    if (theme_hot_message(hwnd, msg)) InvalidateRect(hwnd, nullptr, FALSE);
 
     switch (msg) {
         case WM_PAINT: {
-            // Let Windows draw with its theming - we accept the default border/arrow
-            // The WM_CTLCOLORSTATIC handler ensures text is readable
-            LRESULT result = CallWindowProcA(original, hwnd, msg, wParam, lParam);
-            return result;
+            PAINTSTRUCT ps = {};
+            HDC hdc = BeginPaint(hwnd, &ps);
+            if (hdc) paint_themed_combo_full_custom(hwnd, hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
         }
+
+        case WM_PRINTCLIENT:
+            paint_themed_combo_full_custom(hwnd, (HDC)wParam);
+            return 0;
 
         case WM_ERASEBKGND:
             // Prevent default erasing to avoid flicker
             return 1;
 
+        // The system control draws straight to the screen in these; our own
+        // picture follows right behind.
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+        case WM_KEYDOWN:
+        case WM_CHAR:
+        case WM_MOUSEWHEEL:
+        case WM_COMMAND:
+        case WM_CTLCOLORLISTBOX:
+        case CB_SETCURSEL:
+        case CB_RESETCONTENT:
         case WM_NCPAINT:
         case WM_ENABLE:
         case WM_THEMECHANGED:
         case WM_SETTINGCHANGE:
         case CB_SHOWDROPDOWN:
-        case WM_MOUSELEAVE:
-        case WM_MOUSEMOVE:
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP: {
             LRESULT result = CallWindowProcA(original, hwnd, msg, wParam, lParam);

@@ -307,44 +307,6 @@ static bool xbar_dialog_commit(HWND hwnd) {
     return true;
 }
 
-static void xbar_draw_button(const DRAWITEMSTRUCT* dis) {
-    if (!dis) return;
-    HDC hdc = dis->hDC;
-    RECT rc = dis->rcItem;
-    bool disabled = (dis->itemState & ODS_DISABLED) != 0;
-    bool pressed = (dis->itemState & ODS_SELECTED) != 0;
-    bool focused = (dis->itemState & ODS_FOCUS) != 0;
-    HFONT controlFont = dis->hwndItem ? (HFONT)SendMessageA(dis->hwndItem, WM_GETFONT, 0, 0) : nullptr;
-    HFONT oldFont = (HFONT)SelectObject(hdc, controlFont ? controlFont : get_ui_font());
-    HBRUSH bg = CreateSolidBrush(COL_BG);
-    FillRect(hdc, &rc, bg);
-    DeleteObject(bg);
-    SetBkMode(hdc, TRANSPARENT);
-    COLORREF fill = disabled ? COL_BUTTON_DISABLED : (pressed ? COL_BUTTON_PRESSED : COL_BUTTON);
-    HBRUSH fillBr = CreateSolidBrush(fill);
-    FillRect(hdc, &rc, fillBr);
-    DeleteObject(fillBr);
-    COLORREF border = disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER;
-    HPEN borderPen = CreatePen(PS_SOLID, 1, border);
-    HPEN oldPen = (HPEN)SelectObject(hdc, borderPen);
-    HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
-    Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
-    SelectObject(hdc, oldBrush);
-    DeleteObject(SelectObject(hdc, oldPen));
-    char text[64] = {};
-    GetWindowTextA(dis->hwndItem, text, 64);
-    RECT textRc = rc;
-    if (pressed) OffsetRect(&textRc, 0, 1);
-    SetTextColor(hdc, disabled ? COL_LABEL : COL_BUTTON_LABEL);
-    DrawTextA(hdc, text, -1, &textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-    if (focused) {
-        RECT focus = rc;
-        InflateRect(&focus, -3, -3);
-        DrawFocusRect(hdc, &focus);
-    }
-    SelectObject(hdc, oldFont);
-}
-
 static LRESULT CALLBACK XbarDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_CREATE: {
@@ -398,7 +360,7 @@ static LRESULT CALLBACK XbarDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lParam;
         if (dis && dis->CtlType == ODT_BUTTON) {
             if (dis->CtlID == XBAR_OK_BTN_ID || dis->CtlID == XBAR_CANCEL_BTN_ID || dis->CtlID == XBAR_RESET_BTN_ID) {
-                xbar_draw_button(dis);
+                draw_themed_button(dis);
                 return TRUE;
             }
         }
@@ -514,7 +476,7 @@ static void open_xbar_dialog() {
 
     // Labels and edits
     int margin = dp(16);
-    int labelW = dp(170);
+    int labelW = dp(196);
     int editW = dp(80);
     int rowH = dp(22);
     int y0 = dp(16);
@@ -567,16 +529,16 @@ static void open_xbar_dialog() {
     int y2b = y2 + rowH + dp(12);
     CreateWindowExA(0, "STATIC", "Video Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
-        margin, y2b + dp(2), labelW + dp(30), dp(18),
+        margin, y2b + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
     g_xbarDialog.hVideoEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "0",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-        margin + labelW + dp(38), y2b, editW, rowH,
+        margin + labelW + dp(8), y2b, editW, rowH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_VIDEO_EDIT_ID, g_app.hInst, nullptr);
     g_xbarDialog.hVideoNowLabel = CreateWindowExA(0, "STATIC", "---",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
-        margin + labelW + dp(8) + editW + dp(10) + dp(30), y2b + dp(2),
-        clientW - margin*2 - labelW - editW - dp(48), dp(18),
+        margin + labelW + dp(8) + editW + dp(10), y2b + dp(2),
+        clientW - margin*2 - labelW - editW - dp(18), dp(18),
         g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
 
     int y3 = y2b + rowH + dp(16);

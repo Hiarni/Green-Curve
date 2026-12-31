@@ -173,16 +173,19 @@ void gc_draw_themed_button(const DRAWITEMSTRUCT* item, HFONT font) {
     bool focused = (item->itemState & ODS_FOCUS) != 0;
 
     COLORREF face = disabled ? COL_BUTTON_DISABLED : (pressed ? COL_BUTTON_PRESSED : COL_BUTTON);
+    HBRUSH corners = CreateSolidBrush(COL_BG);
+    FillRect(dc, &rect, corners);
+    DeleteObject(corners);
     HBRUSH fill = CreateSolidBrush(face);
-    FillRect(dc, &rect, fill);
-    DeleteObject(fill);
 
     HPEN border = CreatePen(PS_SOLID, focused && !disabled ? 2 : 1,
                             disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER);
     HPEN oldPen = (HPEN)SelectObject(dc, border);
-    HBRUSH oldBrush = (HBRUSH)SelectObject(dc, (HBRUSH)GetStockObject(HOLLOW_BRUSH));
-    Rectangle(dc, rect.left, rect.top, rect.right, rect.bottom);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(dc, fill);
+    const int corner = MulDiv(6, GetDeviceCaps(dc, LOGPIXELSY), 96);
+    RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, corner, corner);
     SelectObject(dc, oldBrush);
+    DeleteObject(fill);
     DeleteObject(SelectObject(dc, oldPen));
 
     WCHAR label[128] = {};

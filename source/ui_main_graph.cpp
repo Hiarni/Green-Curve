@@ -260,9 +260,9 @@ static void draw_graph(HDC hdc, RECT* rc) {
     HPEN gridPen = g_app.hCachedGridPen ? g_app.hCachedGridPen : CreatePen(PS_SOLID, 1, COL_GRID);
     HPEN axisPen = g_app.hCachedAxisPen ? g_app.hCachedAxisPen : CreatePen(PS_SOLID, 1, COL_AXIS);
     HPEN oldPen = (HPEN)SelectObject(hdc, gridPen);
-    HFONT hFont = g_app.hCachedFont ? g_app.hCachedFont : CreateFontA(dp(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+    HFONT hFont = g_app.hCachedFont ? g_app.hCachedFont : CreateFontA(dp(MAIN_LAYOUT_GRAPH_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
-    HFONT hFontSmall = g_app.hCachedFontSmall ? g_app.hCachedFontSmall : CreateFontA(dp(11), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+    HFONT hFontSmall = g_app.hCachedFontSmall ? g_app.hCachedFontSmall : CreateFontA(dp(MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
     HFONT oldFont = (HFONT)SelectObject(hdc, hFont);
     SetBkMode(hdc, TRANSPARENT);
@@ -320,7 +320,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
     // centred beside the labels, so it can never overlap the top clock label
     // the way the old horizontal title at the top-left did.
     const char* yTitle = "Frequency (MHz)";
-    HFONT hFontRot = CreateFontA(dp(13), 0, 900, 900, FW_NORMAL, 0, 0, 0,
+    HFONT hFontRot = CreateFontA(dp(MAIN_LAYOUT_GRAPH_FONT_LOGICAL), 0, 900, 900, FW_NORMAL, 0, 0, 0,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
     if (hFontRot) {
@@ -427,7 +427,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
         // Skip a label that would spill left of the plot (the first point sits
         // at the axis floor): it used to waste the left margin.
         if (pendingPts[i].x - sz2.cx / 2 < ml + dp(4)) continue;
-        TextOutA(hdc, pendingPts[i].x - sz2.cx / 2, pendingPts[i].y - dp(16),
+        TextOutA(hdc, pendingPts[i].x - sz2.cx / 2, pendingPts[i].y - dp(19),
                  buf, (int)strlen(buf));
     }
 
@@ -468,7 +468,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
             debug_log("gui live peak: %u MHz @ %u mV\n", peakMHz, peakMv);
         }
     }
-    TextOutA(hdc, ml + dp(6), dp(4), info, (int)strlen(info));
+    TextOutA(hdc, dp(MAIN_LAYOUT_SIDE_MARGIN_LOGICAL), dp(13), info, (int)strlen(info));
 
     // Second header row: live sensors right of their checkbox, and a ring on
     // the VF point the voltage estimate names, so "where on the curve am I"

@@ -291,7 +291,6 @@ void init_dpi();
 #define FAN_CURVE_BTN_ID    2033
 #define XBAR_ADVANCED_BTN_ID 2036
 #define GPU_OFFSET_EXCLUDE_LOW_EDIT_ID 2034
-#define LOGON_HINT_ID       2035
 // 2036 and 2038 were the STATIC captions next to the two checkboxes below. Both
 // captions now live inside their own BUTTON (F-CHECKBOX-HIT), so the ids are
 // retired rather than reused.
@@ -437,7 +436,6 @@ struct AppData {
     HWND hLogonLabel;
     HWND hProfileStatusLabel;
     HWND hStartOnLogonCheck;
-    HWND hLogonHintLabel;
     HWND hServiceEnableCheck;
     // Last tick actually painted for each owner-draw main-window checkbox.
     // draw_themed_button() writes these; the control projections read them to

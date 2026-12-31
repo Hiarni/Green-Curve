@@ -31,9 +31,9 @@ static GC_NOINLINE void handle_main_window_create(HWND hwnd) {
     create_backbuffer(hwnd);
     if (!g_app.hCachedGridPen) g_app.hCachedGridPen = CreatePen(PS_SOLID, 1, COL_GRID);
     if (!g_app.hCachedAxisPen) g_app.hCachedAxisPen = CreatePen(PS_SOLID, 1, COL_AXIS);
-    if (!g_app.hCachedFont) g_app.hCachedFont = CreateFontA(dp(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+    if (!g_app.hCachedFont) g_app.hCachedFont = CreateFontA(dp(MAIN_LAYOUT_GRAPH_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
-    if (!g_app.hCachedFontSmall) g_app.hCachedFontSmall = CreateFontA(dp(11), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+    if (!g_app.hCachedFontSmall) g_app.hCachedFontSmall = CreateFontA(dp(MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
     apply_system_titlebar_theme(hwnd);
     allow_dark_mode_for_window(hwnd);

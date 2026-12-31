@@ -377,7 +377,7 @@ GC_NOINLINE static void apd_create_controls(HWND hwnd) {
 
     apd_label(hwnd, "Rules (evaluated top-down; the first match wins):", 16, 80, 460, 18);
     apd_label(hwnd, "Match", 16, 104, 130, 18);
-    apd_label(hwnd, "Pattern (exe name / title / class substring)", 156, 104, 300, 18);
+    apd_label(hwnd, "Pattern (exe name / title / class substring)", 156, 104, 392, 18);
     apd_label(hwnd, "Focus", 556, 104, 50, 18);
     apd_label(hwnd, "Profile", 610, 104, 60, 18);
 

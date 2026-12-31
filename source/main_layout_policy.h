@@ -12,15 +12,15 @@ enum {
     MAIN_LAYOUT_BASE_WIDTH_LOGICAL = 1180,
     // One canonical side inset.  Every row starts here on the left, and every
     // right-anchored control ends the same distance from the right edge.
-    MAIN_LAYOUT_SIDE_MARGIN_LOGICAL = 8,
+    MAIN_LAYOUT_SIDE_MARGIN_LOGICAL = 12,
     MAIN_LAYOUT_MIN_VIEWPORT_WIDTH_LOGICAL = 640,
     MAIN_LAYOUT_MIN_VIEWPORT_HEIGHT_LOGICAL = 480,
     MAIN_LAYOUT_MIN_COLUMNS = 6,
     MAIN_LAYOUT_MAX_COLUMNS = 12,
     MAIN_LAYOUT_COLUMN_WIDTH_LOGICAL = 192,
-    MAIN_LAYOUT_GRAPH_MIN_HEIGHT_LOGICAL = 260,
+    MAIN_LAYOUT_GRAPH_MIN_HEIGHT_LOGICAL = 254,
     MAIN_LAYOUT_GRAPH_PREFERRED_HEIGHT_LOGICAL = 420,
-    MAIN_LAYOUT_GRAPH_MAX_HEIGHT_LOGICAL = 520,
+    MAIN_LAYOUT_GRAPH_MAX_HEIGHT_LOGICAL = 1100,
     // The strip at the top of the graph area that carries no plot content.  It
     // is draw_graph()'s top margin AND holds two rows of child windows: the GPU
     // selector row, then the live sensor row (the "Live sensors" checkbox and
@@ -36,8 +36,10 @@ enum {
     // Space between that strip and the top gridline.  The y-axis labels are
     // centred on their gridlines, so without it the top label's upper half sat
     // inside the sensor row and the "Live sensors" checkbox painted over it.
-    // At least half the label font's height (dp(11)) at every DPI.
+    // At least half the label font's height at every DPI.
     MAIN_LAYOUT_GRAPH_PLOT_TOP_INSET_LOGICAL = 9,
+    MAIN_LAYOUT_GRAPH_FONT_LOGICAL = 16,
+    MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL = 14,
 };
 
 struct MainLayoutPlan {
@@ -56,7 +58,6 @@ struct MainLayoutPlan {
     int autoY;
     int sharedY;
     int serviceY;
-    int hintY;
     int statusY;
     bool horizontalOverflow;
     bool verticalOverflow;
@@ -130,28 +131,28 @@ static inline MainLayoutPlan main_layout_build_plan(
     // Everything below the graph, including the final breathing room.  Keep
     // this expressed from the same durable row offsets used by runtime layout.
     const int fixedHeight =
-        main_layout_scale_px(20, dpi) + plan.rowsPerColumn * rowHeight +
-        main_layout_scale_px(6, dpi) + main_layout_scale_px(56, dpi) +
-        main_layout_scale_px(40, dpi) + main_layout_scale_px(34, dpi) +
-        main_layout_scale_px(26, dpi) + main_layout_scale_px(26, dpi) +
-        main_layout_scale_px(26, dpi) + main_layout_scale_px(40, dpi) +
-        main_layout_scale_px(18, dpi) + main_layout_scale_px(12, dpi);
+        main_layout_scale_px(22, dpi) + plan.rowsPerColumn * rowHeight +
+        main_layout_scale_px(8, dpi) + main_layout_scale_px(62, dpi) +
+        main_layout_scale_px(66, dpi) + main_layout_scale_px(30, dpi) +
+        main_layout_scale_px(30, dpi) + main_layout_scale_px(42, dpi) +
+        main_layout_scale_px(24, dpi) + main_layout_scale_px(18, dpi) +
+        main_layout_scale_px(8, dpi);
     const int graphMin = main_layout_scale_px(MAIN_LAYOUT_GRAPH_MIN_HEIGHT_LOGICAL, dpi);
     const int graphMax = main_layout_scale_px(MAIN_LAYOUT_GRAPH_MAX_HEIGHT_LOGICAL, dpi);
     plan.graphHeight = main_layout_clamp_int(
         viewportHeight - fixedHeight, graphMin, graphMax);
 
-    plan.pointStartY = plan.graphHeight + main_layout_scale_px(20, dpi);
+    plan.pointStartY = plan.graphHeight + main_layout_scale_px(22, dpi);
     plan.globalControlsY = plan.pointStartY +
-        plan.rowsPerColumn * rowHeight + main_layout_scale_px(6, dpi);
-    plan.buttonsY = plan.globalControlsY + main_layout_scale_px(56, dpi);
-    plan.profileY = plan.buttonsY + main_layout_scale_px(40, dpi);
-    plan.autoY = plan.profileY + main_layout_scale_px(34, dpi);
-    plan.sharedY = plan.autoY + main_layout_scale_px(26, dpi);
-    plan.serviceY = plan.sharedY + main_layout_scale_px(26, dpi);
-    plan.hintY = plan.serviceY + main_layout_scale_px(26, dpi);
-    plan.statusY = plan.hintY + main_layout_scale_px(40, dpi);
-    plan.contentHeight = plan.statusY + main_layout_scale_px(18 + 12, dpi);
+        plan.rowsPerColumn * rowHeight + main_layout_scale_px(8, dpi);
+    plan.buttonsY = plan.globalControlsY + main_layout_scale_px(62, dpi);
+    plan.profileY = plan.buttonsY + main_layout_scale_px(66, dpi);
+    plan.autoY = plan.profileY + main_layout_scale_px(30, dpi);
+    plan.sharedY = plan.autoY + main_layout_scale_px(30, dpi);
+    plan.serviceY = plan.sharedY + main_layout_scale_px(42, dpi);
+    plan.statusY = plan.serviceY + main_layout_scale_px(24, dpi);
+    plan.contentHeight = plan.statusY + main_layout_scale_px(18, dpi) +
+        main_layout_scale_px(8, dpi);
     plan.horizontalOverflow = plan.contentWidth > viewportWidth;
     plan.verticalOverflow = plan.contentHeight > viewportHeight;
     return plan;
@@ -183,7 +184,7 @@ static inline MainLayoutPointCell main_layout_point_cell(
     if (visibleIndex < 0 || plan.rowsPerColumn <= 0) return cell;
     int column = visibleIndex / plan.rowsPerColumn;
     int row = visibleIndex % plan.rowsPerColumn;
-    cell.left = main_layout_scale_px(8, plan.dpi) +
+    cell.left = main_layout_scale_px(MAIN_LAYOUT_SIDE_MARGIN_LOGICAL, plan.dpi) +
         column * main_layout_scale_px(MAIN_LAYOUT_COLUMN_WIDTH_LOGICAL, plan.dpi);
     cell.top = plan.pointStartY + row * main_layout_scale_px(20, plan.dpi);
     cell.right = cell.left +

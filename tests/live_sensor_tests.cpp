@@ -135,9 +135,10 @@ int windows_header_rows() {
             MAIN_LAYOUT_GRAPH_PLOT_TOP_INSET_LOGICAL - 55 < 120)
         return 14592;
     // The top y-axis label is centred on the top gridline: its upper half
-    // (label font dp(11)) must fit in the inset, below the sensor row, or the
+    // (MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL) must fit in the inset, below the sensor row, or the
     // "Live sensors" checkbox paints over it.
-    if (MAIN_LAYOUT_GRAPH_PLOT_TOP_INSET_LOGICAL * 2 < 11 + 4)
+    if (MAIN_LAYOUT_GRAPH_PLOT_TOP_INSET_LOGICAL * 2 <
+            MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL + 4)
         return 14593;
     return 0;
 }

@@ -315,6 +315,8 @@ static void main_layout_update_scroll_info(HWND hwnd, const MainLayoutPlan& plan
     ShowScrollBar(hwnd, SB_VERT, maxY > 0);
 }
 
+#include "ui_main_groups.cpp"
+
 // Defined with the main-window tooltips (ui_oc_hints.cpp); a no-op in the
 // service binary (main_shell.cpp).
 static void service_status_tooltip_sync_rect();
@@ -335,11 +337,11 @@ static void main_layout_place_controls(
     const int colW = dp(MAIN_LAYOUT_COLUMN_WIDTH_LOGICAL);
 
     for (int col = 0; col < MAIN_LAYOUT_MAX_COLUMNS; ++col) {
-        int x = dp(8) + col * colW;
+        int x = margin + col * colW;
         int y = plan.pointStartY - headerH - dp(2);
         bool show = col < plan.columns;
         main_layout_move(&batch, s_mainLayoutControls.pointHeaders[col][0],
-            x + labelW + gap, y, cbW, headerH, show);
+            x + labelW - dp(4), y, cbW + dp(8), headerH, show);
         main_layout_move(&batch, s_mainLayoutControls.pointHeaders[col][1],
             x + labelW + cbW + gap * 2, y, editW, headerH, show);
         main_layout_move(&batch, s_mainLayoutControls.pointHeaders[col][2],
@@ -376,59 +378,49 @@ static void main_layout_place_controls(
         dp(MAIN_LAYOUT_GRAPH_SELECTOR_ROW_LOGICAL) + dp(1),
         main_layout_labeled_checkbox_width(g_app.hLiveSensorsCheck, dp(20), dp(110)), dp(20));
 
-    int ocY = plan.globalControlsY;
-    int fieldW = dp(78);
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_GPU_OFFSET_LABEL],
-        dp(8), ocY + dp(2), dp(126), dp(18));
-    main_layout_move(&batch, g_app.hGpuOffsetEdit,
-        dp(136), ocY, fieldW, dp(20));
-    main_layout_move(&batch, g_app.hGpuOffsetExcludeLowLabel,
-        dp(8), ocY + dp(25), dp(76), dp(18));
-    main_layout_move(&batch, g_app.hGpuOffsetExcludeLowEdit,
-        dp(86), ocY + dp(23), dp(50), dp(20));
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_GPU_EXCLUDE_SUFFIX],
-        dp(140), ocY + dp(25), dp(70), dp(18));
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_MEM_OFFSET_LABEL],
-        dp(230), ocY + dp(2), dp(126), dp(18));
-    main_layout_move(&batch, g_app.hMemOffsetEdit,
-        dp(358), ocY, fieldW, dp(20));
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_POWER_LIMIT_LABEL],
-        dp(452), ocY + dp(2), dp(100), dp(18));
-    main_layout_move(&batch, g_app.hPowerLimitEdit,
-        dp(552), ocY, fieldW, dp(20));
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_FAN_MODE_LABEL],
-        dp(650), ocY + dp(2), dp(88), dp(18));
-    main_layout_move(&batch, g_app.hFanModeCombo,
-        dp(738), ocY, dp(136), dp(220));
-    main_layout_move(&batch, s_mainLayoutControls.statics[MAIN_STATIC_FAN_FIXED_LABEL],
-        dp(882), ocY + dp(2), dp(58), dp(18));
-    main_layout_move(&batch, g_app.hFanEdit,
-        dp(942), ocY, dp(56), dp(20));
-    // Right-anchored like the License button below it, instead of the fixed
-    // dp(1006) that left a growing gap on every window wider than the base.
-    // The floor is its former position, which already clears hFanEdit (dp(998)).
+    // One row, every field 24 high, labels centred on them.  The second row
+    // continues the GPU offset and shares its columns.
+    const int ocY = plan.globalControlsY;
+    const int fieldH = dp(24);
+    const auto label = [&](HWND control, int x, int y, int w) {
+        main_layout_move(&batch, control, margin + dp(x), y + dp(4), dp(w), dp(18));
+    };
+    const auto field = [&](HWND control, int x, int y, int w) {
+        main_layout_move(&batch, control, margin + dp(x), y, dp(w), fieldH);
+    };
+    label(s_mainLayoutControls.statics[MAIN_STATIC_GPU_OFFSET_LABEL], 0, ocY, 108);
+    field(g_app.hGpuOffsetEdit, 110, ocY, 66);
+    label(g_app.hGpuOffsetExcludeLowLabel, 0, ocY + dp(28), 108);
+    field(g_app.hGpuOffsetExcludeLowEdit, 110, ocY + dp(28), 66);
+    label(s_mainLayoutControls.statics[MAIN_STATIC_GPU_EXCLUDE_SUFFIX], 184, ocY + dp(28), 90);
+    label(s_mainLayoutControls.statics[MAIN_STATIC_MEM_OFFSET_LABEL], 198, ocY, 128);
+    field(g_app.hMemOffsetEdit, 328, ocY, 66);
+    label(s_mainLayoutControls.statics[MAIN_STATIC_POWER_LIMIT_LABEL], 416, ocY, 96);
+    field(g_app.hPowerLimitEdit, 514, ocY, 54);
+    label(s_mainLayoutControls.statics[MAIN_STATIC_FAN_MODE_LABEL], 590, ocY, 72);
+    main_layout_move(&batch, g_app.hFanModeCombo, margin + dp(664), ocY, dp(136), dp(220));
+    label(s_mainLayoutControls.statics[MAIN_STATIC_FAN_FIXED_LABEL], 816, ocY, 48);
+    field(g_app.hFanEdit, 866, ocY, 46);
     main_layout_move(&batch, g_app.hFanCurveBtn,
-        main_layout_right_anchored_x(plan.contentWidth, dp(160), margin, dp(1006)),
-        ocY - dp(1), dp(160), dp(24));
+        main_layout_right_anchored_x(plan.contentWidth, dp(228), margin, margin + dp(924)),
+        ocY, dp(228), fieldH);
 
     const int buttonH = dp(30);
-    const int smallButtonW = dp(76);
-    const int smallGap = dp(6);
     const int comboDropH = dp(220);
-    main_layout_move(&batch, g_app.hApplyBtn, margin, plan.buttonsY, dp(132), buttonH);
-    main_layout_move(&batch, g_app.hRefreshBtn, margin + dp(144), plan.buttonsY, dp(98), buttonH);
-    main_layout_move(&batch, g_app.hResetBtn, margin + dp(254), plan.buttonsY, dp(98), buttonH);
+    main_layout_move(&batch, g_app.hApplyBtn, margin, plan.buttonsY, dp(140), buttonH);
+    main_layout_move(&batch, g_app.hRefreshBtn, margin + dp(148), plan.buttonsY, dp(110), buttonH);
+    main_layout_move(&batch, g_app.hResetBtn, margin + dp(266), plan.buttonsY, dp(110), buttonH);
     // Updates and License share the right edge of the button row.  Updates is
     // anchored as if it were the full pair (its own width plus the gap plus
     // License), so the two stay adjacent at every window width instead of
     // drifting apart as the content area grows -- the same reason the fan-curve
     // button above is right-anchored rather than placed at a fixed x.
-    const int licenseW = dp(118);
-    const int updateW = dp(84);
-    const int rowFloor = margin + dp(254) + dp(98) + dp(8);
+    const int licenseW = dp(90);
+    const int updateW = dp(90);
+    const int rowFloor = margin + dp(266) + dp(110) + dp(8);
     const int updateX = main_layout_right_anchored_x(
         plan.contentWidth, updateW + dp(8) + licenseW, margin, rowFloor);
-        const int xbarW = dp(100);
+    const int xbarW = dp(100);
     const int xbarX = main_layout_right_anchored_x(
         plan.contentWidth, xbarW + dp(8) + updateW + dp(8) + licenseW, margin, rowFloor);
     main_layout_move(&batch, g_app.hXbarAdvancedBtn, xbarX, plan.buttonsY,
@@ -440,62 +432,43 @@ static void main_layout_place_controls(
             rowFloor + updateW + dp(8)),
         plan.buttonsY, licenseW, buttonH);
 
-    main_layout_move(&batch, g_app.hProfileLabel,
-        margin, plan.profileY + dp(4), dp(72), dp(18));
-    main_layout_move(&batch, g_app.hProfileCombo,
-        margin + dp(76), plan.profileY, dp(156), comboDropH);
-    main_layout_move(&batch, g_app.hProfileLoadBtn,
-        margin + dp(244), plan.profileY, smallButtonW, dp(28));
-    main_layout_move(&batch, g_app.hProfileSaveBtn,
-        margin + dp(244) + smallButtonW + smallGap, plan.profileY, smallButtonW, dp(28));
-    main_layout_move(&batch, g_app.hProfileClearBtn,
-        margin + dp(244) + (smallButtonW + smallGap) * 2,
-        plan.profileY, smallButtonW, dp(28));
-    int stateX = margin + dp(244) + (smallButtonW + smallGap) * 3 + dp(12);
+    const RECT profiles = main_layout_group_rect(plan, 0);
+    const RECT atStart = main_layout_group_rect(plan, 1);
+    const int inset = dp(12), smallH = dp(24);
+    const int left = profiles.left + inset, right = atStart.left + inset;
+    const int leftEnd = profiles.right - inset, rightEnd = atStart.right - inset;
+    main_layout_move(&batch, g_app.hProfileLabel, left, plan.profileY + dp(4), dp(76), dp(18));
+    main_layout_move(&batch, g_app.hProfileCombo, left + dp(80), plan.profileY, dp(160), comboDropH);
+    HWND profileButtons[] = { g_app.hProfileLoadBtn, g_app.hProfileSaveBtn, g_app.hProfileClearBtn };
+    for (int i = 0; i < 3; ++i)
+        main_layout_move(&batch, profileButtons[i],
+            leftEnd - dp(3 * 92 + 2 * 8) + i * dp(100), plan.profileY, dp(92), smallH);
     main_layout_move(&batch, g_app.hProfileStateLabel,
-        stateX, plan.profileY + dp(4),
-        main_layout_max_int(dp(140), plan.contentWidth - stateX - margin), dp(18));
-
-    main_layout_move(&batch, g_app.hAppLaunchLabel,
-        margin, plan.autoY + dp(4), dp(170), dp(18));
-    main_layout_move(&batch, g_app.hAppLaunchCombo,
-        margin + dp(174), plan.autoY, dp(170), comboDropH);
-    main_layout_move(&batch, g_app.hLogonLabel,
-        margin + dp(366), plan.autoY + dp(4), dp(208), dp(18));
-    main_layout_move(&batch, g_app.hLogonCombo,
-        margin + dp(578), plan.autoY, dp(170), comboDropH);
+        left + dp(80), plan.autoY + dp(4), leftEnd - left - dp(80), dp(18));
     // F-CHECKBOX-HIT  Labeled checkboxes are placed at exactly box + gap + label
     // so the clickable rectangle covers the caption and stops there. The literal
     // widths are only the fallback for a failed text measurement.
     const int checkboxH = dp(20);
-    main_layout_move(&batch, g_app.hStartOnLogonCheck,
-        margin + dp(758), plan.autoY + dp(2),
-        main_layout_labeled_checkbox_width(
-            g_app.hStartOnLogonCheck, checkboxH, dp(220)),
-        checkboxH);
-    main_layout_move(&batch, g_app.hShareAllUsersCheck,
-        margin, plan.sharedY,
-        main_layout_labeled_checkbox_width(
-            g_app.hShareAllUsersCheck, dp(22), dp(280)),
-        dp(22));
-    main_layout_move(&batch, g_app.hSharedProfilesBtn,
-        margin + dp(300), plan.sharedY, dp(150), dp(22));
-    main_layout_move(&batch, g_app.hAutoProfilesBtn,
-        margin + dp(460), plan.sharedY, dp(160), dp(22));
-    main_layout_move(&batch, g_app.hServiceEnableCheck,
-        margin, plan.serviceY + dp(2),
-        main_layout_labeled_checkbox_width(
-            g_app.hServiceEnableCheck, checkboxH, dp(300)),
-        checkboxH);
-    main_layout_move(&batch, g_app.hServiceStatusLabel,
-        margin + dp(370), plan.serviceY + dp(3),
-        main_layout_max_int(dp(220), plan.contentWidth - margin - dp(370)), dp(18));
-    main_layout_move(&batch, g_app.hLogonHintLabel,
-        margin, plan.hintY,
-        main_layout_max_int(dp(320), plan.contentWidth - margin * 2), dp(34));
-    main_layout_move(&batch, g_app.hProfileStatusLabel,
-        margin, plan.statusY,
-        main_layout_max_int(dp(300), plan.contentWidth - margin * 2), dp(18));
+    main_layout_move(&batch, g_app.hShareAllUsersCheck, left, plan.sharedY + dp(2),
+        main_layout_labeled_checkbox_width(g_app.hShareAllUsersCheck, checkboxH, dp(280)), checkboxH);
+    main_layout_move(&batch, g_app.hSharedProfilesBtn, leftEnd - dp(170), plan.sharedY, dp(170), smallH);
+
+    main_layout_move(&batch, g_app.hAppLaunchLabel, right, plan.profileY + dp(4), dp(214), dp(18));
+    main_layout_move(&batch, g_app.hAppLaunchCombo, right + dp(218), plan.profileY,
+        rightEnd - right - dp(218), comboDropH);
+    main_layout_move(&batch, g_app.hLogonLabel, right, plan.autoY + dp(4), dp(214), dp(18));
+    main_layout_move(&batch, g_app.hLogonCombo, right + dp(218), plan.autoY,
+        rightEnd - right - dp(218), comboDropH);
+    main_layout_move(&batch, g_app.hStartOnLogonCheck, right, plan.sharedY + dp(2),
+        main_layout_labeled_checkbox_width(g_app.hStartOnLogonCheck, checkboxH, dp(220)), checkboxH);
+    main_layout_move(&batch, g_app.hAutoProfilesBtn, rightEnd - dp(170), plan.sharedY, dp(170), smallH);
+
+    main_layout_move(&batch, g_app.hServiceEnableCheck, margin, plan.serviceY,
+        main_layout_labeled_checkbox_width(g_app.hServiceEnableCheck, checkboxH, dp(300)), checkboxH);
+    main_layout_move(&batch, g_app.hServiceStatusLabel, margin + dp(250), plan.serviceY + dp(1),
+        plan.contentWidth - 2 * margin - dp(250), dp(18));
+    main_layout_move(&batch, g_app.hProfileStatusLabel, margin, plan.statusY,
+        plan.contentWidth - 2 * margin, dp(18));
 
     if (batch.defer && !EndDeferWindowPos(batch.defer)) batch.failed = true;
     if (batch.failed && !forceDirect) {
@@ -741,10 +714,10 @@ static void reset_main_window_dpi_resources(HWND hwnd, int newDpi) {
     }
     if (g_app.hCachedFont) { DeleteObject(g_app.hCachedFont); g_app.hCachedFont = nullptr; }
     if (g_app.hCachedFontSmall) { DeleteObject(g_app.hCachedFontSmall); g_app.hCachedFontSmall = nullptr; }
-    g_app.hCachedFont = CreateFontA(dp(13), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+    g_app.hCachedFont = CreateFontA(dp(MAIN_LAYOUT_GRAPH_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
-    g_app.hCachedFontSmall = CreateFontA(dp(11), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+    g_app.hCachedFontSmall = CreateFontA(dp(MAIN_LAYOUT_GRAPH_SMALL_FONT_LOGICAL), 0, 0, 0, FW_NORMAL, 0, 0, 0,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
     debug_log("main DPI changed: old=%d new=%d scale=%.3f; fonts and layout rebuilt\n",

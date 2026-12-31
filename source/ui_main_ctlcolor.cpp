@@ -48,8 +48,7 @@ static HBRUSH gui_main_ctlcolor_static(HDC hdc, HWND control) {
     // The two checkbox captions that used to be STATICs here are drawn by the
     // owner-draw checkbox renderer now (F-CHECKBOX-HIT), which is also what
     // gives them a themed greyed state instead of the system grey-text colour.
-    if (control == g_app.hServiceStatusLabel ||
-        control == g_app.hLogonHintLabel) {
+    if (control == g_app.hServiceStatusLabel) {
         COLORREF textColor = (control == g_app.hServiceStatusLabel &&
             !g_app.backgroundServiceInstalled &&
             !g_app.backgroundServiceToggleInFlight)

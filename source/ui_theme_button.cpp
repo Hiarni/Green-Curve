@@ -163,10 +163,12 @@ static void draw_themed_button(const DRAWITEMSTRUCT* dis) {
     DeleteObject(bg);
     SetBkMode(hdc, TRANSPARENT);
 
-    COLORREF fill = disabled ? COL_BUTTON_DISABLED : (pressed ? COL_BUTTON_PRESSED : COL_BUTTON);
-    HBRUSH fillBr = CreateSolidBrush(fill);
-    FillRect(hdc, &rc, fillBr);
-    DeleteObject(fillBr);
+    theme_button_track_hover(dis->hwndItem);
+    const bool hot = theme_control_is_hot(dis->hwndItem);
+    const bool primary = dis->CtlID == APPLY_BTN_ID;
+    COLORREF fill = disabled ? COL_BUTTON_DISABLED
+        : primary ? (pressed ? COL_PRIMARY_PRESSED : hot ? COL_PRIMARY_HOT : COL_PRIMARY)
+        : pressed ? COL_BUTTON_PRESSED : hot ? COL_BUTTON_HOT : COL_BUTTON;
 
     // F-PENDING: the fan curve is edited in its own dialog, so this button is
     // the only place its unapplied state can be seen from the main window.
@@ -185,13 +187,15 @@ static void draw_themed_button(const DRAWITEMSTRUCT* dis) {
     // menu nobody opens.  Reusing the established colour rather than inventing
     // one keeps the window down to a single "unfinished business" signal.
     if (dis->CtlID == UPDATE_BTN_ID && gui_update_is_available()) pendingAccent = true;
-    COLORREF border = disabled ? COL_DISABLED_BORDER : COL_BUTTON_BORDER;
+    COLORREF border = disabled ? COL_DISABLED_BORDER : primary ? COL_CURVE : COL_BUTTON_BORDER;
     if (pendingAccent) border = disabled ? COL_PENDING_DIM : COL_PENDING;
     HPEN borderPen = CreatePen(PS_SOLID, 1, border);
     HPEN oldPen = (HPEN)SelectObject(hdc, borderPen);
-    HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
-    Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
+    HBRUSH fillBr = CreateSolidBrush(fill);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, fillBr);
+    RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, dp(6), dp(6));
     SelectObject(hdc, oldBrush);
+    DeleteObject(fillBr);
     DeleteObject(SelectObject(hdc, oldPen));
 
     WCHAR text[128] = {};

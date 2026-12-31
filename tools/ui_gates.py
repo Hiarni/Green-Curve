@@ -1525,7 +1525,7 @@ def check_right_anchored_controls(ctx, require_text, forbid_text):
             f"{control} is placed by the shared layout pass")
     _require_in_operation(
         ctx, layout_cpp, place,
-        "main_layout_right_anchored_x(plan.contentWidth, dp(160)",
+        "main_layout_right_anchored_x(plan.contentWidth, dp(228)",
         "the fan-curve button is right-anchored against the content width")
     # License and Updates share the right edge of the button row.  The widths
     # are named constants now rather than literals, because Updates is anchored
@@ -1540,11 +1540,23 @@ def check_right_anchored_controls(ctx, require_text, forbid_text):
         "main_layout_right_anchored_x(\n        plan.contentWidth, updateW + dp(8) + licenseW",
         "the Updates button is right-anchored as the License pair")
     _forbid_in_operation(
-        ctx, layout_cpp, place, "dp(1006), ocY - dp(1)",
-        "the fan-curve button is right-anchored, not pinned to a fixed x")
-    _forbid_in_operation(
         ctx, layout_cpp, place, "gpuSelectW - dp(12)",
         "the GPU selector uses the canonical side inset, not its own 12 px")
+
+
+def check_themed_fields_and_lists(ctx, require_text, forbid_text):
+    """Input fields and list boxes are painted by the program itself.
+
+    The system draws a drop-down list without visual styles as a white 3D box,
+    and a field without any frame looks like plain text on the dark window.
+    """
+    runtime = _p(ctx, "main_runtime_ui.cpp")
+    _require_in_operation(ctx, runtime, "static void style_input_control(HWND hwnd) {",
+                          "install_input_frame(hwnd);", "every input field gets its frame")
+    _require_in_operation(ctx, runtime, "static LRESULT CALLBACK themed_combo_wndproc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {",
+                          "paint_themed_combo_full_custom(hwnd, hdc);", "drop-down lists are painted in the theme")
+    _forbid_in_operation(ctx, runtime, "static void paint_themed_combo_full_custom(HWND hwnd, HDC hdc) {",
+                         "MapWindowPoints", "the arrow rectangle is already relative to the control")
 
 
 def check_visibility_neutral_projection(ctx, require_text, forbid_text):

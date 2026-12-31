@@ -289,6 +289,10 @@ static void refresh_oc_range_hints() {
 static void service_status_tooltip_sync_rect() {
 }
 
+static COLORREF gui_main_input_text_color(HWND) {
+    return COL_TEXT;
+}
+
 // The service owns no editor, so nothing is ever pending in it.
 static void gui_pending_changes_refresh() {
 }
