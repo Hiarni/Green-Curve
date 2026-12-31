@@ -6198,6 +6198,11 @@ static int run_all_tests(int argc, char** argv) {
                 GUI_DRAFT_DETACH_DIRTY ||
             gui_draft_reconcile_decide(true, true, false) !=
                 GUI_DRAFT_DETACH_DIRTY) return 1130;
+        // Clean editor, own request, input typed meanwhile, foreground rule.
+        if (!gui_mutation_may_replace_draft(false, 3, 5, true) ||
+            !gui_mutation_may_replace_draft(true, 3, 3, false) ||
+            gui_mutation_may_replace_draft(true, 3, 4, false) ||
+            gui_mutation_may_replace_draft(true, 3, 3, true)) return 15297;
         if (!gui_service_completion_context_current(4, 4, 9, 9) ||
             gui_service_completion_context_current(3, 4, 9, 9) ||
             gui_service_completion_context_current(4, 4, 8, 9)) return 1141;
@@ -6213,11 +6218,6 @@ static int run_all_tests(int argc, char** argv) {
                 GUI_SERVICE_DISCONNECTED, false,
                 false, false, false, false, false, false, false)) return 1147;
         if (!gui_service_failure_requires_render(
-        // Clean editor, own request, input typed meanwhile, foreground rule.
-        if (!gui_mutation_may_replace_draft(false, 3, 5, true) ||
-            !gui_mutation_may_replace_draft(true, 3, 3, false) ||
-            gui_mutation_may_replace_draft(true, 3, 4, false) ||
-            gui_mutation_may_replace_draft(true, 3, 3, true)) return 15297;
                 GUI_SERVICE_SYNCING, false,
                 false, false, false, false, false, false, false) ||
             !gui_service_failure_requires_render(
@@ -14395,6 +14395,20 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         // process, or snapshot failure. Older helpers return 1 for both.
         if (gc_settings_capture_attempt_result(true, 0, true) !=
             GC_SETTINGS_CAPTURE_SAVED) return 5790;
+        // A stored snapshot that adds or changes a domain is refused.
+        DesiredSettings active = {}, stored = {};
+        active.hasGpuOffset = stored.hasGpuOffset = true;
+        if (!settings_transfer_same_domains(active, stored)) return 15296;
+        stored.hasLock = true;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
+        active.hasLock = true;
+        active.lockCi = stored.lockCi = 80;
+        active.lockMHz = 2500;
+        stored.lockMHz = 2400;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
+        stored.lockMHz = 2500;
+        stored.hasFan = true;
+        if (settings_transfer_same_domains(active, stored)) return 15296;
         if (gc_settings_capture_attempt_result(true,
                 GC_SETTINGS_TRANSFER_NO_ACTIVE_EXIT_CODE, false) !=
             GC_SETTINGS_CAPTURE_NONE_ACTIVE) return 5791;
@@ -14412,20 +14426,6 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
     {
         const char* defaultDirectory = "C:\\Program Files\\Green Curve";
         GcInstallerOptions options = {};
-        // A stored snapshot that adds or changes a domain is refused.
-        DesiredSettings active = {}, stored = {};
-        active.hasGpuOffset = stored.hasGpuOffset = true;
-        if (!settings_transfer_same_domains(active, stored)) return 15296;
-        stored.hasLock = true;
-        if (settings_transfer_same_domains(active, stored)) return 15296;
-        active.hasLock = true;
-        active.lockCi = stored.lockCi = 80;
-        active.lockMHz = 2500;
-        stored.lockMHz = 2400;
-        if (settings_transfer_same_domains(active, stored)) return 15296;
-        stored.lockMHz = 2500;
-        stored.hasFan = true;
-        if (settings_transfer_same_domains(active, stored)) return 15296;
         {
             // Registered by an older setup under a name Windows shortens.
             GcPriorInstall dotted = {};
@@ -19200,8 +19200,6 @@ static int run_all_tests_final() {
             return 5375;
     }
 
-    return 0;
-}
     // 15300: a profile that omits the XBAR, MSVDD, SYS or video offset of the
     // previous one puts it back to 0, and only it: memory, power and fan of a
     // request in this form stay, and so does a control that cannot be written.
@@ -19237,3 +19235,5 @@ static int run_all_tests_final() {
                 service_merge_desired_after_mutation(&previous, &request), all, &request)) return 15300;
     }
 
+    return 0;
+}

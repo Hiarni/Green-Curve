@@ -622,8 +622,8 @@ static int run(){
    g.retainedTransitionCeilingMHz=0;g.family=GPU_FAMILY_TURING;resetRefusalCode=1;
    CHECK(!linux_apply_reset_baseline_locked_clocks(&g,tx,&flat));
    CHECK(resets==2);
-   g.family=GPU_FAMILY_UNKNOWN;refuseReset=false;
    resetRefusalCode=NVML_ERROR_NOT_SUPPORTED;
+   g.family=GPU_FAMILY_UNKNOWN;refuseReset=false;
    // A generic refusal on capable hardware keeps refusing even without a lock.
    armRefusalCode=1;
    tx = {};linux_apply_ceiling_note_outgoing(tx,&undervolt);
