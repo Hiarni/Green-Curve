@@ -144,10 +144,11 @@ and `-Oz` is unavailable — `-O1` is the size floor):
 - The MinGW driver implicitly appends `user32` to every link;
   `WINDOWS_SERVICE_LINK_LIBS` now names it explicitly (lld-link has no
   implicit libraries).
-- Installer stubs build with the same toolchain; the uninstaller/setup GUIDs
-  (`CLSID_TaskScheduler`, `IID_ITaskService`) are `DEFINE_GUID`-instantiated
-  under `_MSC_VER` in installer_autostart.cpp because the SDK's taskschd.h only
-  declares them (MinGW's libuuid carries them).
+- Installer stubs build with the same toolchain; the Task Scheduler
+  identifiers of the program and the installer live in
+  `source/task_scheduler_ids.h`, because the SDK's taskschd.h only declares them
+  and MinGW's emits them. Test 15313 asks the system for them: a wrong value
+  compiles, links and only fails at run time (`REGDB_E_CLASSNOTREG`).
 
 Empirical verification (2026-08-28, RTX 5070 host): x64 self-test FULL under
 real CFG + strict hardware shadow stacks; arm64 BTI/PAC/AUT preserved through

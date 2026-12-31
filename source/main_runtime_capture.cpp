@@ -315,8 +315,14 @@ static bool capture_gui_apply_settings(DesiredSettings* desired, OcApplyBaseline
     // A point the editor owns that has no applied baseline (baseline == 0) is a real
     // change (e.g. a freshly loaded/typed point) and correctly forces a full apply.
     bool curveUnchanged = true;
+    bool pointVisible[VF_NUM_POINTS] = {};
+    for (int vi = 0; vi < g_app.numVisible; vi++) {
+        if (g_app.visibleMap[vi] >= 0 && g_app.visibleMap[vi] < VF_NUM_POINTS) pointVisible[g_app.visibleMap[vi]] = true;
+    }
     for (int i = 0; i < VF_NUM_POINTS; i++) {
-        if (!full.hasCurvePoint[i]) continue;
+        const bool released = gui_apply_curve_point_released(pointVisible[i], full.hasCurvePoint[i],
+            full.curvePointCaptured[i], g_app.appliedCurveMHz[i]);
+        if (!full.hasCurvePoint[i] && !released) continue;
         if (g_app.curve[i].freq_kHz == 0) continue;
         if (g_app.lockedVi >= 0 && g_app.lockedVi < g_app.numVisible) {
             bool inLockedTail = false;
@@ -327,6 +333,11 @@ static bool capture_gui_apply_settings(DesiredSettings* desired, OcApplyBaseline
                 }
             }
             if (inLockedTail) continue;  // lock/tail handled by lockChanged below
+        }
+        if (released) {
+            debug_log("capture_gui_apply_settings: curve change ci=%d released from %u MHz\n", i, g_app.appliedCurveMHz[i]);
+            curveUnchanged = false;
+            break;
         }
         const unsigned int baselineMHz = g_app.appliedCurveMHz[i];
         const bool baselineProjected = g_app.appliedCurveFromGpuOffset[i];

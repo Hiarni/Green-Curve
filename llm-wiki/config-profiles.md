@@ -1398,6 +1398,9 @@ Lock state is **four fields treated as one unit**: `lockCi`, `lockMHz`, `lockMod
   indicator without changing the user's saved `selected_slot` or logon choice.
   The combo-selection handler never marks a slot applied merely because it was
   selected.
+- **A kept draft keeps its slot:** a background switch or app-start apply that
+  leaves unsaved input in the editor does not move `selected_slot` either
+  (`gui_selected_slot_follow_editor()`), because Save writes to that slot.
 - **GUI startup display:** when `[profiles] app_launch_slot=0`, startup refreshes
   the editor and graph from the background service's current GPU snapshot. The
   saved `selected_slot` remains selected for Load/Save/Clear, but its stored OC
@@ -1667,7 +1670,10 @@ The window's manual Apply picks its request shape in
 **power-sparse** (power, optionally with fan: no reset-before-apply, merged by
 the service), or FULL (reset-before-apply with every current global). Any GPU
 offset, memory, XBAR/SYS/VIDEO, curve or lock change is FULL; memory stays FULL
-because a memory write can drop the VF curve outside the transition clamp.
+because a memory write can drop the VF curve outside the transition clamp. A
+visible point of the applied curve that the request does not name counts as a
+curve change (`gui_apply_curve_point_released()`, 15310): only a FULL apply
+gives it back to stock.
 Diagnostic: `capture_gui_apply_settings: shape=...`.
 
 ### Fan ownership relaxation (tightened 2026-11-20)
@@ -1956,6 +1962,15 @@ Source anchors: `source/config_profile_text.h`,
   the combo or task back to an older choice.
   Task repair is a separate best-effort step: failure warns that event
   redundancy is degraded but never rolls back the saved choice.
+- **Logon task access:** `main_startup_task_scheduler.cpp` reads, registers and
+  removes the task through `ITaskFolder` on a bounded worker thread. Definitions
+  stay UTF-16 in memory, so no console code page and no file on disk is involved.
+  "Not found" is the only answer that counts as removed, "access denied" the only
+  one that leads to the elevated helper (`startup_task_scheduler_policy.h`,
+  15312). `StartupTaskLock` covers reading the setting and acting on it.
+- **A settings file that cannot be opened right now** is indeterminate for the
+  background checks and for `--tray-start`, not "off"
+  (`config_profile_text::unset_integer()`, 15311).
 - **One authoritative resolver:** `service_resolve_session_config_context()`
   captures immutable account paths/identity and
   `service_load_logon_profile_from_context()` resolves the configured choice to

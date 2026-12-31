@@ -1,4 +1,5 @@
 #include "auto_profile.h"   // auto-profile driver API used by the tray menu
+#include "config_profile_text.h"
 #include "gui_tray_callback_policy.h"
 #include "ui_control_projection.h"
 
@@ -106,10 +107,7 @@ static bool read_config_int_strict_locked(const char* path,
         section, key, "", text, ARRAY_COUNT(text), path);
     if (length >= ARRAY_COUNT(text) - 1) return false;
     trim_ascii(text);
-    if (!text[0]) {
-        *valueOut = defaultValue;
-        return true;
-    }
+    if (!text[0]) return config_profile_text::unset_integer(path, section, key, defaultValue, *valueOut);
     return parse_int_strict(text, valueOut);
 }
 

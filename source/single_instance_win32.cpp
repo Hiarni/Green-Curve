@@ -28,7 +28,12 @@ static bool activate_existing_instance_window() {
     } else {
         // Route main-window activation back through its own GUI thread so
         // hidden-to-tray state, reconnect sync, and GDI retirement remain one
-        // transaction.
+        // transaction.  The right to come to the front belongs to this process,
+        // which the user just started; hand it over before asking.
+        DWORD owner = 0;
+        GetWindowThreadProcessId(existing, &owner);
+        if (!owner || !AllowSetForegroundWindow(owner))
+            debug_log("single instance: foreground right not passed on (error %lu)\n", GetLastError());
         if (!PostMessageA(existing, APP_WM_ACTIVATE_EXISTING_INSTANCE, 0, 0)) {
             debug_log("single instance: the running window did not take the request (error %lu)\n",
                 GetLastError());

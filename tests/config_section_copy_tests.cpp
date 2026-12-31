@@ -7,6 +7,11 @@
 #include "profile_lock_index_policy.h"
 #include "config_section_replace.h"
 #include "config_profile_text.h"
+#include "startup_task_scheduler_policy.h"
+#ifdef _WIN32
+#include <objbase.h>
+#include "task_scheduler_ids.h"
+#endif
 
 namespace {
 #ifdef _WIN32
@@ -19,11 +24,28 @@ int run_checked_read() {
     DWORD written = 0;
     bool ok = held != INVALID_HANDLE_VALUE && WriteFile(held, "[a]\r\nb=1\r\n", 10, &written, nullptr) &&
         !config_profile_text::read(path, text, why, sizeof(why)) && why[0];
+    // 15311: and its settings are unknown, not "off".
+    int value = 5;
+    ok = ok && !config_profile_text::unset_integer(path, "a", "c", 0, value) && value == 5;
     if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
-    ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text == "[a]\r\nb=1\r\n";
+    ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text == "[a]\r\nb=1\r\n" &&
+        config_profile_text::unset_integer(path, "a", "c", 3, value) && value == 3;
     DeleteFileA(path);
     ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text.empty();
     return ok ? 0 : 15226;
+}
+// 15313: the system knows the Task Scheduler under exactly these identifiers.
+int run_task_scheduler_ids() {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 15313;
+    CLSID registered = {};
+    IUnknown* service = nullptr;
+    const bool ok = SUCCEEDED(CLSIDFromProgID(L"Schedule.Service", &registered)) &&
+        IsEqualGUID(registered, GC_CLSID_TASK_SCHEDULER) &&
+        SUCCEEDED(CoCreateInstance(GC_CLSID_TASK_SCHEDULER, nullptr, CLSCTX_INPROC_SERVER,
+            GC_IID_TASK_SERVICE, (void**)&service));
+    if (service) service->Release();
+    CoUninitialize();
+    return ok ? 0 : 15313;
 }
 #endif
 int run_profile_text() {
@@ -85,7 +107,17 @@ int run_config_section_copy_tests() {
         !profile_lock_index_valid(VF_NUM_POINTS - 1) || profile_lock_index_valid(VF_NUM_POINTS) ||
         profile_lock_index_valid(200) || profile_lock_index_valid(-2)) return 15067;
     if (int failure = run_profile_text()) return failure;
+    // 15312: only "file not found" says the logon task is gone, and only a
+    // refusal is worth an administrator prompt.
+    if (startup_task_presence_from_result(0) != STARTUP_TASK_PRESENT ||
+        startup_task_presence_from_result(0x80070002ul) != STARTUP_TASK_MISSING ||
+        startup_task_presence_from_result(0x800705B4ul) != STARTUP_TASK_UNKNOWN ||
+        startup_task_presence_from_result(0x80070005ul) != STARTUP_TASK_UNKNOWN ||
+        startup_task_presence_from_result(0x800706BAul) != STARTUP_TASK_UNKNOWN ||
+        !startup_task_result_needs_elevation(0x80070005ul) ||
+        startup_task_result_needs_elevation(0x800706BAul) || startup_task_result_needs_elevation(0)) return 15312;
 #ifdef _WIN32
+    if (int failure = run_task_scheduler_ids()) return failure;
     return run_checked_read();
 #else
     return 0;

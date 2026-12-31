@@ -112,6 +112,15 @@ int run_gui_applied_curve_baseline_tests() {
         !gui_apply_curve_point_changed(2797, true, 2790, false))
         return 14706;
 
+    // 15310: a loaded slot without that point releases it, also when only the
+    // power limit differs otherwise.
+    if (!gui_apply_curve_point_released(true, false, false, 2797) ||
+        gui_apply_curve_point_released(false, false, false, 2797) ||
+        gui_apply_curve_point_released(true, false, true, 2797) ||
+        gui_apply_curve_point_released(true, true, false, 2797) ||
+        gui_apply_curve_point_released(true, false, false, 0))
+        return 15310;
+
     // The reported case: slot 3 loaded, the active intent differs from it
     // (2962 vs 2957 lock) -> apply the loaded slot, not "No changes".
     GuiApplyNoChangeInputs in = {};

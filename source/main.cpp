@@ -525,7 +525,6 @@ static bool should_suppress_startup_ui();
 static bool capture_gui_config_settings(DesiredSettings* desired, char* err, size_t errSize);
 static bool set_startup_task_enabled(bool enabled, char* err, size_t errSize);
 static bool load_startup_enabled_from_config(const char* path, bool* enabled);
-static bool is_startup_task_enabled();
 static StartupTaskDefinitionClass startup_task_definition_classify_current(
     const WCHAR* taskName, const WCHAR* exePath, const WCHAR* cfgPath,
     char* detail, size_t detailSize);

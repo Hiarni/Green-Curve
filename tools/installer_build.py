@@ -132,9 +132,9 @@ INSTALLER_LINK_LIBS = [
 # Deliberately NOT here: -ltaskschd.  The uninstaller talks to Task Scheduler
 # through ITaskService, but mingw's libtaskschd.a is a static UUID archive
 # rather than an import library, and Zig's arm64 link step refuses it outright
-# ("unable to find dynamic system library 'taskschd'").  installer_autostart.cpp
-# includes <initguid.h> so taskschd.h emits the two constants it needs, which
-# keeps one link line valid for both toolchains.
+# ("unable to find dynamic system library 'taskschd'").  The
+# identifiers come from source/task_scheduler_ids.h, which keeps one link line
+# valid for every toolchain.
 
 # requireAdministrator: registering a Windows service and writing under Program
 # Files both need it, and asking up front is far better than failing half way
@@ -1143,8 +1143,8 @@ def check_all(ctx, require_text, forbid_text):
                  "every loaded user hive is checked, not just the elevating admin's")
     require_text(autostart, "ITaskService",
                  "logon tasks are enumerated through the documented scheduler API")
-    require_text(autostart, "#include <initguid.h>",
-                 "the scheduler GUIDs are emitted in-place rather than linked from -ltaskschd")
+    require_text(autostart, '#include "task_scheduler_ids.h"',
+                 "the scheduler identifiers are the ones a test checks against the system")
     for lib in INSTALLER_LINK_LIBS:
         if lib == "-ltaskschd":
             raise SystemExit("installer gate: -ltaskschd does not resolve under Zig's arm64 link step")

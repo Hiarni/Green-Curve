@@ -97,4 +97,12 @@ static inline bool gui_apply_curve_point_changed(unsigned int editorMHz,
     return editorMHz != baselineMHz;
 }
 
+// A visible point the applied state owns and the request does not name is given
+// back to stock, which only a full apply does.  Hidden points are never captured
+// and say nothing.
+static inline bool gui_apply_curve_point_released(bool visible, bool requested,
+    bool captured, unsigned int baselineMHz) {
+    return visible && !requested && !captured && baselineMHz != 0;
+}
+
 #endif  // GREEN_CURVE_GUI_APPLIED_CURVE_BASELINE_POLICY_H

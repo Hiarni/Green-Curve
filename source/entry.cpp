@@ -67,18 +67,18 @@ static bool handle_cli(LPWSTR wCmdLine) {
     if (opts.trayStart) {
         set_default_config_path();
         if (opts.hasConfigPath) StringCchCopyA(g_app.configPath, ARRAY_COUNT(g_app.configPath), opts.configPath);
-        if (!is_start_on_logon_enabled(g_app.configPath)) {
-            // A stale Run value must not resurrect tray residency after the user
-            // disabled it in config.  Normal GUI synchronization removes the
-            // stale value, while this defensive check makes the behavior safe.
+        // A file another program holds right now is no "off".
+        const ConfigEnablementState trayState = tray_autostart_config_state(g_app.configPath);
+        if (trayState == CONFIG_ENABLEMENT_DISABLED ||
+            gc_GetFileAttributesUtf8(g_app.configPath) == INVALID_FILE_ATTRIBUTES) {
+            // A stale Run value must not undo the user's "off"; the next GUI start removes it.
             debug_log("tray autostart: ignored stale --tray-start because start_program_on_logon is disabled\n");
             g_cliExitCode = 0;
             return true;
         }
         g_app.launchedFromLogon = true;
         g_app.startHiddenToTray = true;
-        debug_log("tray autostart: accepted independent HKCU Run launch (explicitConfig=%d)\n",
-            opts.hasConfigPath ? 1 : 0);
+        debug_log("tray autostart: accepted Run launch (explicitConfig=%d configState=%d)\n", opts.hasConfigPath, (int)trayState);
         return false;
     }
     if (!opts.recognized) return false;

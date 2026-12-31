@@ -325,6 +325,39 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
         _p(ctx, "linux_auto_restore_runtime.h"), "static bool auto_restore_prepare_backend(",
         "linux_backend_select_target(&ctl.gpu, target,", "linux_gpu_generation_rebind(&ctl.gpuGenerations, previous,",
         "an automatic restore that changes the card also changes its generation")
+    scheduler_cpp = _p(ctx, "main_startup_task_scheduler.cpp")
+    task_cpp = _p(ctx, "main_startup_task_runtime.cpp")
+    require_text(scheduler_cpp, "hr = task ? task->get_Xml(&text) : E_UNEXPECTED;",
+                 "the registered definition is read as UTF-16, never through a console code page")
+    for shard in (scheduler_cpp, task_cpp, _p(ctx, "main_startup_task_definition.cpp")):
+        forbid_text(shard, "schtasks", "the logon task is handled through the scheduler API alone")
+        forbid_text(shard, "CreateFileW", "no task definition lies in a folder others can write")
+    ctx.require_order_in_operation(
+        task_cpp, "static void synchronize_startup_task_preserving_indeterminate(",
+        "StartupTaskLock lock;", "startup_task_config_state(configPath)",
+        "the background check reads the logon choice inside the task lock")
+    ctx.require_order_in_operation(
+        task_cpp, "static bool set_startup_task_enabled(bool enabled",
+        "StartupTaskLock lock;", "set_startup_task_enabled_direct(enabled",
+        "one change of the logon task at a time")
+    ctx.require_order_in_operation(
+        _p(ctx, "single_instance_win32.cpp"), "static bool activate_existing_instance_window()",
+        "AllowSetForegroundWindow(owner)", "PostMessageA(existing, APP_WM_ACTIVATE_EXISTING_INSTANCE",
+        "a second start passes on its right to come to the front")
+    require_text(_p(ctx, "main_fan_runtime.cpp"),
+                 "return config_profile_text::unset_integer(path, section, key, defaultValue, *valueOut);",
+                 "a settings file held by another program is not one without settings")
+    require_text(_p(ctx, "entry.cpp"), "trayState == CONFIG_ENABLEMENT_DISABLED ||",
+                 "the tray start only ends on a setting that was really read")
+    require_text(_p(ctx, "main_runtime_capture.cpp"), "gui_apply_curve_point_released(pointVisible[i],",
+                 "a loaded slot without its own points still releases the active curve")
+    require_text(_p(ctx, "ui_mutation_completion.cpp"), "if (g_guiCloseWhenIdle && (successForUi || gui_mutation_queue_busy()))",
+                 "a failed operation is shown before a deferred close")
+    for user in ("auto_profile_win32.cpp", "main_startup_profiles.cpp"):
+        require_text(_p(ctx, user), "gui_selected_slot_follow_editor(slot,",
+                     "a kept draft keeps the slot it is saved to")
+    require_text(_p(ctx, "auto_profile_win32.cpp"), "pending, pendingOrigin, &pendingEdits)",
+                 "a pick that waited replaces only the input it was made over")
     require_text(_p(ctx, "gpu_selection_config.cpp"), "config_file_drop_utf8_mark(g_app.configPath);",
                  "the first section of a file with a UTF-8 mark is readable again")
     for guarded in ("main_data_paths.cpp", "main_secure_write.cpp"):

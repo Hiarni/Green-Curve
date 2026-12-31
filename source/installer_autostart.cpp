@@ -27,32 +27,11 @@
 #include "installer_common.h"
 #include "installer_after_commit_policy.h"
 
-// initguid.h re-defines DEFINE_GUID to *emit* each constant instead of merely
-// declaring it, so CLSID_TaskScheduler and IID_ITaskService come out of this
-// translation unit.  The alternative, -ltaskschd, is not one: mingw ships those
-// symbols in a static UUID archive rather than an import library, and Zig's
-// arm64 link step rejects the name as a missing dynamic system library.  It
-// must come after installer_common.h (which pulls in windows.h) and before the
-// header whose GUIDs are wanted.
-#include <initguid.h>
 #include <taskschd.h>
+#include "task_scheduler_ids.h"
 
-// MinGW's taskschd.h carries DEFINE_GUID instances that initguid.h turns into
-// definitions.  The Windows SDK's MIDL-generated taskschd.h only *declares*
-// them (its copies live in the taskschd.lib import library, which the
-// llvm-mingw link cannot use), so the MSVC-ABI toolchain must define them
-// here.  clang-cl defines _MSC_VER; the MinGW compiler does not.
-#if defined(_MSC_VER) && !defined(__MINGW32__)
-DEFINE_GUID(CLSID_TaskScheduler,
-            0x0f87369f, 0xa4e5, 0x4cfc,
-            0xbd, 0x13, 0xe7, 0x3c, 0x50, 0xd6, 0x89, 0x22);
-DEFINE_GUID(IID_ITaskService,
-            0x2faba4c7, 0x4da9, 0x4013,
-            0x96, 0xbd, 0x7c, 0xc1, 0xc4, 0x24, 0xa4, 0x9a);
-DEFINE_GUID(IID_IExecAction,
-            0x4c3d624d, 0xfd6b, 0x49a3,
-            0xb9, 0xb7, 0x09, 0xcb, 0x3c, 0xd3, 0xf0, 0x47);
-#endif
+static const GUID GC_IID_EXEC_ACTION =
+    {0x4c3d624d, 0xfd6b, 0x49a3, {0xb9, 0xb7, 0x09, 0xcb, 0x3c, 0xd3, 0xf0, 0x47}};
 
 // Bounded like every other helper setup runs: a wedged Task Scheduler must not
 // hang an unattended silent uninstall.
@@ -218,8 +197,8 @@ static void gc_delete_startup_task(ITaskFolder* root, const WCHAR* name) {
 static void gc_open_task_folder(ITaskService** serviceOut, ITaskFolder** rootOut) {
     ITaskService* service = nullptr;
     ITaskFolder* root = nullptr;
-    HRESULT hr = CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_ITaskService, (void**)&service);
+    HRESULT hr = CoCreateInstance(GC_CLSID_TASK_SCHEDULER, nullptr, CLSCTX_INPROC_SERVER,
+                                  GC_IID_TASK_SERVICE, (void**)&service);
     if (SUCCEEDED(hr) && service) {
         VARIANT empty;
         VariantInit(&empty);
@@ -404,7 +383,7 @@ static bool gc_retarget_task_action(ITaskDefinition* definition, const GcMovedPr
     bool changed = false;
     if (SUCCEEDED(definition->get_Actions(&actions)) && actions &&
         SUCCEEDED(actions->get_Item(1, &action)) && action &&
-        SUCCEEDED(action->QueryInterface(IID_IExecAction, (void**)&exec)) && exec &&
+        SUCCEEDED(action->QueryInterface(GC_IID_EXEC_ACTION, (void**)&exec)) && exec &&
         SUCCEEDED(exec->get_Path(&path)) && path) {
         std::wstring current(path);
         if (current.size() > 1 && current.front() == L'"' && current.back() == L'"')

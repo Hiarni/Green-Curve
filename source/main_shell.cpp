@@ -629,8 +629,9 @@ static bool capture_gui_desired_settings(DesiredSettings* desired, bool includeC
     int effectiveLockTargetMHz = 0;
 #include "main_runtime_control.cpp"
 #include "main_tray_autostart.cpp"
-#include "main_startup_task_runtime.cpp"
 #include "main_startup_task_definition.cpp"
+#include "main_startup_task_scheduler.cpp"
+#include "main_startup_task_runtime.cpp"
 #include "main_runtime_nvml.cpp"
 // Must follow the NVML shard for the same reason as the capability probe below:
 // the apply-transition clock witness samples through nvml_ensure_ready() and the

@@ -161,13 +161,9 @@
 // against, and the Linux counterparts are covered by the native
 // linux_transport_regression fixture plus the linux_* policy suites here.
 #if defined(_WIN32)
-// The task classifier lives in an amalgamated Windows shard.  Supply only the
-// surrounding declarations needed to compile that shard into this fixture;
+// The task classifier lives in an amalgamated Windows shard that compiles on
+// its own;
 // executable tests call the pure XML classifier and never query Task Scheduler.
-static char g_userDataDir[MAX_PATH] = {};
-static WCHAR g_forcedStartupUserSam[512] = {};
-bool utf8_to_wide(const char*, WCHAR*, int);
-static bool get_current_user_sam_name(WCHAR*, DWORD) { return false; }
 #include "main_startup_task_definition.cpp"
 #endif // _WIN32
 
@@ -8633,7 +8629,7 @@ static int run_all_tests(int argc, char** argv) {
             }
         }
 
-        // Mirror the XML emitted by write_startup_task_xml(), including the
+        // Mirror the XML emitted by build_startup_task_xml(), including the
         // explicit values Task Scheduler may preserve in its query output. The
         // reported regression was caused by generator/verifier drift around
         // Enabled and LeastPrivilege, so omitted-default fixtures are not enough.

@@ -76,6 +76,10 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Follow-ups:** omitted power limit, UTF-8 mark under the lock, fractional
   offset when a kept cap is lifted, generation after an automatic restore, lock
   tooltip over a curve that carries the GPU offset (15307).
+- **Logon task and start:** Task Scheduler API instead of the command-line tool,
+  with identifiers a test checks against the system; one change at a time;
+  a loaded slot without points releases the active curve; a second start passes
+  its foreground right on (`config-profiles.md`, `build.md`, 15308-15313).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 

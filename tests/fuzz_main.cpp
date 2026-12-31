@@ -619,16 +619,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 // ---------------------------------------------------------------------------
 #if GC_FUZZ_TARGET == GC_FUZZ_TASK_XML
 
-// The classifier lives in an amalgamated Windows shard.  Supply only the
-// surrounding declarations that shard needs, mirroring tests/regression_main.cpp;
-// this fixture calls the pure classifier and never touches Task Scheduler.
+// The classifier lives in an amalgamated Windows shard.  This fixture calls the pure classifier and never touches Task Scheduler.
 #include "app_shared.h"
 #include "startup_task_definition_policy.h"
 
-static char g_userDataDir[MAX_PATH] = {};
-static WCHAR g_forcedStartupUserSam[512] = {};
-bool utf8_to_wide(const char*, WCHAR*, int);
-static bool get_current_user_sam_name(WCHAR*, DWORD) { return false; }
 #include "main_startup_task_definition.cpp"
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {

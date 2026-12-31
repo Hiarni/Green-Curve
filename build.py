@@ -366,7 +366,7 @@ WINDOWS_LINK_LIBS = [
     "-lgdi32",
     "-ladvapi32",
     "-lshell32",
-    "-lole32",
+    "-lole32", "-loleaut32",
     "-lwtsapi32",
     "-luuid",
     "-ldbghelp",
@@ -388,7 +388,7 @@ WINDOWS_SERVICE_LINK_LIBS = [
     "-lgdi32",
     "-ladvapi32",
     "-lshell32",
-    "-lole32",
+    "-lole32", "-loleaut32",
     "-lwtsapi32",
     "-luserenv",
     "-luuid",
@@ -2822,13 +2822,9 @@ def run_source_regression_checks():
 
     # F-15-010: Deleting a logon task that requires elevation (admin-created /
     # HighestAvailable) must fall back to the elevated helper instead of trusting
-    # the schtasks exit code and reporting a dead-end "still exists" error.
+    # reporting a dead-end error (scheduler rules: tools/persistence_gates.py).
     require_text(startup_task_runtime_cpp, "outNeedsElevation", "direct startup-task path signals when elevation is required")
     require_text(startup_task_runtime_cpp, "needs elevation", "startup-task delete that leaves the task present requests elevation")
-    require_text(startup_task_runtime_cpp, "schtasks /delete exit=", "schtasks delete logs its exit code for diagnosis")
-    require_text(startup_task_runtime_cpp, "schtasks /create exit=", "schtasks create logs its exit code for diagnosis")
-    forbid_text(startup_task_runtime_cpp, "exitCode != 0 && exitCode != 1", "startup-task delete must verify by state, not accept schtasks exit 1 as success")
-    forbid_text(startup_task_runtime_cpp, "Startup task still exists after delete", "dead-end delete error replaced by an elevation-aware fallback")
 
     # Startup-readiness regression (reported July 2026): a task can run during
     # the gap where SCM says the service is running but its pipe/GPU snapshot is
@@ -2986,10 +2982,8 @@ def run_source_regression_checks():
                               "an effective all-users profile keeps authenticated task redundancy")
     require_text(main_shell_cpp, '#include "main_startup_task_definition.cpp"',
                  "startup-task XML validator is compiled into the Windows shell")
-    require_text(startup_task_definition_cpp, "startup_task_query_xml",
+    require_text(startup_task_runtime_cpp, "startup_task_call(STARTUP_TASK_READ",
                  "existing startup task XML is queried before it is accepted")
-    require_text(startup_task_definition_cpp, "/query /tn",
-                 "startup-task verifier invokes schtasks XML query")
     require_text(startup_task_definition_cpp, "missing LogonTrigger",
                  "startup-task verifier requires a user logon trigger")
     require_text(startup_task_definition_cpp, "startup_task_definition_classify_xml",

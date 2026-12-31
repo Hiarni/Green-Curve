@@ -25,6 +25,17 @@ static inline bool read(const char* path, std::string& text, char* why, size_t w
     return false;
 }
 
+static inline int integer(View text, View section, View key, int fallback);
+
+// For a key the profile API reported as empty: false when the file could not be
+// read, so "not set" is only ever said of a file that was.
+static inline bool unset_integer(const char* path, View section, View key, int fallback, int& value) {
+    std::string text;
+    if (!read(path, text, nullptr, 0)) return false;
+    value = integer(text, section, key, fallback);
+    return true;
+}
+
 // Like the profile API: the first section and key of that name count, a value
 // that is no plain number is the fallback.
 static inline int integer(View text, View section, View key, int fallback) {
