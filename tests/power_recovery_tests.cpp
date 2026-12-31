@@ -6,6 +6,8 @@
 
 #if defined(_WIN32)
 #include "win32_raii.h"
+#include "fan_curve.h"
+#include "fan_runtime_policy.h"
 
 #include <cstdio>
 #include <cstring>
@@ -103,7 +105,14 @@ static bool apply_curve_offsets_verified(const int*, const bool*, int) {
 static void stop_fan_curve_runtime() {}
 static bool app_is_service_process() { return true; }
 static void stop_service_fan_runtime_thread() {}
-static bool nvml_set_fan_auto(char*, size_t) { return true; }
+static bool fanAutoFails, fanManualFails;
+static int fanAutoWrites, fanManualWrites, fanManualPct;
+static bool nvml_set_fan_auto(char*, size_t) { ++fanAutoWrites; return !fanAutoFails; }
+static bool nvml_set_fan_manual(int pct, bool*, char*, size_t) {
+    ++fanManualWrites;
+    fanManualPct = pct;
+    return !fanManualFails;
+}
 static void clear_runtime_selective_gpu_offset_request() {}
 static nvmlReturn_t release_locked_clocks(nvmlDevice_t) {
     return NVML_SUCCESS;
@@ -135,6 +144,8 @@ static void initialize() {
     pciLocationValid = true;
     setterFails = launchSawUncertainty = false;
     fallbackLaunches = 0;
+    fanAutoFails = fanManualFails = false;
+    fanAutoWrites = fanManualWrites = fanManualPct = 0;
     g_app.fanIsAuto = true;
     g_app.activeFanMode = FAN_MODE_AUTO;
     g_app.selectedGpu.valid = true;
@@ -145,6 +156,41 @@ static void initialize() {
     g_nvml_api.getPowerDefaultLimit = get_default;
     g_nvml_api.setPowerLimit = set_power;
     g_nvml_api.resetGpuLockedClocks = release_locked_clocks;
+}
+
+// A failed Apply stops the fan runtime.  If the driver then refuses to take the
+// fan back, it must be forced to maximum cooling and the user must be told.
+static int run_fan_handback_tests() {
+    char message[512] = {};
+    ApplyClockCeilingGuard ceiling;
+    initialize();
+    if (rollback_to_safe_defaults().fan.attempted || fanAutoWrites || fanManualWrites) return 15000;
+    auto curve_running = [] {
+        initialize();
+        g_app.fanIsAuto = false;
+        g_app.activeFanMode = FAN_MODE_CURVE;
+        g_app.activeFanFixedPercent = 30;
+    };
+    curve_running();
+    apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
+    if (fanAutoWrites != 1 || fanManualWrites || !g_app.fanIsAuto ||
+        g_app.activeFanMode != FAN_MODE_AUTO || std::strstr(message, "fan")) return 15001;
+    curve_running();
+    fanAutoFails = true;
+    apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
+    if (fanManualWrites != 1 || fanManualPct != FAN_RUNTIME_EMERGENCY_PERCENT ||
+        g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_FIXED ||
+        g_app.activeFanFixedPercent != FAN_RUNTIME_EMERGENCY_PERCENT ||
+        !std::strstr(message, "forced to 100%")) return 15002;
+    curve_running();
+    fanAutoFails = fanManualFails = true;
+    const ApplyRecoveryResult lost = rollback_to_safe_defaults();
+    if (!lost.fan.attempted || lost.fan.verified || lost.fanForcedToMaximum) return 15003;
+    curve_running();
+    fanAutoFails = fanManualFails = true;
+    apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
+    if (!std::strstr(message, "check GPU cooling now")) return 15004;
+    return 0;
 }
 
 static int run_write_boundary_tests() {
@@ -279,7 +325,8 @@ static int run() {
     g_app.powerLimitWriteUncertain = true;
     if (nvapi_set_power_limit(150, true) || powerWrites != 0)
         return 7626;
-    int boundary = run_write_boundary_tests();
+    int boundary = run_fan_handback_tests();
+    if (!boundary) boundary = run_write_boundary_tests();
     return boundary ? boundary : run_precise_ratio_tests();
 }
 } // namespace power_recovery_fixture

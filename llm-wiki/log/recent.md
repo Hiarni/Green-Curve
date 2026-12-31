@@ -5,6 +5,15 @@ Newest-first rolling memory. Archive older entries to `archive-YYYY-Www.md` when
 This log is PUBLIC (tracked since 2026-10-22): every entry follows the same
 rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 
+## 2026-12-31: Reliability and security fix series after 0.34.0
+
+- **Failed-Apply rollback fan rule:** `rollback_to_safe_defaults()` stops the fan
+  runtime, so a refused driver-auto handoff now forces
+  `FAN_RUNTIME_EMERGENCY_PERCENT` like every other handback. The outcome is the
+  new `fan` / `fanForcedToMaximum` part of `ApplyRecoveryResult`, and the Apply
+  failure text always names it. Fixture: `tests/power_recovery_tests.cpp`
+  15000-15004.
+
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 
 - Both README pages were compared with the sources, the UI labels and every

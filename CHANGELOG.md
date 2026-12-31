@@ -27,6 +27,14 @@
 
 # Changelog
 
+## Unreleased
+
+Reliability and security fixes for the background service, the updater and the Linux daemon.
+
+### Fixed
+
+- **Fan after a failed Apply:** if the driver refuses to take the fan back, it now runs at 100% and the message says so, instead of staying at its last manual speed.
+
 ## 0.34.0
 
 Flat-tail locks now say which clocks work instead of leaving you to guess, and Linux TUI profile switching is explicit: select, load, apply, down to very small terminals.

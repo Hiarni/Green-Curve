@@ -129,14 +129,22 @@ static bool apply_recover_clock_failure(ApplyClockCeilingGuard& ceiling,
             ? GC_APPLY_RECOVERY_VERIFIED_TEXT
             : "Recovery could not verify core defaults; clock protection retained";
     }
-    set_message(result, resultSize, "%s%s%s.", failure, joint, recoveryText);
+    // Independent of the clock verdict: a fan the driver would not take back
+    // must never hide behind "recovery verified".
+    const char* fanText = !apply_recovery_domain_is_uncertain(recovery.fan) ? ""
+        : recovery.fanForcedToMaximum
+            ? " The driver did not take the fan back, so it was forced to 100%; run Reset."
+            : " The driver did not take the fan back and forcing it to 100% failed;"
+              " check GPU cooling now and run Reset.";
+    set_message(result, resultSize, "%s%s%s.%s", failure, joint, recoveryText, fanText);
     debug_log("apply prerequisite failed: %s; recovery scalar=%d curve=%d released=%d"
               " memoryAttempted=%d memoryVerified=%d powerAttempted=%d"
-              " powerVerified=%d\n",
+              " powerVerified=%d fanAttempted=%d fanVerified=%d fanForcedMax=%d\n",
         failure, recovery.gpuOffset.verified, recovery.curve.verified,
         recovery.restrictionReleased, recovery.memory.attempted,
         recovery.memory.verified, recovery.power.attempted,
-        recovery.power.verified);
+        recovery.power.verified, recovery.fan.attempted, recovery.fan.verified,
+        recovery.fanForcedToMaximum);
     return false;
 }
 #endif

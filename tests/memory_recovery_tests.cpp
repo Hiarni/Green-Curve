@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Execute the production memory setter, rollback and failure reporting.
 #include "app_shared.h"
+#include "fan_curve.h"
+#include "fan_runtime_policy.h"
 #include "apply_clock_ceiling_policy.h"
 #include "clock_reset_policy.h"
 #include "control_readback_policy.h"
@@ -85,6 +87,7 @@ static void stop_fan_curve_runtime() {}
 static bool app_is_service_process() { return true; }
 static void stop_service_fan_runtime_thread() {}
 static bool nvml_set_fan_auto(char*, size_t) { return true; }
+static bool nvml_set_fan_manual(int, bool*, char*, size_t) { return true; }
 static void clear_runtime_selective_gpu_offset_request() {}
 static int release(nvmlDevice_t) { ++releases; return NVML_SUCCESS; }
 #include "main_gpu_rollback.h"

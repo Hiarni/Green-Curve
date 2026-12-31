@@ -497,6 +497,10 @@ struct ApplyRecoveryResult {
     ApplyRecoveryDomain memory;
     // A power setter can also mutate before its verification fails.
     ApplyRecoveryDomain power;
+    // Returning a manual fan to driver auto.  When the driver refuses, the fan
+    // is forced to maximum cooling instead of keeping a duty nothing regulates.
+    ApplyRecoveryDomain fan;
+    bool fanForcedToMaximum;
     // True once the caller has proved the restriction itself is gone.
     bool restrictionReleased;
 };

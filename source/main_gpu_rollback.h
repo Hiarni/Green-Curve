@@ -75,13 +75,29 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
     }
     if (!g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_AUTO) {
         char fanDetail[128] = {};
+        recovery.fan.attempted = true;
         if (nvml_set_fan_auto(fanDetail, sizeof(fanDetail))) {
+            recovery.fan.verified = true;
             g_app.fanIsAuto = true;
             g_app.activeFanMode = FAN_MODE_AUTO;
             g_app.activeFanFixedPercent = 0;
         } else {
-            debug_log("rollback: Fan control did not return to driver auto: %s\n",
-                fanDetail[0] ? fanDetail : "");
+            // The runtime that regulated this duty was stopped above, so a
+            // refused handoff would leave the fan at its last manual speed
+            // with nothing raising it.  Same rule as every other handback:
+            // maximum cooling when the driver will not take the fan.
+            char emergencyDetail[128] = {};
+            recovery.fanForcedToMaximum = nvml_set_fan_manual(
+                FAN_RUNTIME_EMERGENCY_PERCENT, nullptr, emergencyDetail,
+                sizeof(emergencyDetail));
+            if (recovery.fanForcedToMaximum) {
+                g_app.fanIsAuto = false;
+                g_app.activeFanMode = FAN_MODE_FIXED;
+                g_app.activeFanFixedPercent = FAN_RUNTIME_EMERGENCY_PERCENT;
+            }
+            debug_log("rollback fan: driver auto refused (%s); emergency %d%% ok=%d (%s)\n",
+                fanDetail, FAN_RUNTIME_EMERGENCY_PERCENT,
+                recovery.fanForcedToMaximum ? 1 : 0, emergencyDetail);
         }
     }
     clear_runtime_selective_gpu_offset_request();
