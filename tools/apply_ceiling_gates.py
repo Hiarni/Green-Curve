@@ -1205,6 +1205,18 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                  "a GPU switch drops the previous card's sensor values")
     require_text(_p(ctx, "main_service_pipe_file_commands.cpp"), "service_refresh_live_sensors();",
                  "a snapshot file carries sensor values read for it")
+    # A late handoff can name another LUID than its session: compare again once
+    # both name the same logon, before anything is read or written for it.
+    require_order_in_operation(_p(ctx, "main_service_lifecycle_apply.cpp"),
+                               "static void service_lifecycle_attempt_logon() {",
+                               "const bool alreadyServed = service_lifecycle_identity_equal(",
+                               "service_resolve_session_config_context(",
+                               "a late logon handoff does not overwrite a newer explicit request")
+    require_order_in_operation(_p(ctx, "main_service_update_guard.cpp"),
+                               "static void service_update_release_install_reservation(",
+                               "service_update_restore_fans_after_install(why);",
+                               "service_lifecycle_post_prerequisite_signal(",
+                               "work held back by an update runs once the update has ended")
     # The stop event ends the workers for good; a restart that can still be
     # called off wakes the main thread alone, and is looked at under the lock.
     require_text(_p(ctx, "main.cpp"), "if (g_serviceRestartWakeEvent) SetEvent(g_serviceRestartWakeEvent);",

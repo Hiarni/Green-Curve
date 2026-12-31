@@ -3886,7 +3886,7 @@ def run_source_regression_checks():
                  "synchronous mutations stamp the service state they name")
     require_order_in_operation(client_commands_cpp,
                  "static bool service_client_execute_mutation_request(",
-                 "service_client_mutation_is_stamped(request)", "service_send_request(",
+                 "service_client_mutation_is_stamped(request)", "service_send_request_deadlines(",
                  "an unstamped mutation is refused before it reaches the wire")
     require_text(main_state_sync_cpp, "service_client_identity_adopt(&g_syncClientStateIdentity",
                  "the synchronous path adopts the READY envelope it projects")

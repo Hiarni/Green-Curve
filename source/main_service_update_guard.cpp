@@ -11,6 +11,7 @@
 #include "update_install_fan_policy.h"
 #include "main_service_reset_fan.h"
 
+static void service_lifecycle_post_prerequisite_signal(const char* reason);
 static volatile LONG g_serviceUpdateInstallReserved = 0;
 
 static bool service_update_install_reserved() {
@@ -122,4 +123,6 @@ static void service_update_release_install_reservation(const char* why) {
     service_update_set_install_reserved(false);
     service_update_restore_fans_after_install(why);
     unlock_service_runtime();
+    // A recovery or logon that became due meanwhile was held back; look again.
+    service_lifecycle_post_prerequisite_signal("update install reservation released");
 }

@@ -346,6 +346,19 @@ static void service_lifecycle_attempt_logon() {
             (unsigned long long)currentIdentity.authenticationId);
         identity.authenticationId = currentIdentity.authenticationId;
     }
+    // The handoff may have named another LUID than the session's own, so the
+    // reducer could not see that this very logon was already served or that its
+    // user has applied something since.  Only now both name the same logon.
+    EnterCriticalSection(&g_appLock);
+    const bool alreadyServed = service_lifecycle_identity_equal(
+        &g_serviceLifecycleState.lastAppliedLogonIdentity, &identity);
+    LeaveCriticalSection(&g_appLock);
+    if (alreadyServed) {
+        service_lifecycle_finish_logon_without_write(&identity, generation, trigger,
+            SERVICE_LIFECYCLE_RESULT_SUPERSEDED);
+        debug_log("lifecycle logon: this logon was already served; a late handoff changes nothing\n");
+        return;
+    }
 
     ServiceSessionConfigContext context = {};
     if (!service_resolve_session_config_context(identity.sessionId, &context,

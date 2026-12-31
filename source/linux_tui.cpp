@@ -117,7 +117,8 @@ void initialize_state(TuiState* state, const char* configPath,
     // One read-back at start, before any status line is composed: a boot-apply
     // snapshot that no longer matches its profile is a silent revert at the
     // next boot, so it has to be visible without the user doing anything.
-    tui_refresh_startup_snapshot(state);
+    // Coming online already read it.
+    if (!serviceLoaded) tui_refresh_startup_snapshot(state);
     if (!serviceLoaded) {
         if (initialDesired) {
             state->desired = *initialDesired;
