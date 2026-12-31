@@ -901,6 +901,7 @@ struct CliOptions {
     char settingsFilePath[MAX_PATH];
     char configPath[MAX_PATH];
     char probeOutputPath[MAX_PATH];
+    char unknownArgument[128];
     char error[256];
     DesiredSettings desired;
 };
@@ -1050,7 +1051,7 @@ bool enter_config_storage_lock_interruptible(HANDLE cancelEvent,
 void leave_config_storage_lock(HANDLE acquiredMutex);
 void config_storage_lock_set_test_timeout_ms(int timeoutMs);
 enum ConfigSectionPresence {
-    CONFIG_SECTION_PRESENCE_LOCK_FAILED = -1,
+    CONFIG_SECTION_PRESENCE_LOCK_FAILED = -1,  // or the file could not be read
     CONFIG_SECTION_PRESENCE_ABSENT = 0,
     CONFIG_SECTION_PRESENCE_PRESENT = 1,
 };

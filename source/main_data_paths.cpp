@@ -1,5 +1,16 @@
 #include "log_redaction_policy.h"
 #include "debug_log_identity.h"
+#include "config_profile_text.h"
+
+// A folder the user moved to another drive with a junction is fine for the
+// user's own process.  One with more rights than the user must not be led
+// elsewhere by it.
+static bool process_refuses_redirected_folders() {
+    return app_is_service_process() || is_elevated();
+}
+
+// Why the data folder could not be used; the window shows it.
+static char g_dataPathError[256] = {};
 
 static bool ensure_directory_recursive_windows(const char* path, char* err, size_t errSize) {
     if (!path || !*path) return true;
@@ -31,7 +42,7 @@ static bool ensure_directory_recursive_windows(const char* path, char* err, size
                     set_message(err, errSize, "Path %s exists but is not a directory", temp);
                     return false;
                 }
-                if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
+                if ((attrs & FILE_ATTRIBUTE_REPARSE_POINT) && process_refuses_redirected_folders()) {
                     set_message(err, errSize, "Directory %s is a reparse point, refusing to traverse", temp);
                     return false;
                 }
@@ -51,7 +62,7 @@ static bool ensure_directory_recursive_windows(const char* path, char* err, size
             set_message(err, errSize, "Path %s exists but is not a directory", temp);
             return false;
         }
-        if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
+        if ((attrs & FILE_ATTRIBUTE_REPARSE_POINT) && process_refuses_redirected_folders()) {
             set_message(err, errSize, "Directory %s is a reparse point, refusing to use", temp);
             return false;
         }
@@ -82,7 +93,7 @@ static bool get_known_folder_path_utf8(REFKNOWNFOLDERID folderId, char* out, siz
 }
 
 static const char* cli_log_path() {
-    return g_cliLogPath[0] ? g_cliLogPath : APP_CLI_LOG_FILE;
+    return g_cliLogPath;  // empty: no log file, never one in the current folder
 }
 
 // Resolve the machine-fixed per-process LocalAppData\Green Curve directory used
@@ -209,7 +220,13 @@ static bool resolve_data_paths(char* err, size_t errSize) {
         return false;
     }
 
-    if (!ensure_directory_recursive_windows(g_userDataDir, err, errSize)) return false;
+    if (!ensure_directory_recursive_windows(g_userDataDir, err, errSize)) {
+        // Left in place, the next call would report the refused folder as fine.
+        StringCchCopyA(g_dataPathError, ARRAY_COUNT(g_dataPathError), err && err[0] ? err : "unknown error");
+        g_userDataDir[0] = g_cliLogPath[0] = g_debugLogPath[0] = g_jsonPath[0] = g_errorLogPath[0] = 0;
+        return false;
+    }
+    g_dataPathError[0] = 0;
     debug_log_set_route_path(g_debugLogPath);
     return true;
 }
@@ -525,20 +542,12 @@ static bool debug_log_config_read_cached(const char* path, bool defaultEnabled,
         if (stamp.present) {
             HANDLE configMutex = nullptr;
             if (enter_config_storage_lock(&configMutex)) {
-                auto read_int_locked = [&](const char* key, int fallback) -> int {
-                    char buf[32] = {};
-                    DWORD n = gc_GetPrivateProfileStringUtf8("debug", key, "",
-                        buf, sizeof(buf), path);
-                    if (n >= sizeof(buf) - 1) return fallback;
-                    trim_ascii(buf);
-                    if (!buf[0]) return fallback;
-                    int parsed = fallback;
-                    return parse_int_strict(buf, &parsed) ? parsed : fallback;
-                };
-                enabled = read_int_locked("enabled", defaultEnabled ? 1 : 0) != 0;
-                verbose = read_int_locked("verbose", 0) != 0;
+                // A file that is held open just now is no missing key.
+                std::string text;
+                readOk = config_profile_text::read(path, text, nullptr, 0);
                 leave_config_storage_lock(configMutex);
-                readOk = true;
+                enabled = config_profile_text::integer(text, "debug", "enabled", defaultEnabled ? 1 : 0) != 0;
+                verbose = config_profile_text::integer(text, "debug", "verbose", 0) != 0;
             }
         }
         // A read that was cancelled looks like a missing key.

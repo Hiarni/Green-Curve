@@ -118,6 +118,17 @@ static void gc_cli_console_write(const char* text) {
     size_t length = strlen(text);
     if (length > 0xFFFFFFFFu) return;
     DWORD written = 0;
+    // A console shows bytes in its own code page, our text is UTF-8.  A line cut
+    // in the middle of a letter only loses that letter.
+    if (g_cliConsoleIsInteractive && length <= 0x7FFFFFFFu) {
+        const int count = MultiByteToWideChar(CP_UTF8, 0, text, (int)length, nullptr, 0);
+        WCHAR* wide = count > 0 ? (WCHAR*)malloc((size_t)count * sizeof(WCHAR)) : nullptr;
+        const bool shown = wide &&
+            MultiByteToWideChar(CP_UTF8, 0, text, (int)length, wide, count) == count &&
+            WriteConsoleW(g_cliConsoleHandle, wide, (DWORD)count, &written, nullptr);
+        free(wide);
+        if (shown) return;
+    }
     WriteFile(g_cliConsoleHandle, text, (DWORD)length, &written, nullptr);
 }
 

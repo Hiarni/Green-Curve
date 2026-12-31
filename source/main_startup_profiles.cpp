@@ -40,12 +40,52 @@ static void show_live_gpu_state_for_disabled_app_launch() {
         gui_editor_lock_is_observed() ? 1 : 0,
         "accepted READY envelope");
 
-    if (selectedSlotSaved) {
+    if (!g_app.configPath[0] && g_dataPathError[0]) {
+        set_profile_status_text("Profiles cannot be loaded or saved: %s", g_dataPathError);
+    } else if (selectedSlotSaved) {
         set_profile_status_text(
             "Showing current GPU state. Slot %d is selected and saved; click Load to edit its saved values.",
             selectedSlot);
     } else {
         set_profile_status_text("Showing current GPU state. App start auto-load is disabled.");
+    }
+}
+
+enum AppLaunchSlotRead {
+    APP_LAUNCH_SLOT_LOADED,
+    APP_LAUNCH_SLOT_EMPTY,
+    APP_LAUNCH_SLOT_BROKEN,
+    APP_LAUNCH_SLOT_REJECTED,
+    APP_LAUNCH_SLOT_UNREADABLE,  // says nothing about the slot
+};
+
+// The profile API cannot tell a missing key from a file that is held open, so
+// a slot only counts as bad when it is so twice with a readable file between.
+static AppLaunchSlotRead read_app_launch_slot(int slot, DesiredSettings* desired,
+    char* err, size_t errSize) {
+    ConfigStorageLockGuard storageLock;
+    if (!storageLock.locked()) {
+        set_message(err, errSize, "the configuration is in use");
+        return APP_LAUNCH_SLOT_UNREADABLE;
+    }
+    for (int attempt = 0;; ++attempt) {
+        if (err && errSize) err[0] = 0;
+        *desired = DesiredSettings{};
+        AppLaunchSlotRead result = APP_LAUNCH_SLOT_LOADED;
+        if (!is_profile_slot_saved(g_app.configPath, slot))
+            result = APP_LAUNCH_SLOT_EMPTY;
+        else if (!load_profile_from_config(g_app.configPath, slot, desired, err, errSize))
+            result = APP_LAUNCH_SLOT_BROKEN;
+        else if (!desired_settings_have_explicit_state(desired, true, err, errSize))
+            result = APP_LAUNCH_SLOT_REJECTED;
+        if (result == APP_LAUNCH_SLOT_LOADED) return result;
+        std::string text;
+        char why[256] = {};
+        if (!config_profile_text::read(g_app.configPath, text, why, sizeof(why))) {
+            set_message(err, errSize, "%s", why);
+            return APP_LAUNCH_SLOT_UNREADABLE;
+        }
+        if (attempt) return result;
     }
 }
 
@@ -97,7 +137,19 @@ static void maybe_load_app_launch_profile_to_gui() {
             "the previously selected GPU is missing or ambiguous. Select the intended GPU again.");
         return;
     }
-    if (!is_profile_slot_saved(g_app.configPath, appLaunchSlot)) {
+    DesiredSettings desired = {};
+    char err[256] = {};
+    const AppLaunchSlotRead slotRead = read_app_launch_slot(appLaunchSlot, &desired, err, sizeof(err));
+    if (slotRead == APP_LAUNCH_SLOT_UNREADABLE) {
+        // The assignment stays.  The next complete GPU state tries again.
+        static int s_unreadable = 0;
+        g_app.appLaunchEvaluationPending = ++s_unreadable < 5;
+        debug_log("app-start profile: slot %d not readable just now, attempt %d: %s\n",
+            appLaunchSlot, s_unreadable, err);
+        set_profile_status_text("App start slot %d could not be read and was not applied: %s", appLaunchSlot, err);
+        return;
+    }
+    if (slotRead == APP_LAUNCH_SLOT_EMPTY) {
         bool disabled = set_config_int(g_app.configPath, "profiles", "app_launch_slot", 0);
         set_profile_status_text(disabled
             ? "App start slot %d was empty and has been disabled."
@@ -107,9 +159,7 @@ static void maybe_load_app_launch_profile_to_gui() {
         layout_bottom_buttons(g_app.hMainWnd);
         return;
     }
-    DesiredSettings desired = {};
-    char err[256] = {};
-    if (!load_profile_from_config(g_app.configPath, appLaunchSlot, &desired, err, sizeof(err))) {
+    if (slotRead == APP_LAUNCH_SLOT_BROKEN) {
         if (!set_config_int(g_app.configPath, "profiles", "app_launch_slot", 0)) {
             debug_log("app-start profile: failed to persist disabling invalid slot %d\n",
                 appLaunchSlot);
@@ -119,7 +169,7 @@ static void maybe_load_app_launch_profile_to_gui() {
         set_profile_status_text("App start load failed: %s", err[0] ? err : "unknown error");
         return;
     }
-    if (!desired_settings_have_explicit_state(&desired, true, err, sizeof(err))) {
+    if (slotRead == APP_LAUNCH_SLOT_REJECTED) {
         if (!set_config_int(g_app.configPath, "profiles", "app_launch_slot", 0)) {
             debug_log("app-start profile: failed to persist disabling rejected slot %d\n",
                 appLaunchSlot);

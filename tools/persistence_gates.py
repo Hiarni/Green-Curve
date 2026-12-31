@@ -275,6 +275,38 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                 "sharing publishes the stored record, never this process's editor values")
     require_text(_p(ctx, "main_cli_options.cpp"), "gc_GetFullPathNameUtf8(given, MAX_PATH, opts->configPath",
                  "--config names one file for the profile API and the file writer")
+    utils_cpp = _p(ctx, "config_utils.cpp")
+    require_text(utils_cpp, "const bool readable = config_profile_text::read(path, text, err, errSize);",
+                 "a logon choice is never stored over a section that could not be read")
+    require_text(utils_cpp, "presence = CONFIG_SECTION_PRESENCE_LOCK_FAILED;",
+                 "an unreadable file is not a missing section")
+    require_text(_p(ctx, "main_data_paths.cpp"), "readOk = config_profile_text::read(path, text, nullptr, 0);",
+                 "a log that was turned off stays off while its setting cannot be read")
+    startup_cpp = _p(ctx, "main_startup_profiles.cpp")
+    require_text(startup_cpp, "if (slotRead == APP_LAUNCH_SLOT_UNREADABLE) {",
+                 "a file held open never turns the app-start profile off")
+    require_text(startup_cpp, "if (attempt) return result;",
+                 "an app-start slot counts as bad only after two readable looks")
+    require_text(config_profiles_cpp, "desired->powerLimitPct != clamp_power_limit_pct(desired->powerLimitPct)",
+                 "a profile that could not be loaded again is refused before the old one is replaced")
+    for live_reader in ("entry.cpp", "main_gpu_state.cpp", "config_profiles_ui.cpp"):
+        require_text(_p(ctx, live_reader), "== clamp_power_limit_pct(",
+                     "a live power limit outside the storable range is left out")
+    require_text(_p(ctx, "gpu_selection_config.cpp"), "configured_gpu_location_role_refresh_due(configured.locationRole,",
+                 "an identical card added later makes the stored location binding")
+    require_text(_p(ctx, "linux_gpu_target_config.cpp"), "configured_gpu_location_role_refresh_due(gpu->role, liveRole)",
+                 "Linux raises the location role by the same rule")
+    require_text(_p(ctx, "main_cli_options.cpp"), "return !opts->recognized || opts->logonStart || opts->trayStart;",
+                 "nothing is carried out next to a switch that was not understood")
+    for guarded in ("main_data_paths.cpp", "main_secure_write.cpp"):
+        require_text(_p(ctx, guarded), "process_refuses_redirected_folders()",
+                     "only processes with more rights than the user refuse redirected folders")
+    require_text(_p(ctx, "main_data_paths.cpp"), "return app_is_service_process() || is_elevated();",
+                 "the service and elevated processes keep refusing redirected folders")
+    require_text(_p(ctx, "cli_console.cpp"), "WriteConsoleW(g_cliConsoleHandle, wide",
+                 "console output does not depend on the console's code page")
+    require_text(_p(ctx, "main_fan_runtime.cpp"), "mutexError == ERROR_ACCESS_DENIED",
+                 "a second start beside an elevated window is answered")
     require_text(_p(ctx, "entry.cpp"), "saveDesired = appliedProfile;",
                  "--apply-config --save-config stores the profile that was applied")
     require_text(_p(ctx, "config_profiles_ui.cpp"), "postponed until the GPU state is known",

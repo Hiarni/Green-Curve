@@ -395,7 +395,7 @@ static void migrate_legacy_config_if_needed(const char* path) {
         }
         if (!desired.hasGpuOffset) { desired.hasGpuOffset = true; desired.gpuOffsetMHz = g_app.gpuClockOffsetkHz / 1000; }
         if (!desired.hasMemOffset) { desired.hasMemOffset = true; desired.memOffsetMHz = mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz); }
-        if (!desired.hasPowerLimit) { desired.hasPowerLimit = true; desired.powerLimitPct = g_app.powerLimitPct; }
+        if (!desired.hasPowerLimit && g_app.powerLimitPct == clamp_power_limit_pct(g_app.powerLimitPct)) { desired.hasPowerLimit = true; desired.powerLimitPct = g_app.powerLimitPct; }
         if (!desired.hasFan) {
             // If the legacy config had a [fan_curve] section, preserve it instead
             // of overwriting with the runtime active curve.

@@ -68,6 +68,13 @@ int run_section_replace() {
     // An indented header starts its own section, kept or replaced.
     if (!replaced("[updates]\r\na=1\r\n  [policy]\r\nshared=1\r\n\t[updates]\r\na=3\r\n", "[updates]\r\na=2\r\n",
                   "  [policy]\r\nshared=1\r\n[updates]\r\na=2\r\n")) return 15104;
+    // A UTF-8 mark hides no section, and none stays behind in front of the next.
+    if (!replaced("\xef\xbb\xbf[updates]\r\na=1\r\n[policy]\r\nshared=1\r\n", "[updates]\r\na=2\r\n",
+                  "[policy]\r\nshared=1\r\n[updates]\r\na=2\r\n")) return 15269;
+    // Only the first section of a name counts, comments and other text do not.
+    if (config_profile_text::section_lines("\xef\xbb\xbf[Profiles]\r\n; x=1\r\n a = 1 \r\nnote\r\n[gpu]\r\nb=2\r\n[profiles]\r\nc=3\r\n",
+            "profiles") != "a = 1\n" ||
+        !config_profile_text::section_lines("[gpu]\nb=2\n", "profiles").empty()) return 15270;
     return 0;
 }
 } // namespace

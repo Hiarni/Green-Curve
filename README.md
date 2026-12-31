@@ -239,7 +239,7 @@ sudo greencurve --service-remove    # Dienst entfernen
 
 **Unter Windows anders:**
 
-- `--tui`, `--gpu`, `--dump-live`, `--json-live`, `--show-startup` und `--startup-profile` gibt es nur unter Linux.
+- `--tui`, `--gpu`, `--profile`, `--dump-live`, `--json-live`, `--show-startup` und `--startup-profile` gibt es nur unter Linux.
 - `--dump` und `--json` speichern die Kurve in `greencurve_vf_dump.txt` und `greencurve_curve.json`.
 - `--apply-config` wendet das Anmelde-Profil an, `--reset` setzt ohne weiteren Schalter zurück.
 - `--share-slot N`, `--unshare-slot N` und `--set-machine-logon-slot N` verwalten freigegebene Profile (als Administrator).

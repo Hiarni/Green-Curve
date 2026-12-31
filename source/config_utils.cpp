@@ -3,6 +3,7 @@
 
 #include "app_shared.h"
 #include "gpu_selection_policy.h"
+#include "config_profile_text.h"
 
 // trim_ascii, streqi_ascii, parse_int_strict, set_message, parse_cli_point_arg_w,
 // parse_fan_value and config_section_header_matches_ascii moved to
@@ -132,10 +133,19 @@ ConfigSectionPresence config_section_presence(const char* path, const char* sect
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) return CONFIG_SECTION_PRESENCE_LOCK_FAILED;
     DWORD n = gc_GetPrivateProfileStringUtf8(section, nullptr, "", keys, ARRAY_COUNT(keys), path);
-    leave_config_storage_lock(configMutex);
-    return (n > 0 && keys[0] != 0)
+    ConfigSectionPresence presence = n > 0 && keys[0] != 0
         ? CONFIG_SECTION_PRESENCE_PRESENT
         : CONFIG_SECTION_PRESENCE_ABSENT;
+    // The profile API reports a file it could not open as an empty one.
+    if (presence == CONFIG_SECTION_PRESENCE_ABSENT) {
+        std::string text;
+        if (!config_profile_text::read(path, text, nullptr, 0))
+            presence = CONFIG_SECTION_PRESENCE_LOCK_FAILED;
+        else if (!config_profile_text::section_lines(text, section).empty())
+            presence = CONFIG_SECTION_PRESENCE_PRESENT;
+    }
+    leave_config_storage_lock(configMutex);
+    return presence;
 }
 
 bool config_section_has_keys(const char* path, const char* section) {
@@ -255,6 +265,22 @@ bool update_logon_profile_selection_transaction(const char* path,
         leave_config_storage_lock(configMutex);
         set_message(err, errSize, "The profiles section is too large to update safely");
         return false;
+    }
+    if (!existing[0]) {  // the length counts the closing NUL of an empty list
+        // Empty, or not readable just now: storing that would lose every other
+        // choice in the section.
+        std::string text;
+        const bool readable = config_profile_text::read(path, text, err, errSize);
+        const std::string lines = readable
+            ? config_profile_text::section_lines(text, "profiles") : std::string();
+        if (!readable || lines.size() >= sectionCapacity - 2) {
+            free(existing);
+            leave_config_storage_lock(configMutex);
+            if (readable) set_message(err, errSize, "The profiles section is too large to update safely");
+            return false;
+        }
+        for (size_t i = 0; i < lines.size(); ++i) existing[i] = lines[i] == '\n' ? '\0' : lines[i];
+        sectionLength = (DWORD)lines.size();
     }
 
     // Multi-string NUL separators become CRLF pairs, so allow up to twice the

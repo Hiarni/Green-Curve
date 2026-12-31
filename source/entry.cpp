@@ -24,7 +24,10 @@ static void set_main_window_title(HWND hwnd) {
 
 static bool handle_cli(LPWSTR wCmdLine) {
     CliOptions opts = {};
-    if (!parse_cli_options(wCmdLine, &opts)) {
+    // Without a known switch only a terminal gets the error: a shortcut or a file
+    // dropped on the program opens the window as always.
+    if (!parse_cli_options(wCmdLine, &opts) ||
+        (!opts.recognized && opts.unknownArgument[0] && gc_cli_console_ready())) {
         const char* text = opts.error[0] ? opts.error : "Failed to parse CLI";
         gc_cli_log_append_linef("ERROR: %s\n", text);
         // F-01-001: a mistyped command line is where silence is worst.
@@ -103,6 +106,7 @@ static bool handle_cli(LPWSTR wCmdLine) {
     #define CLI_LOG(...) gc_cli_logf(logf, __VA_ARGS__)
 
     CLI_LOG("Green Curve CLI mode started\n");
+    if (pathErr[0]) CLI_LOG("WARNING: %s\n", pathErr);
 
     {
         char message[1024] = {};
@@ -349,8 +353,9 @@ static bool handle_cli(LPWSTR wCmdLine) {
             }
             saveDesired.hasMemOffset = true;
             saveDesired.memOffsetMHz = haveControlState && control_state_has_meaningful_mem(&control) ? control.memOffsetMHz : mem_display_mhz_from_driver_khz(g_app.memClockOffsetkHz);
-            saveDesired.hasPowerLimit = true;
             saveDesired.powerLimitPct = haveControlState && control_state_has_meaningful_power(&control) ? control.powerLimitPct : g_app.powerLimitPct;
+            saveDesired.hasPowerLimit = saveDesired.powerLimitPct == clamp_power_limit_pct(saveDesired.powerLimitPct);
+            if (!saveDesired.hasPowerLimit) CLI_LOG("WARNING: the current power limit of %d%% cannot be stored in a profile and was left out\n", saveDesired.powerLimitPct);
             saveDesired.hasFan = true;
             saveDesired.fanMode = haveControlState && control_state_has_meaningful_fan(&control) ? control.fanMode : g_app.activeFanMode;
             saveDesired.fanAuto = saveDesired.fanMode == FAN_MODE_AUTO;

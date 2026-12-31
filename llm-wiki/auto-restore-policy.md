@@ -198,6 +198,17 @@ instance in the same boot provably owned.** Pure decision in
   Still unexercised on hardware: the retry/give-up branch (an attempt that
   itself dies), the controlled-recovery FAN_ONLY scope, and the Linux daemon
   handback.
+- The write that waited for a handback counts as a failed write only when the
+  handback itself tried and failed. One that merely sends the caller back (it
+  selected another GPU) leaves the automation armed and wakes the lifecycle
+  worker, so a waiting sign-in profile gets its turn (2026-12-31).
+- A GPU that is gone while its notification is registered is reported as removed
+  first and looked for again afterwards: whatever order the two events have, the
+  return is seen by that second look or by the callback.
+- The DXGI notification is set up before RUNNING under the same watch as the
+  driver probe (`ServiceStopGuard::STARTUP_PROBE`).
+- Every read of a user's `config.ini` skips a path that did not answer lately and
+  marks one that was cut short, state reads included.
 - Diagnostics: `ownership handback:` and `ownership marker:` lines;
   failures also go to the Green Curve error log.
 - Linux: the handback runs before `READY=1`, so systemd's start timeout kills a

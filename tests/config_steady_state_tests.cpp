@@ -330,6 +330,30 @@ int run_config_steady_state_native_tests(const char* scratchConfigPath) {
         DeleteFileA(iniPath);
         return 14331;
     }
+    // A file another program holds open is not an empty one.
+    if (!set_config_int(iniPath, "profiles", "app_launch_slot", 2)) return 15271;
+    HANDLE held = CreateFileA(iniPath, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (held == INVALID_HANDLE_VALUE) return 15271;
+    int commits = 0;
+    const auto commit = [](const char*, const char* text, void* context, char*, size_t) {
+        ++*(int*)context;
+        return strstr(text, "app_launch_slot=2") != nullptr && strstr(text, "logon_slot=1") != nullptr;
+    };
+    const ConfigSectionPresence unreadable = config_section_presence(iniPath, "gpu");
+    const bool stored = update_logon_profile_selection_transaction(iniPath, 1, 0, commit,
+        &commits, loadErr, sizeof(loadErr));
+    CloseHandle(held);
+    if (unreadable != CONFIG_SECTION_PRESENCE_LOCK_FAILED || stored || commits != 0 || !loadErr[0]) {
+        DeleteFileA(iniPath);
+        return 15271;
+    }
+    // Readable again, the other choices of the section are handed on.
+    (void)update_logon_profile_selection_transaction(iniPath, 1, 0, commit, &commits,
+        loadErr, sizeof(loadErr));
+    if (commits != 1 || config_section_presence(iniPath, "gpu") != CONFIG_SECTION_PRESENCE_PRESENT) {
+        DeleteFileA(iniPath);
+        return 15272;
+    }
     DeleteFileA(iniPath);
     return 0;
 }

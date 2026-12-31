@@ -58,6 +58,26 @@ static inline int integer(View text, View section, View key, int fallback) {
     return fallback;
 }
 
+// The key=value lines of the first section of that name, one per line.
+static inline std::string section_lines(View text, View section) {
+    if (text.substr(0, 3) == "\xef\xbb\xbf") text.remove_prefix(3);
+    std::string lines;
+    bool inside = false;
+    View line;
+    while (profile_slot::next_line(text, line)) {
+        if (!line.empty() && line.front() == '[') {
+            if (inside) break;
+            const size_t end = line.find(']');
+            inside = end != View::npos &&
+                profile_slot::ascii_equal(profile_codec::trim(line.substr(1, end - 1)), section);
+        } else if (inside && !line.empty() && line.front() != ';' && line.find('=') != View::npos) {
+            lines.append(line.data(), line.size());
+            lines += '\n';
+        }
+    }
+    return lines;
+}
+
 // The stored sections of one slot under their slot names, values untouched.
 // Slot 1 falls back to the unnumbered sections of older files, as loading does.
 // Only key=value lines are taken over: a line the profile API could read as

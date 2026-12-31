@@ -35,6 +35,7 @@ static bool verify_parent_no_reparse_point(const char* path, char* err, size_t e
         }
     }
     if (rootLen == 0 || rootLen >= len) return true; // Cannot determine root, skip check
+    if (!process_refuses_redirected_folders()) return true;
     for (size_t i = rootLen; i < len; i++) {
         if (probe[i] != '\\' && probe[i] != '/') continue;
         char saved = probe[i];
@@ -412,11 +413,14 @@ static bool write_config_sections_atomic_encoded(const char* path, const char* n
                 return false;
             }
             preserved[preservedSize] = 0;
-            // A file someone stored as UTF-16 is continued in the code page
+            // A file someone stored as UTF-16, or as UTF-8 with its mark, is
+            // continued in the code page
             // every other write here uses, value for value.
             std::string text;
-            if (preservedSize >= 2 && !memcmp(preserved, "\xff\xfe", 2) &&
-                profile_config::decode({preserved, preservedSize}, text)) {
+            const bool utf8Mark = preservedSize >= 3 && !memcmp(preserved, "\xef\xbb\xbf", 3);
+            const size_t mark = utf8Mark ? 3 : 0;
+            if ((utf8Mark || (preservedSize >= 2 && !memcmp(preserved, "\xff\xfe", 2))) &&
+                profile_config::decode({preserved + mark, preservedSize - mark}, text)) {
                 char* encoded = nullptr;
                 size_t encodedSize = 0;
                 char* converted = nullptr;

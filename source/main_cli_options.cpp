@@ -273,6 +273,9 @@ static bool parse_cli_options(LPWSTR cmdLine, CliOptions* opts) {
             opts->desired.curvePointMHz[idx] = (unsigned int)v;
             // --pointN takes an absolute MHz value.
             opts->desired.curvePointFromGpuOffset[idx] = 0;
+        } else if (arg[0] && !opts->unknownArgument[0]) {
+            if (!copy_wide_to_utf8(arg, opts->unknownArgument, sizeof(opts->unknownArgument)))
+                StringCchCopyA(opts->unknownArgument, ARRAY_COUNT(opts->unknownArgument), "(unreadable)");
         }
     }
 
@@ -283,5 +286,14 @@ static bool parse_cli_options(LPWSTR cmdLine, CliOptions* opts) {
         return false;
     }
     gc_cli_free_argv(argv);
+    // Nothing is carried out next to a switch that was not understood.  The two
+    // start entries of the program itself keep working across versions.  With no
+    // known switch at all the caller decides.
+    if (opts->unknownArgument[0]) {
+        debug_log("command line: unknown argument (known switch beside it=%d)\n", opts->recognized ? 1 : 0);
+        set_message(opts->error, sizeof(opts->error), "Unknown argument: %s. See --help.",
+            opts->unknownArgument);
+        return !opts->recognized || opts->logonStart || opts->trayStart;
+    }
     return true;
 }

@@ -1897,6 +1897,21 @@ Source anchors: `source/config_profile_text.h`,
   range.
 - After Load the editor shows the running value for a domain the record omits
   (`gui_editor_show_current_for_omitted()`, 15229); the record itself is unchanged.
+- A live power limit outside 50-150 % is left out, and a record that carries one
+  is refused before the old one is replaced: loading would refuse it.
+- The logon choice and `config_section_presence()` use the same checked read
+  (15270-15272). A file held open is reported as unreadable, never as an empty
+  section; the `[debug]` switches then keep their last value.
+- The app-start profile is turned off only when its slot is empty or broken in
+  two looks with a readable file between them. Unreadable keeps the assignment
+  and tries again with the next complete GPU state, five times at most.
+- A UTF-8 mark at the start of the file is dropped when a section is replaced
+  (15269); such a file is continued in the code page like a UTF-16 one.
+- A junction in the profile path is followed by the user's own process. The
+  service and elevated processes refuse it, and the window names the reason.
+- On Windows an unknown switch beside a known one ends the command with exit 1.
+  Without any known switch a terminal gets the error, every other start the
+  window. `--logon-start` and `--tray-start` stay tolerant across versions.
 - Not covered by automation: the UTF-16 conversion in the writer, sharing end to
   end and the command-line path (source rules in `tools/persistence_gates.py` only).
 

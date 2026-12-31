@@ -239,7 +239,7 @@ sudo greencurve --service-remove    # remove the service
 
 **Different on Windows:**
 
-- `--tui`, `--gpu`, `--dump-live`, `--json-live`, `--show-startup` and `--startup-profile` exist on Linux only.
+- `--tui`, `--gpu`, `--profile`, `--dump-live`, `--json-live`, `--show-startup` and `--startup-profile` exist on Linux only.
 - `--dump` and `--json` save the curve to `greencurve_vf_dump.txt` and `greencurve_curve.json`.
 - `--apply-config` applies the logon profile, `--reset` resets without a further switch.
 - `--share-slot N`, `--unshare-slot N` and `--set-machine-logon-slot N` manage shared profiles (as administrator).

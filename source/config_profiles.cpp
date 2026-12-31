@@ -466,6 +466,12 @@ static bool save_profile_to_config(const char* path, int slot, const DesiredSett
         set_message(err, errSize, "Invalid profile save arguments");
         return false;
     }
+    // Loading refuses such a profile, so storing it would only lose the old one.
+    if (desired->hasPowerLimit && desired->powerLimitPct != clamp_power_limit_pct(desired->powerLimitPct)) {
+        set_message(err, errSize, "Power limit %d%% is outside the safe range %d..%d%%; nothing was saved.",
+            desired->powerLimitPct, POWER_LIMIT_MIN_PCT, POWER_LIMIT_MAX_PCT);
+        return false;
+    }
 
     int desiredCurveCount = 0;
     for (int i = 0; i < VF_NUM_POINTS; i++) {

@@ -44,6 +44,13 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   disabling during a write still returns to the default profile, the toggle
   changes the stored rules, and hotkeys can be captured in the dialog
   (`auto-profiles.md`, 15240-15252).
+- **Fan:** dialog bounds are pure, fixed mode keeps its temperature and 0 %,
+  (`fan-control.md`, 15253-15260).
+- **GPU writing:** clock caps, lock markers and auxiliary clocks follow who owns
+  them, also when an Apply fails (`gpu-backend.md`, 15261-15268).
+- **Settings and start:** unreadable is no longer read as empty, unknown
+  switches stop a command, redirected profile folders work for the user's own
+  process (`config-profiles.md`, 15269-15273).
 - **Update reservation:** its release signals the lifecycle worker, so work that
   was held back runs.
 

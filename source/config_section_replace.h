@@ -31,6 +31,9 @@ static inline bool config_sections_replace_text(const char* existing, const char
         }
     };
     bool keep = true;
+    // Three bytes in front of the first header would hide that section here and
+    // from the profile API, which knows no UTF-8 mark at all.
+    if (existing && !strncmp(existing, "\xef\xbb\xbf", 3)) existing += 3;
     for (const char* line = existing; line && *line;) {
         const char* end = line + strcspn(line, "\r\n");
         if (*end == '\r') ++end;
