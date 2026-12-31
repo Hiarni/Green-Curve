@@ -130,14 +130,17 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
 // already in flight, which the pipe handler reports rather than queueing: two
 // concurrent downloads into one staging directory is not a situation worth
 // supporting, and the GUI's button is disabled while a job runs anyway.
-static bool service_update_start_worker(GcUpdateWorkKind kind, char* err, size_t errSize) {
+// `requestingSessionId` is where an install relaunches the GUI; it is recorded
+// together with the slot, so a refused request cannot change a running one's.
+static bool service_update_start_worker(GcUpdateWorkKind kind, char* err, size_t errSize,
+                                        DWORD requestingSessionId = (DWORD)-1) {
     {
         GcUpdateStateLock guard;
-        if (g_updateState.workerRunning) {
+        if (!gc_update_claim_worker(&g_updateState.workerRunning,
+                &g_updateState.requestingSessionId, requestingSessionId)) {
             set_message(err, errSize, "An update operation is already running");
             return false;
         }
-        g_updateState.workerRunning = true;
     }
     HANDLE thread = CreateThread(nullptr, 0, service_update_worker_thread,
                                  (LPVOID)(uintptr_t)kind, 0, nullptr);

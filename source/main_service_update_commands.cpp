@@ -60,11 +60,8 @@ static void service_handle_update_install_request(ServiceResponse& response,
                                                   DWORD callerSessionId,
                                                   const char* callerUser) {
     char err[256] = {};
-    {
-        GcUpdateStateLock guard;
-        g_updateState.requestingSessionId = callerSessionId;
-    }
-    if (service_update_start_worker(GC_UPDATE_WORK_INSTALL, err, sizeof(err))) {
+    if (service_update_start_worker(GC_UPDATE_WORK_INSTALL, err, sizeof(err),
+                                    callerSessionId)) {
         response.status = SERVICE_STATUS_OK;
         StringCchCopyA(response.message, ARRAY_COUNT(response.message),
                        "Installing update");
@@ -74,10 +71,8 @@ static void service_handle_update_install_request(ServiceResponse& response,
                   (unsigned long)callerPid, (unsigned long)callerSessionId,
                   userToken);
     } else {
-        {
-            GcUpdateStateLock guard;
-            g_updateState.requestingSessionId = (DWORD)-1;
-        }
+        debug_log("update: install request from pid=%lu session=%lu refused: %s\n",
+                  (unsigned long)callerPid, (unsigned long)callerSessionId, err);
         response.status = SERVICE_STATUS_ERROR;
         StringCchCopyA(response.message, ARRAY_COUNT(response.message), err);
     }
@@ -99,13 +94,14 @@ static void service_handle_update_policy_request(const ServiceRequest& request,
         g_updateState.intervalSeconds =
             gc_update_clamp_interval((int)request.updateIntervalSeconds);
     }
-    service_update_save_settings();
-    response.status = SERVICE_STATUS_OK;
+    const bool saved = service_update_save_settings();
+    response.status = saved ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
     StringCchCopyA(response.message, ARRAY_COUNT(response.message),
-                   "Update policy saved");
-    debug_log("update: policy set autoCheck=%u interval=%us by pid=%lu\n",
+                   saved ? "Update policy saved"
+                         : "The update policy could not be saved and applies only until the service restarts");
+    debug_log("update: policy set autoCheck=%u interval=%us saved=%d by pid=%lu\n",
               (unsigned)request.updateAutoCheck,
-              (unsigned)request.updateIntervalSeconds,
+              (unsigned)request.updateIntervalSeconds, saved ? 1 : 0,
               (unsigned long)callerPid);
 }
 

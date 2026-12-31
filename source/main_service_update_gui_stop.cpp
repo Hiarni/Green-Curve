@@ -22,6 +22,8 @@
 // gone, because "probably closed" is not a state you start overwriting binaries
 // from.
 
+#include "win32_file_identity.h"
+
 // ---------------------------------------------------------------------------
 // Stopping the GUI, across sessions
 // ---------------------------------------------------------------------------
@@ -36,9 +38,11 @@
 
 // Open every greencurve.exe running out of `installDir`, in ANY session.
 //
-// Matched by full image path, not by name: another process called
+// Matched by the file it runs from, not by name: another process called
 // greencurve.exe somewhere else on the machine is not ours to terminate, and
-// this code runs as SYSTEM where that mistake is unrecoverable.
+// this code runs as SYSTEM where that mistake is unrecoverable.  The recorded
+// install folder can be spelled differently from the image path Windows
+// reports, so the file itself decides and the text only backs it up.
 static bool service_update_collect_gui_processes(const char* installDir,
                                                  HANDLE* handles, int maxCount,
                                                  int* countOut) {
@@ -73,6 +77,10 @@ static bool service_update_collect_gui_processes(const char* installDir,
                                 installDir, APP_EXE_NAME))) {
         return fail_closed(GetLastError(), "target path construction");
     }
+
+    WCHAR wantedW[MAX_PATH] = {};
+    if (!utf8_to_wide(wanted, wantedW, ARRAY_COUNT(wantedW)))
+        return fail_closed(ERROR_NO_UNICODE_TRANSLATION, "target path conversion");
 
     snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE)
@@ -124,7 +132,9 @@ static bool service_update_collect_gui_processes(const char* installDir,
                 if (alreadyGone) continue;
                 return fail_closed(identifyError, "identifying a candidate GUI");
             }
-            if (_stricmp(image, wanted) != 0) {
+            if (_stricmp(image, wanted) != 0 && !win32_paths_name_same_file(imageW, wantedW)) {
+                debug_log("update install: pid %lu runs another copy; left alone\n",
+                          (unsigned long)entry.th32ProcessID);
                 CloseHandle(process);
                 continue;
             }

@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
+// SPDX-License-Identifier: MIT
+//
+// The updater's persisted settings as one section text, and the claim on its
+// single worker.  Pure, so both are asserted without a service.
+#ifndef GREEN_CURVE_UPDATE_SETTINGS_POLICY_H
+#define GREEN_CURVE_UPDATE_SETTINGS_POLICY_H
+
+#include <stdio.h>
+
+#include "update_schedule_policy.h"
+
+#define GC_UPDATE_CONFIG_SECTION "updates"
+
+struct GcUpdateSettings {
+    int autoCheck;
+    int intervalSeconds;
+    int consecutiveFailures;
+    long long lastCheckUnix;
+    const char* highestSeenVersion;  // "" while none was advertised
+};
+
+// The complete [updates] section.  It is replaced as a whole, so a reader never
+// sees one half of the split timestamp next to the other half of an older one.
+static inline bool gc_update_format_settings_section(const GcUpdateSettings& s,
+                                                     char* out, size_t outSize) {
+    if (!out || !outSize) return false;
+    int high = 0, low = 0;
+    gc_update_split_timestamp(s.lastCheckUnix, &high, &low);
+    const char* version = s.highestSeenVersion ? s.highestSeenVersion : "";
+    const int written = snprintf(out, outSize,
+        "[" GC_UPDATE_CONFIG_SECTION "]\r\nauto_check=%d\r\ninterval_seconds=%d\r\n"
+        "consecutive_failures=%d\r\nlast_check_high=%d\r\nlast_check_low=%d\r\n%s%s%s\r\n",
+        s.autoCheck, s.intervalSeconds, s.consecutiveFailures, high, low,
+        version[0] ? "highest_seen_version=" : "", version, version[0] ? "\r\n" : "");
+    if (written < 0 || (size_t)written >= outSize) {
+        out[0] = 0;
+        return false;
+    }
+    return true;
+}
+
+// Take the one worker slot.  The session an install relaunches into belongs to
+// the job that holds the slot: a refused request must not touch it, and a check
+// has none.  Call with the update-state lock held.
+template <class Session>
+static inline bool gc_update_claim_worker(bool* workerRunning,
+    Session* requestingSession, Session session) {
+    if (*workerRunning) return false;
+    *workerRunning = true;
+    *requestingSession = session;
+    return true;
+}
+
+#endif // GREEN_CURVE_UPDATE_SETTINGS_POLICY_H

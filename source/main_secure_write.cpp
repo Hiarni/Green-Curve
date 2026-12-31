@@ -316,7 +316,7 @@ static bool section_should_be_preserved(const char* line, const char* const* rep
 }
 
 // `newSectionsData` is already on-disk encoded (write_config_sections_atomic).
-static bool write_config_sections_atomic_encoded(const char* path, const char* newSectionsData, const char* const* replaceSections, int replaceCount, char* err, size_t errSize) {
+static bool write_config_sections_atomic_encoded(const char* path, const char* newSectionsData, const char* const* replaceSections, int replaceCount, char* err, size_t errSize, bool serviceMachineScope) {
     if (!path || !newSectionsData) {
         set_message(err, errSize, "Invalid config write arguments");
         return false;
@@ -472,7 +472,10 @@ static bool write_config_sections_atomic_encoded(const char* path, const char* n
         if (!appendOut("\r\n", 2)) { free(out); return false; }
     }
 
-    bool ok = write_text_file_atomic(path, out, outUsed, err, errSize);
+    bool ok = serviceMachineScope
+        ? write_text_file_atomic_service_scoped(path, out, outUsed,
+              GC_SERVICE_WRITE_MACHINE_CONFIG, err, errSize)
+        : write_text_file_atomic(path, out, outUsed, err, errSize);
     free(out);
     return ok;
 }
@@ -499,7 +502,8 @@ static bool encode_config_text_for_file(const char* utf8Text, const char* what,
     return false;
 }
 
-static bool write_config_sections_atomic(const char* path, const char* newSectionsData, const char* const* replaceSections, int replaceCount, char* err, size_t errSize) {
+// serviceMachineScope: only for the service's own machine-scope state.
+static bool write_config_sections_atomic(const char* path, const char* newSectionsData, const char* const* replaceSections, int replaceCount, char* err, size_t errSize, bool serviceMachineScope) {
     if (!path || !newSectionsData) {
         set_message(err, errSize, "Invalid config write arguments");
         return false;
@@ -514,7 +518,7 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
             &encodedSectionsSize, err, errSize))
         return false;
     bool ok = write_config_sections_atomic_encoded(path, encodedSections,
-        replaceSections, replaceCount, err, errSize);
+        replaceSections, replaceCount, err, errSize, serviceMachineScope);
     HeapFree(GetProcessHeap(), 0, encodedSections);
     return ok;
 }

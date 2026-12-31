@@ -1105,6 +1105,7 @@ int run_hardware_capture_tests();
 int run_hardware_capture_service_tests();
 int run_service_control_review_tests();
 int run_service_pipe_access_tests();
+int run_update_settings_tests();
 int run_profile_control_feasibility_tests();
 int run_scalar_curve_submission_tests();
 int run_modeled_curve_transition_tests();
@@ -3022,6 +3023,10 @@ static int run_all_tests(int argc, char** argv) {
     if (int pipeAccessFailure = run_service_pipe_access_tests()) {
         fprintf(stderr, "service pipe access regression failed: %d\n", pipeAccessFailure);
         return pipeAccessFailure;
+    }
+    if (int updateSettingsFailure = run_update_settings_tests()) {
+        fprintf(stderr, "update settings regression failed: %d\n", updateSettingsFailure);
+        return updateSettingsFailure;
     }
     if (int controlPlanFailure = run_profile_control_feasibility_tests()) {
         fprintf(stderr, "profile control feasibility regression failed: %d\n", controlPlanFailure);

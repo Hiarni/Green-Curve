@@ -35,7 +35,7 @@ static_assert(sizeof(((ServiceUpdateState*)nullptr)->detail) >= 128,
 #include "service_acl.h"
 #include "update_freshness_policy.h"
 
-#define GC_UPDATE_CONFIG_SECTION "updates"
+#include "update_settings_policy.h"
 #define GC_UPDATE_STAGING_DIR_NAME "updates"
 
 struct GcUpdateRuntimeState {
@@ -170,81 +170,96 @@ static void service_update_load_settings() {
         debug_log("update settings: cannot resolve the machine config path; using defaults\n");
         return;
     }
+    // Read as one snapshot under the config lock, then published: the save path
+    // takes the config lock before the state lock, and so must this one.
+    HANDLE configMutex = nullptr;
+    if (!enter_config_storage_lock(&configMutex)) {
+        debug_log("update settings: the config lock is unavailable; using defaults\n");
+        return;
+    }
+    const int mode = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "auto_check",
+                                    GC_UPDATE_AUTO_CHECK_UNSET);
+    const int interval = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "interval_seconds",
+                                        GC_UPDATE_INTERVAL_DEFAULT_SECONDS);
+    // Stored as seconds since the epoch in two halves: get_config_int is an
+    // int, and a 64-bit timestamp does not fit one.  The join is pure and
+    // asserted (4360-4369) because getting it wrong silently stops the updater
+    // checking rather than failing anywhere visible.
+    const int lastCheckHigh = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_high", 0);
+    const int lastCheckLow = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_low", 0);
+    const int failures = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "consecutive_failures", 0);
+    char highestSeen[GC_UPDATE_VERSION_MAX_CHARS] = {};
+    get_config_string(path, GC_UPDATE_CONFIG_SECTION, "highest_seen_version", "",
+                      highestSeen, sizeof(highestSeen));
+    leave_config_storage_lock(configMutex);
+
     GcUpdateStateLock guard;
-    int mode = get_config_int(path, GC_UPDATE_CONFIG_SECTION, "auto_check",
-                              GC_UPDATE_AUTO_CHECK_UNSET);
     // An out-of-range value in a hand-edited file falls back to UNSET rather
     // than to ON: a file we cannot read confidently must not be what turns on
     // outbound network traffic.
     g_updateState.autoCheck = (mode == GC_UPDATE_AUTO_CHECK_ON) ? GC_UPDATE_AUTO_CHECK_ON
                             : (mode == GC_UPDATE_AUTO_CHECK_OFF) ? GC_UPDATE_AUTO_CHECK_OFF
                             : GC_UPDATE_AUTO_CHECK_UNSET;
-    g_updateState.intervalSeconds = gc_update_clamp_interval(
-        get_config_int(path, GC_UPDATE_CONFIG_SECTION, "interval_seconds",
-                       GC_UPDATE_INTERVAL_DEFAULT_SECONDS));
-    // Stored as seconds since the epoch in two halves: get_config_int is an
-    // int, and a 64-bit timestamp does not fit one.  The join is pure and
-    // asserted (4360-4369) because getting it wrong silently stops the updater
-    // checking rather than failing anywhere visible.
-    g_updateState.lastCheckUnix = gc_update_join_timestamp(
-        get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_high", 0),
-        get_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_low", 0));
-    g_updateState.consecutiveFailures = get_config_int(
-        path, GC_UPDATE_CONFIG_SECTION, "consecutive_failures", 0);
-    get_config_string(path, GC_UPDATE_CONFIG_SECTION, "highest_seen_version", "",
-                      g_updateState.highestSeenVersion,
-                      sizeof(g_updateState.highestSeenVersion));
-    if (g_updateState.consecutiveFailures < 0) g_updateState.consecutiveFailures = 0;
+    g_updateState.intervalSeconds = gc_update_clamp_interval(interval);
+    g_updateState.lastCheckUnix = gc_update_join_timestamp(lastCheckHigh, lastCheckLow);
+    g_updateState.consecutiveFailures = failures < 0 ? 0 : failures;
+    StringCchCopyA(g_updateState.highestSeenVersion,
+                   sizeof(g_updateState.highestSeenVersion), highestSeen);
 
     debug_log("update settings: autoCheck=%d interval=%ds lastCheck=%lld failures=%d\n",
               (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
               g_updateState.lastCheckUnix, g_updateState.consecutiveFailures);
 }
 
-static void service_update_save_settings() {
+// Returns false, with the reason logged, when the settings are not on disk.
+static bool service_update_save_settings() {
     char path[MAX_PATH] = {};
-    if (!service_update_settings_path(path, sizeof(path))) return;
+    if (!service_update_settings_path(path, sizeof(path))) {
+        debug_log("update settings: cannot resolve the machine config path; not saved\n");
+        return false;
+    }
     char err[256] = {};
     if (!ensure_machine_config_directory(err, sizeof(err))) {
         debug_log("update settings: cannot prepare the machine config directory: %s\n",
                   err[0] ? err : "unknown");
-        return;
+        return false;
     }
 
-    int mode, interval, failures;
-    long long lastCheck;
-    {
-        GcUpdateStateLock guard;
-        mode = (int)g_updateState.autoCheck;
-        interval = g_updateState.intervalSeconds;
-        failures = g_updateState.consecutiveFailures;
-        lastCheck = g_updateState.lastCheckUnix;
-    }
-    // Held across the writes AND the re-hardening: the bank's content proof
+    // Held across the write AND the re-hardening: the bank's content proof
     // runs under this lock, and a first write creates the file with the
     // directory's inherited ACL, which the proof would discard as unproven.
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) {
         debug_log("update settings: the config lock is unavailable; settings not saved\n");
-        return;
+        return false;
     }
-    set_config_int(path, GC_UPDATE_CONFIG_SECTION, "auto_check", mode);
-    set_config_int(path, GC_UPDATE_CONFIG_SECTION, "interval_seconds", interval);
-    set_config_int(path, GC_UPDATE_CONFIG_SECTION, "consecutive_failures", failures);
-    if (g_updateState.highestSeenVersion[0]) {
-        set_config_string(path, GC_UPDATE_CONFIG_SECTION, "highest_seen_version",
-                          g_updateState.highestSeenVersion);
+    // The snapshot is taken inside the config lock.  Taken before it, a save
+    // that waited here would write older values over a newer save.
+    char section[384] = {};
+    bool ok = false;
+    {
+        GcUpdateStateLock guard;
+        const GcUpdateSettings settings = {
+            (int)g_updateState.autoCheck, g_updateState.intervalSeconds,
+            g_updateState.consecutiveFailures, g_updateState.lastCheckUnix,
+            g_updateState.highestSeenVersion};
+        ok = gc_update_format_settings_section(settings, section, sizeof(section));
     }
-    int lastCheckHigh = 0, lastCheckLow = 0;
-    gc_update_split_timestamp(lastCheck, &lastCheckHigh, &lastCheckLow);
-    set_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_high", lastCheckHigh);
-    set_config_int(path, GC_UPDATE_CONFIG_SECTION, "last_check_low", lastCheckLow);
+    const char* replaced[] = {GC_UPDATE_CONFIG_SECTION};
+    if (!ok) {
+        set_message(err, sizeof(err), "the settings text is too long");
+    } else {
+        ok = write_config_sections_atomic(path, section, replaced, 1, err, sizeof(err), true);
+        // Zero is the documented result of a successful cache flush.
+        (void)gc_WritePrivateProfileStringUtf8(nullptr, nullptr, nullptr, path);
+    }
+    if (!ok) debug_log("update settings: not saved: %s\n", err[0] ? err : "unknown");
 
     // The settings file must keep its protected DACL: it is read by the service
     // to decide whether to make outbound requests, so a standard user who could
     // rewrite it could turn the updater on for everyone.
     Win32Utf8Path widePath(path);
-    if (widePath.valid_for(path)) {
+    if (ok && widePath.valid_for(path)) {
         char aclErr[256] = {};
         if (!harden_machine_config_file_required(widePath.value, path, aclErr, sizeof(aclErr))) {
             debug_log("update settings: DACL hardening failed: %s\n",
@@ -252,6 +267,7 @@ static void service_update_save_settings() {
         }
     }
     leave_config_storage_lock(configMutex);
+    return ok;
 }
 
 // ---------------------------------------------------------------------------

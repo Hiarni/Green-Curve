@@ -24,6 +24,13 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   handoffs are kept per session, a handoff from an inactive session does not
   replace the active session's pending logon (the WTS logon event still does),
   and the reply carries status and message only.
+- **Updater state** (`update_settings_policy.h`, `win32_file_identity.h`, tests
+  15040-15059): the `[updates]` section is replaced as a whole by the atomic
+  section writer in machine scope, its snapshot is taken inside the config lock
+  (lock order: config lock, then update-state lock, on load as well), the
+  requesting session is recorded together with the worker slot, setup records the
+  target folder with single backslashes, and the GUI stop matches the running
+  file by identity as well as by text.
 
 ## 2026-12-31: README reconciled with 0.34.0, images moved into the repository
 

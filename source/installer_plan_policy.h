@@ -313,17 +313,17 @@ static inline void gc_install_build_plan(const GcInstallerOptions* options,
         gc_install_plan_reject(plan, reason ? reason : "That installation folder cannot be used.");
         return;
     }
+    // Recorded in the spelling Windows itself uses -- backslashes, none doubled
+    // or trailing -- because the updater and the shell compare against it later.
     size_t i = 0;
-    while (chosen[i] && i + 1 < sizeof(plan->targetDirectory)) {
-        plan->targetDirectory[i] = chosen[i];
-        i++;
+    for (const char* p = chosen; *p && i + 1 < sizeof(plan->targetDirectory); ++p) {
+        const char c = *p == '/' ? '\\' : *p;
+        // The first two may be a network path's leading pair.
+        if (c == '\\' && i >= 2 && plan->targetDirectory[i - 1] == '\\') continue;
+        plan->targetDirectory[i++] = c;
     }
+    while (i > 0 && plan->targetDirectory[i - 1] == '\\') --i;
     plan->targetDirectory[i] = 0;
-    // Strip a trailing separator so every later comparison and join sees one
-    // canonical spelling.
-    while (i > 0 && (plan->targetDirectory[i - 1] == '\\' || plan->targetDirectory[i - 1] == '/')) {
-        plan->targetDirectory[--i] = 0;
-    }
 
     plan->isUpgrade = prior && prior->present;
     if (plan->isUpgrade && prior->directory[0]) {
