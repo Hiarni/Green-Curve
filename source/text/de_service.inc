@@ -83,3 +83,5 @@
 { "The latest release has no build for this machine's architecture.", "In der neuesten Version gibt es keine Datei für diesen Prozessor." },
 { "This PC's clock could not be read; check its date and time", "Die Uhr dieses PCs war nicht lesbar; bitte Datum und Uhrzeit prüfen" },
 { "Green Curve windows could not be closed", "Die Fenster von Green Curve ließen sich nicht schließen" },
+{ "GPU driver recovery was superseded, but the driver is still transitional; retry Apply explicitly when it is ready.", "Der Grafiktreiber startet gerade neu. Bitte noch einmal übernehmen, sobald er bereit ist." },
+{ "GPU driver recovery was superseded, but the driver is still transitional; retry Reset explicitly when it is ready.", "Der Grafiktreiber startet gerade neu. Bitte noch einmal zurücksetzen, sobald er bereit ist." },

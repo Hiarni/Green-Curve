@@ -201,17 +201,8 @@ switch (request->command) {
                 service_explicit_supersede_automatic_work_locked(
                     caller->sessionId, "explicit user Apply");
             if (unsafeDriverTransition) {
-                response->status = SERVICE_STATUS_ERROR;
-                StringCchCopyA(response->message,
-                    ARRAY_COUNT(response->message),
+                service_refuse_transitional_driver_locked(response,
                     "GPU driver recovery was superseded, but the driver is still transitional; retry Apply explicitly when it is ready.");
-                populate_service_snapshot(&response->snapshot);
-                if (g_serviceHasActiveDesired) {
-                    response->desired = g_serviceActiveDesired;
-                }
-                if (g_serviceControlStateValid) {
-                    response->controlState = g_serviceControlState;
-                }
                 unlock_service_runtime();
                 break;
             }
@@ -453,17 +444,8 @@ switch (request->command) {
             service_explicit_supersede_automatic_work_locked(
                 caller->sessionId, "explicit user Reset");
         if (unsafeDriverTransition) {
-            response->status = SERVICE_STATUS_ERROR;
-            StringCchCopyA(response->message,
-                ARRAY_COUNT(response->message),
+            service_refuse_transitional_driver_locked(response,
                 "GPU driver recovery was superseded, but the driver is still transitional; retry Reset explicitly when it is ready.");
-            populate_service_snapshot(&response->snapshot);
-            if (g_serviceHasActiveDesired) {
-                response->desired = g_serviceActiveDesired;
-            }
-            if (g_serviceControlStateValid) {
-                response->controlState = g_serviceControlState;
-            }
             unlock_service_runtime();
             break;
         }

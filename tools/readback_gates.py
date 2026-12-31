@@ -41,6 +41,18 @@ def check_all(ctx, require_text, forbid_text):
                       "service_control_preconditions_match_locked(request,",
                       "service_explicit_supersede_automatic_work_locked(",
                       "stale reviewed Apply cannot cancel automatic work before refusal")
+    # The window repeats a restore that was refused without writing.  The refusal
+    # clears the marks of the outage, so it must publish the outage itself.
+    with open(_p(ctx, "main_service_pipe_switch.cpp"), encoding="utf-8") as handle:
+        switch = handle.read()
+    if switch.count("if (unsafeDriverTransition) {") != 2 or \
+            switch.count("service_refuse_transitional_driver_locked(response,") != 2:
+        raise RuntimeError("Apply and Reset both refuse a transitional driver through "
+                           "service_refuse_transitional_driver_locked()")
+    ctx.require_order(_p(ctx, "main_service_request_policy.cpp"),
+                      "if (wasReady) service_mark_selected_gpu_recovering(",
+                      "response->status = SERVICE_STATUS_STALE_STATE;",
+                      "a write refused for a restarting driver ends the ready state first")
     ctx.require_order(_p(ctx, "linux_daemon.cpp"),
                       "!daemon_control_preconditions_match(ctl, req, resp)",
                       "!mutation_preconditions_match(ctl, req, resp)",

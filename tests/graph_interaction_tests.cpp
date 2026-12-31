@@ -7,11 +7,15 @@
 // 15414: names of the profile slots.
 // 15415: the question whether to keep applied settings.
 // 15416: a card this version does not know: what counts as a real curve, the write test, the report.
+// 15421: a write refused because the driver restarts is repeated only after a full read.
 // 15413: five minutes of values, no line across a gap, noise does not fill the row.
 
 #include "editor_undo_policy.h"
 #include "graph_interaction_policy.h"
 #include "gui_mutation_queue_policy.h"
+#include "gpu_core.h"
+#include "service_protocol.h"
+#include "gui_service_model.h"
 #include "keep_settings_policy.h"
 #include "new_card_policy.h"
 #include "profile_name_policy.h"
@@ -117,10 +121,34 @@ int run_keep_settings_tests() {
     if (!keep_settings_worth_asking(none, now, true, keep_equal) || keep_settings_worth_asking(none, now, false, keep_equal)) return 15415;
     return 0;
 }
+// The service refused because the driver restarts, and says so in the state it
+// answers with.  The restore of a write test and the question both wait for that.
+int run_refused_write_tests() {
+    GuiServiceModel model;
+    gui_service_model_initialize(&model);
+    ServiceStateEnvelope state = {};
+    state.serviceInstanceId = 7; state.stateRevision = 1; state.gpuGeneration = 4; state.topologySignature = 9;
+    state.gpuPhase = SERVICE_GPU_PHASE_READY; state.validSections = SERVICE_STATE_SECTION_ALL;
+    if (gui_service_model_accept(&model, 1, &state) != GUI_SERVICE_ENVELOPE_ACCEPTED || !gui_service_model_ready(&model)) return 1;
+    state.stateRevision = 2; state.gpuGeneration = 5; state.topologySignature = 0;
+    state.gpuPhase = SERVICE_GPU_PHASE_RECOVERING; state.validSections = SERVICE_STATE_SECTION_ADAPTER_IDENTITY;
+    if (gui_service_model_accept(&model, 1, &state) != GUI_SERVICE_ENVELOPE_ACCEPTED || gui_service_model_ready(&model)) return 1;
+    const bool notReached = gui_mutation_not_reached(true, true, true, false, true);
+    if (new_card_restored(false, notReached, true) != NEW_CARD_RESTORE_AGAIN ||
+        new_card_next(true, false, gui_service_model_ready(&model)) != NEW_CARD_NEXT_WAIT ||
+        keep_settings_step(true, true, gui_service_model_ready(&model), false, false) != KEEP_SETTINGS_WAIT ||
+        !keep_settings_ask_later(false, false, false, notReached)) return 1;
+    state.stateRevision = 3; state.topologySignature = 9;
+    state.gpuPhase = SERVICE_GPU_PHASE_READY; state.validSections = SERVICE_STATE_SECTION_ALL;
+    if (gui_service_model_accept(&model, 1, &state) != GUI_SERVICE_ENVELOPE_ACCEPTED ||
+        new_card_next(true, false, gui_service_model_ready(&model)) != NEW_CARD_NEXT_RESTORE) return 1;
+    return 0;
+}
 }  // namespace
 
 int run_graph_interaction_tests() {
     if (run_keep_settings_tests()) return 15415;
+    if (run_refused_write_tests()) return 15421;
     if (run_new_card_tests()) return 15416;
     const GraphView view = { true, 70, 66, 1080, 400, 700, 1250, 0, 3500 };
     if (graph_view_x(view, 700) != 70 || graph_view_x(view, 1250) != 1150 || graph_view_x(view, 2000) != 1150 ||

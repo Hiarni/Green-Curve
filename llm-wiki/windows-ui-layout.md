@@ -1157,7 +1157,9 @@ covers. The real dialog flow has not been exercised on a window.
   limited to shared profiles resets when something else ran before. An Apply whose result the window
   could not take over (driver restart, no answer) is asked about from the poll
   tick once the state is read again; the same goes for a way back that did not
-  reach the service. Closing the program waits for the answer, and for a card
+  reach the service or that it refused because the driver restarts. That refusal
+  publishes RECOVERING (`service_refuse_transitional_driver_locked`), so nothing is
+  sent again before a full read found the card working (15421). Closing the program waits for the answer, and for a card
   that restarts at most 30 s (`gui_close_waits_for_card`);
   signing out sends the way back from `WM_ENDSESSION`. A warning about the same Apply is
   shown after the answer. "Take back" has the focus, so a blind Enter is safe.

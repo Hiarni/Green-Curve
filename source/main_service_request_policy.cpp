@@ -704,3 +704,17 @@ static bool service_explicit_supersede_automatic_work_locked(
     service_abandon_current_recovery_evidence();
     return unsafeDriverTransition;
 }
+
+// Nothing was written.  The supersession above also cleared the marks of the
+// outage, so the published state has to carry it: a repeated request does not
+// match any more until a full read has found the card working again.
+static void service_refuse_transitional_driver_locked(ServiceResponse* response, const char* message) {
+    const bool wasReady = InterlockedCompareExchange(&g_serviceGpuPhase, 0, 0) == SERVICE_GPU_PHASE_READY;
+    if (wasReady) service_mark_selected_gpu_recovering("a write was refused, the driver is transitional");
+    response->status = SERVICE_STATUS_STALE_STATE;
+    StringCchCopyA(response->message, ARRAY_COUNT(response->message), message);
+    debug_log("service: refused without writing, wasReady=%d: %s\n", wasReady ? 1 : 0, message);
+    populate_service_snapshot(&response->snapshot);
+    if (g_serviceHasActiveDesired) response->desired = g_serviceActiveDesired;
+    if (g_serviceControlStateValid) response->controlState = g_serviceControlState;
+}

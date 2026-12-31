@@ -32,6 +32,8 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   (15357). Second reading of the new features: write test and restore (15416),
   card list (15417-15418), keep question (15415), drag axis (15411), names with
   "&" and undo after Save (15408). Checked with tests and gates, not on a card.
+- A write refused because the driver restarts is repeated by the window, but only
+  after a full read: the refusal itself publishes RECOVERING (15421).
 - The uninstaller carries only its own German lines (`text/de_uninstall.txt`); the
   full build refuses setup words in it, the gates now do so too (`ui-translation.md`).
 - Version 1.0.0 prepared: changelog, both READMEs with pictures per language
