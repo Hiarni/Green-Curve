@@ -17,7 +17,7 @@
 // uses it too; the uninstaller binaries are separate because they may be the
 // running image (and the legacy name is still cleaned up on upgrade).
 static const wchar_t* const GC_SETUP_PAYLOAD_FILE_NAMES[] = {
-    L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"LICENSE",
+    L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"README.en.md", L"LICENSE",
 };
 
 // Every leaf this installer has ever shipped under those names plus the
@@ -26,7 +26,7 @@ static const wchar_t* const GC_SETUP_PAYLOAD_FILE_NAMES[] = {
 static inline void gc_setup_owned_leaf_names(const wchar_t* const** namesOut,
                                              size_t* countOut) {
     static const wchar_t* const kOwned[] = {
-        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"LICENSE",
+        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"README.en.md", L"LICENSE",
         L"greencurve-uninstall.exe",
         // Pre-rename uninstaller: still removed so an upgrade from a
         // 0.26.0-era install does not strand it.

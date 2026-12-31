@@ -31,7 +31,7 @@ class ReleasePublicationTests(unittest.TestCase):
         (self.root / "source" / "update_verify_keys.h").write_text(
             "unsigned char GC_UPDATE_PUBLIC_KEY_ACTIVE[64] = {" +
             ", ".join(["0x01"] * 64) + "};", encoding="utf-8")
-        (self.root / "CHANGELOG.md").write_text(
+        (self.root / "CHANGELOG.en.md").write_text(
             f"## {_VERSION}\nRelease fixture.\n", encoding="utf-8")
         self.key = self.root / "placeholder.txt"
         self.key.write_text("placeholder; signing is mocked", encoding="utf-8")

@@ -42,6 +42,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **Two languages:** the English changelog moved to `CHANGELOG.en.md` (still the
+  source of the release page), `CHANGELOG.md` is German; archives, packages and
+  the installer payload carry `README.en.md` beside `README.md`.
 - **Updater identity:** the update repository, both verification keys, the
   publisher and the package metadata belong to this repository now (updates.md,
   "Repository and keys of this continuation").

@@ -69,7 +69,8 @@ _SHARED_DIRS = (
 
 # Installed path -> files the user should see flagged as doc/license by the
 # package manager (rpm FILEFLAGS; ignored by the tar-based formats).
-DOC_PATHS = frozenset(("usr/share/doc/greencurve/README.md",))
+DOC_PATHS = frozenset(("usr/share/doc/greencurve/README.md",
+                       "usr/share/doc/greencurve/README.en.md"))
 LICENSE_PATHS = frozenset(("usr/share/licenses/greencurve/LICENSE",))
 
 
@@ -133,6 +134,8 @@ def payload_files(script_dir, binary_path):
             (_read_required(os.path.join(script_dir, "LICENSE")), 0o644),
         "usr/share/doc/greencurve/README.md":
             (_read_required(os.path.join(script_dir, "README.md")), 0o644),
+        "usr/share/doc/greencurve/README.en.md":
+            (_read_required(os.path.join(script_dir, "README.en.md")), 0o644),
     }
     # Deterministic icon rendering: identical bytes from a Windows or Linux host.
     for size in ICON_SIZES:

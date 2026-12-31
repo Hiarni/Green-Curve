@@ -1942,6 +1942,7 @@ def check_linux_release_packaging(ctx):
             "greencurve": b"\x7fELF\x02\x01\x01 fixture \r\n raw bytes \r\n",
             "greencurve-setup.sh": b"#!/usr/bin/env bash\r\nset -euo pipefail\r\n",
             "README.md": b"# Green Curve\r\n",
+            "README.en.md": b"# Green Curve\r\n",
             "LICENSE": b"MIT\r\n",
         }
         expected = release_manifest.expected_release_names("linux")

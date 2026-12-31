@@ -16,7 +16,7 @@ VF-Kurve bearbeiten · Takt, Speicher und Powerlimit · Lüfterkurven · 5 Profi
 ![C++](https://img.shields.io/badge/C%2B%2B-Win32_%7C_TUI-00599c?logo=cplusplus&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
 
-[**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md) (Englisch)
+[**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
 <sub>GeForce-Karten von Pascal bis Blackwell · Windows x64 und Linux x64 · braucht den NVIDIA-Treiber · Oberfläche Englisch</sub>
 

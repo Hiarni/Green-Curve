@@ -130,7 +130,7 @@ def check_repo(root):
     self_test()
     root = Path(root)
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
-    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = (root / "CHANGELOG.en.md").read_text(encoding="utf-8")
     validate_release_notes(version, changelog)
     print(f"Release notes for {version} match the current version and previous tag")
 

@@ -69,4 +69,8 @@ package() {
     # License and documentation
     install -Dm644 "$srcdir/$_src/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 "$srcdir/$_src/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+    # Archives up to 0.34.0 carry only one README.
+    if [ -f "$srcdir/$_src/README.en.md" ]; then
+        install -Dm644 "$srcdir/$_src/README.en.md" "$pkgdir/usr/share/doc/$pkgname/README.en.md"
+    fi
 }

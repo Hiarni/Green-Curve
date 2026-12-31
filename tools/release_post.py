@@ -15,7 +15,7 @@ Implements sections 5.4, 5.5, and 5.6 of update-procedure.md:
    - Verifies signature over network bytes against GC_UPDATE_PUBLIC_KEY_ACTIVE.
    - Verifies byte equality between local and fetched manifest/sig.
    - Downloads setup executables from signed manifest URLs; verifies sizes, hashes, and allowlisted hosts.
-   - Reports whether the release page body equals the CHANGELOG.md extraction.
+   - Reports whether the release page body equals the CHANGELOG.en.md extraction.
 
 The expected commit comes from the local release tag, or --source-commit with
 the full reviewed SHA. GitHub's release tag must resolve to that same commit.
@@ -332,19 +332,19 @@ def run_post_release(repo, version, key_path, root_dir, dry_run=False, source_co
                 raise ValueError(f"{fname} SHA-256 mismatch: expected {fsha}, got {actual_sha}")
             print(f"  {arch} installer OK: size={actual_size}, host={redirect_host}")
 
-        # 9. Verify release page body matches CHANGELOG.md extraction
+        # 9. Verify release page body matches CHANGELOG.en.md extraction
         print("Verifying release notes body...")
         rel_body = json.loads(run_command(["gh", "release", "view", version, "--repo", repo, "--json", "body"])).get("body", "")
-        changelog_text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+        changelog_text = (root / "CHANGELOG.en.md").read_text(encoding="utf-8")
         sec_match = re.search(r"^## " + re.escape(version) + r"\s*\n(.*?)(?=\n## |\Z)", changelog_text, re.DOTALL | re.MULTILINE)
         if not sec_match:
-            raise ValueError(f"could not extract ## {version} from CHANGELOG.md")
+            raise ValueError(f"could not extract ## {version} from CHANGELOG.en.md")
         expected_body = sec_match.group(1).strip().replace("\r\n", "\n")
         actual_body = rel_body.strip().replace("\r\n", "\n")
         if actual_body != expected_body:
-            print("  Warning: release body on GitHub differs slightly from CHANGELOG.md extraction")
+            print("  Warning: release body on GitHub differs slightly from CHANGELOG.en.md extraction")
         else:
-            print("  Release notes body matches CHANGELOG.md extraction.")
+            print("  Release notes body matches CHANGELOG.en.md extraction.")
 
         print(f"\nSUCCESS: Release {version} updater publication and anonymous verification completed.")
         return True

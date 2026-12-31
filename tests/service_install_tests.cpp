@@ -28,6 +28,7 @@
 #include "service_admin_reason_policy.h"
 #include "service_install_location_policy.h"
 #include "service_scm_wait_policy.h"
+#include "installer_move_cleanup.h"
 #include "installer_transaction_files.h"
 #include "shortcut_file_writer.h"
 #include "installer_stale_reader_cases.h"
@@ -83,11 +84,21 @@ int run_scm_wait_policy_tests() {
 }
 
 int run_location_content_policy_tests() {
+    // Uninstall and folder changes remove exactly the shared list, so a payload
+    // file missing from it would stay behind.
+    const wchar_t* const* owned = nullptr;
+    size_t ownedCount = 0;
+    gc_setup_owned_leaf_names(&owned, &ownedCount);
+    for (const wchar_t* payload : GC_SETUP_PAYLOAD_FILE_NAMES) {
+        bool found = false;
+        for (size_t i = 0; i < ownedCount; ++i) found = found || !wcscmp(owned[i], payload);
+        if (!found) return 15080;
+    }
     auto ours = [](const wchar_t* name, bool isDirectory) {
         return gc_service_location_entry_is_ours(name, wcslen(name), isDirectory);
     };
     if (!ours(L"greencurve.exe", false) || !ours(L"GREENCURVE-SERVICE.EXE", false) ||
-        !ours(L"README.md", false) || !ours(L"LICENSE", false) ||
+        !ours(L"README.md", false) || !ours(L"README.en.md", false) || !ours(L"LICENSE", false) ||
         !ours(L"greencurve-uninstall.exe", false) || !ours(L"uninstall.exe", false))
         return 5735;
     if (!ours(L"greencurve-service.exe.gcnew", false) || !ours(L"desktop.ini", false) ||

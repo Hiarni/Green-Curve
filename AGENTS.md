@@ -25,7 +25,7 @@ Keep always-on rules here (commit gates, tool and platform precedence, stop cond
 - Always consult `llm-wiki/` for code, bug, build, test, config, debugging, or behavior work!
 - Keep `llm-wiki/` linted / quality-checked and updated when durable project knowledge changes!
 - Always update `llm-wiki/` after code changes!
-- Record changelog-worthy task-owned changes in the current unreleased section of `CHANGELOG.md` before committing!
+- Record changelog-worthy task-owned changes in the current unreleased section of `CHANGELOG.en.md` and, with the same bullets in German, of `CHANGELOG.md` before committing!
 - Mistrust code, code annotations and llm-wiki! Each of them might be stale or outdated! Come to your own conclusion and act based on that!
 - When fixing a bug or implementing a feature, generally always add new regression test units, or adjust existing ones!
 - When fixing a bug or implementing a feature, generally always increase or improve debug logging to make bug diagnosis easier!
@@ -69,7 +69,7 @@ Keep always-on rules here (commit gates, tool and platform precedence, stop cond
 
 ## Changelog and release notes
 
-- Maintain `CHANGELOG.md` as USER-FACING release notes, not an engineering record. The
+- Maintain `CHANGELOG.en.md` (and its German counterpart `CHANGELOG.md`) as USER-FACING release notes, not an engineering record. The
   engineering record is `llm-wiki/` and the git history; do not duplicate it here!
 - Record changelog-worthy task-owned changes in the current unreleased section before committing!
 - Write it to be SCANNED, not read. Someone skimming only the bold lead of each

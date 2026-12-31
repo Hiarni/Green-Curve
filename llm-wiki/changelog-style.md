@@ -1,12 +1,14 @@
 # Changelog style
 
-Summary: `CHANGELOG.md` is user-facing release notes. The GitHub release page is
+Summary: `CHANGELOG.en.md` is user-facing release notes; `CHANGELOG.md` carries
+the same bullets in German from the first version after 0.34.0. References to
+`CHANGELOG.md` in older entries of this wiki mean the English file. The GitHub release page is
 generated from it verbatim (`release.yml` extracts the `## <VERSION>` section
 with `awk`), so whatever is written here is what users read. The rule exists
 because 0.26.0 was first written at 6x the house length, in dense prose, and
 also dropped two sections users need.
 
-Source anchors: `CHANGELOG.md` (its own HTML-comment header),
+Source anchors: `CHANGELOG.en.md` (its own HTML-comment header),
 `.github/workflows/release.yml` (the `Write release notes` step),
 `AGENTS.md` (the binding short rule), `update-procedure.md` §5.2
 and the §8 checklist.
@@ -22,9 +24,9 @@ redundant because they fail in different ways:
 | `AGENTS.md` | loaded into every agent session | yes |
 | `update-procedure.md` §5.2 + §8 checklist | the runbook is open during a release | no (local-only, gitignored) |
 | this page (routed from `index.md`) | the wiki is consulted | yes |
-| the HTML comment atop `CHANGELOG.md` | **the file being edited is opened** | yes |
+| the HTML comment atop `CHANGELOG.en.md` | **the file being edited is opened** | yes |
 
-The `CHANGELOG.md` header is the copy a human contributor sees without ever
+The `CHANGELOG.en.md` header is the copy a human contributor sees without ever
 opening the agent files. It is also the highest-signal placement, because it is
 impossible to add a release section without having the rule on screen. Keep it
 in sync with the short rule in `AGENTS.md`; it is not a duplicate to be trimmed
@@ -143,7 +145,7 @@ wrong audience**. Each of these was in the 0.26.0 draft:
 ## Open questions / stale-risk
 
 - Adherence rests entirely on the rule being read; see the placement table
-  above. The `CHANGELOG.md` header is the load-bearing copy. If the other three
+  above. The `CHANGELOG.en.md` header is the load-bearing copy. If the other three
   ever contradict it, the header is the one a stranger will follow.
 - A word-count gate was first rejected (a chatty changelog fails *visibly*, and
   a hard limit invites denser jargon) "unless the rule is broken again". It was:
@@ -177,5 +179,5 @@ wrong audience**. Each of these was in the 0.26.0 draft:
   agent-side files, and `update-procedure.md` -- the document actually open
   during a release -- did not mention it. Fixed by adding the rules to §5.2 and
   the §8 checklist, and by putting an HTML-comment header at the top of
-  `CHANGELOG.md` itself. Verified the header is excluded from the `awk`
+  `CHANGELOG.en.md` itself. Verified the header is excluded from the `awk`
   release-notes extraction.

@@ -910,7 +910,7 @@ gate; retaining ASan separately is meaningful because it selects a different
 runtime and catches a different class of defect.
 
 The release metadata check in `tools/release_prep.py` validates that the newest
-numbered `CHANGELOG.md` section matches `VERSION`, has the standard section
+numbered `CHANGELOG.en.md` section matches `VERSION`, has the standard section
 headings, and links from the immediately preceding release. It runs in the
 build regression gates through `tools/release_manifest.py` and early in the
 manual release workflow. It deliberately does not count words or contact the
@@ -952,7 +952,7 @@ pauses scheduled workflows after 60 days without repository activity.
 - publishes a passing commit status check under context `Provenance & Attestation`
   to the released commit SHA via GitHub Statuses API, attaching the visible green
   checkmark circle (`✔`) to the release tag and commit;
-- extracts the exact `## <VERSION>` section from `CHANGELOG.md` as the release
+- extracts the exact `## <VERSION>` section from `CHANGELOG.en.md` as the release
   page, failing if that reviewed section is missing or empty. User-visible
   changes, compatibility limits, downloads, and verification therefore lead
   the page instead of commit/tree hashes and internal updater mechanics;

@@ -1377,7 +1377,7 @@ def package_release_archive(os_name, arch, binaries, seven=None, variant=None):
     purge_runtime_artifacts(payload)
     binary_names = {os.path.basename(path) for path in binaries}
     expected_names = expected_release_names(os_name)
-    staged_extras = {"README.md", "LICENSE"}
+    staged_extras = {"README.md", "README.en.md", "LICENSE"}
     if os_name == "linux":
         staged_extras.add("greencurve-setup.sh")
     if binary_names != expected_names - staged_extras:
@@ -1389,7 +1389,7 @@ def package_release_archive(os_name, arch, binaries, seven=None, variant=None):
         if actual_arch != arch:
             raise RuntimeError(f"architecture mismatch: {binary} is {actual_arch}, expected {arch}")
     validate_payload_file_names(payload, binary_names)
-    required_files = [README_MD_PATH, LICENSE_PATH]
+    required_files = [README_MD_PATH, os.path.join(SCRIPT_DIR, "README.en.md"), LICENSE_PATH]
     if os_name == "linux":
         required_files.append(LINUX_SETUP_SCRIPT_PATH)
     for required in required_files:
@@ -5148,9 +5148,9 @@ def check_toolchain_pinning(build_script):
                     "the release build unpacks compilers from the pinned archive, never a cache")
         forbid_text(release_workflow, "p7zip",
                     "release packaging uses the pinned 7-Zip, not a distribution package")
-        require_text(release_workflow, "' CHANGELOG.md >",
+        require_text(release_workflow, "' CHANGELOG.en.md >",
                      "the release page is sourced from the reviewed changelog")
-        require_text(release_workflow, 'missing ## " version " section in CHANGELOG.md',
+        require_text(release_workflow, 'missing ## " version " section in CHANGELOG.en.md',
                      "a missing versioned changelog section fails the release")
         forbid_text(release_workflow, "Stable release built manually from commit",
                     "release notes lead with human-facing changes, not build metadata")

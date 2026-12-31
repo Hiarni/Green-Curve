@@ -73,9 +73,9 @@ def build_linux_distro_packages(script_dir, app_version, arch, binary_path, outp
 
 def expected_release_names(os_name):
     if os_name == "windows":
-        return {"greencurve.exe", "greencurve-service.exe", "README.md", "LICENSE"}
+        return {"greencurve.exe", "greencurve-service.exe", "README.md", "README.en.md", "LICENSE"}
     if os_name == "linux":
-        return {"greencurve", "greencurve-setup.sh", "README.md", "LICENSE"}
+        return {"greencurve", "greencurve-setup.sh", "README.md", "README.en.md", "LICENSE"}
     raise ValueError(f"unsupported release OS: {os_name}")
 
 

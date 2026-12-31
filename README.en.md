@@ -16,7 +16,7 @@ VF-curve editing · clock, memory and power limit · fan curves · 5 profiles wi
 ![C++](https://img.shields.io/badge/C%2B%2B-Win32_%7C_TUI-00599c?logo=cplusplus&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
 
-[**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.md)
+[**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
 <sub>GeForce cards from Pascal to Blackwell · Windows x64 and Linux x64 · needs the NVIDIA driver · English interface</sub>
 

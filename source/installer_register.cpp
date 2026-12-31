@@ -142,15 +142,10 @@ static void gc_leave_install_directory() {
 // GC_SETUP_UNINSTALL_EXE itself may be the running image and is then scheduled
 // for the next restart instead of deleted in place.
 static void gc_delete_installed_files(const WCHAR* installDirectory, bool* ownFilesLeftForRestart) {
-    const wchar_t* const names[] = {
-        GC_SETUP_PAYLOAD_FILE_NAMES[0],
-        GC_SETUP_PAYLOAD_FILE_NAMES[1],
-        GC_SETUP_PAYLOAD_FILE_NAMES[2],
-        GC_SETUP_PAYLOAD_FILE_NAMES[3],
-        GC_SETUP_UNINSTALL_EXE_W,
-        GC_SETUP_UNINSTALL_EXE_LEGACY_W,
-    };
-    for (size_t i = 0; i < GC_ARRAY_COUNT(names); i++) {
+    const wchar_t* const* names = nullptr;
+    size_t nameCount = 0;
+    gc_setup_owned_leaf_names(&names, &nameCount);
+    for (size_t i = 0; i < nameCount; i++) {
         WCHAR path[GC_INSTALLER_MAX_PATH_CHARS] = {};
         if (!gc_join_path(installDirectory, names[i], path, GC_ARRAY_COUNT(path))) continue;
         if (!gc_file_exists(path)) continue;

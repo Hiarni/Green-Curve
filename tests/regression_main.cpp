@@ -907,7 +907,7 @@ static int run_installer_move_cleanup_tests() {
         return 5716;
     }
     const char* shipped[] = {
-        "greencurve.exe", "greencurve-service.exe", "README.md", "LICENSE",
+        "greencurve.exe", "greencurve-service.exe", "README.md", "README.en.md", "LICENSE",
         "greencurve-uninstall.exe",
     };
     GcPreviousFileCleanup stale =

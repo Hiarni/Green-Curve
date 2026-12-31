@@ -9,7 +9,7 @@ static inline bool gc_install_temporary_name(const wchar_t* name, size_t length,
                                              bool attemptOnly = false) {
     if (!name) return false;
     static const wchar_t* const payloads[] = {
-        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"LICENSE",
+        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"README.en.md", L"LICENSE",
         L"greencurve-uninstall.exe", L"uninstall.exe"
     };
     for (const wchar_t* payload : payloads) {
