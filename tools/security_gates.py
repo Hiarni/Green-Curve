@@ -1512,6 +1512,9 @@ def check_audit_finding_gates(ctx, require_text):
                                   "static bool harden_machine_config_file_required(",
                                   "apply_protected_service_dacl_to_handle(file, GC_SERVICE_ACL_CONFIG",
                                   "bank files are re-hardened through a reparse-safe handle")
+    ctx.require_order_in_operation(path("main_service_machine_config.cpp"),
+        "static void migrate_legacy_machine_config(", "service_handle_owner_is_privileged(legacy)",
+        "CopyFileW(legacyW, newW, TRUE)", "only an administrator's file becomes machine configuration")
     ctx.require_text_in_operation(path("main_secure_write.cpp"),
         "static bool protect_machine_config_temp(", "harden_machine_config_file_required(wideTemp.value",
         "a machine-scoped file gets the exact bank protection")

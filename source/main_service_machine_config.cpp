@@ -201,9 +201,21 @@ static void migrate_legacy_machine_config() {
             pathErr[0] ? pathErr : "unknown");
         return;
     }
-    if (!CopyFileW(legacyW, newW, TRUE)) {
-        debug_log("machine config migration: CopyFile failed (error %lu) from %ls\n",
-            GetLastError(), legacyW);
+    // Only an administrator's file becomes machine configuration.  The handle
+    // follows no link and denies writers and renames until the copy is done.
+    HANDLE legacy = CreateFileW(legacyW, GENERIC_READ | READ_CONTROL, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    BY_HANDLE_FILE_INFORMATION info = {};
+    const bool adoptable = legacy != INVALID_HANDLE_VALUE &&
+        GetFileInformationByHandle(legacy, &info) && info.nNumberOfLinks == 1 &&
+        !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+        service_handle_owner_is_privileged(legacy);
+    const bool copied = adoptable && CopyFileW(legacyW, newW, TRUE);
+    const DWORD copyError = GetLastError();
+    if (legacy != INVALID_HANDLE_VALUE) CloseHandle(legacy);
+    if (!copied) {
+        debug_log("machine config migration: not taken over (adoptable=%d error=%lu) from %ls\n",
+            adoptable ? 1 : 0, copyError, legacyW);
         return;
     }
     char aclErr[256] = {};
