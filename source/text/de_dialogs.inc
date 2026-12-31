@@ -334,3 +334,4 @@
 { "Copy", "Kopieren" },
 { "Copied", "Kopiert" },
 { "Open GitHub", "GitHub öffnen" },
+{ "Green Curve profiles", "Green-Curve-Profile" },

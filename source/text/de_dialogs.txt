@@ -686,3 +686,7 @@ Copied
 = Kopiert
 Open GitHub
 = GitHub öffnen
+
+# File picker of the profile transfer
+Green Curve profiles
+= Green-Curve-Profile

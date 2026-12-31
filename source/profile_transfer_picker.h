@@ -9,6 +9,7 @@
 #endif
 #include <windows.h>
 #include <strsafe.h>
+#include "ui_text_win.h"
 #include "win32_utf8_paths.h"
 #include <shobjidl.h>
 #include <string>
@@ -26,12 +27,15 @@ static inline bool profile_transfer_choose_file(HWND owner, bool importing, std:
         DWORD flags = 0; status = dialog->GetOptions(&flags);
         if (SUCCEEDED(status)) status = dialog->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
             (importing ? FOS_FILEMUSTEXIST : FOS_OVERWRITEPROMPT));
-        const COMDLG_FILTERSPEC types[] = {{L"Green Curve profiles (*.gcprofile)", L"*.gcprofile"},
-            {L"Older Green Curve settings (*.ini)", L"*.ini"}, {L"All files", L"*.*"}};
+        const std::wstring profiles = ui_text_shown_w(L"Green Curve profiles (*.gcprofile)"),
+            older = ui_text_shown_w(L"Older Green Curve settings (*.ini)"), all = ui_text_shown_w(L"All files"),
+            title = ui_text_shown_w(importing ? L"Import profiles from file" : L"Export profiles to file"),
+            suggested = ui_text_shown_w(L"Green Curve profiles") + L".gcprofile";
+        const COMDLG_FILTERSPEC types[] = {{profiles.c_str(), L"*.gcprofile"}, {older.c_str(), L"*.ini"}, {all.c_str(), L"*.*"}};
         if (SUCCEEDED(status)) status = dialog->SetFileTypes(importing ? 3 : 1, types);
         if (SUCCEEDED(status) && !importing) status = dialog->SetDefaultExtension(L"gcprofile");
-        if (SUCCEEDED(status) && !importing) status = dialog->SetFileName(L"Green Curve profiles.gcprofile");
-        if (SUCCEEDED(status)) status = dialog->SetTitle(importing ? L"Import profiles from file" : L"Export profiles to file");
+        if (SUCCEEDED(status) && !importing) status = dialog->SetFileName(suggested.c_str());
+        if (SUCCEEDED(status)) status = dialog->SetTitle(title.c_str());
         if (SUCCEEDED(status)) status = dialog->Show(owner);
         IShellItem* item = nullptr;
         if (SUCCEEDED(status)) status = dialog->GetResult(&item);
