@@ -59,24 +59,31 @@ int accepted_tests() {
 
 int selector_tests() {
     // 7091: choosing the shown, already saved GPU does nothing.
-    if (gpu_selector_choice_verdict(0, 0, 2, true, false) !=
+    if (gpu_selector_choice_verdict(0, 0, 2, true, false, false) !=
         GPU_SELECTOR_CHOICE_NO_CHANGE) return 7091;
     // 7092: choosing the shown GPU while the saved one differs (or is
     // unresolved) still asks, so the choice gets saved.
-    if (gpu_selector_choice_verdict(0, 0, 2, false, false) !=
+    if (gpu_selector_choice_verdict(0, 0, 2, false, false, false) !=
         GPU_SELECTOR_CHOICE_REQUEST) return 7092;
-    if (gpu_selector_choice_verdict(0, 0, 2, false, true) !=
+    if (gpu_selector_choice_verdict(0, 0, 2, false, true, false) !=
         GPU_SELECTOR_CHOICE_REQUEST) return 7092;
     // 7093: the defect. Another GPU is requested instead of saved blindly;
     // while the shown GPU holds the intent the choice is refused up front.
-    if (gpu_selector_choice_verdict(1, 0, 2, true, false) !=
+    if (gpu_selector_choice_verdict(1, 0, 2, true, false, false) !=
         GPU_SELECTOR_CHOICE_REQUEST) return 7093;
-    if (gpu_selector_choice_verdict(1, 0, 2, true, true) !=
+    if (gpu_selector_choice_verdict(1, 0, 2, true, true, false) !=
         GPU_SELECTOR_CHOICE_REFUSE_INTENT_HELD) return 7093;
+    // 15126: a running or queued Apply/Reset is never discarded by a switch.
+    if (gpu_selector_choice_verdict(1, 0, 2, true, false, true) !=
+            GPU_SELECTOR_CHOICE_REFUSE_WRITE_PENDING ||
+        gpu_selector_choice_verdict(0, 0, 2, false, false, true) !=
+            GPU_SELECTOR_CHOICE_REFUSE_WRITE_PENDING ||
+        gpu_selector_choice_verdict(0, 0, 2, true, false, true) !=
+            GPU_SELECTOR_CHOICE_NO_CHANGE) return 15126;
     // 7094: an index outside the adapter list is invalid.
-    if (gpu_selector_choice_verdict(2, 0, 2, true, false) !=
+    if (gpu_selector_choice_verdict(2, 0, 2, true, false, false) !=
         GPU_SELECTOR_CHOICE_INVALID) return 7094;
-    if (gpu_selector_choice_verdict(0, 0, MAX_GPU_ADAPTERS + 1, true, false) !=
+    if (gpu_selector_choice_verdict(0, 0, MAX_GPU_ADAPTERS + 1, true, false, false) !=
         GPU_SELECTOR_CHOICE_INVALID) return 7094;
     return 0;
 }

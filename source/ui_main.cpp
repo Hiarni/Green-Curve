@@ -230,9 +230,8 @@ static void populate_gpu_selector() {
     if (selected >= count) selected = 0;
     SendMessageA(g_app.hGpuSelectCombo, CB_SETCURSEL,
         g_app.configuredGpuSelectionUnresolved ? (WPARAM)-1 : selected, 0);
-    EnableWindow(g_app.hGpuSelectCombo,
-        ((count > 1 || g_app.configuredGpuSelectionUnresolved) &&
-         gui_service_model_ready(&g_app.guiServiceModel)) ? TRUE : FALSE);
+    EnableWindow(g_app.hGpuSelectCombo, gui_gpu_selector_enabled(
+        gui_service_model_ready(&g_app.guiServiceModel)) ? TRUE : FALSE);
     end_programmatic_edit_update();
 }
 

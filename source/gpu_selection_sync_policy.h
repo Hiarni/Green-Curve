@@ -63,18 +63,20 @@ enum GpuSelectorChoiceVerdict : unsigned int {
     GPU_SELECTOR_CHOICE_REFUSE_INTENT_HELD = 2,
     // Not a listed adapter.
     GPU_SELECTOR_CHOICE_INVALID = 3,
+    // An Apply or Reset is running or queued: switching would discard it.
+    GPU_SELECTOR_CHOICE_REFUSE_WRITE_PENDING = 4,
 };
 
 // `savedMatchesShown` is false when the saved selection is unresolved or
 // names another GPU, so choosing the shown GPU still saves it.
 static inline GpuSelectorChoiceVerdict gpu_selector_choice_verdict(
     unsigned int chosen, unsigned int shown, unsigned int adapterCount,
-    bool savedMatchesShown, bool serviceHoldsIntent) {
+    bool savedMatchesShown, bool serviceHoldsIntent, bool writePending) {
     if (chosen >= adapterCount || adapterCount > MAX_GPU_ADAPTERS)
         return GPU_SELECTOR_CHOICE_INVALID;
-    if (chosen == shown)
-        return savedMatchesShown ? GPU_SELECTOR_CHOICE_NO_CHANGE
-                                 : GPU_SELECTOR_CHOICE_REQUEST;
+    if (chosen == shown && savedMatchesShown) return GPU_SELECTOR_CHOICE_NO_CHANGE;
+    if (writePending) return GPU_SELECTOR_CHOICE_REFUSE_WRITE_PENDING;
+    if (chosen == shown) return GPU_SELECTOR_CHOICE_REQUEST;
     return serviceHoldsIntent ? GPU_SELECTOR_CHOICE_REFUSE_INTENT_HELD
                               : GPU_SELECTOR_CHOICE_REQUEST;
 }

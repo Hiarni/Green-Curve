@@ -87,13 +87,20 @@ static void gui_gpu_selection_choose(unsigned int index) {
         gui_gpu_selection_resolve_saved(&saved) && saved == shown;
     const GpuSelectorChoiceVerdict verdict = gpu_selector_choice_verdict(index,
         shown, g_app.adapterCount, savedMatchesShown,
-        g_app.serviceActiveDesiredValid);
-    debug_log("gpu selection: selector chose nvapi=%u shown=%u adapters=%u savedMatchesShown=%d intentHeld=%d verdict=%u\n",
+        g_app.serviceActiveDesiredValid, g_app.applyInFlight);
+    debug_log("gpu selection: selector chose nvapi=%u shown=%u adapters=%u savedMatchesShown=%d intentHeld=%d writePending=%d verdict=%u\n",
         index, shown, g_app.adapterCount, savedMatchesShown ? 1 : 0,
-        g_app.serviceActiveDesiredValid ? 1 : 0, (unsigned int)verdict);
+        g_app.serviceActiveDesiredValid ? 1 : 0, g_app.applyInFlight ? 1 : 0,
+        (unsigned int)verdict);
     if (verdict == GPU_SELECTOR_CHOICE_NO_CHANGE) return;
     if (verdict == GPU_SELECTOR_CHOICE_INVALID) {
         populate_gpu_selector();
+        return;
+    }
+    if (verdict == GPU_SELECTOR_CHOICE_REFUSE_WRITE_PENDING) {
+        populate_gpu_selector();
+        set_profile_status_text(
+            "Apply or Reset is still running. Select the GPU again when it has finished.");
         return;
     }
     if (verdict == GPU_SELECTOR_CHOICE_REFUSE_INTENT_HELD) {
