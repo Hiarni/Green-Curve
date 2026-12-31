@@ -1271,6 +1271,10 @@ def check_path_protection_gates(ctx, require_text, service_ipc_cpp):
                            "existing service must remain running on refusal")
     require_text(install_cpp, "restore_previous_service_after_failure(",
         "a failure after the stop puts the previous registration back")
+    require_text(install_cpp, "FailedInstallHardening hardening = {&target, !target.alreadyHardened};",
+        "an install without a registration gives the folder its permissions back")
+    require_text(install_cpp, "previous.startType == SERVICE_DEMAND_START",
+        "a service set to manual start stays manual")
     require_text(install_cpp, "wait_for_service_transition(svc.get(), SERVICE_RUNNING)",
         "service start follows the SCM checkpoint protocol instead of a fixed deadline")
     require_text(install_cpp, "SERVICE_CONFIG_DESCRIPTION",

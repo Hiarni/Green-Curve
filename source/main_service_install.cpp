@@ -343,6 +343,7 @@ struct PreviousServiceRegistration {
     bool wasRunning = false;
     WCHAR commandLine[1024] = {};
     WCHAR binaryPath[MAX_PATH] = {};
+    DWORD startType = SERVICE_NO_CHANGE;
 };
 
 static void read_previous_service_registration(SC_HANDLE svc, PreviousServiceRegistration* out) {
@@ -360,6 +361,7 @@ static void read_previous_service_registration(SC_HANDLE svc, PreviousServiceReg
     if (!buf) return;
     QUERY_SERVICE_CONFIGW* config = (QUERY_SERVICE_CONFIGW*)buf.ptr;
     if (!QueryServiceConfigW(svc, config, needed, &needed) || !config->lpBinaryPathName) return;
+    out->startType = config->dwStartType;
     if (FAILED(StringCchCopyW(out->commandLine, ARRAY_COUNT(out->commandLine),
                               config->lpBinaryPathName))) {
         out->commandLine[0] = 0;
@@ -372,25 +374,26 @@ static void read_previous_service_registration(SC_HANDLE svc, PreviousServiceReg
 // Put the previous registration back after a failure that happened once the
 // running service had been stopped.  `restoreCommandLine` is set when the
 // registration had already been re-pointed at the new folder.
-static void restore_previous_service_after_failure(SC_HANDLE svc,
+// Returns whether the registration names the previous folder.
+static bool restore_previous_service_after_failure(SC_HANDLE svc,
                                                    const PreviousServiceRegistration* previous,
                                                    bool restoreCommandLine, const char* why) {
-    if (!svc || !previous || !previous->present) return;
+    if (!svc || !previous || !previous->present) return false;
     if (restoreCommandLine) {
         if (!previous->commandLine[0] ||
-            !ChangeServiceConfigW(svc, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE,
+            !ChangeServiceConfigW(svc, SERVICE_NO_CHANGE, previous->startType, SERVICE_NO_CHANGE,
                                   previous->commandLine, nullptr, nullptr, nullptr, nullptr,
                                   nullptr, nullptr)) {
             debug_log("service install: could not restore the previous registration after %s "
                       "(error %lu)\n", why, (unsigned long)GetLastError());
-            return;
+            return false;
         }
         debug_log("service install: previous registration restored after %s\n", why);
     }
     if (!previous->wasRunning) {
         debug_log("service install: previous service was not running; leaving it stopped after %s\n",
                   why);
-        return;
+        return true;
     }
     LPCWSTR startArgs[] = { L"--manual" };
     if (StartServiceW(svc, 1, startArgs) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) {
@@ -399,7 +402,18 @@ static void restore_previous_service_after_failure(SC_HANDLE svc,
         debug_log("service install: previous service could not be restarted after %s (error %lu)\n",
                   why, (unsigned long)GetLastError());
     }
+    return true;
 }
+
+// Restricted permissions belong to a folder a registration names.  An install
+// that ends without one gives the folder back the way it found it.
+struct FailedInstallHardening {
+    const ServiceInstallTarget* target;
+    bool release;
+    ~FailedInstallHardening() {
+        if (release) release_service_binary_location(target->binaryPath, "failed install");
+    }
+};
 
 static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reasonOut) {
     // 1. Everything that can refuse without touching anything: whether this
@@ -410,6 +424,7 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
     if (!service_install_prepare_target(&target, err, errSize, reasonOut)) return false;
     // 2. Harden through the pinned handles.  Changing a DACL does not need the
     //    running service stopped, so a failure here still leaves it running.
+    FailedInstallHardening hardening = {&target, !target.alreadyHardened};
     if (!service_install_harden_target(&target, err, errSize, reasonOut)) return false;
 
     WCHAR binPath[1024] = {};
@@ -428,8 +443,9 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
     if (svc.valid()) {
         read_previous_service_registration(svc.get(), &previous);
         repointed = !previous.commandLine[0] || _wcsicmp(previous.commandLine, binPath) != 0;
-        debug_log("service install: existing registration wasRunning=%d repoint=%d\n",
-                  previous.wasRunning ? 1 : 0, repointed ? 1 : 0);
+        if (!repointed) hardening.release = false;
+        debug_log("service install: existing registration wasRunning=%d repoint=%d startType=%lu\n",
+                  previous.wasRunning ? 1 : 0, repointed ? 1 : 0, (unsigned long)previous.startType);
         // Recovery configuration does not require a stop. If policy blocks it,
         // keep the working service running instead of reporting a fragile
         // registration as successfully repaired.
@@ -443,7 +459,10 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
             if (reasonOut) *reasonOut = stopReason;
             return false;
         }
-        if (!ChangeServiceConfigW(svc.get(), SERVICE_NO_CHANGE, SERVICE_AUTO_START, SERVICE_NO_CHANGE,
+        // A start type set to manual is the user's choice and survives.
+        const DWORD startType = previous.startType == SERVICE_DEMAND_START
+            ? SERVICE_DEMAND_START : SERVICE_AUTO_START;
+        if (!ChangeServiceConfigW(svc.get(), SERVICE_NO_CHANGE, startType, SERVICE_NO_CHANGE,
                                   binPath, nullptr, nullptr, nullptr, nullptr, nullptr,
                                   L"Green Curve Background Service")) {
             // ERROR_SERVICE_MARKED_FOR_DELETE (1072) lands here, not on
@@ -484,12 +503,17 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
             if (reasonOut) *reasonOut = GC_SVC_ADMIN_RECOVERY_CONFIG_FAILED;
             set_message(err, errSize, "Failed configuring automatic service recovery");
             if (!DeleteService(svc.get())) {
+                hardening.release = false;
                 debug_log("service install: failed removing unstarted registration after recovery configuration failure (error %lu)\n",
                           (unsigned long)GetLastError());
             }
             return false;
         }
     }
+
+    // From here on the registration names the new folder.
+    const bool releaseWhenUndone = hardening.release;
+    hardening.release = false;
 
     // An unavailable unexpected-crash recovery net fails registration instead
     // of silently leaving a service that will not restart after a crash.
@@ -510,8 +534,8 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
             set_message(err, errSize, "Failed starting service (error %lu)", startErr);
             debug_log("service install: StartService failed error=%lu reason=%d\n",
                 (unsigned long)startErr, reason);
-            restore_previous_service_after_failure(svc.get(), &previous, repointed,
-                                                   "a refused start");
+            hardening.release = restore_previous_service_after_failure(
+                svc.get(), &previous, repointed, "a refused start") && releaseWhenUndone;
             return false;
         }
     }
@@ -532,8 +556,8 @@ static bool service_install(SC_HANDLE scm, char* err, size_t errSize, int* reaso
             (unsigned long)started.last.dwWin32ExitCode,
             (unsigned long)started.last.dwServiceSpecificExitCode);
         if (failed) {
-            restore_previous_service_after_failure(svc.get(), &previous, repointed,
-                                                   "a failed start");
+            hardening.release = restore_previous_service_after_failure(
+                svc.get(), &previous, repointed, "a failed start") && releaseWhenUndone;
         }
         return false;
     }

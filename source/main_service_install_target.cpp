@@ -31,6 +31,7 @@ struct ServiceInstallTarget {
     HANDLE directory = INVALID_HANDLE_VALUE;
     HANDLE binary = INVALID_HANDLE_VALUE;
     bool hardenFiles = false;
+    bool alreadyHardened = false;
     GcPathProtectionReport protection = {};
 
     ServiceInstallTarget() = default;
@@ -114,6 +115,7 @@ static bool service_install_prepare_target(ServiceInstallTarget* target, char* e
         set_message(err, errSize, "%s", gc_service_admin_reason_text(GC_SVC_ADMIN_LOCATION_REFUSED));
         return false;
     }
+    target->alreadyHardened = detail.alreadyHardened;
     debug_log("service install: location ok alreadyHardened=%d entriesScanned=%u\n",
               detail.alreadyHardened ? 1 : 0, detail.entriesScanned);
 
