@@ -1427,8 +1427,9 @@ def check_audit_finding_gates(ctx, require_text):
     # The elevated setup/uninstaller is the most privileged binary the project
     # ships and was the only one that never called this.  It statically imports
     # UxTheme.dll, which is NOT a KnownDLL, so the loader binds it before any
-    # code of ours runs; SetDefaultDllDirectories cannot stop that, but it does
-    # stop every LoadLibrary after it and drops the CWD from the search order.
+    # code of ours runs; the dependent-load link flag keeps that to System32.
+    # SetDefaultDllDirectories covers every LoadLibrary after it and drops the
+    # CWD from the search order.
     require_text(path("installer_main.cpp"), "initialize_process_mitigations();",
                  "the elevated installer applies the process mitigations too")
     installer_main = read("installer_main.cpp")

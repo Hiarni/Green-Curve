@@ -269,15 +269,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     // requireAdministrator, and setup rewrites a directory DACL, registers a
     // LocalSystem service, and writes under Program Files.
     //
-    // SetDefaultDllDirectories matters most here.  The loader binds our
-    // STATIC imports -- including UxTheme.dll, which is not a KnownDLL -- before
-    // this call runs, so it cannot protect those; it protects every LoadLibrary
-    // the installer performs afterwards and it drops the current directory from
-    // the search order.  The remaining half of that exposure is why the install
-    // is expected to run from a hardened folder: a UxTheme.dll planted beside
-    // setup.exe in a user-writable directory is still loaded ahead of us, and
-    // the mitigations below deliberately TOLERATE refusal (log and continue)
-    // rather than abort an install the user already approved.
+    // Two halves cover DLL loading.  STATIC imports -- including UxTheme.dll,
+    // which is not a KnownDLL -- are bound before this call runs; the linker's
+    // dependent-load flag (0x800) restricts those to System32, which
+    // tools/windows_loader_tests.py proves with a DLL beside the executable.
+    // SetDefaultDllDirectories covers every LoadLibrary performed afterwards
+    // and drops the current directory from the search order.  The mitigations
+    // deliberately TOLERATE refusal (log and continue) rather than abort an
+    // install the user already approved.
     initialize_process_mitigations();
 
     // Per-monitor-v2 is requested by the manifest; this call also covers
