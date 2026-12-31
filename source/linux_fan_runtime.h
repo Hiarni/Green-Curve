@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 aufkrawall
 // SPDX-License-Identifier: MIT
 
+// linux_daemon_boot.h; an unattended write, so it runs in the worker and never
+// inside a read request.
+static void daemon_boot_restore_resume_deferred(LinuxGpuController& ctl, const char* why);
+
 // Fixed duty is re-checked on the same cadence Windows re-asserts it.
 static const unsigned int LINUX_FAN_FIXED_MAINTENANCE_INTERVAL_MS = 5000u;
 
@@ -42,6 +46,7 @@ static void daemon_fan_fault_clear(LinuxGpuController& ctl, const char* why) {
 // fault record are history.  Caller holds g_lock.
 static void daemon_fan_runtime_note_commit(LinuxGpuController& ctl, const char* why) {
     ctl.fanFailureCount = 0;
+    daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, why);
     daemon_fan_fault_clear(ctl, why);
 }
 
@@ -92,6 +97,7 @@ static void daemon_fan_runtime_lockout(LinuxGpuController& ctl, gc_u32 kind, con
         dlog("daemon: fan runtime emergency: driver auto restore failed, forced %d%% ok=%d\n",
              FAN_RUNTIME_EMERGENCY_PERCENT, emergencyOk ? 1 : 0);
     }
+    ctl.fanUnreturned = fan_unreturned_after(autoOk, emergencyOk);
     const gc_u8 handback = autoOk ? (gc_u8)SERVICE_FAN_HANDBACK_DRIVER_AUTO
         : (emergencyOk ? (gc_u8)SERVICE_FAN_HANDBACK_EMERGENCY_MAX
                        : (gc_u8)SERVICE_FAN_HANDBACK_FAILED);
@@ -142,6 +148,35 @@ static void daemon_fan_runtime_lockout(LinuxGpuController& ctl, gc_u32 kind, con
     daemon_enter_uncertain_after_fan_lockout(ctl, why, autoOk);
     daemon_standby_fan_stash_note_lockout(ctl, kind, hadIntent, &previousDesired,
         &previousTarget, wasUncertain, autoOk, recordPersisted);
+}
+
+// The worker's turn while no duty is regulated and the fan is still open.  A
+// success reaches clients as a new fault record, as on Windows, and an intent
+// that only owned the emergency duty ends with it.  Caller holds g_lock.
+static void daemon_fan_retry_unreturned(LinuxGpuController& ctl) {
+    const LinuxFanRetryResult result = daemon_fan_unreturned_try(ctl);
+    if (result != LINUX_FAN_RETRY_AT_MAXIMUM && result != LINUX_FAN_RETRY_RETURNED) return;
+    const bool returned = result == LINUX_FAN_RETRY_RETURNED;
+    if (returned && ctl.stateUncertain && ctl.hasActiveDesired && ctl.activeDesired.hasFan &&
+        ctl.activeDesired.fanMode == FAN_MODE_FIXED &&
+        ctl.activeDesired.fanPercent == FAN_RUNTIME_EMERGENCY_PERCENT) {
+        const GpuAdapterInfo target = ctl.activeTarget.valid ? ctl.activeTarget : ctl.gpu.selectedGpu;
+        ctl.activeDesired.hasFan = 0;
+        ctl.activeDesired.fanAuto = 1;
+        ctl.activeDesired.fanMode = FAN_MODE_AUTO;
+        ctl.activeDesired.fanPercent = 0;
+        ctl.hasActiveDesired = service_scoped_has_owned_intent(ctl.activeDesired);
+        if (!ctl.hasActiveDesired) ctl.activeTarget = {};
+        char err[256] = {};
+        store_daemon_record(ctl, LINUX_DAEMON_RECORD_UNCERTAIN, &target, &ctl.activeDesired, err, sizeof(err));
+        dlog("daemon fan return: emergency duty no longer owned, record=%s\n", err[0] ? err : "persisted");
+    }
+    const ServiceFanFault before = ctl.fanFault;
+    daemon_fan_fault_record(ctl,
+        before.kind == SERVICE_FAN_FAULT_NONE ? (gc_u32)SERVICE_FAN_FAULT_REPEATED_FAILURES : before.kind,
+        returned ? (gc_u8)SERVICE_FAN_HANDBACK_DRIVER_AUTO : (gc_u8)SERVICE_FAN_HANDBACK_EMERGENCY_MAX,
+        before.fanIndex, (int)before.commandedPercent, before.stalledForMs,
+        before.kind == SERVICE_FAN_FAULT_NONE ? "the driver answered again" : before.detail);
 }
 
 // Monotonic milliseconds: the clock the worker's waits use.
@@ -238,6 +273,7 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
                 }
             }
         }
+        if (ctl.bootRestoreDeferred && ctl.gpuReady) daemon_boot_restore_resume_deferred(ctl, "the GPU became ready");
         observedGeneration = fan_runtime_generation(ctl);
         bool active = linux_daemon_fan_runtime_active(ctl.gpuReady,
             ctl.hasActiveDesired, ctl.stateUncertain,
@@ -252,6 +288,9 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
         } else {
             memset(&runtime, 0, sizeof(runtime));
         }
+        // No duty to regulate, but a fan nobody cools: keep trying.
+        const bool openFan = !active && ctl.gpuReady && ctl.fanUnreturned == FAN_UNRETURNED_UNCOOLED;
+        if (openFan) pollMs = FAN_UNRETURNED_RETRY_INTERVAL_MS;
         pl_mutex_unlock(&g_lock);
 
         pthread_mutex_lock(&g_fanWakeMutex);
@@ -273,7 +312,7 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
             pthread_mutex_unlock(&g_fanWakeMutex);
             break;
         }
-        if (!active) {
+        if (!active && !openFan) {
             while (g_running && observedGeneration == ctl.fanWakeGeneration)
                 pthread_cond_wait(&g_fanWakeCondition, &g_fanWakeMutex);
             pthread_mutex_unlock(&g_fanWakeMutex);
@@ -315,6 +354,7 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
             linux_gpu_identity_matches(&ctl.activeTarget, &ctl.gpu.selectedGpu),
             ctl.activeDesired.hasFan != 0, ctl.activeDesired.fanMode,
             ctl.activeDesired.fanAuto != 0);
+        if (!active && ctl.fanUnreturned == FAN_UNRETURNED_UNCOOLED) daemon_fan_retry_unreturned(ctl);
         if (active && ctl.activeDesired.fanMode == FAN_MODE_FIXED) {
             const char* reason = "";
             FanRuntimeOutcome outcome = daemon_fixed_fan_maintain(ctl, &reason);
@@ -330,6 +370,8 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
                 daemon_fan_runtime_lockout(ctl, SERVICE_FAN_FAULT_REPEATED_FAILURES,
                     "fixed fan maintenance locked out", 0, 0, 0);
             } else if (outcome == FAN_RUNTIME_OUTCOME_SUCCESS) {
+                if (ctl.fanUnreturned != FAN_UNRETURNED_NONE)
+                    daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, "a fixed duty holds");
                 daemon_fan_stall_check(ctl, &stall, &stallLog, observedGeneration, true,
                                        ctl.activeDesired.fanPercent);
             }
@@ -415,6 +457,8 @@ static pl_thread_ret fan_reassert_thread(void* arg) {
                 daemon_fan_runtime_lockout(ctl, SERVICE_FAN_FAULT_REPEATED_FAILURES,
                     "fan curve runtime locked out", 0, 0, 0);
             } else if (outcome == FAN_RUNTIME_OUTCOME_SUCCESS) {
+                if (ctl.fanUnreturned != FAN_UNRETURNED_NONE)
+                    daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, "the curve holds");
                 daemon_fan_stall_check(ctl, &stall, &stallLog, observedGeneration,
                                        manualCommanded, pct);
             }

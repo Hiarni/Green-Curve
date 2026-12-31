@@ -751,6 +751,8 @@ bool linux_read_boot_id(char* out, size_t outSize);
 bool linux_fan_ownership_marker_store(const char* path,
                                       const LinuxFanOwnershipMarker* marker,
                                       char* err, size_t errSize);
+// 1 loaded, 0 absent, -1 not a marker, UNREADABLE when reading itself failed.
+enum { LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE = -2 };
 int linux_fan_ownership_marker_load(const char* path,
                                     LinuxFanOwnershipMarker* marker,
                                     char* err, size_t errSize);

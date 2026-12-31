@@ -105,6 +105,7 @@ static bool daemon_fan_ownership_ensure_before_write(LinuxGpuController& ctl,
     ctl.fanOwnershipMarkerCommitted = true;
     ctl.fanOwnershipHandbackPending = false;
     ctl.fanOwnershipRecord = marker;
+    ctl.fanUnreturnedCounted = false;
     dlog("daemon fan ownership: marker committed before taking manual fan control\n");
     return true;
 }
@@ -153,6 +154,8 @@ static void daemon_fan_ownership_retire(LinuxGpuController& ctl, const char* rea
         ctl.fanOwnershipMarkerCommitted = false;
         ctl.fanOwnershipHandbackPending = false;
         ctl.fanOwnershipRecord = {};
+        ctl.fanUnreturned = FAN_UNRETURNED_NONE;
+        ctl.fanUnreturnedCounted = false;
     }
     dlog("daemon fan ownership: marker %s (%s)%s%s\n",
          ok ? "retired" : "could not be retired",
@@ -182,6 +185,7 @@ static void daemon_fan_ownership_release_for_uncertain(LinuxGpuController& ctl, 
         emergency = linux_backend_set_curve_fan_percent(
             &ctl.gpu, (unsigned int)FAN_RUNTIME_EMERGENCY_PERCENT);
     }
+    ctl.fanUnreturned = fan_unreturned_after(autoOk, emergency);
     dlog("daemon fan ownership: uncertain state (%s) returned the fan: driver auto ok=%d%s\n",
          why, autoOk ? 1 : 0,
          autoOk ? "" : (emergency ? "; forced emergency duty"
@@ -246,6 +250,7 @@ static void daemon_fan_ownership_handback_at_start(LinuxGpuController& ctl) {
     bool bootKnown = linux_read_boot_id(bootId, sizeof(bootId));
     OwnershipHandbackInputs in = {};
     in.markerPresent = loaded != 0;
+    in.markerUnreadable = loaded == LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE || (loaded == 1 && !bootKnown);
     in.markerValid = loaded == 1;
     in.currentBootKnown = bootKnown;
     in.sameBoot = loaded == 1 && bootKnown && strcmp(marker.bootId, bootId) == 0;
@@ -271,6 +276,12 @@ static void daemon_fan_ownership_handback_at_start(LinuxGpuController& ctl) {
     ctl.fanOwnershipHandbackPending = true;
     ctl.fanOwnershipRecord = marker;
     dlog("daemon fan ownership: loaded outstanding marker retained for target-bound recovery\n");
+    if (plan.verdict == OWNERSHIP_HANDBACK_HOLD_UNREADABLE) {
+        // No proof, so no write; but the record is not spent either. The next
+        // start reads it again, and clients say that Reset returns the fan.
+        daemon_fan_ownership_latch_incomplete(ctl, "the fan record could not be read");
+        return;
+    }
     if (plan.verdict == OWNERSHIP_HANDBACK_GIVE_UP_PREVIOUS_ATTEMPT_DIED) {
         dlog("daemon fan ownership: every allowed handback attempt died or "
              "hung (systemd start timeout); NOT retrying (restart-loop guard). "
@@ -327,6 +338,10 @@ static void daemon_fan_ownership_run_handback(LinuxGpuController& ctl, LinuxFanO
                                           err, sizeof(err))) {
         dlog("daemon fan ownership: in-flight record failed (%s); not writing "
              "(an unguarded handback could loop)\n", err[0] ? err : "unknown");
+        // The fan worker tries again and records each episode the same way.
+        ctl.fanOwnershipRecord = marker;
+        ctl.fanUnreturned = FAN_UNRETURNED_UNCOOLED;
+        daemon_fan_ownership_latch_incomplete(ctl, "the fan handback could not be recorded");
         return;
     }
     ctl.fanOwnershipRecord = inFlight;
@@ -345,10 +360,14 @@ static void daemon_fan_ownership_run_handback(LinuxGpuController& ctl, LinuxFanO
         daemon_fan_ownership_retire(ctl, "startup handback returned the fan");
     } else {
         // Survived but refused: this attempt returned, so it does not count as
-        // one that died; the next start may try again.  Tell clients now.
-        inFlight.handbackAttempts = 0u;
-        linux_fan_ownership_marker_store(GC_DAEMON_FAN_MARKER_FILE, &inFlight,
-                                         err, sizeof(err));
+        // one that died; an earlier one that did still counts.  Tell clients
+        // now; the fan worker keeps trying while the fan is not even cooled.
+        inFlight.handbackAttempts = marker.handbackAttempts;
+        if (linux_fan_ownership_marker_store(GC_DAEMON_FAN_MARKER_FILE, &inFlight, err, sizeof(err)))
+            ctl.fanOwnershipRecord = inFlight;
+        else
+            ctl.fanUnreturnedCounted = true;
+        ctl.fanUnreturned = fan_unreturned_after(false, emergency);
         daemon_fan_ownership_latch_incomplete(ctl,
             "the driver refused to take the fan back after an unexpected stop");
     }
@@ -369,5 +388,7 @@ static bool daemon_fan_ownership_resume_deferred_handback(LinuxGpuController& ct
     daemon_fan_ownership_run_handback(ctl, ctl.fanOwnershipRecord);
     return true;
 }
+
+#include "linux_fan_unreturned.h"
 
 #endif // GREEN_CURVE_LINUX_FAN_OWNERSHIP_H

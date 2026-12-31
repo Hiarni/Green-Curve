@@ -23,6 +23,15 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
   next curve or fixed duty joins it and gets a fresh worker. A sleeping one would
   count as running while nothing regulates (`fan_worker_has_nothing_to_do()`,
   15381).
+- **Linux** does the same in `source/linux_fan_unreturned.h`, called by the fan
+  worker (`daemon_fan_retry_unreturned()`). A try can hang in the driver, so the
+  first one of an episode counts `handbackAttempts` in the marker up and a normal
+  end counts it down: a restart loop still ends at the limit. A try that cannot
+  be recorded is not made, only asked for again. Only the owned card is written.
+  Tests 15374, 15376-15378.
+- **A marker that cannot be read is kept** (`hold-unreadable`), nothing is
+  written from it, automatic restores stay latched and an explicit Reset may
+  return the fan. Content that is not a marker is discarded as before (15379).
 - **Never forgotten.** A rollback, a Reset or a crash handback that could not
   return the fan leaves the emergency duty as owned intent plus a fault record.
   A stop then reports the failure, and another GPU cannot replace the owner.

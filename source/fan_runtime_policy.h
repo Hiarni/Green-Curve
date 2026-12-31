@@ -119,6 +119,11 @@ enum FanUnreturnedState {
 };
 static const unsigned int FAN_UNRETURNED_RETRY_INTERVAL_MS = 3000;
 
+static inline FanUnreturnedState fan_unreturned_after(bool driverTookFan, bool emergencyHolds) {
+    return driverTookFan ? FAN_UNRETURNED_NONE
+        : emergencyHolds ? FAN_UNRETURNED_AT_MAXIMUM : FAN_UNRETURNED_UNCOOLED;
+}
+
 static inline FanRuntimeFailureDecision fan_runtime_observe_result(
     unsigned int previousFailureCount, FanRuntimeOutcome outcome,
     unsigned int failureLimit) {

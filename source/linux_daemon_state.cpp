@@ -747,8 +747,7 @@ bool linux_daemon_operation_load(const char* path,
     return true;
 }
 
-bool linux_fan_ownership_marker_store(const char* path,
-                                      const LinuxFanOwnershipMarker* marker,
+bool linux_fan_ownership_marker_store(const char* path, const LinuxFanOwnershipMarker* marker,
                                       char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     if (!linux_fan_ownership_marker_valid(marker)) {
@@ -759,26 +758,26 @@ bool linux_fan_ownership_marker_store(const char* path,
                                "fan ownership marker", err, errSize);
 }
 
-int linux_fan_ownership_marker_load(const char* path,
-                                    LinuxFanOwnershipMarker* marker,
+int linux_fan_ownership_marker_load(const char* path, LinuxFanOwnershipMarker* marker,
                                     char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     if (marker) memset(marker, 0, sizeof(*marker));
     char name[256] = {};
     int dirfd = open_state_directory(path, name, sizeof(name), err, errSize);
-    if (dirfd < 0) return -1;
+    if (dirfd < 0) return LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE;
     int fd = openat(dirfd, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
         int saved = errno;
         close(dirfd);
         if (saved == ENOENT) return 0;
-        gc_snprintf(err, errSize, "cannot open fan ownership marker: %s",
-                    strerror(saved));
-        return -1;
+        gc_snprintf(err, errSize, "cannot open fan ownership marker: %s", strerror(saved));
+        // A link is not a marker of ours; everything else may be gone next time.
+        return saved == ELOOP ? -1 : LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE;
     }
     LinuxFanOwnershipMarker loaded = {};
     struct stat status = {};
-    bool ok = fstat(fd, &status) == 0 && S_ISREG(status.st_mode) &&
+    bool readFailed = fstat(fd, &status) != 0;
+    bool ok = !readFailed && S_ISREG(status.st_mode) &&
         status.st_uid == 0 && status.st_nlink == 1 &&
         (status.st_mode & 0077) == 0 &&
         (status.st_size == (off_t)sizeof(loaded) ||
@@ -786,14 +785,15 @@ int linux_fan_ownership_marker_load(const char* path,
     unsigned char bytes[sizeof(loaded)] = {};
     if (ok) {
         size_t length = (size_t)status.st_size;
-        ok = gc_read_record(::read, fd, bytes, length) == (ssize_t)length &&
-             linux_fan_ownership_marker_decode(bytes, length, &loaded);
+        const ssize_t got = gc_read_record(::read, fd, bytes, length);
+        readFailed = got < 0;
+        ok = got == (ssize_t)length && linux_fan_ownership_marker_decode(bytes, length, &loaded);
     }
     close(fd);
     close(dirfd);
     if (!ok) {
-        gc_strlcpy(err, errSize, "fan ownership marker is invalid");
-        return -1;
+        gc_snprintf(err, errSize, "fan ownership marker %s", readFailed ? "could not be read" : "is invalid");
+        return readFailed ? LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE : -1;
     }
     if (marker) *marker = loaded;
     return 1;

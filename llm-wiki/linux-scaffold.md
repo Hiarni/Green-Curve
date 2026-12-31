@@ -1523,6 +1523,14 @@ evidence. Windows has always fed the same field from its real lockout state
   try again. `apply_startup_profile_policy()` adds no transition of its own;
   `daemon_automatic_restore_write()` marks uncertainty only after a hardware
   write failed or its durable result did not commit.
+- **Boot settings wait for the GPU.** When no GPU was usable at start,
+  `ctl.bootRestoreDeferred` keeps the boot decision open.
+  `daemon_boot_restore_resume_deferred()` takes it exactly once, from the fan
+  worker or from a resume, as soon as the backend is ready. An Apply, a Reset or
+  a new startup policy cancels it: the newer decision counts (15375, 15380).
+- **A startup policy that could not be read** authorizes no write, is reported as
+  unreadable and is read again before every startup-policy command
+  (`daemon_reread_startup_policy()`).
 - The reason is **persisted**, not just logged: it is published in every
   snapshot, so losing it across a restart would report the generic failed-write
   reason for a lockout no write ever caused. `LINUX_DAEMON_GUARD_VERSION` is

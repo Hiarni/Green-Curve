@@ -367,6 +367,11 @@ static LinuxAutoRestoreOutcome daemon_automatic_restore_write(LinuxGpuController
                     "GPU not available for automatic restore: %s", err);
         // Judged against the adapters the backend enumerated; a failed
         // re-selection leaves ctl.gpu untouched.
+        if (!ctl.gpuReady && (trigger == LINUX_AUTO_RESTORE_TRIGGER_BOOT_PROFILE ||
+                              trigger == LINUX_AUTO_RESTORE_TRIGGER_BOOT_RESTORE_LAST)) {
+            ctl.bootRestoreDeferred = true;
+            dlog("daemon auto-restore: boot settings kept until a GPU is usable\n");
+        }
         const bool targetUnresolved = uuidVerdict == LINUX_GPU_UUID_MISMATCH ||
             uuidVerdict == LINUX_GPU_UUID_AMBIGUOUS || (ctl.gpuReady &&
             linux_resolve_stored_gpu_target(target, role, ctl.gpu.adapters,
@@ -591,6 +596,7 @@ static LinuxAutoRestoreOutcome daemon_automatic_restore_write(LinuxGpuController
     ctl.hasActiveDesired = true;
     ctl.stateUncertain = false;
     ctl.fanFailureCount = 0;
+    if (committed.hasFan) daemon_fan_unreturned_end(ctl, FAN_UNRETURNED_NONE, "an automatic restore set the fan");
     if (committed.hasFan && committed.fanMode == FAN_MODE_AUTO)
         daemon_fan_ownership_retire(ctl, "automatic restore returned the fan");
     wake_fan_runtime(ctl);
@@ -609,6 +615,17 @@ static void daemon_handle_resume_restore(LinuxGpuController& ctl, ServiceRespons
     // This wake's restore is running: a later lockout is not the waking driver.
     daemon_standby_window_close(ctl, "the resume restore");
     const bool replay = daemon_standby_fan_stash_peek(ctl) == LINUX_STANDBY_FAN_STASH_REPLAY;
+    if (!ctl.hasActiveDesired && !replay && ctl.bootRestoreDeferred) {
+        // The driver was not usable at start, so the boot settings never ran.
+        daemon_boot_restore_resume_deferred(ctl, "resume");
+        resp->status = ctl.hasActiveDesired ? SERVICE_STATUS_OK : SERVICE_STATUS_ERROR;
+        gc_strlcpy(resp->message, sizeof(resp->message), ctl.hasActiveDesired
+            ? "the settings for startup were applied after resume"
+            : "the settings for startup could not be applied after resume; see the daemon log");
+        populate_snapshot(ctl, &resp->snapshot, &resp->controlState);
+        if (ctl.hasActiveDesired) resp->desired = ctl.activeDesired;
+        return;
+    }
     if (!ctl.hasActiveDesired && !replay) {
         // Not an error: a machine with no Green Curve settings applied has
         // nothing to lose across a suspend, and saying so keeps the resume unit

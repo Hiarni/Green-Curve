@@ -393,6 +393,7 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
             }
             // One ceiling transaction for the apply and any rollback of it.
             LinuxApplyCeilingTransaction ceiling = {};
+            ctl.bootRestoreDeferred = false;
             LinuxMutationResult mutation = linux_backend_apply(&ctl.gpu, ceiling, &d,
                 hadPrevious ? &previousDesired : nullptr, &committedDesired,
                 resp->message, sizeof(resp->message));
@@ -514,6 +515,7 @@ static void handle_request(LinuxGpuController& ctl, const ServiceRequest* wireRe
                 break;
             }
             LinuxApplyCeilingTransaction ceiling = {};
+            ctl.bootRestoreDeferred = false;
             LinuxMutationResult mutation = linux_backend_reset(&ctl.gpu, ceiling, previous,
                 resp->message, sizeof(resp->message));
             bool committed = mutation.success &&

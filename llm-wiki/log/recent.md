@@ -19,6 +19,12 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Fan:** a fan the driver refuses is secured fan by fan, tried again until it
   holds and stays owned; a stalled fan is not picked up by an automatic profile
   (`fan-control.md`, 15367-15372).
+- **Linux:** the daemon retries a fan nobody took back, keeps a marker it cannot
+  read, applies boot settings once the GPU is there and reads an unreadable
+  startup policy again; packages say what they leave behind
+  (`linux-scaffold.md`, `fan-control.md`, 15373-15380).
+- **Second look:** a fan worker without work retires instead of sleeping, and a
+  neighbouring file no longer cancels the logon retry (15381-15383).
 - **Reset** writes XBAR, MSVDD, SYS and VIDEO back also when only the ownership
   mark says they may be set (`reset_advanced_domain_needs_write()`, 15353).
 

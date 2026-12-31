@@ -169,6 +169,8 @@ struct LinuxGpuState {
     int lastLoggedFanPercent;
     bool lastLoggedFanOk;
     bool fanWriteLogged;
+    // A refused handback is retried every few seconds; it is news once.
+    bool fanAutoFailureLogged;
 };
 
 static inline const LinuxGpuUuid* linux_backend_selected_uuid(const LinuxGpuState* g) {

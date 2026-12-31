@@ -666,6 +666,28 @@ int run_linux_daemon_commit_rollback_tests() {
         std::fprintf(stderr, "daemon fixture unreadable control: %s\n", resp.message);
         return 15309;
     }
+
+    // 15380: no usable GPU at start. The saved settings wait, a resume that
+    // finds the GPU applies them once, and a later resume has an intent.
+    fixture = DaemonFixture{};
+    fixture_controller(ctl);
+    fixture.serveDisk = fixture.diskPresent = true;
+    linux_daemon_record_initialize(&fixture.disk, LINUX_DAEMON_RECORD_ACTIVE, &ctl.gpu.selectedGpu,
+                                  &fixture.lastApplied);
+    fixture.disk.desired.hasGpuOffset = 1;
+    fixture.disk.desired.gpuOffsetMHz = 75;
+    ctl.gpuReady = false;
+    daemon_apply_boot_policy(ctl);
+    if (fixture.applyCalls || !ctl.bootRestoreDeferred || ctl.stateUncertain) return 15380;
+    ctl.gpuReady = true;
+    const ServiceRequest resumeLate = fixture_resume_req();
+    resp = ServiceResponse{};
+    handle_request(ctl, &resumeLate, &resp);
+    if (resp.status != SERVICE_STATUS_OK || fixture.applyCalls != 1 || !ctl.hasActiveDesired ||
+        ctl.bootRestoreDeferred || ctl.activeDesired.gpuOffsetMHz != 75) {
+        std::fprintf(stderr, "daemon fixture late GPU: %s\n", resp.message);
+        return 15380;
+    }
     return 0;
 }
 #else

@@ -37,6 +37,24 @@ static void daemon_publish_startup_snapshot(LinuxGpuController& ctl, ServiceResp
     resp->startupProfileValid = true;
 }
 
+// A record the start could not read is looked at again when somebody asks for
+// it: a disk or memory error may be over, and "none" would be the wrong answer
+// while the file still decides what the next start applies.  Never writes.
+static void daemon_reread_startup_policy(LinuxGpuController& ctl) {
+    if (!ctl.startupPolicyUnread) return;
+    LinuxDaemonStartupRecord record = {};
+    bool corrupt = false, migrated = false;
+    char err[256] = {};
+    const bool loaded = linux_daemon_startup_load(GC_DAEMON_STARTUP_FILE, &record, &corrupt,
+                                                  err, sizeof(err), &migrated);
+    if (corrupt) return;
+    if (!loaded) memset(&record, 0, sizeof(record));
+    ctl.startupPolicy = record;
+    ctl.startupPolicyUnread = false;
+    dlog("daemon startup policy: readable again, mode=%s slot=%u\n",
+         service_startup_policy_mode_name(record.mode), (unsigned int)record.profileSlot);
+}
+
 static void daemon_handle_get_startup_policy(LinuxGpuController& ctl, ServiceResponse* resp) {
     // The mode/slot pair is stamped onto every envelope; this command
     // additionally returns the stored settings and the profile name, so
@@ -49,6 +67,9 @@ static void daemon_handle_get_startup_policy(LinuxGpuController& ctl, ServiceRes
                                            : "unnamed",
             ctl.startupPolicy.targetGpu.name[0]
                 ? ctl.startupPolicy.targetGpu.name : "the stored GPU");
+    } else if (ctl.startupPolicyUnread) {
+        gc_strlcpy(resp->message, sizeof(resp->message),
+            "startup policy: the stored setting cannot be read, so nothing is applied; set it again");
     } else {
         gc_snprintf(resp->message, sizeof(resp->message),
             "startup policy: %s",
@@ -89,6 +110,9 @@ static void daemon_handle_set_startup_policy(LinuxGpuController& ctl, const Serv
              storeErr[0] ? storeErr : "unknown error");
     } else {
         ctl.startupPolicy = record;
+        ctl.startupPolicyUnread = false;
+        // A new choice is for the next start, not for a GPU that is just late.
+        ctl.bootRestoreDeferred = false;
         resp->status = SERVICE_STATUS_OK;
         gc_snprintf(resp->message, sizeof(resp->message),
             "startup policy set to %s%s",
@@ -206,6 +230,7 @@ static void daemon_handle_refresh_startup_profile(LinuxGpuController& ctl, const
 // what lets a client verify the write it just made instead of re-reading.
 static void daemon_handle_startup_policy_command(LinuxGpuController& ctl, const ServiceRequest* req,
                                                  ServiceResponse* resp) {
+    daemon_reread_startup_policy(ctl);
     if (req->command == SERVICE_CMD_GET_STARTUP_POLICY)
         daemon_handle_get_startup_policy(ctl, resp);
     else if (req->command == SERVICE_CMD_SET_STARTUP_POLICY)
@@ -325,6 +350,7 @@ static void load_startup_policy_at_boot(LinuxGpuController& ctl) {
     } else if (startupPolicyCorrupt) {
         memset(&ctl.startupPolicy, 0, sizeof(ctl.startupPolicy));
         ctl.startupPolicy.mode = SERVICE_STARTUP_POLICY_NONE;
+        ctl.startupPolicyUnread = true;
         dlog("daemon: startup policy unreadable (%s); applying nothing at "
              "startup until it is set again\n",
              startupErr[0] ? startupErr : "invalid record");

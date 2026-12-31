@@ -635,6 +635,9 @@ def check_startup_policy(ctx, require_text, forbid_text):
                  "the startup policy uses the shared atomic root-owned store")
     require_text(policy_h, "ctl.startupPolicy.mode = SERVICE_STARTUP_POLICY_NONE;",
                  "an unreadable startup policy stops the boot write instead of guessing")
+    require_text(policy_h, "    daemon_reread_startup_policy(ctl);\n"
+                 "    if (req->command == SERVICE_CMD_GET_STARTUP_POLICY)",
+                 "an unreadable policy is read again before a command answers from it")
     require_text(_p(ctx, "linux_graphics_recovery_policy.h"), "mode == SERVICE_STARTUP_POLICY_RESTORE_LAST && load == LINUX_DAEMON_STATE_LOADED",
                  "a non-default policy suppresses the committed-intent replay")
     # The in-memory copy is assigned only on the success arm, after the store.
@@ -994,7 +997,7 @@ def check_auto_restore(ctx, require_text, forbid_text, require_order):
                  "the resume restore is a typed automatic-restore trigger")
 
     boot_h = _p(ctx, "linux_daemon_boot.h")
-    ctx.require_order_in_operation(boot_h, "static void daemon_apply_boot_policy(LinuxGpuController& ctl)",
+    ctx.require_order_in_operation(boot_h, "static void daemon_apply_boot_policy(LinuxGpuController& ctl, bool deferred = false)",
         "linux_daemon_state_load(", "linux_daemon_boot_action(",
         "the daemon classifies its incoming journal before dispatching a startup write")
     ctx.require_order_in_operation(daemon_cpp, "int linux_daemon_run(const char* configPath)",

@@ -36,6 +36,8 @@ struct LinuxGpuController {
     unsigned long long fanWakeGeneration;
     bool fanOwnershipHandbackDeferred;
     ServiceFanFault fanFault;
+    FanUnreturnedState fanUnreturned;
+    bool bootRestoreDeferred;
 };
 static LinuxGpuController fixture;
 // A second GPU's controller: its wakes must not touch the fixture's fan.
@@ -48,7 +50,7 @@ enum Schedule { IDLE, APPLY_BEFORE_WAIT, APPLY_BEFORE_POLL, NORMAL, TELEMETRY_LO
                 STALL_OTHER_GPU_WAKE };
 static Schedule schedule;
 static bool injected, afterTimedWait, stateLocked, wakeLocked;
-static bool lockOrderValid, autoRefused, lockoutAutoOk;
+static bool lockOrderValid, autoRefused, percentRefused, lockoutAutoOk;
 static int waits, polls, writes, lastDuty, iterations, lockouts;
 static unsigned long long nowMs, lockoutAtMs;
 static int stallSamples;
@@ -164,7 +166,7 @@ static FanFixedMaintenanceDecision linux_backend_fixed_fan_check(LinuxGpuState*,
 static bool linux_backend_set_curve_fan_percent(LinuxGpuState*, unsigned int duty) {
     ++writes;
     lastDuty = (int)duty;
-    return true;
+    return !percentRefused;
 }
 static bool linux_backend_set_fan_auto(LinuxGpuState*) { return !autoRefused; }
 static bool linux_backend_fans_are_auto(LinuxGpuState*) { return false; }
@@ -173,6 +175,20 @@ static bool daemon_fan_ownership_resume_deferred_handback(LinuxGpuController& ct
     ctl.fanOwnershipHandbackDeferred = false;
     ++deferredHandbacks;
     return true;
+}
+// linux_fan_unreturned.h, scripted: the driver answers again on try `retrySucceedsAt`.
+enum LinuxFanRetryResult { LINUX_FAN_RETRY_WAITING, LINUX_FAN_RETRY_FAILED,
+                           LINUX_FAN_RETRY_AT_MAXIMUM, LINUX_FAN_RETRY_RETURNED };
+static int retries, retrySucceedsAt, bootRestores;
+static unsigned long long lastRetryMs;
+static LinuxFanRetryResult daemon_fan_unreturned_try(LinuxGpuController& ctl) {
+    lastRetryMs = nowMs;
+    if (++retries < retrySucceedsAt) return LINUX_FAN_RETRY_FAILED;
+    ctl.fanUnreturned = FAN_UNRETURNED_NONE;
+    return LINUX_FAN_RETRY_RETURNED;
+}
+static void daemon_fan_unreturned_end(LinuxGpuController& ctl, FanUnreturnedState state, const char*) {
+    ctl.fanUnreturned = state;
 }
 static DesiredSettings storedUncertainDesired;
 // An UNCERTAIN record that does not land (14372).
@@ -236,7 +252,17 @@ static void daemon_standby_fan_stash_note_lockout(LinuxGpuController& ctl,
 #undef GC_FIXTURE_DEFINED_MONOTONIC
 #endif
 
+static void daemon_boot_restore_resume_deferred(LinuxGpuController& ctl, const char*) {
+    if (!stateLocked) lockOrderValid = false;
+    ctl.bootRestoreDeferred = false;
+    ++bootRestores;
+}
+
 static void initialize(Schedule next) {
+    fixture.fanUnreturned = FAN_UNRETURNED_NONE;
+    fixture.bootRestoreDeferred = percentRefused = false;
+    retries = retrySucceedsAt = bootRestores = 0;
+    lastRetryMs = 0;
     fixture.gpu = {};
     fixture.gpu.nvml.getTemperature = temperature;
     fixture.activeDesired = {};
@@ -414,6 +440,30 @@ static int run() {
     fan_reassert_thread(&fixture);
     if (lockouts != 1 || stashNote.calls != 1 || stashNote.recordPersisted ||
         !stashNote.driverTookFan) return 14372;
+    // 15374: neither auto nor 100% was taken. The worker does not idle but asks
+    // again every 3 s; once the driver answers, clients hear it, the emergency
+    // duty is no longer owned and the worker rests.
+    initialize(TELEMETRY_LOST);
+    autoRefused = percentRefused = true;
+    retrySucceedsAt = 3;
+    commit_curve(30);
+    fan_reassert_thread(&fixture);
+    if (lockouts != 1 || retries != 3 || waits != 1 || !lockOrderValid ||
+        lastRetryMs != lockoutAtMs + 3 * FAN_UNRETURNED_RETRY_INTERVAL_MS ||
+        fixture.fanFault.handback != SERVICE_FAN_HANDBACK_DRIVER_AUTO || fixture.fanFault.serial != 2 ||
+        !service_fan_fault_wire_valid(&fixture.fanFault) ||
+        fixture.hasActiveDesired || fixture.activeDesired.hasFan || storedUncertainDesired.hasFan) return 15374;
+    // 15375: boot settings that found no GPU at start run once, in the worker.
+    initialize(IDLE);
+    fixture.bootRestoreDeferred = true;
+    fixture.gpuReady = false;
+    fan_reassert_thread(&fixture);
+    if (bootRestores || !fixture.bootRestoreDeferred) return 15375;
+    g_running = 1;
+    iterations = 0;
+    fixture.gpuReady = true;
+    fan_reassert_thread(&fixture);
+    if (bootRestores != 1 || !lockOrderValid) return 15375;
     // A committed Apply or Reset ends the lockout's bookkeeping.
     fixture.fanFailureCount = 2;
     daemon_fan_runtime_note_commit(fixture, "test");

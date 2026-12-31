@@ -23,6 +23,8 @@
 
 #include <new>
 #include <type_traits>
+#include "fan_curve.h"
+#include "fan_runtime_policy.h"
 #include "linux_backend.h"
 #include "linux_gpu_generation.h"
 #include "linux_daemon_state.h"
@@ -81,6 +83,16 @@ struct LinuxGpuController {
     bool fanOwnershipHandbackDeferred = false;
     LinuxFanOwnershipMarker fanOwnershipRecord = {};
     unsigned int fanFailureCount = 0;
+    // What the last refused handback left the fan with (linux_fan_unreturned.h),
+    // whether the marker counts the running tries, and how many failed.
+    FanUnreturnedState fanUnreturned = FAN_UNRETURNED_NONE;
+    bool fanUnreturnedCounted = false;
+    unsigned int fanUnreturnedFailures = 0;
+    // The boot settings were due but no GPU was usable yet; the fan worker or
+    // the next resume applies them once (linux_daemon_boot.h).
+    bool bootRestoreDeferred = false;
+    // startup.bin could not be read at start; asked for again on request.
+    bool startupPolicyUnread = false;
     // This GPU's fan command generation: bumped (under g_fanWakeMutex) by
     // every Apply/Reset/state change that wakes its fan worker. It resets the
     // curve hysteresis and is the stall detector's command identity, so

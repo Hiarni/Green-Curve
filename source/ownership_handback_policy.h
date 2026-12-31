@@ -77,6 +77,9 @@ enum OwnershipHandbackVerdict : gc_u32 {
     OWNERSHIP_HANDBACK_DISCARD_UNPROVEN = 3,
     // Every allowed attempt died inside the handback: do not loop.
     OWNERSHIP_HANDBACK_GIVE_UP_PREVIOUS_ATTEMPT_DIED = 4,
+    // The record exists but could not be read this time. It proves nothing, so
+    // nothing is written, and it is kept for a later look.
+    OWNERSHIP_HANDBACK_HOLD_UNREADABLE = 5,
 };
 
 struct OwnershipHandbackInputs {
@@ -86,6 +89,8 @@ struct OwnershipHandbackInputs {
     bool sameBoot;
     // Attempts that started and never returned (the marker's count).
     unsigned int previousAttempts;
+    // A failed read (disk, memory), as opposed to content that is not a marker.
+    bool markerUnreadable;
 };
 
 struct OwnershipHandbackPlan {
@@ -105,6 +110,10 @@ static inline OwnershipHandbackPlan ownership_handback_plan(
     plan.verdict = OWNERSHIP_HANDBACK_NO_MARKER;
     plan.scope = OWNERSHIP_HANDBACK_SCOPE_NONE;
     if (!in.markerPresent) return plan;
+    if (in.markerUnreadable) {
+        plan.verdict = OWNERSHIP_HANDBACK_HOLD_UNREADABLE;
+        return plan;
+    }
     plan.deleteMarker = true;
     if (!in.markerValid || !in.currentBootKnown) {
         plan.verdict = OWNERSHIP_HANDBACK_DISCARD_UNPROVEN;
@@ -196,6 +205,7 @@ static inline const char* ownership_handback_verdict_name(
         case OWNERSHIP_HANDBACK_DISCARD_UNPROVEN: return "discard-unproven";
         case OWNERSHIP_HANDBACK_GIVE_UP_PREVIOUS_ATTEMPT_DIED:
             return "give-up-previous-attempt-died";
+        case OWNERSHIP_HANDBACK_HOLD_UNREADABLE: return "hold-unreadable";
     }
     return "unknown";
 }

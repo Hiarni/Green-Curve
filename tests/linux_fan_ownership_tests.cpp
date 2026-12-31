@@ -20,7 +20,8 @@
 namespace linux_fan_ownership_fixture {
 // The daemon's per-GPU state, passed explicitly like the daemon does.
 static LinuxGpuController fixture;
-static bool removed, storeFails, autoFails, lockedOut;
+static bool removed, storeFails, autoFails, emergencyFails, lockedOut;
+static int loadResult = 1;
 static int writtenAdapter, stores, writes, autoWrites, emergencyPercent;
 static LinuxFanOwnershipMarker saved;
 static void dlog(const char*, ...) {}
@@ -31,7 +32,8 @@ static bool linux_read_boot_id(char* out, size_t size) {
     gc_strlcpy(out, size, "fixture-boot"); return true;
 }
 static int linux_fan_ownership_marker_load(const char*, LinuxFanOwnershipMarker* out, char*, size_t) {
-    *out = saved; return 1;
+    if (loadResult == 1) *out = saved;
+    return loadResult;
 }
 static bool linux_fan_ownership_marker_store(const char*, const LinuxFanOwnershipMarker* value, char*, size_t) {
     ++stores;
@@ -77,7 +79,7 @@ static bool linux_backend_set_curve_fan_percent(LinuxGpuState* gpu, unsigned int
     ++writes;
     emergencyPercent = (int)percent;
     writtenAdapter = (int)gpu->selectedAdapterIndex;
-    return true;
+    return !emergencyFails;
 }
 #define GC_DAEMON_FAN_MARKER_FILE "fixture-marker"
 #define GC_DAEMON_GUARD_FILE "fixture-guard"
@@ -115,6 +117,11 @@ static void initialize(unsigned int count = 2) {
     fixture.fanOwnershipHandbackPending = false;
     fixture.fanOwnershipHandbackDeferred = false;
     fixture.fanOwnershipRecord = {};
+    fixture.fanUnreturned = FAN_UNRETURNED_NONE;
+    fixture.fanUnreturnedCounted = false;
+    fixture.fanUnreturnedFailures = 0;
+    emergencyFails = false;
+    loadResult = 1;
     removed = storeFails = autoFails = lockedOut = fixture.stateUncertain = false;
     stores = writes = autoWrites = emergencyPercent = 0;
     writtenAdapter = -1;
@@ -419,6 +426,58 @@ static int run() {
         if (!linux_gpu_generation_rebind(&known, previous, many, &generation) || generation <= before)
             return 15287;
     }
+
+    // 15376: neither auto nor 100% taken. Every later try writes only the
+    // owned card, is counted once in the marker, and ends with the fan.
+    initialize();
+    autoFails = emergencyFails = true;
+    daemon_fan_ownership_handback_at_start(fixture);
+    if (fixture.fanUnreturned != FAN_UNRETURNED_UNCOOLED || saved.handbackAttempts || removed) return 15376;
+    writes = stores = 0;
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_FAILED ||
+        daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_FAILED ||
+        writes != 4 || stores != 1 || saved.handbackAttempts != 1) return 15376;
+    fixture.gpu.selectedAdapterIndex = 0;
+    fixture.gpu.selectedGpu = fixture.gpu.adapters[0];
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_WAITING || writes != 4) return 15376;
+    fixture.gpu.selectedAdapterIndex = 1;
+    fixture.gpu.selectedGpu = fixture.gpu.adapters[1];
+    autoFails = false;
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_RETURNED || writtenAdapter != 1 || !removed ||
+        fixture.fanUnreturned != FAN_UNRETURNED_NONE || fixture.fanOwnershipMarkerCommitted) return 15376;
+    // 15377: 100% holds instead: cooled, still ours, and no longer counted. An
+    // attempt that died before this process keeps counting.
+    initialize();
+    saved.handbackAttempts = 1;
+    autoFails = emergencyFails = true;
+    daemon_fan_ownership_handback_at_start(fixture);
+    if (saved.handbackAttempts != 1) return 15377;
+    daemon_fan_unreturned_try(fixture);
+    if (saved.handbackAttempts != 2) return 15377;
+    emergencyFails = false;
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_AT_MAXIMUM || removed ||
+        saved.handbackAttempts != 1 || fixture.fanUnreturned != FAN_UNRETURNED_AT_MAXIMUM ||
+        !fixture.fanOwnershipMarkerCommitted) return 15377;
+    // 15378: a try that cannot be recorded is not made, but asked for again.
+    initialize();
+    storeFails = true;
+    daemon_fan_ownership_handback_at_start(fixture);
+    if (writes || !lockedOut || fixture.fanUnreturned != FAN_UNRETURNED_UNCOOLED ||
+        daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_WAITING || writes) return 15378;
+    storeFails = false;
+    if (daemon_fan_unreturned_try(fixture) != LINUX_FAN_RETRY_RETURNED || writes != 1 || !removed) return 15378;
+    // 15379: a record that could not be read is no proof, but it is kept, and
+    // Reset may return the fan. One that is not a marker is still discarded.
+    initialize(1);
+    loadResult = LINUX_FAN_OWNERSHIP_MARKER_UNREADABLE;
+    daemon_fan_ownership_handback_at_start(fixture);
+    if (writes || stores || removed || !lockedOut || !fixture.fanOwnershipMarkerCommitted ||
+        !fixture.fanOwnershipHandbackPending ||
+        !daemon_fan_ownership_allows_selected_write(fixture, error, sizeof(error), true)) return 15379;
+    initialize(1);
+    loadResult = -1;
+    daemon_fan_ownership_handback_at_start(fixture);
+    if (writes || !removed || lockedOut) return 15379;
 
     // 15288: a write that did not happen leaves the ownership of before it:
     // none, or the inherited marker still waiting for its handback.

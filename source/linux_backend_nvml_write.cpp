@@ -78,12 +78,13 @@ static bool nvml_set_fan(LinuxGpuState* g, int fanMode, bool fanAuto, int fanPer
             fanOk = fanOk && a->getFanControlPolicy &&
                     a->getFanControlPolicy(g->nvmlDevice, f, &policy) == NVML_SUCCESS &&
                     policy == NVML_FAN_POLICY_TEMPERATURE_CONTINOUS_SW;
-            if (!fanOk) lb_log("fan: auto restore failed for fan %u\n", f);
+            if (!fanOk && !g->fanAutoFailureLogged) lb_log("fan: auto restore failed for fan %u\n", f);
             ok &= fanOk;
         }
+        g->fanAutoFailureLogged = !ok;
         // Handing the fan back ends the manual episode: the next manual duty is
         // a transition again and must be logged.
-        g->fanWriteLogged = false;
+        if (ok) g->fanWriteLogged = false;
         return ok;
     }
     // Fixed (and the initial set for curve mode; the daemon reasserts curve).
@@ -91,6 +92,8 @@ static bool nvml_set_fan(LinuxGpuState* g, int fanMode, bool fanAuto, int fanPer
     int requestedPercent = fanPercent;
     int effectivePercent = fan_manual_effective_percent(
         requestedPercent, g->fanMinPct, g->fanMaxPct, g->fanRangeKnown);
+    const bool sameFailure = g->fanWriteLogged && !g->lastLoggedFanOk &&
+        g->lastLoggedFanPercent == effectivePercent;
     for (unsigned int f = 0; f < numFans; f++) {
         // Mirror the Windows order: take manual policy first, then set the
         // duty.  nvmlDeviceSetFanSpeed_v2 flips the policy by itself on current
@@ -98,7 +101,7 @@ static bool nvml_set_fan(LinuxGpuState* g, int fanMode, bool fanAuto, int fanPer
         // attributable when it does not.
         if (a->setFanControlPolicy) {
             nvmlReturn_t pr = a->setFanControlPolicy(g->nvmlDevice, f, NVML_FAN_POLICY_MANUAL);
-            if (pr != NVML_SUCCESS)
+            if (pr != NVML_SUCCESS && !sameFailure)
                 lb_log("fan: manual policy write failed for fan %u (nvml=%d); "
                        "relying on the speed write to switch policy\n", f, (int)pr);
         }
@@ -117,7 +120,7 @@ static bool nvml_set_fan(LinuxGpuState* g, int fanMode, bool fanAuto, int fanPer
             fanOk = fan_manual_write_confirmed(effectivePercent,
                 measured < 0 ? 0 : measured, intended, intendedKnown);
         }
-        if (!fanOk) {
+        if (!fanOk && !sameFailure) {
             lb_log("fan: fixed write/readback failed for fan %u "
                    "(set=%d nvml=%d intent=%s%d measured=%d)\n",
                    f, effectivePercent, (int)sr,

@@ -341,6 +341,8 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
 // Otherwise `systemctl stop` strands the fan at the last written percentage.
 // Call only after the fan worker is joined, so the two cannot race.
 static void daemon_release_fan_to_driver(LinuxGpuController& ctl) {
+    // A stop is no death inside the driver.
+    if (ctl.fanUnreturnedCounted) daemon_fan_unreturned_end(ctl, ctl.fanUnreturned, "daemon stop");
     const bool activeManual = ctl.hasActiveDesired &&
         daemon_desired_takes_manual_fan(&ctl.activeDesired);
     if (!ctl.gpuReady || (!activeManual &&
