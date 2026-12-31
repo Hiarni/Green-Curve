@@ -594,7 +594,7 @@ static bool main_layout_grow_window_for_content(
         desiredClientWidth, desiredClientHeight,
         preferredOuter.cx, preferredOuter.cy,
         work.right - work.left, work.bottom - work.top,
-        target.left, target.top, target.right - target.left, target.bottom - target.top,
+        (int)target.left, (int)target.top, target.right - target.left, target.bottom - target.top,
         changed ? 1 : 0);
     if (changed) {
         SetWindowPos(hwnd, nullptr, target.left, target.top,
@@ -638,7 +638,7 @@ static bool main_layout_set_scroll(HWND hwnd, int x, int y) {
     s_mainLayoutScrollX = x;
     s_mainLayoutScrollY = y;
     debug_log("main layout scroll: from=%d,%d to=%d,%d viewport=%dx%d content=%dx%d\n",
-        oldX, oldY, x, y, client.right, client.bottom,
+        oldX, oldY, x, y, (int)client.right, (int)client.bottom,
         s_mainLayoutPlan.contentWidth, s_mainLayoutPlan.contentHeight);
     SCROLLINFO horizontal = {};
     horizontal.cbSize = sizeof(horizontal);

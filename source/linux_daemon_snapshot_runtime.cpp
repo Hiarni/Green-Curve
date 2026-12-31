@@ -228,7 +228,9 @@ static void populate_snapshot(LinuxGpuController& ctl, ServiceSnapshot* s, Contr
     for (unsigned int i = 0; i < hardware.fanCount; ++i)
         if (!hardware.fanTargetKnown[i]) allFanTargetsKnown = false;
     control->fanTargetReadbackValid = allFanTargetsKnown;
-    control->fanCurrentPercent = s->fanCount > 0 ? (int)s->fanPercent[0] : 0;
+    // NVML may report a measured speed above 100 %; the protocol does not.
+    control->fanCurrentPercent = s->fanCount > 0
+        ? (int)(s->fanPercent[0] > 100u ? 100u : s->fanPercent[0]) : 0;
     control->fanCurrentTemperatureC = s->gpuTemperatureValid
         ? s->gpuTemperatureC : 0;
     if (intentOwnsSelectedFan) {

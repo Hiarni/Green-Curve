@@ -590,7 +590,7 @@ static bool service_captured_identity_passes_session_rule(
                                 sizeof(lifecycleUserToken));
         gc_log_u64_token(lifecycleIdentity->authenticationId,
                          lifecycleAuthToken, sizeof(lifecycleAuthToken));
-        debug_log("service auth: accepted settings-free lifecycle handoff before active-session gating session=%lu user=%s auth=%llu\n",
+        debug_log("service auth: accepted settings-free lifecycle handoff before active-session gating session=%lu user=%s auth=%s\n",
             (unsigned long)callerSessionId,
             lifecycleUserToken,
             lifecycleAuthToken);

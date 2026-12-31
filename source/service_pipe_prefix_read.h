@@ -180,13 +180,11 @@ static bool service_pipe_drain_inbound_message(HANDLE pipe, DWORD timeoutMs,
             // anything that arrives later is discarded at disconnect.
             return true;
         }
-        ULONGLONG nowMs = GetTickCount64();
-        DWORD remainingMs;
-        if (service_ipc_time_at_or_after(startMs + timeoutMs, nowMs)) {
-            remainingMs = 1;
-        } else {
-            remainingMs = timeoutMs - (DWORD)(nowMs - startMs);
-            if (remainingMs == 0) remainingMs = 1;
+        const DWORD remainingMs = service_ipc_remaining_ms(startMs, timeoutMs, GetTickCount64());
+        if (remainingMs == 0) {
+            gc_pipe_prefix_internal::set_prefix_err(err, errSize,
+                "Timed out draining an oversized or stalled service message");
+            return false;
         }
 
         OVERLAPPED ov = {};

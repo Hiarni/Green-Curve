@@ -408,6 +408,12 @@ static inline ServiceLifecycleDecision service_lifecycle_reduce(
                 state->suspendArmed = false;
                 if (state->driverPending) {
                     decision.coalesced = true; // confirmed recovery dominates
+                    // A write that is already running may have been undone by
+                    // the sleep, so its settings are restored once more.
+                    if (state->driverWriteIssued) {
+                        state->standbyPending = true;
+                        state->standbyWriteIssued = false;
+                    }
                 } else {
                     state->standbyPending = true;
                     state->standbyWriteIssued = false;
@@ -487,6 +493,7 @@ static inline ServiceLifecycleDecision service_lifecycle_reduce(
                 event->driverProofReady && event->controlledRecoveryValidated &&
                 !state->lockedOut) {
                 state->driverWriteIssued = true;
+                state->standbyPending = false;  // this write comes after that wake
                 decision.authorizeDriverWrite = true;
                 decision.trigger = SERVICE_LIFECYCLE_TRIGGER_DRIVER_RECOVERY;
             }

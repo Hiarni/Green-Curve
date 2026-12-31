@@ -33,19 +33,6 @@
 
 namespace {
 
-// The one netapi32 call used here is taken by GetProcAddress so no link line
-// changes; these are the four items otherwise pulled in from lm.h (which is
-// not included to keep this translation unit lean).
-typedef DWORD NET_API_STATUS_LOCAL;
-constexpr NET_API_STATUS_LOCAL kNetErrSuccess = 0;             // NERR_Success
-constexpr DWORD kNetMaxPreferredLength = (DWORD)-1;            // MAX_PREFERRED_LENGTH
-struct GcLocalGroupMembersInfo0 {                              // LOCALGROUP_MEMBERS_INFO_0
-    PSID lgrmi0_sid;
-};
-typedef DWORD (WINAPI* NetLocalGroupGetMembersFn)(LPCWSTR, LPCWSTR, DWORD, LPBYTE*,
-                                                  DWORD, LPDWORD, LPDWORD, PDWORD_PTR);
-typedef NET_API_STATUS_LOCAL (WINAPI* NetApiBufferFreeFn)(LPVOID);
-
 // Substitution-capable rights; see GcPathComponentFacts.  DELETE renames the
 // component away and plants a replacement; FILE_DELETE_CHILD removes a child
 // regardless of the child's own DACL; WRITE_DAC/WRITE_OWNER re-ACL the
@@ -90,13 +77,11 @@ bool sid_is_owner_placeholder(PSID sid) {
     return false;
 }
 
-// Accounts that are trusted with the machine: SYSTEM, BUILTIN\Administrators,
-// TrustedInstaller, and every direct member of the local Administrators group
-// (a member can take ownership of anything anyway, so an owner or ACE grant
-// held by one is not an escalation path).  Nested domain membership is not
-// resolved; such an owner classifies untrusted, which errs toward warning.
+// Who is trusted with the machine: SYSTEM, BUILTIN\Administrators and
+// TrustedInstaller.  Not the personal account of an administrator: a right given
+// to that account also belongs to every program it runs without elevation.
 struct GcAdminTrustSet {
-    BYTE sids[32][SECURITY_MAX_SID_SIZE];
+    BYTE sids[3][SECURITY_MAX_SID_SIZE];
     int count;
 
     bool add(PSID sid) {
@@ -116,45 +101,6 @@ struct GcAdminTrustSet {
     }
 };
 
-void admin_trust_add_local_administrators(GcAdminTrustSet* trust) {
-    BYTE admins[SECURITY_MAX_SID_SIZE] = {};
-    if (!build_well_known_sid(WinBuiltinAdministratorsSid, admins, sizeof(admins))) return;
-
-    // NetLocalGroupGetMembers wants the group NAME, and the built-in group
-    // names are localized ("Administratoren" on German Windows); resolve it
-    // from the SID first.
-    WCHAR account[256] = {};
-    WCHAR domain[256] = {};
-    DWORD accountLength = GC_PATH_ARRAY_COUNT(account);
-    DWORD domainLength = GC_PATH_ARRAY_COUNT(domain);
-    SID_NAME_USE use = SidTypeUnknown;
-    if (!LookupAccountSidW(nullptr, admins, account, &accountLength,
-                           domain, &domainLength, &use)) return;
-
-    HMODULE netapi = LoadLibraryExW(L"netapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!netapi) return;
-    auto getMembers = (NetLocalGroupGetMembersFn)GetProcAddress(netapi, "NetLocalGroupGetMembers");
-    auto bufferFree = (NetApiBufferFreeFn)GetProcAddress(netapi, "NetApiBufferFree");
-    if (!getMembers || !bufferFree) {
-        FreeLibrary(netapi);
-        return;
-    }
-    LPBYTE buffer = nullptr;
-    DWORD entriesRead = 0;
-    DWORD totalEntries = 0;
-    DWORD_PTR resume = 0;
-    NET_API_STATUS_LOCAL status = getMembers(nullptr, account, 0, &buffer,
-                                             kNetMaxPreferredLength, &entriesRead,
-                                             &totalEntries, &resume);
-    if (status == kNetErrSuccess && buffer) {
-        for (DWORD i = 0; i < entriesRead; i++) {
-            trust->add(((GcLocalGroupMembersInfo0*)buffer)[i].lgrmi0_sid);
-        }
-    }
-    if (buffer) bufferFree(buffer);
-    FreeLibrary(netapi);
-}
-
 void admin_trust_build(GcAdminTrustSet* trust) {
     trust->count = 0;
     BYTE systemSid[SECURITY_MAX_SID_SIZE] = {};
@@ -170,26 +116,6 @@ void admin_trust_build(GcAdminTrustSet* trust) {
         trust->add(trustedInstaller);
         LocalFree(trustedInstaller);
     }
-    admin_trust_add_local_administrators(trust);
-}
-
-// The trust set costs a LoadLibrary plus a NetLocalGroupGetMembers round trip
-// (SAM, and a domain controller for domain members of the local group), which
-// is far too expensive to repeat: setup reclassifies on every keystroke in the
-// folder page.  Build it once per process.  Administrators-group membership
-// changing mid-process is not a case worth re-querying for - and a stale set
-// only ever mis-trusts an account that was an administrator moments ago.
-INIT_ONCE g_adminTrustOnce = INIT_ONCE_STATIC_INIT;
-GcAdminTrustSet g_adminTrust = {};
-
-BOOL CALLBACK admin_trust_init_once(PINIT_ONCE, PVOID, PVOID*) {
-    admin_trust_build(&g_adminTrust);
-    return TRUE;
-}
-
-const GcAdminTrustSet& admin_trust_shared() {
-    InitOnceExecuteOnce(&g_adminTrustOnce, admin_trust_init_once, nullptr, nullptr);
-    return g_adminTrust;
 }
 
 // Scan one component's DACL.  `isRoot` relaxes a bare DELETE grant and is only
@@ -412,7 +338,8 @@ void classify_path_protection(const wchar_t* path, GcPathProtectionReport* out,
         out->facts.volume.has_persistent_acls = (fsFlags & FILE_PERSISTENT_ACLS) != 0;
     }
 
-    const GcAdminTrustSet& trust = admin_trust_shared();
+    GcAdminTrustSet trust;
+    admin_trust_build(&trust);
 
     // components[0] is the FILESYSTEM root, which for a local path is always
     // the drive root ("D:\").  Deliberately NOT GetVolumePathNameW's answer:
@@ -425,6 +352,16 @@ void classify_path_protection(const wchar_t* path, GcPathProtectionReport* out,
     if (!(full[0] && full[1] == L':' && (full[2] == L'\\' || full[2] == L'/'))) {
         // Not a drive-rooted local path (device namespace, a bare "X:" that
         // GetFullPathNameW did not expand): unproven rather than guessed at.
+        out->facts.chain_complete = false;
+        gc_path_protection_classify(&out->facts, &out->verdict);
+        return;
+    }
+    // A letter that stands for a folder (SUBST, or a machine-wide device name)
+    // hides the folders above it, so nothing about them can be proven.
+    const WCHAR driveName[3] = { full[0], L':', 0 };
+    WCHAR device[GC_PATH_CHAIN_MAX_PATH_CHARS] = {};
+    if (!QueryDosDeviceW(driveName, device, GC_PATH_CHAIN_MAX_PATH_CHARS) ||
+        wcsncmp(device, L"\\??\\", 4) == 0) {
         out->facts.chain_complete = false;
         gc_path_protection_classify(&out->facts, &out->verdict);
         return;

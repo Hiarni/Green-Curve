@@ -81,7 +81,7 @@ switch (request->command) {
             StringCchCopyA(response->message, ARRAY_COUNT(response->message),
                 "Apply request is missing a valid typed origin");
             debug_log("service APPLY rejected: invalid origin=%u source=%s\n",
-                request->applyOrigin,
+                (unsigned int)request->applyOrigin,
                 request->source[0] ? request->source : "<none>");
             break;
         }

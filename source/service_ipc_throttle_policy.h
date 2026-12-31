@@ -74,6 +74,14 @@ inline bool service_ipc_time_at_or_after(unsigned long long a,
     return (long long)(a - b) >= 0;
 }
 
+// What is left of a wait that began at `startMs`; 0 once it is over.
+inline unsigned long service_ipc_remaining_ms(unsigned long long startMs,
+    unsigned long timeoutMs, unsigned long long nowMs) {
+    if (!service_ipc_time_at_or_after(nowMs, startMs)) return timeoutMs;
+    const unsigned long long passed = nowMs - startMs;
+    return passed >= timeoutMs ? 0ul : timeoutMs - (unsigned long)passed;
+}
+
 // ---------------------------------------------------------------------------
 // Throttle identity: stable logon identity, deliberately NOT a bare PID or
 // bare session number. user SID + authentication LUID + session id. A fresh

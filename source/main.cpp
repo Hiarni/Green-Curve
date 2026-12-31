@@ -417,7 +417,7 @@ static bool curve_targets_match_request(const DesiredSettings* desired, const bo
 static void apply_system_titlebar_theme(HWND hwnd);
 static void show_license_dialog(HWND parent);
 static void layout_bottom_buttons(HWND hParent);
-static void debug_log(const char* fmt, ...);
+[[gnu::format(printf, 1, 2)]] static void debug_log(const char* fmt, ...);
 static void debug_log_session_marker(const char* phase, const char* kind, const char* extra = nullptr);
 static void close_debug_log_file();
 static void debug_log_set_route_path(const char* path, HANDLE userToken = nullptr);

@@ -6626,9 +6626,8 @@ static int run_all_tests(int argc, char** argv) {
     // Path-protection walker (service_path_chain.cpp): the FACT extraction is
     // asserted against real DACLs the test synthesizes, because the pure
     // matrix below already pins how those facts map to verdicts.  Verdicts on
-    // temp trees are deliberately NOT asserted: the owning user's trust (an
-    // admin's profile chain is admin-owned) would make them depend on the
-    // elevation of whoever runs the test.  A genuinely admin-protected chain
+    // temp trees are deliberately NOT asserted: the owner of a new folder
+    // depends on the elevation of whoever runs the test.  A genuinely admin-protected chain
     // cannot be synthesized unelevated (setting an Administrators owner needs
     // SeRestore), so the positive case probes %ProgramFiles% read-only further
     // down instead.  The root-DELETE nuance in scan_dacl_for_danger is not
@@ -6782,6 +6781,45 @@ static int run_all_tests(int argc, char** argv) {
         last = report.facts.component_count - 1;
         if (report.facts.components[last].non_admin_danger) return cleanupAnd(5515);
         if (!report.facts.components[last].non_admin_create_danger) return cleanupAnd(5516);
+
+        // A right given to one personal account counts, administrator or not:
+        // every program that account runs without elevation has it too.
+        {
+            HANDLE token = nullptr;
+            BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE] = {};
+            DWORD used = 0;
+            AclStorage storage = {};
+            ACL* acl = (ACL*)storage.bytes;
+            BYTE admins[SECURITY_MAX_SID_SIZE] = {};
+            DWORD adminsSize = sizeof(admins);
+            const bool built = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) &&
+                GetTokenInformation(token, TokenUser, user, sizeof(user), &used) &&
+                CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, admins, &adminsSize) &&
+                InitializeAcl(acl, sizeof(storage.bytes), ACL_REVISION) &&
+                AddAccessAllowedAceEx(acl, ACL_REVISION, 0, FILE_ALL_ACCESS, admins) &&
+                AddAccessAllowedAceEx(acl, ACL_REVISION, 0, FILE_ALL_ACCESS, ((TOKEN_USER*)user)->User.Sid) &&
+                SetNamedSecurityInfoW(mid, SE_FILE_OBJECT,
+                    DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                    nullptr, nullptr, acl, nullptr) == ERROR_SUCCESS;
+            if (token) CloseHandle(token);
+            if (!built) return cleanupAnd(15212);
+            const bool systemAccount = IsWellKnownSid(((TOKEN_USER*)user)->User.Sid, WinLocalSystemSid) != FALSE;
+            classify_path_protection(mid, &report);
+            last = report.facts.component_count - 1;
+            if (!systemAccount && !report.facts.components[last].non_admin_danger) return cleanupAnd(15213);
+        }
+        // A letter that stands for a folder hides what lies above that folder.
+        for (wchar_t letter = L'Z'; letter >= L'D'; --letter) {
+            const wchar_t drive[3] = { letter, L':', 0 };
+            wchar_t existing[64] = {};
+            if (QueryDosDeviceW(drive, existing, 64) || GetLastError() != ERROR_FILE_NOT_FOUND) continue;
+            if (!DefineDosDeviceW(0, drive, base)) return cleanupAnd(15214);
+            const wchar_t under[8] = { letter, L':', L'\\', L'm', L'i', L'd', 0 };
+            classify_path_protection(under, &report);
+            const bool removed = DefineDosDeviceW(DDD_REMOVE_DEFINITION, drive, nullptr) != FALSE;
+            if (report.facts.chain_complete || report.verdict.chain_protected || !removed) return cleanupAnd(15215);
+            break;
+        }
 
         // Back to the inherit-only shape for the tail assertions below.
         if (!applyTestDacl(mid, INHERIT_ONLY_ACE | OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE, DELETE))
@@ -7093,6 +7131,11 @@ static int run_all_tests(int argc, char** argv) {
         if (p.reason != GC_PATH_RISK_COMPONENT_USER_WRITABLE) return 5579;
         if (p.first_unsafe_component != 1) return 5580;
         if (!gc_path_protection_wants_remedy(&p)) return 5581;
+        // icacls would change the folder behind a link, not the link.
+        facts.components[1].is_reparse = true;
+        gc_path_protection_classify(&facts, &p);
+        if (p.reason != GC_PATH_RISK_COMPONENT_REPARSE || gc_path_protection_wants_remedy(&p)) return 15211;
+        facts.components[1].is_reparse = false;
 
         // The same grant on the LEAF is neutralized by the install's DACL
         // replacement in preflight mode: still protected.
@@ -7243,6 +7286,13 @@ static int run_all_tests(int argc, char** argv) {
                 if (strstr(spelling, "/grant") > setowner) return 5616;
                 if (strstr(lastIcacls, "/grant") != nullptr) return 5617;
             }
+            // Rights set on the folder itself go first; a new folder has none
+            // and a drive root has nothing to be reset to.
+            const char* reset = strstr(existing, " /reset; icacls ");
+            char root[1024] = {};
+            if (!reset || reset > strstr(existing, "/inheritance:r") || strstr(create, "/reset") ||
+                !gc_path_protection_format_remedy("D:\\", false, root, sizeof(root)) ||
+                strstr(root, "/reset")) return 15207;
             // The create spelling makes the folder first, in a separate
             // command; the existing-folder spelling never does.
             if (strstr(create, "mkdir") == nullptr) return 5618;
@@ -8190,6 +8240,30 @@ static int run_all_tests(int argc, char** argv) {
         event.controlledRecoveryValidated = 1;
         decision = service_lifecycle_reduce(&driverFailure, &event);
         if (decision.wakeWorker || decision.authorizeDriverWrite) return 594;
+
+        // A sleep that begins and ends while the recovery write runs may undo
+        // it, so the settings are restored once more; an earlier one is not.
+        for (int duringWrite = 0; duringWrite < 2; ++duringWrite) {
+            ServiceLifecycleState slept = {};
+            auto send = [&](ServiceLifecycleEventType type) {
+                ServiceLifecycleEvent e = {};
+                e.type = type;
+                e.driverProofReady = 1;
+                e.controlledRecoveryValidated = 1;
+                e.success = 1;
+                e.writeAttempted = 1;
+                return service_lifecycle_reduce(&slept, &e);
+            };
+            send(SERVICE_LIFECYCLE_EVENT_DRIVER_RECOVERY);
+            if (duringWrite) send(SERVICE_LIFECYCLE_EVENT_DRIVER_WRITE_STARTED);
+            send(SERVICE_LIFECYCLE_EVENT_SUSPEND);
+            send(SERVICE_LIFECYCLE_EVENT_RESUME);
+            if (!duringWrite) send(SERVICE_LIFECYCLE_EVENT_DRIVER_WRITE_STARTED);
+            send(SERVICE_LIFECYCLE_EVENT_DRIVER_WRITE_FINISHED);
+            if ((slept.standbyPending != 0) != (duringWrite == 1)) return 15209;
+            if ((send(SERVICE_LIFECYCLE_EVENT_STANDBY_WRITE_STARTED).authorizeStandbyWrite != 0) !=
+                (duringWrite == 1)) return 15210;
+        }
 
         // One full-intent authorization per suspend generation, with no driver
         // proof input. Duplicate resume/write-start notifications coalesce.
@@ -17838,6 +17912,11 @@ static int run_all_tests_final() {
         if (!service_ipc_time_at_or_after(5, 5)) return 4601;
         if (!service_ipc_time_at_or_after(6, 5)) return 4602;
         if (service_ipc_time_at_or_after(5, 6)) return 4603;
+        // A deadline counts down and ends; it never wraps into weeks.
+        if (service_ipc_remaining_ms(1000, 500, 1100) != 400 ||
+            service_ipc_remaining_ms(1000, 500, 1500) != 0 ||
+            service_ipc_remaining_ms(1000, 500, 1600) != 0 ||
+            service_ipc_remaining_ms(1000, 500, 900) != 500) return 15208;
         // Classic tick-counter wrap: 5 is "after" MAX-10 (signed diff +15),
         // and MAX-10 is before 5 (signed diff -15).
         if (!service_ipc_time_at_or_after(5, 0ULL - 10)) return 4604;

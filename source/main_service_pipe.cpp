@@ -257,7 +257,8 @@ static void service_execute_checked_request(ServiceRequest* request,
         StringCchCopyA(response->message, ARRAY_COUNT(response->message),
             "Service request contains invalid protocol fields");
         debug_log("service_pipe_server: rejected v%u request command=%u pid=%u: %s\n",
-            request->version, request->command, request->callerPid, service_request_reject_reason(request));
+            (unsigned int)request->version, (unsigned int)request->command, (unsigned int)request->callerPid,
+            service_request_reject_reason(request));
     } else if (InterlockedExchangeAdd(
             &g_serviceClientRequestsReady, 0) == 0) {
         response->status = SERVICE_STATUS_ERROR;

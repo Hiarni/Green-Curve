@@ -275,7 +275,7 @@ static void populate_control_state_locked(ControlState* state) {
     state->hasFan = true;
     state->fanMode = current_green_curve_fan_intent_mode();
     state->fanFixedPercent = current_green_curve_fan_intent_fixed_percent();
-    state->fanCurrentPercent = current_displayed_fan_percent();
+    state->fanCurrentPercent = clamp_percent(current_displayed_fan_percent());  // NVML may report over 100
     state->fanCurrentTemperatureC = g_app.gpuTemperatureValid ? g_app.gpuTemperatureC : 0;
     copy_fan_curve(&state->fanCurve, current_green_curve_fan_intent_curve());
     ensure_valid_fan_curve_config(&state->fanCurve);
@@ -360,7 +360,7 @@ static void apply_service_snapshot_to_app(const ServiceSnapshot* snapshot,
             snapshot->health.capabilityDomainsPacked ||
         previousMemoryTopology != g_app.gpuCapability.memoryTopology) {
         debug_log("service snapshot capability: packed=0x%04X topology=%s\n",
-            snapshot->health.capabilityDomainsPacked,
+            (unsigned int)snapshot->health.capabilityDomainsPacked,
             gpu_memory_topology_name(g_app.gpuCapability.memoryTopology));
     }
     g_app.loaded = snapshot->loaded;
@@ -862,8 +862,8 @@ static void apply_ready_service_envelope_to_app(
                 "instance=%llu generation=%llu (envelope phase=%u valid=0x%02X is not usable)\n",
                 (unsigned long long)g_syncClientStateIdentity.serviceInstanceId,
                 (unsigned long long)g_syncClientStateIdentity.gpuGeneration,
-                response ? response->state.gpuPhase : 0u,
-                response ? response->state.validSections : 0u);
+                (unsigned int)(response ? response->state.gpuPhase : 0u),
+                (unsigned int)(response ? response->state.validSections : 0u));
         }
         service_client_identity_clear(&g_syncClientStateIdentity);
         return;

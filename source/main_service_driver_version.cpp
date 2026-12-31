@@ -43,17 +43,15 @@ static GcDriverVersionLabel service_loaded_driver_label() {
     return gc_driver_version_label(g_app.nvapiImageVersionMs, g_app.nvapiImageVersionLs);
 }
 
-// Build the on-disk path for nvml.dll.  Prefers the NVSMI copy
-// (%ProgramFiles%\NVIDIA Corporation\NVSMI\nvml.dll) because the driver
-// installer updates both copies in lockstep.  Falls back to system32.
+// The file the running nvml.dll was loaded from.  There can be two copies, and
+// an old one left in the NVSMI folder is not a driver update.
 static bool service_get_nvml_disk_path(WCHAR* out, size_t outCount) {
     if (!out || outCount == 0) return false;
     out[0] = 0;
-    WCHAR systemDir[MAX_PATH] = {};
-    UINT systemLen = GetSystemDirectoryW(systemDir, ARRAY_COUNT(systemDir));
-    if (systemLen == 0 || systemLen >= ARRAY_COUNT(systemDir)) return false;
-    if (FAILED(StringCchPrintfW(out, outCount, L"%ls\\nvml.dll", systemDir))) return false;
-    return true;
+    const DWORD length = GetModuleFileNameW(g_nvml, out, (DWORD)outCount);
+    if (length != 0 && length < outCount) return true;
+    out[0] = 0;
+    return false;
 }
 
 // The System32 NvAPI image the loader would map (nvapi_module_first(), the

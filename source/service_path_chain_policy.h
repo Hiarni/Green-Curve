@@ -183,6 +183,8 @@ struct GcPathProtectionReport {
     GC_PATH_PROTECTION_REMEDY_GRANTS
 #define GC_PATH_PROTECTION_REMEDY_TAIL_PATH \
     " /setowner \"*S-1-5-32-544\""
+#define GC_PATH_PROTECTION_REMEDY_RESET \
+    " /reset; icacls "
 #define GC_PATH_PROTECTION_REMEDY_CREATE_BEFORE_PATH \
     "To fully protect this location, run in an elevated PowerShell: mkdir "
 #define GC_PATH_PROTECTION_REMEDY_CREATE_MID_PATH \
@@ -212,6 +214,10 @@ static inline bool gc_path_protection_format_remedy(const char* component, bool 
         text(GC_PATH_PROTECTION_REMEDY_CREATE_MID_PATH); path();
     } else {
         text(GC_PATH_PROTECTION_REMEDY_BEFORE_PATH); path();
+        // Rights granted on this very folder survive /inheritance:r. A drive
+        // root inherits nothing it could be reset to.
+        const bool driveRoot = strlen(component) <= 3 && component[1] == ':';
+        if (!driveRoot) { text(GC_PATH_PROTECTION_REMEDY_RESET); path(); }
     }
     text(GC_PATH_PROTECTION_REMEDY_AFTER_PATH); path();
     text(GC_PATH_PROTECTION_REMEDY_TAIL_PATH);
@@ -411,7 +417,10 @@ static inline const char* gc_path_protection_extra_note(const GcPathProtection* 
 // advice (it would break the account's own file ownership).
 static inline bool gc_path_protection_wants_remedy(const GcPathProtection* p) {
     return p && p->standard_writable && !p->remote && !p->no_filesystem_permissions &&
-           !p->user_profile;
+           !p->user_profile &&
+           // icacls follows a link and would change the folder behind it.
+           (p->reason == GC_PATH_RISK_COMPONENT_NOT_ADMIN_OWNED ||
+            p->reason == GC_PATH_RISK_COMPONENT_USER_WRITABLE);
 }
 
 // True when the component to remediate does not exist yet, so the caller
