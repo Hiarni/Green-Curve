@@ -260,8 +260,9 @@ static void debug_log_write_line_to_path_locked(const char* text, const GcDebugL
     if (!WriteFile(file, text, (DWORD)strlen(text), &written, nullptr)) {
         debug_log_close_file_locked();
         file = debug_log_acquire_handle_for_path_locked(route);
-        if (file != INVALID_HANDLE_VALUE)
-            WriteFile(file, text, (DWORD)strlen(text), &written, nullptr);
+        if (file == INVALID_HANDLE_VALUE ||
+            !WriteFile(file, text, (DWORD)strlen(text), &written, nullptr))
+            InterlockedIncrement64(&g_debugLogDroppedLines);
     }
 }
 
@@ -467,6 +468,10 @@ static void debug_log_writer_drain() {
         g_debugLogFile != INVALID_HANDLE_VALUE) {
         debug_log_flush_file_locked();
     }
+    // Asked for after the last line, for instance by turning logging off:
+    // nothing else would let go of the file.
+    if (InterlockedExchange(&g_debugLogCloseRequested, 0) != 0)
+        debug_log_close_file_locked();
     LeaveCriticalSection(&g_debugLogFileLock);
 }
 

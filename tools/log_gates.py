@@ -49,6 +49,12 @@ def check_all(ctx, require_text, require_text_in_operation,
     writer_cpp = _p(ctx, "main_debug_log_writer.cpp")
     crash_cpp = _p(ctx, "main_crash_artifacts.cpp")
 
+    ctx.require_order_in_operation(writer_cpp, "static void debug_log_writer_drain(",
+        "while (debug_log_dequeue(", "if (InterlockedExchange(&g_debugLogCloseRequested, 0) != 0)",
+        "a close asked for after the last line is honoured without another line")
+    require_text(writer_cpp, "!WriteFile(file, text, (DWORD)strlen(text), &written, nullptr))\n"
+                 "            InterlockedIncrement64(&g_debugLogDroppedLines);",
+                 "a line lost on the second attempt is counted")
     require_text(writer_cpp, "close_debug_log_file",
                  "debug log file cleanup exists")
     require_text(diagnostics_cpp, "open_debug_log_file_locked",
