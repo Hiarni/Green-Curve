@@ -10,7 +10,7 @@
     followed by regular-font detail. Avoid all-bold bullets where nothing stands out.
   - Under ~400 words per release.  No nested bullets, no paragraphs of prose.
   - From 0.35.0 on: the main points as bullets right below the intro, then every
-    single fix as one row of the folded "<details>" table (area badge, what is
+    single fix as one row of the folded table (area badge, what is
     better now).  The table does not count towards the words.
   - Every release ends with: "### Compatibility notes",
     "### Downloads and verification", then the "**Full changelog:**" compare
