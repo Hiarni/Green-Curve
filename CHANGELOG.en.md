@@ -29,6 +29,230 @@
 
 [Deutsch](CHANGELOG.md) · English
 
+## Unreleased
+
+A thorough review of the whole program: fan, profiles and service behave predictably even when something goes wrong.
+
+- **Fan:** If the driver does not take the fan back, it is tried again until the fan is regulated or runs at 100 %. After a stall, no automatic profile turns the custom curve on again while the service keeps running.
+- **Apply and Reset:** When a change fails, the previous values are restored, and the message says what really applies.
+- **Profiles:** Saving, importing and sharing no longer lose values and tell you when something cannot be stored.
+- **Automatic profiles:** Switching, sign-in and standby no longer overwrite newer input.
+- **Several GPUs:** Settings, limits and fan stay with the GPU they belong to.
+- **Linux:** If the GPU is ready later than the service, the saved settings follow. Packages and setup script recognise each other.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Green-Curve@main/docs/badges/fix-en-197.svg" alt="197 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Changing one fixed fan speed to another no longer reports an error or jumps back |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | The temperature shown stays current with a fixed fan speed |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | The curve hysteresis you set now always applies |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Fixed 0 % stays 0 % instead of becoming 50 % |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | The curve dialog keeps interval, points and emptied fields correctly |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | The curve dialog asks if the curve changed in the meantime |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | A change of one or two percent is written too |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | If a fan refuses its speed, it returns to automatic too |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | When the driver refuses the fan, it is tried again until the fan is safe |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | When one fan refuses full speed, the others still run at 100% |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | A fan that stopped stays with the driver until you apply again yourself |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Reset sets the fan to 100% when the driver does not take it back |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | With two GPUs, an open fan stays tied to its own card, even after a crash |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | Reset on a GPU without a fan works even after the other GPU was removed |
+| <picture><img src="https://img.shields.io/badge/Fan-0EA5E9?style=flat-square" alt="Fan"></picture> | After a fan stall, the 100 % duty also stays during automatic profile switches |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | After switching to another GPU it is no longer treated as removed |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | With two GPUs, settings no longer land on the wrong one after a switch, removal or sign-in |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | With two identical cards the right one is remembered again |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | Apply and Reset work after switching to a card without a fan |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | If the driver starts slowly, the card is fully detected later |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | A Pascal card gets the right clock scale even after a driver error |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | Cards in unusual slots of large machines are fully detected |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | Name and extra clocks never come from the previous card anymore |
+| <picture><img src="https://img.shields.io/badge/GPUs-10B981?style=flat-square" alt="GPUs"></picture> | Reset checks the selected card again after the question |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | Messages name the clock an adopted point really lands at |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | The clock pin hint also names its lower limit |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | Suggested clocks are checked before they are offered |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | A GPU offset stored in the curve is no longer counted twice |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | The point right before the lock can be adjusted automatically again |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | Hints about points that cannot be adjusted give fitting advice |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | An old clock limit is lifted again after a verified curve with a fractional GPU offset |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | A profile without its own curve releases the old curve |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | Removing a lock no longer deletes typed curve points |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | An empty “Exclude first” field is reported instead of using the old number |
+| <picture><img src="https://img.shields.io/badge/Curve-22C55E?style=flat-square" alt="Curve"></picture> | A moved lock no longer keeps its old clock |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | If the service cannot be reached, you are told at once that nothing was changed |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A late sign-in no longer overwrites newer settings |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Service answers are no longer lost when the connection closes |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | After Reset an old SYS or video clock offset no longer comes back |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | The curve correction no longer stops too early |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A clock cap that was kept stays until it may really be lifted |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Reset also restores the curve on older cards without their own offset control |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | If an Apply fails, XBAR, SYS and video clocks return to default too |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A hard clock lock survives memory-only changes and the curve correction |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Small deviations of the power limit are reset too |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Input made while an Apply is running is kept |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A confirmed Apply or Reset is still carried out when you exit |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | An open result window no longer holds up the next Reset |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | If a Reset fails while you exit, you are told |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Enter presses the focused button in a question |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A confirmed reset or apply no longer gets lost silently |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | A refusal no longer reads as a lost connection, and an unknown result is called unknown |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Reset also returns XBAR, MSVDD, SYS and VIDEO for certain |
+| <picture><img src="https://img.shields.io/badge/Apply-F59E0B?style=flat-square" alt="Apply"></picture> | Closing during an operation no longer takes an open question along, and messages appear one after the other |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Save also points out a foreign curve missing from the profile after other edits |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | No false foreign-curve notice with fractional offsets |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A settings file that cannot be read right now is never replaced by an empty one |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | "For all users" shares exactly the stored profile and reports a half-finished step |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The editor shows running values for everything a profile leaves out |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | An out-of-range power limit is no longer saved, so the profile stays loadable |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The start profile stays assigned if the settings are briefly unreadable |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Profiles with a hard clock lock are no longer wrongly refused on Windows |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The search for the closest possible clock respects the card's fixed low range |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A profile switch in the background no longer discards an unsaved draft |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The import names profiles it could not read |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Import and export handle long paths with special characters |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | An unsaved draft is always saved to its own slot |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The import asks for the memory unit of old files when it is unclear |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Exported old profiles contain exactly what the program applies |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A damaged profile file names the real error |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A changed lock on a shared profile is used instead of dropped |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The logon profile is applied even when the settings were locked for a moment |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Sharing again no longer loses the shared profile when something goes wrong |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Clearing and saving say what happens to the shared copy |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | A removed shared profile no longer shows up hours after logon |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | Saving works even when another tool set the power limit outside the allowed range |
+| <picture><img src="https://img.shields.io/badge/Profiles-8B5CF6?style=flat-square" alt="Profiles"></picture> | The note about an older shared copy only appears when something really differs |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Long waits before switching now really end |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Turning it off during a switch still brings the default profile back |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | The tray switch no longer overwrites rules changed elsewhere |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Maximized windows no longer count as fullscreen |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Hotkeys can be reassigned and swapped in the dialog, duplicates are refused |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | An empty profile no longer holds automatic switching |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Disabled rules keep their pattern |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | The dialog can be used with the Tab key |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Switching automation off and on drops a postponed choice |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Returning to the default profile is no longer lost after picking an empty slot |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Esc closes the open list first, not the whole dialog |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | Hotkeys stay off while the dialog is open |
+| <picture><img src="https://img.shields.io/badge/Automation-6366F1?style=flat-square" alt="Automation"></picture> | After a fan stall, an automatic profile switch replaces all other values again |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A second start without admin rights brings up the open window or says why not |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Start at logon works with special characters in the name or path |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A settings file that is briefly locked no longer turns off start at logon |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Starting the program again brings the open window to the front |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Start at logon stays when the settings cannot be read |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | The tray icon returns after an Explorer restart with administrator rights too |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | With a taskbar at the top or left, the window opens where it was |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Windows and fonts fit on monitors with different scaling |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | Dialogs keep their fonts after a scaling change |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | The “already running as administrator” notice follows the dark theme |
+| <picture><img src="https://img.shields.io/badge/Startup-EC4899?style=flat-square" alt="Startup"></picture> | A start profile that is read late no longer overwrites newer input |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service no longer hangs when the driver stalls while reading or stopping |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Apply during a driver recovery no longer ends the service |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | An unreachable file in a user's folder no longer blocks the service |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | If the graphics driver hangs while starting or stopping, the service recovers or still stops |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A stopped service stays stopped, even during a restart |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Standby during fan control no longer restarts the service |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | After a driver update without an active profile the service uses the new driver at once |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Fan readings above 100 % no longer break the display |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Settings return after standby even if the PC slept during a recovery |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A sign-in during a service restart is no longer lost |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A briefly blocked profile file no longer counts as "no profile" |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A driver that hangs at startup is noticed and the service restarts |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | With several sign-ins in a row the newest one counts |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | An unreachable user folder no longer slows down every request |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Automatic restore works again after a card switch, and failures are reported correctly |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A card that came back no longer counts as removed |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | An unreachable user folder no longer slows down every refresh |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | When the service cannot start, the log names the real error |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | `--config` applies to reading and writing, `--apply-config --save-config` stores what was applied |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A briefly unreadable file no longer wipes other profile settings |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A redirected settings folder is reported clearly instead of as success |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Files starting with a UTF-8 mark are read and saved correctly |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Single settings are stored in one step, a crash costs no profiles |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Accented characters in the settings file no longer prevent saving |
+| <picture><img src="https://img.shields.io/badge/Sensors-06B6D4?style=flat-square" alt="Sensors"></picture> | Saved reports contain current sensor values, also after switching GPUs |
+| <picture><img src="https://img.shields.io/badge/Sensors-06B6D4?style=flat-square" alt="Sensors"></picture> | The tray icon also recognizes offsets from the “Advanced” dialog |
+| <picture><img src="https://img.shields.io/badge/Sensors-06B6D4?style=flat-square" alt="Sensors"></picture> | No old clock remains after a failed measurement |
+| <picture><img src="https://img.shields.io/badge/Reports-64748B?style=flat-square" alt="Reports"></picture> | Reports on slow drives no longer hold up the service |
+| <picture><img src="https://img.shields.io/badge/Reports-64748B?style=flat-square" alt="Reports"></picture> | A report to a slow folder no longer holds up other windows |
+| <picture><img src="https://img.shields.io/badge/Reports-64748B?style=flat-square" alt="Reports"></picture> | The self-test rates Pascal and Turing cards correctly |
+| <picture><img src="https://img.shields.io/badge/Log-64748B?style=flat-square" alt="Log"></picture> | A disabled log stays off after a read error |
+| <picture><img src="https://img.shields.io/badge/Log-64748B?style=flat-square" alt="Log"></picture> | A crash no longer writes user folders to the log |
+| <picture><img src="https://img.shields.io/badge/Log-64748B?style=flat-square" alt="Log"></picture> | A crash of the terminal interface leaves a report |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | Unknown switches are reported instead of ignored |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | Umlauts in paths show correctly in the console |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | An empty slot is refused instead of being replaced by another profile |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | Contradictory options and options without effect are refused |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | The GPU offset and excluded curve points no longer delete each other |
+| <picture><img src="https://img.shields.io/badge/Command_line-475569?style=flat-square" alt="Command line"></picture> | “--reset” together with single values also resets the power limit |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Setup gets through even if Windows restarts the service in between |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Setup retries the replacement if the service has just ended |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Start at logon follows a changed install folder |
+| <picture><img src="https://img.shields.io/badge/Setup-D946EF?style=flat-square" alt="Setup"></picture> | Leftover setup folders are removed |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A recovery that became due is caught up after a failed update |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | An update keeps only settings that are really applied, not a clock lock that is merely ticked |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A failed update is reported together with its reason |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Setup checks itself before windows are closed and opens them again afterwards |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A power cut during an update no longer leaves a mixed installation |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Reset follows the administrator's rule for choosing the GPU |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The protected-folder check also recognises mapped drives and admin accounts without elevation |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The command shown for protecting a folder now really fixes the problem |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The logon task is created without a temporary file |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Control characters in foreign profile names never reach the terminal |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | The GPU offset no longer counts twice after a lock is released |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | An Apply with reset is no longer refused because of the old curve |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | If the card is not ready after waking, automatic restore stays active |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A refused Apply no longer deletes the saved settings |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | An open failure on one card is not lost through a second card |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Two windows for different cards no longer disturb each other |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | After a refused Apply the fan stays with its previous owner |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Switching profiles puts the old profile's extra clock offsets back |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | If an Apply fails, the new GPU offset is taken back too |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Cards without clock limits restore the old values after an error |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A swapped card is recognized even after a status check |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A profile without a power limit leaves the card's limit alone |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | After an error, clock offsets are taken back on cards without a clock lock too |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Exactly saved profiles can be edited and saved in the terminal |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | An invalid fan curve is reported instead of silently replaced |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Settings files in UTF-16 format survive saving |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Saving to another file no longer changes the startup profile |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Saving with sudo keeps the file with its user |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Alt keys no longer swallow the next input |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A lock in the terminal no longer deletes captured curve points |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Alt+arrow no longer ends the program |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Settings folders created with sudo belong to the user |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Small and wide windows show all curve points, profiles and notes |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | The generated unit file accepts special characters in paths |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | No false “HARDWARE OVERRIDDEN” with excluded points, a cooler card or an exact power limit |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | The terminal interface shows the value that is really written |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Saving also works below folders you may enter but not list |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | When the driver refuses the fan, the daemon keeps trying until the fan is safe |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | When the GPU was not ready at boot, the startup settings are applied as soon as it is |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A short read error after a crash no longer leaves the fan unnoticed |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | A startup setting that cannot be read is called that instead of “none” |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | When a change fails, the clock limit stays in place until everything is rolled back |
+| <picture><img src="https://img.shields.io/badge/Linux-E5A00D?style=flat-square" alt="Linux"></picture> | Startup settings with their own clock offset are applied even when the GPU is ready late |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | The prebuilt Arch package unpacks the right folder again |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | Package and setup script no longer hide each other, a note tells how to switch |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | “apt purge” removes the settings too, a reinstall sets up the group again |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | An account named with GREENCURVE_USER is used, or none |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | Uninstalling deletes nothing while the service is still running |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | The launcher of the setup script has an icon again |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | Switching from the setup script to the package also names the standby service |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | Update and removal say what really runs and what stays on the card |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | “--service-remove” no longer touches a package installation |
+| <picture><img src="https://img.shields.io/badge/Linux_packages-B45309?style=flat-square" alt="Linux packages"></picture> | An edited or masked service file no longer counts as a foreign installation |
+
+</details>
+
+### Compatibility notes
+
+- Configuration and profiles stay compatible. Update app and service together.
+- Importing a profile that does not name its origin asks for the memory clock unit.
+- **Linux:** `--save-config` with a custom `--config` no longer changes a startup profile; use `--startup-profile N` for that. Do not combine package and setup script: remove the script installation once, the settings stay.
+
 ## 0.35.0
 
 Reliability and security fixes for the background service, setup, the updater and the Linux daemon.
