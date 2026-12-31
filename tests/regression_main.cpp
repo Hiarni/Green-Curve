@@ -751,6 +751,16 @@ static bool gc_remove_protected_temp_dir(const wchar_t* path) {
 }
 
 static int run_installer_move_cleanup_tests() {
+    // Uninstall and folder changes remove exactly the shared list, so a payload
+    // file missing from it would stay behind.
+    const wchar_t* const* owned = nullptr;
+    size_t ownedCount = 0;
+    gc_setup_owned_leaf_names(&owned, &ownedCount);
+    for (const wchar_t* payload : GC_SETUP_PAYLOAD_FILE_NAMES) {
+        bool found = false;
+        for (size_t i = 0; i < ownedCount; ++i) found = found || !wcscmp(owned[i], payload);
+        if (!found) return 15080;
+    }
     if (!gc_install_path_is_parent_or_same(
             L"\\\\?\\Volume{A}\\Old", L"\\\\?\\Volume{A}\\Old\\New")) return 5690;
     if (!gc_install_path_is_parent_or_same(

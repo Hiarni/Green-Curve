@@ -153,9 +153,10 @@ static inline bool gc_service_location_entry_is_ours(const wchar_t* name, size_t
     if (isDirectory) return false;
     if (gc_install_temporary_name(name, length)) return true;
     static const wchar_t* const kOurs[] = {
-        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"LICENSE",
+        L"greencurve.exe", L"greencurve-service.exe", L"README.md", L"README.en.md", L"LICENSE",
         L"greencurve-uninstall.exe", L"uninstall.exe",
         L"greencurve.exe.gcnew", L"greencurve-service.exe.gcnew", L"README.md.gcnew",
+        L"README.en.md.gcnew",
         L"LICENSE.gcnew", L"greencurve-uninstall.exe.gcnew", L"uninstall.exe.gcnew",
         L"greencurve-service.exe.tmp",
         // Written beside the binary by older builds.
