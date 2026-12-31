@@ -39,6 +39,12 @@ def validate_release_note_size(current):
         raise ValueError(f"release notes must not cite internal defect code {code.group(0)}")
 
 
+def _compare_repository(version):
+    """Tags before 0.34.0 exist only in the original project."""
+    inherited = tuple(int(part) for part in version.split(".")) <= (0, 34, 0)
+    return "aufkrawall/green-curve" if inherited else "Hiarni/Green-Curve"
+
+
 def validate_release_notes(version, changelog):
     update_manifest_tools.validate_version(version)
     sections = list(_RELEASE_HEADING.finditer(changelog))
@@ -57,7 +63,7 @@ def validate_release_notes(version, changelog):
         if cat not in ALLOWED_CATEGORIES and cat not in ("Highlights", "Fixes & Hardening"):
             raise ValueError(f"invalid category subheading: '{cat}'. Allowed: {', '.join(sorted(ALLOWED_CATEGORIES))}")
     compare = (f"**Full changelog:** [{previous}...{version}]"
-               f"(https://github.com/Hiarni/Green-Curve/compare/{previous}...{version})")
+               f"(https://github.com/{_compare_repository(version)}/compare/{previous}...{version})")
     if compare not in current:
         raise ValueError("current release notes need the previous-to-current compare link")
     validate_release_note_size(current)
@@ -164,9 +170,12 @@ def self_test():
             "### Fixed\n- **Bugfix.** Detail.\n### Compatibility notes\n"
             "### Downloads and verification\n"
             "**Full changelog:** [0.26.0...0.27.0]"
-            "(https://github.com/Hiarni/Green-Curve/compare/0.26.0...0.27.0)\n"
+            "(https://github.com/aufkrawall/green-curve/compare/0.26.0...0.27.0)\n"
             "## 0.26.0\nEarlier release\n")
     validate_release_notes("0.27.0", good)
+    own = (good.replace("0.27.0", "0.35.0").replace("0.26.0", "0.34.0")
+           .replace("aufkrawall/green-curve", "Hiarni/Green-Curve"))
+    validate_release_notes("0.35.0", own)
     validate_release_notes("0.27.0", good.replace("### New\n- **Feature.** Detail.\n", ""))
     validate_release_notes("0.27.0", good.replace("### New", "### Highlights"))
     for version, notes in (("0.28.0", good),

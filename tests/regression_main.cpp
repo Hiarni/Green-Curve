@@ -936,8 +936,10 @@ static int run_installer_move_cleanup_tests() {
     // Fail-safe: a leaf the payload wrote is kept, a retired one is not
     // "shipped", and an empty shipped list is "unknown" -- the caller refuses
     // to act on unknown and deletes nothing.
-    if (!gc_stale_name_is_shipped(L"greencurve-uninstall.exe", shipped, 5)) return 5718;
-    if (gc_stale_name_is_shipped(L"uninstall.exe", shipped, 5)) return 5719;
+    if (!gc_stale_name_is_shipped(L"greencurve-uninstall.exe", shipped,
+                                  sizeof(shipped) / sizeof(shipped[0]))) return 5718;
+    if (gc_stale_name_is_shipped(L"uninstall.exe", shipped,
+                                 sizeof(shipped) / sizeof(shipped[0]))) return 5719;
     if (!CreateDirectoryW(directory, nullptr)) return 5720;
     wchar_t unknownLeave[MAX_PATH] = {};
     if (FAILED(StringCchPrintfW(unknownLeave, MAX_PATH, L"%ls\\uninstall.exe", directory))) {
