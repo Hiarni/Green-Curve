@@ -321,6 +321,7 @@
 { "not restored, please use Reset", "nicht wiederhergestellt, bitte „Zurücksetzen“ drücken" },
 { "The write test lowers one point by 15 MHz, reads it back and restores everything at once.", "Der Schreibtest senkt einen Punkt um 15 MHz, liest ihn zurück und stellt sofort alles wieder her." },
 { "The curve does not look right, so the write test is not offered. A report helps to add this card.", "Die Kurve passt nicht, deshalb gibt es keinen Schreibtest. Ein Bericht hilft, diese Karte aufzunehmen." },
+{ "Your administrator restricts this PC to shared profiles, so the write test is not offered.", "Auf diesem PC sind nur freigegebene Profile erlaubt, deshalb gibt es hier keinen Schreibtest." },
 { "Another tool has changed this card. Press Reset in the main window first, then the write test can put everything back.", "Ein anderes Programm hat diese Karte verändert. Zuerst im Hauptfenster „Zurücksetzen“ drücken, dann kann der Schreibtest alles wiederherstellen." },
 { "Changes arrive on this card. Green Curve remembers that on this PC.", "Änderungen kommen bei dieser Karte an. Green Curve merkt sich das auf diesem PC." },
 { "Start write test", "Schreibtest starten" },

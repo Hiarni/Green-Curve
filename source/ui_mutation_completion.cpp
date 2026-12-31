@@ -318,7 +318,8 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
         auto_profile_on_manual_write(work.kind == GUI_MUTATION_APPLY &&
             work.profileSource == SERVICE_PROFILE_SOURCE_USER_SLOT ? work.profileSlot : 0);
     const bool notReached = gui_mutation_not_reached(contextCurrent, completion->transportAttempted,
-        completion->success || hasEnvelope, completion->outcomeUnknown || service_client_mutation_may_have_run(completion->sendOutcome));
+        completion->success || hasEnvelope, completion->outcomeUnknown || service_client_mutation_may_have_run(completion->sendOutcome),
+        !completion->success && hasEnvelope && completion->response.status == SERVICE_STATUS_STALE_STATE);
     // Restoring twice does no harm, so an unknown outcome is repeated as well.
     const bool testRestored = gui_new_card_on_write(work, successForUi,
         notReached || completion->outcomeUnknown || completion->success, completion->result);

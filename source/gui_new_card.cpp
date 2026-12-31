@@ -77,11 +77,10 @@ static bool gui_new_card_test_value_stays() {
 }
 
 // The restore waits for a card or a service that may not come back.
-static bool gui_new_card_may_give_up() {
+static bool gui_new_card_may_give_up(bool closing) {
     return g_newCardTest == NEW_CARD_TEST_RESTORING && !g_newCardRestoreSent && !gui_mutation_queue_busy() &&
-        (g_newCardRestoreRepeated || !gui_service_model_ready(&g_app.guiServiceModel)) &&
-        !gui_close_waits_for_card(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning,
-            GetTickCount64() - g_newCardRestoringSince);
+        new_card_give_up(gui_close_waits_for_card(g_app.backgroundServiceInstalled, GetTickCount64() - g_newCardRestoringSince),
+            g_newCardRestoreRepeated, gui_service_model_ready(&g_app.guiServiceModel), closing);
 }
 
 static void gui_new_card_begin_restoring() {
@@ -105,16 +104,17 @@ static void gui_new_card_refresh() {
     const char* texts[5] = { curve, facts.clocks ? "looks right" : "missing",
         facts.powerAndTemperature ? "looks right" : "missing", facts.fans ? fans : "missing", write };
     for (int i = 0; i < 5; ++i) gui_set_window_text_if_changed(d.status[i], texts[i]);
-    const bool foreign = gui_new_card_foreign_settings();
+    const bool foreign = gui_new_card_foreign_settings(), restricted = restricted_to_shared_profiles();
     gui_set_window_text_if_changed(d.note,
         !facts.curvePlausible ? "The curve does not look right, so the write test is not offered. A report helps to add this card."
+        : restricted ? "Your administrator restricts this PC to shared profiles, so the write test is not offered."
         : foreign ? "Another tool has changed this card. Press Reset in the main window first, then the write test can put everything back."
         : g_newCardTest == NEW_CARD_TEST_PASSED ? "Changes arrive on this card. Green Curve remembers that on this PC."
         : "The write test lowers one point by 15 MHz, reads it back and restores everything at once.");
-    gui_set_window_enabled_if_changed(d.start, facts.curvePlausible && !foreign && !gui_new_card_running() &&
+    gui_set_window_enabled_if_changed(d.start, facts.curvePlausible && !foreign && !restricted && !gui_new_card_running() &&
         g_newCardTest != NEW_CARD_TEST_PASSED && gui_service_model_ready(&g_app.guiServiceModel) && !g_app.applyInFlight);
     gui_set_window_enabled_if_changed(d.report, !gui_new_card_running());
-    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running() || gui_new_card_may_give_up());
+    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running() || gui_new_card_may_give_up(true));
     gui_set_window_text_if_changed(d.later, g_newCardTest == NEW_CARD_TEST_NONE || gui_new_card_running() ? "Later" : "Close");
     for (int i = 0; i < 5; ++i) InvalidateRect(GetDlgItem(d.hwnd, NEW_CARD_MARK + i), nullptr, FALSE);
 }
@@ -134,7 +134,7 @@ static void gui_new_card_finish(NewCardWriteTest result) {
 
 static void gui_new_card_start_test() {
     // Behind another write, "before" would be what that write is replacing.
-    if (gui_new_card_running() || g_app.applyInFlight || gui_mutation_queue_busy() ||
+    if (restricted_to_shared_profiles() || gui_new_card_running() || g_app.applyInFlight || gui_mutation_queue_busy() ||
         !gui_service_model_ready(&g_app.guiServiceModel) || gui_new_card_foreign_settings()) return;
     const int point = new_card_test_point(g_app.curve, VF_NUM_POINTS);
     if (point < 0) {
@@ -166,7 +166,7 @@ static bool gui_new_card_send_restore() {
     char status[512] = {};
     bool queued = false;
     const ServiceWayBack back = service_way_back(g_newCardBefore != nullptr, g_newCardBeforeSource, g_newCardBeforeSlot,
-        CONFIG_NUM_SLOTS, g_app.restrictPolicyActive && !g_app.currentUserIsLocalAdmin);
+        CONFIG_NUM_SLOTS, restricted_to_shared_profiles());
     if (back.reset) {
         queued = gui_mutation_queue_reset(status, sizeof(status), GUI_MUTATION_CONTEXT_NEW_CARD_TEST);
     } else {
@@ -184,9 +184,9 @@ static bool gui_new_card_send_restore() {
 }
 
 // The windows must still close when nothing can be restored.
-static bool gui_new_card_blocks_close() {
-    if (gui_new_card_may_give_up()) {
-        debug_log("new card: closing without the restore, the card did not come back in %llu ms\n",
+static bool gui_new_card_blocks_close(bool closing = true) {
+    if (gui_new_card_may_give_up(closing)) {
+        debug_log("new card: the restore is given up, closing=%d after %llu ms\n", closing ? 1 : 0,
             GetTickCount64() - g_newCardRestoringSince);
         gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED);
     }
@@ -197,11 +197,10 @@ static bool gui_new_card_blocks_close() {
 // counts as active.  Otherwise from the timer, for a restore that had to wait.
 static void gui_new_card_try_restore(bool ownWrite) {
     if (g_newCardTest != NEW_CARD_TEST_RESTORING || g_newCardRestoreSent) return;
+    if (!ownWrite && !gui_new_card_blocks_close(g_guiCloseWhenIdle)) return;
     switch (new_card_next(gui_gpu_identity_equal(&g_newCardGpu, &g_app.selectedGpu),
             ownWrite ? gui_mutation_queue_has_pending() : gui_mutation_queue_busy(), gui_service_model_ready(&g_app.guiServiceModel))) {
-        case NEW_CARD_NEXT_WAIT:
-            if (g_guiCloseWhenIdle) (void)gui_new_card_blocks_close();
-            return;
+        case NEW_CARD_NEXT_WAIT: return;
         case NEW_CARD_NEXT_RESTORE:
             g_newCardRestoreSent = gui_new_card_send_restore();
             if (!g_newCardRestoreSent) gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED);

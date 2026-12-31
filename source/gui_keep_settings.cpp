@@ -66,7 +66,7 @@ static void gui_keep_settings_close(const char* why) {
 static std::unique_ptr<DesiredSettings> gui_keep_settings_way_back(ServiceProfileSource* source, int* slot) {
     g_app.loadedSharedSlot = 0;  // it named the settings that are taken back
     const ServiceWayBack back = service_way_back(g_keepSettingsBefore != nullptr, g_keepSettingsBeforeSource,
-        g_keepSettingsBeforeSlot, CONFIG_NUM_SLOTS, g_app.restrictPolicyActive && !g_app.currentUserIsLocalAdmin);
+        g_keepSettingsBeforeSlot, CONFIG_NUM_SLOTS, restricted_to_shared_profiles());
     *source = back.source;
     *slot = back.slot;
     if (back.reset) return nullptr;
@@ -102,7 +102,7 @@ static bool gui_keep_settings_newer_active() {
 // The program was told to close, and what should go back cannot any more.
 static bool gui_keep_settings_close_waited() {
     return g_keepSettingsCloseSince && !gui_mutation_queue_busy() && !gui_close_waits_for_card(
-        g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning, GetTickCount64() - g_keepSettingsCloseSince);
+        g_app.backgroundServiceInstalled, GetTickCount64() - g_keepSettingsCloseSince);
 }
 
 static void gui_keep_settings_tick() {
@@ -120,7 +120,7 @@ static void gui_keep_settings_tick() {
         case KEEP_SETTINGS_DROP: gui_keep_settings_close("another card is selected or something newer applies"); return;
         case KEEP_SETTINGS_WAIT: break;
     }
-    if (gui_keep_settings_close_waited()) {
+    if (!seconds && gui_keep_settings_close_waited()) {
         gui_keep_settings_close("Green Curve closes, the card did not come back");
         return;
     }
@@ -219,7 +219,9 @@ static LRESULT CALLBACK gui_keep_settings_proc(HWND hwnd, UINT msg, WPARAM wPara
 static void gui_keep_settings_ask() {
     auto& d = g_keepSettings;
     d.since = GetTickCount64();
-    g_keepSettingsCloseSince = 0;
+    // One limit for the whole close, or asking and going back could take turns for ever.
+    if (!g_guiCloseWhenIdle) g_keepSettingsCloseSince = 0;
+    else if (!g_keepSettingsCloseSince) g_keepSettingsCloseSince = d.since;
     g_keepSettingsAsked.reset(new DesiredSettings(g_app.serviceActiveDesired));
     d.disabledOwner = g_app.hMainWnd && IsWindowEnabled(g_app.hMainWnd);
     d.hwnd = gui_profile_dialog_create(L"GreenCurveKeepSettingsDialog", "Keep these settings?", gui_keep_settings_proc, 440, 204);
@@ -292,7 +294,7 @@ static bool gui_keep_settings_on_write(const GuiMutationWork& work, bool success
     if (keep_settings_ask_later(successForUi, written, unknown, wayBack && contextLost)) {
         g_keepSettingsLateSince = GetTickCount64();
         g_keepSettingsLateReady = 0;
-        if (g_guiCloseWhenIdle) g_keepSettingsCloseSince = g_keepSettingsLateSince;
+        if (g_guiCloseWhenIdle && !g_keepSettingsCloseSince) g_keepSettingsCloseSince = g_keepSettingsLateSince;
         debug_log("keep settings: asked once the state is read again, written=%d unknown=%d way back=%d\n",
             written ? 1 : 0, unknown ? 1 : 0, wayBack ? 1 : 0);
     }

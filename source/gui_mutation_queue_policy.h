@@ -39,15 +39,18 @@ inline GuiMutationQueueDecision gui_mutation_queue_decide(bool active,
 
 // The operation never got to the card this window shows: it was not sent, the
 // service could not be reached, or the card or the service changed meanwhile.
-static inline bool gui_mutation_not_reached(bool contextCurrent, bool attempted, bool answered, bool mayHaveRun) {
-    return !contextCurrent || !attempted || (!answered && !mayHaveRun);
+// staleState: the service refused without writing, because the card restarted
+// after this window last read it.
+static inline bool gui_mutation_not_reached(bool contextCurrent, bool attempted, bool answered, bool mayHaveRun, bool staleState) {
+    return !contextCurrent || !attempted || staleState || (!answered && !mayHaveRun);
 }
 
 // Closing the program waits for settings that still have to go back, but not for
-// ever: the service may run while the card does not come back.
+// ever: the service may run while the card does not come back.  A stopped service
+// counts as well, it restarts itself to recover the driver.
 enum { GUI_CLOSE_WAIT_MS = 30000 };
-static inline bool gui_close_waits_for_card(bool serviceRuns, unsigned long long waitedMs) {
-    return serviceRuns && waitedMs < GUI_CLOSE_WAIT_MS;
+static inline bool gui_close_waits_for_card(bool serviceInstalled, unsigned long long waitedMs) {
+    return serviceInstalled && waitedMs < GUI_CLOSE_WAIT_MS;
 }
 
 #endif

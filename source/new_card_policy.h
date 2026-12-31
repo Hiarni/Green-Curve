@@ -108,6 +108,12 @@ static inline NewCardRestored new_card_restored(bool succeeded, bool contextLost
     return testValueStays ? NEW_CARD_RESTORE_FAILED : NEW_CARD_RESTORED;
 }
 
+// When a restore that is due is given up.  Nobody has to be closing for one that
+// was already sent and failed: it would be sent again and again.
+static inline bool new_card_give_up(bool stillWaits, bool repeated, bool ready, bool closing) {
+    return !stillWaits && (repeated || (closing && !ready));
+}
+
 // Areas of the card that are not at their default, and the ones Green Curve set
 // itself (SERVICE_MUTATION_DOMAIN bits).  Any other one would be lost.
 static inline bool new_card_foreign_settings(unsigned changed, unsigned owned) {

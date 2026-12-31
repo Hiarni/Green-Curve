@@ -62,6 +62,10 @@ int run_new_card_tests() {
     // A restore that never arrived is repeated; one refused with nothing changed is no loss.
     if (new_card_restored(false, true, true) != NEW_CARD_RESTORE_AGAIN || new_card_restored(false, false, true) != NEW_CARD_RESTORE_FAILED ||
         new_card_restored(false, false, false) != NEW_CARD_RESTORED || new_card_restored(true, false, true) != NEW_CARD_RESTORED) return 15416;
+    // A service that hangs answers "unknown" again and again while the card looks ready: that ends after the
+    // wait, closing or not.  A card that is only gone is waited for until somebody closes.
+    if (!new_card_give_up(false, true, true, false) || !new_card_give_up(false, false, false, true) ||
+        new_card_give_up(false, false, false, false) || new_card_give_up(false, false, true, true) || new_card_give_up(true, true, false, true)) return 15416;
     const unsigned fan = SERVICE_MUTATION_DOMAIN_FAN, curveArea = SERVICE_MUTATION_DOMAIN_VF_CURVE;
     if (!new_card_foreign_settings(fan, 0) || !new_card_foreign_settings(curveArea, fan) || new_card_foreign_settings(fan, fan) ||
         new_card_foreign_settings(0, 0) || new_card_foreign_settings(curveArea, SERVICE_MUTATION_DOMAIN_GPU_OFFSET) ||
@@ -96,9 +100,9 @@ int run_keep_settings_tests() {
     // Closing waits for a card that restarts, not for one that is gone.
     if (!gui_close_waits_for_card(true, 29999) || gui_close_waits_for_card(true, 30000) || gui_close_waits_for_card(false, 0)) return 15415;
     // The pipe was gone when the way back was sent: nothing ran, so it is tried again.
-    if (!gui_mutation_not_reached(true, true, false, false) || gui_mutation_not_reached(true, true, false, true) ||
-        gui_mutation_not_reached(true, true, true, false) || !gui_mutation_not_reached(false, true, true, true) ||
-        !gui_mutation_not_reached(true, false, false, false)) return 15415;
+    if (!gui_mutation_not_reached(true, true, false, false, false) || gui_mutation_not_reached(true, true, false, true, false) ||
+        gui_mutation_not_reached(true, true, true, false, false) || !gui_mutation_not_reached(false, true, true, true, false) ||
+        !gui_mutation_not_reached(true, false, false, false, false) || !gui_mutation_not_reached(true, true, true, true, true)) return 15415;
     // The driver restarted during the Apply: the question still comes.
     if (!keep_settings_ask_later(false, true, false, false) || !keep_settings_ask_later(false, false, true, false) ||
         !keep_settings_ask_later(false, false, false, true) || keep_settings_ask_later(true, true, true, true) ||
