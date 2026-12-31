@@ -454,6 +454,9 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
         "the main window is switched on again after a message that outlived the question")
     ctx.require_text_in_operation(_p(ctx, "ui_main_window.cpp"), "static GC_NOINLINE bool handle_main_window_timer(",
                                   "gui_keep_settings_ask_late();", "an Apply the driver restarted in is asked about too")
+    ctx.require_text_in_operation(_p(ctx, "gui_keep_settings.cpp"), "static void gui_keep_settings_ask()",
+                                  "if (!g_guiCloseWhenIdle) g_keepSettingsCloseSince = 0;",
+                                  "a close that waits keeps its one time limit when the question opens")
     require_text(_p(ctx, "ui_main_window.cpp"), "if (wParam) gui_keep_settings_on_session_end();",
                  "signing out with the question open goes back")
     require_text(_p(ctx, "gui_keep_settings.cpp"), "gui_profile_dialog_show(d.hwnd, revert);",
