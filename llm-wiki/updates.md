@@ -127,9 +127,8 @@ MANUAL_REQUIRED also refuses installation of an already-staged package and greys
 the GUI's Install action.
 
 Operational invariant: `prepare` and `release_post` generate/sign/publish BOTH
-formats. While 0.35.0 is the latest release, renew its v2 envelope before the
-30 days are over; for later releases renewal only serves copies that are still on
-0.35.0: `python tools/release_post.py --renew-freshness [--dry-run]`
+formats. Since 1.0.0 no renewal is due; for later releases renewal only serves
+copies that are still on 0.35.0: `python tools/release_post.py --renew-freshness [--dry-run]`
 (`tools/release_renew.py`, added 2026-10-01 after review found renewal was a
 manual multi-step ritual every 30 days). It refuses unless the version is
 `releases/latest` and its tag matches the reviewed commit, verifies the

@@ -111,10 +111,11 @@ class SimulateReleaseTests(unittest.TestCase):
                 subprocess.run(["git", "tag", t], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             highest = simulate_release.get_latest_stable_tag(tmp_path)
             self.assertEqual(highest, "0.27.0")
+            subprocess.run(["git", "tag", "1.0.0"], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.assertEqual(simulate_release.get_latest_stable_tag(tmp_path), "1.0.0")
 
         try:
             tag = simulate_release.get_latest_stable_tag(ROOT_DIR)
-            self.assertTrue(tag.startswith("0."))
             # Must parse as major.minor[.patch]
             parts = [int(p) for p in tag.split(".")]
             self.assertGreaterEqual(len(parts), 2)
