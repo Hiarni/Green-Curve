@@ -15,15 +15,43 @@ namespace config_profile_text {
 
 using profile_codec::View;
 
+static inline bool fail_read(char* why, size_t whySize, const ProfileCodecError& error) {
+    if (why && whySize) snprintf(why, whySize, "The configuration file could not be read: %s", error.message);
+    return false;
+}
+
 // A missing file is empty text; every other failure is false.
 static inline bool read(const char* path, std::string& text, char* why, size_t whySize) {
     ProfileCodecError error{};
     std::string bytes;
     if (profile_file_read(path, bytes, profile_slot::MAX_CONFIG_BYTES, true, error) &&
         profile_config::decode(bytes, text, &error)) return true;
-    if (why && whySize) snprintf(why, whySize, "The configuration file could not be read: %s", error.message);
-    return false;
+    return fail_read(why, whySize, error);
 }
+
+#ifdef _WIN32
+// The same for a writer that takes UTF-8 and stores the code page
+// (gc_utf8_to_ini_file_bytes): a file without a mark is in the code page, so
+// its lines come back byte for byte, whatever they were written with.
+static inline bool read_for_rewrite(const char* path, std::string& text, char* why, size_t whySize) {
+    ProfileCodecError error{};
+    std::string bytes;
+    if (!profile_file_read(path, bytes, profile_slot::MAX_CONFIG_BYTES, true, error))
+        return fail_read(why, whySize, error);
+    const View start = View(bytes).substr(0, 3);
+    if (bytes.empty() || GetACP() == CP_UTF8 || start == "\xef\xbb\xbf" || start.substr(0, 2) == "\xff\xfe" ||
+        bytes.find('\0') != std::string::npos)
+        return profile_config::decode(bytes, text, &error) || fail_read(why, whySize, error);
+    std::wstring wide(bytes.size(), L'\0');
+    const int units = MultiByteToWideChar(CP_ACP, 0, bytes.data(), (int)bytes.size(), &wide[0], (int)wide.size());
+    const int length = units > 0 ? WideCharToMultiByte(CP_UTF8, 0, wide.data(), units, nullptr, 0, nullptr, nullptr) : 0;
+    text.assign(length > 0 ? (size_t)length : 0, '\0');
+    if (length > 0 && WideCharToMultiByte(CP_UTF8, 0, wide.data(), units, &text[0], length, nullptr, nullptr) == length)
+        return true;
+    profile_config::fail(&error, "unsupported configuration text encoding");
+    return fail_read(why, whySize, error);
+}
+#endif
 
 static inline int integer(View text, View section, View key, int fallback);
 
@@ -141,6 +169,26 @@ static inline std::string section_with_value(View text, View section, View key, 
     }
     if (!placed) lines += wanted;
     return lines.empty() ? lines : "[" + std::string(section) + "]\r\n" + lines + "\r\n";
+}
+
+// Whether two slot texts ask for the same.  What the card showed at a point
+// when it was saved is a note, not a setting: it changes with every Apply.
+static inline bool same_slot_settings(View a, View b) {
+    const auto settings = [](View text) {
+        std::string kept;
+        View line;
+        while (profile_slot::next_line(text, line)) {
+            const View key = line.substr(0, line.find('='));
+            const auto ends = [&](View tail) {
+                return key.size() > tail.size() && key.substr(key.size() - tail.size()) == tail;
+            };
+            if (key.substr(0, 5) == "point" && (ends("_mv") || ends("_offset_khz"))) continue;
+            kept.append(line.data(), line.size());
+            kept += '\n';
+        }
+        return kept;
+    };
+    return settings(a) == settings(b);
 }
 
 // The stored sections of one slot under their slot names, values untouched.

@@ -37,6 +37,32 @@ int run_checked_read() {
     ok = ok && config_profile_text::read(path, text, why, sizeof(why)) && text.empty();
     return ok ? 0 : 15226;
 }
+// 15389: a line with characters of the code page, or with UTF-8 a text editor
+// stored without a mark, goes back into the file with the same bytes.
+int run_rewrite_keeps_bytes() {
+    char dir[MAX_PATH], path[MAX_PATH], why[160] = {};
+    if (!GetTempPathA(MAX_PATH, dir) || !GetTempFileNameA(dir, "gcs", 0, path)) return 15389;
+    int failed = 0;
+    for (const char* line : {"; f\xfcr Spiele", "; f\xc3\xbcr Spiele", "; plain"}) {
+        if (GetACP() == CP_UTF8 && line[3] == '\xfc') continue;
+        const std::string body = std::string("[profiles]\r\n") + line + "\r\nselected_slot=1\r\n";
+        HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD written = 0;
+        bool ok = file != INVALID_HANDLE_VALUE && WriteFile(file, body.data(), (DWORD)body.size(), &written, nullptr);
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+        std::string text;
+        char* stored = nullptr;
+        size_t storedSize = 0;
+        ok = ok && config_profile_text::read_for_rewrite(path, text, why, sizeof(why)) &&
+            gc_utf8_to_ini_file_bytes(config_profile_text::section_with_value(text, "profiles", "selected_slot", "2").c_str(),
+                &stored, &storedSize) == GC_INI_ENCODE_OK &&
+            std::string(stored, storedSize) == std::string("[profiles]\r\n") + line + "\r\nselected_slot=2\r\n\r\n";
+        if (stored) HeapFree(GetProcessHeap(), 0, stored);
+        if (!ok) failed = 15389;
+    }
+    DeleteFileA(path);
+    return failed;
+}
 // 15313: the system knows the Task Scheduler under exactly these identifiers.
 int run_task_scheduler_ids() {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 15313;
@@ -110,7 +136,19 @@ int run_shared_copy_words() {
         strstr(done, "still applied at logon") && !strstr(done, "disabled") &&
         !profile_saved_shared_copy_note(false)[0] && profile_saved_shared_copy_note(true)[0] ? 0 : 15365;
 }
+// 15390: readings of the card are no difference between two copies of a slot.
+int run_same_slot_settings() {
+    using config_profile_text::same_slot_settings;
+    const char* own = "[profile2]\r\npower_limit_pct=90\r\n[profile2_curve]\r\npoint74_mhz=2500\r\n"
+        "point74_mv=900\r\npoint74_offset_khz=0\r\n";
+    return same_slot_settings(own, "[profile2]\r\npower_limit_pct=90\r\n[profile2_curve]\r\npoint74_mhz=2500\r\n"
+            "point74_mv=905\r\npoint74_offset_khz=150000\r\n") &&
+        !same_slot_settings(own, "[profile2]\r\npower_limit_pct=90\r\n[profile2_curve]\r\npoint74_mhz=2600\r\n"
+            "point74_mv=900\r\npoint74_offset_khz=0\r\n") &&
+        !same_slot_settings("xbar_offset_khz=1", "xbar_offset_khz=2") ? 0 : 15390;
+}
 int run_profile_text() {
+    if (int failed = run_same_slot_settings()) return failed;
     if (int failed = run_section_value()) return failed;
     if (int failed = run_slot_absent()) return failed;
     if (int failed = run_logon_retry()) return failed;
@@ -185,6 +223,7 @@ int run_config_section_copy_tests() {
         startup_task_result_needs_elevation(0x800706BAul) || startup_task_result_needs_elevation(0)) return 15312;
 #ifdef _WIN32
     if (int failure = run_task_scheduler_ids()) return failure;
+    if (int failure = run_rewrite_keeps_bytes()) return failure;
     return run_checked_read();
 #else
     return 0;

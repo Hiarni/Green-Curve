@@ -1931,7 +1931,14 @@ Source anchors: `source/config_profile_text.h`,
   section; the `[debug]` switches then keep their last value.
 - The app-start profile is turned off only when its slot is empty or broken in
   two looks with a readable file between them. Unreadable keeps the assignment
-  and tries again with the next complete GPU state, five times at most.
+  and tries again with the next complete GPU state, five times at most, and
+  only while nobody has edited a value, applied, reset or picked a profile
+  since (15393).
+- `config_profile_text::read_for_rewrite()` is the read for a writer: a file
+  without a mark is taken as code page text, so unrelated lines go back with
+  their bytes, whatever editor stored them (15389).
+- A live power limit outside the range a profile accepts is left out of a save
+  when nobody typed it; a typed one is refused (15391).
 - A UTF-8 mark at the start of the file is dropped when a section is replaced
   (15269); such a file is continued in the code page like a UTF-16 one.
 - A junction in the profile path is followed by the user's own process. The
@@ -2094,7 +2101,8 @@ exercised on a live service with a deliberately squatted folder.
   aliases atomically; unsharing takes the all-users default with it.
 - **The shared copy is a second record:** clearing the own slot says that it
   stays (and is still applied at logon), saving says when it is now older
-  (`profile_shared_copy_policy.h`, 15365).
+  (`profile_shared_copy_policy.h`, 15365). `pointN_mv` and `pointN_offset_khz`
+  are readings of the card and make no difference (15390).
 - **A held file is not an empty one:** the service reads the logon choice
   through `config_profile_text::read()`. A file that cannot be read keeps the
   logon pending and is asked again up to five times over about half a minute

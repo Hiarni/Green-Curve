@@ -190,7 +190,7 @@ bool copy_profile_slot_to_machine_config(const char* srcPath, int slot,
     ConfiguredGpuSelection configuredGpu = {};
     char detail[256] = {};
     std::string sourceText, slotSections;
-    bool sourceOk = config_profile_text::read(srcPath, sourceText, detail, sizeof(detail)) &&
+    bool sourceOk = config_profile_text::read_for_rewrite(srcPath, sourceText, detail, sizeof(detail)) &&
         config_profile_text::slot_sections(sourceText, slot, slotSections, detail, sizeof(detail));
     if (sourceOk) {
         std::string body;
@@ -295,7 +295,7 @@ bool machine_profile_copy_differs(const char* srcPath, int slot) {
         config_profile_text::read(machinePath, bank, nullptr, 0) &&
         config_profile_text::slot_sections(own, slot, ownSections, nullptr, 0) &&
         config_profile_text::slot_sections(bank, slot, bankSections, nullptr, 0) &&
-        ownSections != bankSections;
+        !config_profile_text::same_slot_settings(ownSections, bankSections);
 }
 
 // The bank was read and does not have the slot, as opposed to being busy.
@@ -332,7 +332,7 @@ static bool remove_machine_profile_slot(int slot, bool clearDefaultToo, char* er
         return false;
     }
     std::string text, profiles;
-    if (!config_profile_text::read(machinePath, text, err, errSize)) return false;
+    if (!config_profile_text::read_for_rewrite(machinePath, text, err, errSize)) return false;
     const bool clearDefault = clearDefaultToo &&
         config_profile_text::integer(text, "profiles", "logon_slot", 0) == slot;
     if (clearDefault)
