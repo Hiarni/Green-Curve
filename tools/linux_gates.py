@@ -656,7 +656,7 @@ def check_startup_policy(ctx, require_text, forbid_text):
                  "the pushed snapshot is reloaded from disk, not taken from memory")
     require_text(tui_actions, "sync_startup_snapshot_after_profile_write(state,",
                  "the TUI pushes the new content after writing a bound profile slot")
-    require_text(main_cpp, "linux_startup_sync_after_profile_write(",
+    require_text(main_cpp, "linux_startup_sync_report_written_slots(configPath, &targetSlot, 1)",
                  "--save-config refreshes a boot-apply snapshot of the same slot")
     require_text(main_cpp, "print_startup_snapshot_report(stdout,",
                  "--show-startup reports a snapshot that drifted from its profile")
