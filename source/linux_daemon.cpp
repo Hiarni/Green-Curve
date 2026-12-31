@@ -25,6 +25,7 @@
 // on a stalled peer, repaid in time.
 #include "linux_daemon_stall_policy.h"
 #include "linux_daemon_peer_log.h"
+#include "linux_daemon_refusal_log.h"
 #include "linux_mutation_authority.h"
 #include "profile_persistence_policy.h"
 // The platform-neutral "replay the complete active intent" request builder the

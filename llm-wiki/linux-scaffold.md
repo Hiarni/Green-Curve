@@ -864,6 +864,9 @@ once, stamped by `[meta] linux_mem_migrated`:
 - `accept()` failures are classified by `daemon_accept_disposition()` in
   `linux_daemon_transport_policy.h`:
   - retry — `EINTR`, `ECONNABORTED`, `EAGAIN`, `EPROTO`, `ENOBUFS`, `ENOMEM`, `EPERM`
+  - queue still full — `ENOMEM`/`ENOBUFS`, or descriptor exhaustion the reserve
+    could not drain: the listener leaves `poll()` for `DAEMON_ACCEPT_PAUSE_MS`,
+    because it stays readable and would otherwise spin the loop
   - reclaim — `EMFILE`/`ENFILE`, handled with a reserved `/dev/null` descriptor
     that is closed, used to drain one pending connection, then reopened (no
     sleeps, no spinning)

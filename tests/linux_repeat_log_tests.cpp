@@ -6,6 +6,11 @@
 // add one of each per request.
 #include "linux_daemon_peer_log.h"
 #include "linux_backend_reselect_log.h"
+#include "linux_daemon_refusal_log.h"
+#ifndef _WIN32
+#include "platform.h"
+#include "linux_daemon_transport_policy.h"
+#endif
 
 #include <cstdio>
 #include <cstring>
@@ -230,7 +235,45 @@ static int run_reselect_log_cases() {
     return 0;
 }
 
+// Refused connections and failed accepts: one full line per account, then counts.
+static int run_refusal_log_cases() {
+    using namespace linux_repeat_log_fixture;
+    const unsigned long long interval = DAEMON_REFUSAL_LOG_INTERVAL_MS;
+    DaemonRefusalLog log = {"refused uid", {}, {}};
+    clear_log();
+    if (!daemon_refusal_log_note(&log, 1000, 1000, capture, nullptr)) return 15070;
+    for (int i = 0; i < 5000; ++i)
+        if (daemon_refusal_log_note(&log, 1000, 1001, capture, nullptr)) return 15071;
+    if (g_lines != 0) return 15071;
+    if (!daemon_refusal_log_note(&log, 1001, 1002, capture, nullptr)) return 15072;
+    // The interval closes with one count; the quiet account is retired.
+    daemon_refusal_log_sweep(&log, 1002 + interval, capture, nullptr);
+    if (g_lines != 1 || !has("daemon: refused uid=1000: 5000 more in 60 s")) return 15073;
+    if (!daemon_refusal_log_note(&log, 1001, 1003 + interval, capture, nullptr)) return 15074;
+    daemon_refusal_log_sweep(&log, 1003 + 2 * interval, capture, nullptr);
+    if (g_lines != 1 || !daemon_refusal_log_note(&log, 1000, 1004 + 2 * interval, capture, nullptr)) return 15075;
+
+    // More accounts than slots share one count instead of one line each.
+    DaemonRefusalLog full = {"refused uid", {}, {}};
+    clear_log();
+    int fullLines = 0;
+    for (long uid = 0; uid < 200; ++uid)
+        fullLines += daemon_refusal_log_note(&full, uid, 10, capture, nullptr) ? 1 : 0;
+    if (fullLines != DAEMON_REFUSAL_LOG_SLOTS || g_lines != 0) return 15076;
+    daemon_refusal_log_sweep(&full, 20, capture, nullptr, true);
+    if (g_lines != 1 || !has("refused uid (others): 192 more") || full.slots[0].used || full.overflow.used) return 15077;
+#ifndef _WIN32
+    // A failed accept that leaves the connection queued must not be polled again at once.
+    if (!daemon_accept_leaves_backlog(ENOMEM, false) || !daemon_accept_leaves_backlog(ENOBUFS, false) ||
+        !daemon_accept_leaves_backlog(EMFILE, false) || !daemon_accept_leaves_backlog(ENFILE, false)) return 15078;
+    if (daemon_accept_leaves_backlog(EMFILE, true) || daemon_accept_leaves_backlog(EINTR, false) ||
+        daemon_accept_leaves_backlog(ECONNABORTED, false) || daemon_accept_leaves_backlog(EAGAIN, false)) return 15079;
+#endif
+    return 0;
+}
+
 int run_linux_repeat_log_tests() {
+    if (int failure = run_refusal_log_cases()) return failure;
     if (int failure = run_peer_log_cases()) return failure;
     return run_reselect_log_cases();
 }

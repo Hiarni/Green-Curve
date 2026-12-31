@@ -89,6 +89,25 @@ static inline DaemonAcceptDisposition daemon_accept_disposition(int errorNumber)
     }
 }
 
+// How long the loop leaves the listener out of poll() after an accept() that
+// left the pending connection in the backlog.  The listener stays readable in
+// that state, so polling it again at once would spin a core until the machine
+// has memory or descriptors again; nothing signals that moment.
+enum { DAEMON_ACCEPT_PAUSE_MS = 250 };
+
+static inline bool daemon_accept_leaves_backlog(int errorNumber, bool drainedWithReserve) {
+    switch (errorNumber) {
+        case ENOBUFS:
+        case ENOMEM:
+            return true;
+        case EMFILE:
+        case ENFILE:
+            return !drainedWithReserve;
+        default:
+            return false;
+    }
+}
+
 static inline bool daemon_accept_error_is_fatal(int errorNumber) {
     return daemon_accept_disposition(errorNumber) == DAEMON_ACCEPT_FATAL;
 }

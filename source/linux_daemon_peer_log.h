@@ -15,8 +15,9 @@
 //   - the table is bounded: a new peer arriving at a full table evicts the
 //     least recently seen one with an `evicted` summary;
 //   - `daemon_peer_log_flush()` reports every pending count at shutdown.
-// No count is ever dropped silently.  Admission refusals, transport faults and
-// request outcomes keep their own unthrottled lines.
+// No count is ever dropped silently.  Admission refusals are summarized per
+// account in linux_daemon_refusal_log.h; transport faults and request outcomes
+// keep their own lines, bounded by the admission budget.
 //
 // The table holds no lock: the daemon's single accept loop owns it.
 #ifndef GREEN_CURVE_LINUX_DAEMON_PEER_LOG_H

@@ -46,19 +46,30 @@ static void daemon_admission_key(int connFd, ServiceIpcThrottleKey* key) {
     key->fill(0, 0, uid);
 }
 
+// One full line per account, then counts: linux_daemon_refusal_log.h.
+static DaemonRefusalLog g_daemonRefusals = {"refused uid", {}, {}};
+
 static bool daemon_admission_admit(int connFd, ServiceIpcThrottleKey* key) {
     daemon_admission_key(connFd, key);
+    struct ucred cred;
+    socklen_t len = sizeof(cred);
+    const long uid = getsockopt(connFd, SOL_SOCKET, SO_PEERCRED, &cred, &len) == 0
+        ? (long)cred.uid : -1;
     if (!key->valid) {
-        dlog("daemon: refusing a peer with unavailable kernel identity\n");
+        if (daemon_refusal_log_note(&g_daemonRefusals, uid, monotonic_ms(),
+                daemon_peer_log_line, nullptr))
+            dlog("daemon: refusing a peer with unavailable kernel identity\n");
         return false;
     }
     const ServiceIpcAdmissionDecision decision = service_ipc_decide_admission(
         &g_daemonAdmissionTable, *key, SERVICE_IPC_CLASS_NORMAL,
         monotonic_ms());
-    if (decision != SERVICE_IPC_ADMITTED) {
-        dlog("daemon: refusing a rate-limited peer (the daemon is serving a "
+    if (decision != SERVICE_IPC_ADMITTED &&
+        daemon_refusal_log_note(&g_daemonRefusals, uid, monotonic_ms(),
+            daemon_peer_log_line, nullptr)) {
+        dlog("daemon: refusing rate-limited uid=%ld (the daemon is serving a "
              "burst from one client; this is a per-peer budget, not a policy "
-             "decision)\n");
+             "decision; repeats are summarized)\n", uid);
     }
     return decision == SERVICE_IPC_ADMITTED;
 }
@@ -187,6 +198,8 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
     int exitStatus = 0;
     // Owned by this loop alone; see linux_daemon_peer_log.h.
     DaemonPeerLog peerLog = {};
+    DaemonRefusalLog acceptErrors = {"accept errno", {}, {}};
+    unsigned long long listenerPausedUntilMs = 0;
     // poll() covers the listener and the shutdown self-pipe together, so
     // SIGTERM breaks the wait without a timeout, and one stalled peer cannot
     // hold the loop hostage before it is even accepted.
@@ -199,11 +212,17 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
     linux_systemd_notify_watchdog();
     while (g_running) {
         struct pollfd waiters[2] = {};
-        waiters[0].fd = srv;
+        // A negative fd is ignored by poll(); the stop signal stays covered.
+        const unsigned long long nowMs = monotonic_ms();
+        const bool paused = nowMs < listenerPausedUntilMs;
+        waiters[0].fd = paused ? -1 : srv;
         waiters[0].events = POLLIN;
         waiters[1].fd = g_shutdownPipe[0];
         waiters[1].events = POLLIN;
-        int ready = poll(waiters, g_shutdownPipe[0] >= 0 ? 2 : 1, pollTimeoutMs);
+        const int pauseMs = paused ? (int)(listenerPausedUntilMs - nowMs) : -1;
+        const int timeoutMs = pauseMs >= 0 && (pollTimeoutMs < 0 || pauseMs < pollTimeoutMs)
+            ? pauseMs : pollTimeoutMs;
+        int ready = poll(waiters, g_shutdownPipe[0] >= 0 ? 2 : 1, timeoutMs);
         if (ready < 0) {
             if (errno == EINTR) continue;
             dlog("daemon: poll() failed: %s\n", strerror(errno));
@@ -218,6 +237,8 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
         // Watchdog wakeups also retire peers that stopped connecting, so a
         // closed client reports its final repeat count without new traffic.
         daemon_peer_log_sweep(&peerLog, monotonic_ms(), daemon_peer_log_line, nullptr);
+        daemon_refusal_log_sweep(&g_daemonRefusals, monotonic_ms(), daemon_peer_log_line, nullptr);
+        daemon_refusal_log_sweep(&acceptErrors, monotonic_ms(), daemon_peer_log_line, nullptr);
         if (ready == 0) continue;
         if (g_shutdownPipe[0] >= 0 && (waiters[1].revents & POLLIN)) {
             dlog("daemon: stop signal received; shutting down\n");
@@ -231,22 +252,36 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
             DaemonAcceptDisposition disposition =
                 daemon_accept_disposition(acceptErrno);
             if (disposition == DAEMON_ACCEPT_RETRY) {
-                if (acceptErrno != EINTR && acceptErrno != EAGAIN)
+                if (acceptErrno != EINTR && acceptErrno != EAGAIN &&
+                    daemon_refusal_log_note(&acceptErrors, acceptErrno, monotonic_ms(),
+                        daemon_peer_log_line, nullptr))
                     dlog("daemon: accept() transient failure, retrying: %s\n",
                          strerror(acceptErrno));
+                if (daemon_accept_leaves_backlog(acceptErrno, false))
+                    listenerPausedUntilMs = monotonic_ms() + DAEMON_ACCEPT_PAUSE_MS;
                 continue;
             }
             if (disposition == DAEMON_ACCEPT_RECLAIM_FD) {
-                dlog("daemon: accept() hit descriptor exhaustion (%s); reclaiming reserve\n",
-                     strerror(acceptErrno));
+                if (daemon_refusal_log_note(&acceptErrors, acceptErrno, monotonic_ms(),
+                        daemon_peer_log_line, nullptr))
+                    dlog("daemon: accept() hit descriptor exhaustion (%s); reclaiming reserve\n",
+                         strerror(acceptErrno));
+                bool drainedWithReserve = false;
                 if (reservedFd >= 0) {
                     close(reservedFd);
                     int drained = accept(srv, nullptr, nullptr);
+                    drainedWithReserve = drained >= 0;
                     if (drained >= 0) close(drained);
                     // Reopen unconditionally; -1 here simply means the next
                     // exhaustion is handled without a reserve.
                     reservedFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+                } else {
+                    // Descriptors may be back; without this the reserve lost in
+                    // one exhaustion would stay lost for good.
+                    reservedFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
                 }
+                if (daemon_accept_leaves_backlog(acceptErrno, drainedWithReserve))
+                    listenerPausedUntilMs = monotonic_ms() + DAEMON_ACCEPT_PAUSE_MS;
                 continue;
             }
             dlog("daemon: accept() failed fatally: %s\n", strerror(acceptErrno));
@@ -254,7 +289,6 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
             break;
         }
         set_nonblocking(conn);
-        log_peer(conn, &peerLog, monotonic_ms());
         ServiceRequest req;
         // Metered BEFORE the request is read, so a peer that floods spends its
         // own budget rather than the backlog's.  The charge happens after the
@@ -267,6 +301,9 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
         // rationed like one that misses it.
         ServiceIpcThrottleKey throttleKey;
         const bool admitted = daemon_admission_admit(conn, &throttleKey);
+        // Only admitted peers: a refused one is counted by account above, and a
+        // forking client would otherwise write one new-peer line per attempt.
+        if (admitted) log_peer(conn, &peerLog, monotonic_ms());
         if (!admitted) {
             // Refused peers never get a read or write deadline in the accept
             // loop. Best-effort nonblocking output tells healthy clients busy.
@@ -293,6 +330,8 @@ static int daemon_serve_until_stopped(LinuxGpuController& ctl, int srv) {
         close(conn);
     }
     daemon_peer_log_flush(&peerLog, daemon_peer_log_line, nullptr);
+    daemon_refusal_log_sweep(&g_daemonRefusals, monotonic_ms(), daemon_peer_log_line, nullptr, true);
+    daemon_refusal_log_sweep(&acceptErrors, monotonic_ms(), daemon_peer_log_line, nullptr, true);
     if (reservedFd >= 0) close(reservedFd);
     return exitStatus;
 }
