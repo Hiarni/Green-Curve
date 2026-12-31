@@ -69,6 +69,7 @@ INSTALLER_SOURCE_NAMES = [
     "installer_theme.cpp",
     "installer_apply.cpp",
     "installer_move_cleanup.cpp",
+    "installer_after_commit.cpp",
     "installer_register.cpp",
     "installer_register_install.cpp",
     "installer_autostart.cpp",
@@ -928,6 +929,22 @@ def check_all(ctx, require_text, forbid_text):
     # "all exited" would otherwise be an assumption while the process still
     # holds the files the next step replaces.
     stop_shard = source("installer_stop.cpp")
+    ctx.require_order_in_operation(stop_shard, "static BOOL CALLBACK gc_collect_app_window(",
+                                   "OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE",
+                                   "PostMessageW(hwnd, WM_CLOSE, 0, 0);\n    return TRUE;\n}",
+                                   "a program is pinned before it is asked to close")
+    ctx.require_order_in_operation(apply_shard, install_anchor,
+                                   "gc_acquire_setup_lock(&lockHandle)",
+                                   "gc_create_directory_tree(targetDirectory)",
+                                   "a second setup stops before it changes anything")
+    ctx.require_order_in_operation(apply_shard, install_anchor,
+                                   "gc_program_folder_is_idle(targetDirectory)",
+                                   "gc_stop_background_service(context, &serviceWasRunning)",
+                                   "other sessions are looked at before the service stops")
+    ctx.require_order_in_operation(apply_shard, install_anchor,
+                                   "transaction.cleanup();\n    createdTarget.armed = false;",
+                                   "gc_cancel_pending_deletions(targetDirectory);",
+                                   "a committed install survives deletions left for the restart")
     require_text(stop_shard, "F-STOP-GUI-OPENFAIL",
                  "a GUI process that cannot be opened fails the stop step")
     require_text(stop_shard, "F-STOP-SVC-OPENFAIL",

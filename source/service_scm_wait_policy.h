@@ -128,4 +128,18 @@ static inline int gc_scm_wait_step(GcScmWaitTracker* tracker, unsigned long long
     return GC_SCM_WAIT_CONTINUE;
 }
 
+// Stopping a service.  The SCM refuses a stop request while a state change is
+// under way, so such a change is waited out first; the request is sent once.
+enum GcServiceStopStep {
+    GC_SERVICE_STOP_WAIT = 0,
+    GC_SERVICE_STOP_SEND,
+    GC_SERVICE_STOP_DONE
+};
+
+static inline GcServiceStopStep gc_service_stop_step(unsigned long state, bool stopAccepted) {
+    if (state == GC_SCM_STATE_STOPPED) return GC_SERVICE_STOP_DONE;
+    return stopAccepted || gc_scm_state_is_pending(state) ? GC_SERVICE_STOP_WAIT
+                                                          : GC_SERVICE_STOP_SEND;
+}
+
 #endif  // GREEN_CURVE_SERVICE_SCM_WAIT_POLICY_H

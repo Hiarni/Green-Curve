@@ -10,6 +10,7 @@
 // into a binary whose only job is removal.
 
 #include "installer_common.h"
+#include "installer_after_commit_policy.h"
 
 static bool gc_read_registry_string(HKEY key, const WCHAR* name, char* out, size_t outCount) {
     if (!out || outCount == 0) return false;
@@ -34,6 +35,29 @@ static GcInstallerToggle gc_read_registry_toggle(HKEY key, const WCHAR* name) {
     return value ? GC_TOGGLE_ON : GC_TOGGLE_OFF;
 }
 
+// Only a definite "not there" counts: a link that cannot be looked at keeps
+// the recorded choice.
+static bool gc_shortcut_is_missing(REFKNOWNFOLDERID folder, const WCHAR* subFolder) {
+    PWSTR root = nullptr;
+    WCHAR directory[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    WCHAR link[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    const bool built = SUCCEEDED(SHGetKnownFolderPath(folder, 0, nullptr, &root)) &&
+        (subFolder ? gc_join_path(root, subFolder, directory, GC_ARRAY_COUNT(directory))
+                   : SUCCEEDED(StringCchCopyW(directory, GC_ARRAY_COUNT(directory), root))) &&
+        gc_join_path(directory, L"Green Curve.lnk", link, GC_ARRAY_COUNT(link));
+    CoTaskMemFree(root);
+    if (!built || GetFileAttributesW(link) != INVALID_FILE_ATTRIBUTES) return false;
+    const DWORD error = GetLastError();
+    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+}
+
+static GcInstallerToggle gc_current_shortcut_choice(GcInstallerToggle recorded, bool missing) {
+    if (recorded != GC_TOGGLE_ON) return recorded;
+    if (gc_shortcut_choice_still_stands(true, missing)) return GC_TOGGLE_ON;
+    gc_log_step("prior install: a shortcut was deleted since; not creating it again");
+    return GC_TOGGLE_OFF;
+}
+
 bool gc_read_prior_install(GcPriorInstall* prior) {
     if (!prior) return false;
     GcPriorInstall blank = {};
@@ -47,8 +71,12 @@ bool gc_read_prior_install(GcPriorInstall* prior) {
             prior->installerRegistered = true;
         }
         gc_read_registry_string(key, L"DisplayVersion", prior->version, sizeof(prior->version));
-        prior->startMenuShortcut = gc_read_registry_toggle(key, L"GreenCurveStartMenuShortcut");
-        prior->desktopShortcut = gc_read_registry_toggle(key, L"GreenCurveDesktopShortcut");
+        prior->startMenuShortcut = gc_current_shortcut_choice(
+            gc_read_registry_toggle(key, L"GreenCurveStartMenuShortcut"),
+            gc_shortcut_is_missing(FOLDERID_CommonPrograms, GC_SETUP_PRODUCT_NAME_W));
+        prior->desktopShortcut = gc_current_shortcut_choice(
+            gc_read_registry_toggle(key, L"GreenCurveDesktopShortcut"),
+            gc_shortcut_is_missing(FOLDERID_PublicDesktop, nullptr));
         prior->settingsExport = gc_read_registry_toggle(key, GC_SETUP_SETTINGS_EXPORT_VALUE);
         RegCloseKey(key);
     }

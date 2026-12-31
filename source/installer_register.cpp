@@ -192,10 +192,29 @@ bool gc_uninstall_execute(const WCHAR* installDirectory, bool* folderLeftForRest
     gc_log_step("uninstall: removing the installation at %ls", installDirectory);
     gc_leave_install_directory();
 
+    HANDLE lockHandle = INVALID_HANDLE_VALUE;
+    const bool alone = gc_acquire_setup_lock(&lockHandle);
+    GcScopedHandle setupLock(lockHandle);
+    if (!alone) {
+        if (error && errorSize) {
+            StringCchCopyA(error, errorSize, "Another Green Curve setup is running. "
+                                             "Wait until it has finished and try again.");
+        }
+        return false;
+    }
     if (!gc_stop_gui_processes(nullptr)) {
         if (error && errorSize) {
             StringCchCopyA(error, errorSize,
                            "A running Green Curve program could not be closed. Close it and try again.");
+        }
+        return false;
+    }
+
+    if (!gc_program_folder_is_idle(installDirectory)) {
+        if (error && errorSize) {
+            StringCchCopyA(error, errorSize,
+                           "Green Curve is still open, possibly for another signed-in user. "
+                           "Close it there and try again.");
         }
         return false;
     }

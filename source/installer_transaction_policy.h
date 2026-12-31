@@ -69,7 +69,8 @@ static inline bool gc_rollback_can_reapply_settings(bool serviceWasRunning,
 enum GcStopFailureServiceState {
     GC_STOP_FAILURE_SERVICE_ABSENT,
     GC_STOP_FAILURE_SERVICE_STOPPED,
-    GC_STOP_FAILURE_SERVICE_ACTIVE,   // running, or start/stop/pause pending
+    GC_STOP_FAILURE_SERVICE_ACTIVE,   // running, or start/pause pending
+    GC_STOP_FAILURE_SERVICE_STOPPING, // accepted the stop and is still at it
     GC_STOP_FAILURE_SERVICE_UNKNOWN,  // the SCM could not be queried
 };
 
@@ -77,18 +78,21 @@ enum GcStopFailureRecovery {
     GC_STOP_FAILURE_NOTHING_TO_DO,
     GC_STOP_FAILURE_RESTART_PREVIOUS,
     GC_STOP_FAILURE_LEAVE_ACTIVE,
+    GC_STOP_FAILURE_LEAVE_STOPPING,
     GC_STOP_FAILURE_STATE_UNKNOWN,
 };
 
 // The files and registrations are the previous installation's, untouched.
 // The only thing a failed stop can have changed is whether that previous
 // service still runs: one that did stop is started again, one that is still
-// active is left alone (it keeps running the unchanged old binaries, or is
-// finishing its own shutdown), and it is never stopped a second time.
+// active is left alone (it keeps running the unchanged old binaries), and it is
+// never stopped a second time. One still finishing its shutdown will be off
+// afterwards, which the user has to be told.
 static inline GcStopFailureRecovery gc_stop_failure_recovery(
         bool serviceWasRunning, GcStopFailureServiceState now) {
     switch (now) {
     case GC_STOP_FAILURE_SERVICE_ACTIVE: return GC_STOP_FAILURE_LEAVE_ACTIVE;
+    case GC_STOP_FAILURE_SERVICE_STOPPING: return GC_STOP_FAILURE_LEAVE_STOPPING;
     case GC_STOP_FAILURE_SERVICE_STOPPED:
         return serviceWasRunning ? GC_STOP_FAILURE_RESTART_PREVIOUS
                                  : GC_STOP_FAILURE_NOTHING_TO_DO;
@@ -103,6 +107,7 @@ static inline const char* gc_stop_failure_recovery_name(GcStopFailureRecovery ac
     case GC_STOP_FAILURE_NOTHING_TO_DO: return "nothing-to-do";
     case GC_STOP_FAILURE_RESTART_PREVIOUS: return "restart-previous";
     case GC_STOP_FAILURE_LEAVE_ACTIVE: return "leave-active";
+    case GC_STOP_FAILURE_LEAVE_STOPPING: return "leave-stopping";
     case GC_STOP_FAILURE_STATE_UNKNOWN: return "state-unknown";
     }
     return "invalid";

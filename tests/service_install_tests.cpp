@@ -409,6 +409,15 @@ int run_install_file_rollback_tests() {
         !readOne(destination, 'O')) return finish(6124);
     if (!writeOne(staged, 'N') ||
         FAILED(gc_replace_staged_install_file(staged, destination))) return finish(6125);
+    // A read-only mark on the installed file, which its backup inherits,
+    // blocks neither the replacement nor the way back nor the cleanup.
+    DeleteFileW(backup);
+    if (!SetFileAttributesW(destination, FILE_ATTRIBUTE_READONLY) ||
+        !CopyFileW(destination, backup, TRUE) ||
+        FAILED(gc_replace_staged_install_file(staged, destination)) ||
+        FAILED(gc_restore_previous_install_file(backup, destination)) ||
+        FAILED(gc_replace_staged_install_file(staged, destination)) ||
+        !readOne(destination, 'N') || !gc_delete_install_file(backup)) return finish(15170);
     // If the backup is lost, restoration must fail without truncating the
     // complete new file; the enclosing transaction reports recovery failure.
     DeleteFileW(backup);

@@ -362,6 +362,13 @@ bool gc_install_execute(GcInstallContext* context) {
         gc_set_error(context, "This setup file carries no program files.");
         return false;
     }
+    HANDLE lockHandle = INVALID_HANDLE_VALUE;
+    const bool alone = gc_acquire_setup_lock(&lockHandle);
+    GcScopedHandle setupLock(lockHandle);
+    if (!alone) {
+        gc_set_error(context, "Another Green Curve setup is running. Wait until it has finished and try again.");
+        return false;
+    }
     gc_log_step("install: target=%s upgrade=%d moved=%d repointService=%d startMenu=%d desktop=%d launch=%d",
                 gc_log_path(context->plan.targetDirectory), context->plan.isUpgrade ? 1 : 0,
                 context->plan.directoryChanged ? 1 : 0, context->plan.repointService ? 1 : 0,
@@ -439,14 +446,26 @@ bool gc_install_execute(GcInstallContext* context) {
         const WCHAR* path;
         int created;
         bool armed;
+        // Set once this run has restricted a folder that was already there.
+        bool restricted;
         ~GcCreatedTargetGuard() {
-            if (!armed || created <= 0) return;
+            if (!armed) return;
+            if (created <= 0) {
+                if (!restricted) return;
+                char error[160] = {};
+                const int result = release_service_hardening(path, GC_SERVICE_ACL_DIRECTORY,
+                                                             error, sizeof(error));
+                gc_log_step("install failed: folder permissions released -> %s%s%s at %ls",
+                            service_release_result_name(result), error[0] ? ": " : "", error, path);
+                return;
+            }
             int removed = gc_remove_created_directory_chain(path, created);
             gc_log_step("install failed: removed %d of %d folder(s) this run created at %ls",
                         removed, created, path);
         }
     } createdTarget = {targetDirectory,
-                       gc_count_missing_directory_components(targetDirectory), true};
+                       gc_count_missing_directory_components(targetDirectory), true, false};
+    const bool restrictedBefore = service_path_dacl_is_ours(targetDirectory, GC_SERVICE_ACL_DIRECTORY);
     gc_log_step("install: target folder components to create=%d", createdTarget.created);
     if (!gc_create_directory_tree(targetDirectory)) {
         gc_set_error(context, "Could not create %ls. Choose a different folder or run setup as an administrator.",
@@ -490,6 +509,7 @@ bool gc_install_execute(GcInstallContext* context) {
             directoryAclError[0] ? directoryAclError : "DACL verification failed");
         return false;
     }
+    createdTarget.restricted = hardenTarget && !restrictedBefore;
     // The folder now exists and carries its hardened DACL: what preflight
     // vouched for must still hold.  A directory planted between the two
     // checks, or a parent swapped out from under them, shows up here as a
@@ -531,6 +551,15 @@ bool gc_install_execute(GcInstallContext* context) {
         transaction.cleanup();
         return false;
     }
+    WCHAR movedFrom[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    if (context->plan.directoryChanged)
+        gc_utf8_to_wide(context->plan.previousDirectory, movedFrom, (int)GC_ARRAY_COUNT(movedFrom));
+    if (!gc_program_folder_is_idle(targetDirectory) || !gc_program_folder_is_idle(movedFrom)) {
+        gc_set_error(context, "Green Curve is still open, possibly for another signed-in user. "
+                              "Close it there and run setup again. Nothing was changed.");
+        transaction.cleanup();
+        return false;
+    }
     // 4-5. Every failure edge after shutdown reaches the same recovery path.
     // The uninstall record is saved and written before the service helper:
     // there is no fallible setup work after that helper commits and releases
@@ -556,6 +585,8 @@ bool gc_install_execute(GcInstallContext* context) {
                     : (context->settingsRestored
                         ? " The previous background service was restarted and its GPU settings reapplied."
                         : " The previous background service was restarted; reapply GPU settings if needed.");
+            else if (action == GC_STOP_FAILURE_LEAVE_STOPPING)
+                serviceNote = " The background service is still shutting down; start Green Curve afterwards to bring it back.";
             else if (action == GC_STOP_FAILURE_STATE_UNKNOWN)
                 serviceNote = " The background service state could not be read.";
             gc_set_error(context, "%s%s Nothing was changed.%s", original,
@@ -590,6 +621,7 @@ bool gc_install_execute(GcInstallContext* context) {
         })) return false;
     transaction.cleanup();
     createdTarget.armed = false;
+    gc_cancel_pending_deletions(targetDirectory);
 
     // 6a. Reconcile the directory to THIS payload.  An in-place upgrade
     // replaces every file the payload contains and leaves every file it does
@@ -602,6 +634,7 @@ bool gc_install_execute(GcInstallContext* context) {
     // 6. Shortcuts are best effort and cannot invalidate a running service.
     gc_report(context, 80, "Creating shortcuts...");
     gc_update_shortcuts(context);
+    if (movedFrom[0]) gc_retarget_autostart(movedFrom, targetDirectory);
 
     // 7. Put the user's settings back exactly as an explicit Apply would.
     gc_reapply_captured_settings(context);

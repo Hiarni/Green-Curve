@@ -15,6 +15,9 @@
 #include <windows.h>
 #include <strsafe.h>
 #include "utf8_format.h"
+#include "installer_after_commit_policy.h"
+#include "installer_transaction_policy.h"
+#include "service_scm_wait_policy.h"
 #include "win32_file_identity.h"
 #endif
 
@@ -51,6 +54,46 @@ size_t format_utf8(char* out, size_t size, const char* fmt, ...) {
     const size_t length = gc_vformat_utf8(out, size, fmt, args);
     va_end(args);
     return length;
+}
+
+int run_setup_follow_up() {
+    // A change under way is waited out, the stop is sent once.
+    if (gc_service_stop_step(GC_SCM_STATE_START_PENDING, false) != GC_SERVICE_STOP_WAIT ||
+        gc_service_stop_step(GC_SCM_STATE_STOP_PENDING, false) != GC_SERVICE_STOP_WAIT ||
+        gc_service_stop_step(GC_SCM_STATE_RUNNING, false) != GC_SERVICE_STOP_SEND ||
+        gc_service_stop_step(GC_SCM_STATE_PAUSED, false) != GC_SERVICE_STOP_SEND ||
+        gc_service_stop_step(GC_SCM_STATE_RUNNING, true) != GC_SERVICE_STOP_WAIT ||
+        gc_service_stop_step(GC_SCM_STATE_STOPPED, false) != GC_SERVICE_STOP_DONE) return 15163;
+    if (gc_stop_failure_recovery(true, GC_STOP_FAILURE_SERVICE_STOPPING) != GC_STOP_FAILURE_LEAVE_STOPPING)
+        return 15164;
+
+    using namespace std::string_literals;
+    const wchar_t* const names[] = {L"greencurve.exe", L"greencurve-uninstall.exe"};
+    const std::wstring foreign =
+        L"\\??\\C:\\Temp\\x.tmp\0\0\\??\\C:\\A\\new.dll\0!\\??\\C:\\A\\old.dll\0"
+        L"\\??\\C:\\Program Files\\Green Curve\\notes.txt\0\0"s;
+    const std::wstring ours =
+        L"\\??\\c:\\program files\\Green Curve\\GREENCURVE-uninstall.exe\0\0"
+        L"\\??\\C:\\Program Files\\Green Curve\0\0"s;
+    std::wstring kept;
+    if (gc_pending_deletions_without(ours + foreign + L"\0"s, L"C:\\Program Files\\Green Curve",
+                                     names, 2, &kept) != 2 || kept != foreign + L"\0"s) return 15165;
+    // A replacement of our file is not a deletion, and a list cut short stays.
+    const std::wstring renamed = L"\\??\\C:\\G\\greencurve.exe\0\\??\\C:\\G\\b\0\0"s;
+    const std::wstring cut = L"\\??\\C:\\G\\greencurve.exe\0\0\\??\\C:\\x"s;
+    if (gc_pending_deletions_without(renamed, L"C:\\G", names, 2, &kept) || kept != renamed ||
+        gc_pending_deletions_without(cut, L"C:\\G", names, 2, &kept) || kept != cut) return 15166;
+
+    std::wstring command;
+    if (!gc_retarget_startup_command(L"\"C:\\Old\\greencurve.exe\" --tray-start --config \"C:\\Old\\c.ini\"",
+            L"c:\\old\\greencurve.exe", L"D:\\New\\greencurve.exe", &command) ||
+        command != L"\"D:\\New\\greencurve.exe\" --tray-start --config \"C:\\Old\\c.ini\"") return 15167;
+    if (gc_retarget_startup_command(L"\"C:\\Old2\\greencurve.exe\"", L"C:\\Old\\greencurve.exe", L"D", &command) ||
+        gc_retarget_startup_command(L"C:\\Old\\greencurve.exe", L"C:\\Old\\greencurve.exe", L"D", &command))
+        return 15168;
+    if (gc_shortcut_choice_still_stands(true, true) || !gc_shortcut_choice_still_stands(true, false) ||
+        gc_shortcut_choice_still_stands(false, false)) return 15169;
+    return 0;
 }
 
 int run_utf8_format() {
@@ -180,6 +223,7 @@ int run_update_settings_tests() {
 #ifdef _WIN32
     if (int failure = run_file_identity()) return failure;
     if (int failure = run_utf8_format()) return failure;
+    if (int failure = run_setup_follow_up()) return failure;
 #endif
     return 0;
 }

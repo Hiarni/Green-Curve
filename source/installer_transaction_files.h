@@ -52,6 +52,19 @@ static inline bool gc_install_fresh_attempt_name(WCHAR* temporary, size_t capaci
     return true;
 }
 
+// A read-only mark (an archive tool's, a copy's) blocks replacing and deleting
+// alike.  Only ever used on files already proven to be setup's own.
+static inline void gc_clear_read_only(const WCHAR* path) {
+    const DWORD attributes = GetFileAttributesW(path);
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY))
+        SetFileAttributesW(path, attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+}
+
+static inline BOOL gc_delete_install_file(const WCHAR* path) {
+    gc_clear_read_only(path);
+    return DeleteFileW(path);
+}
+
 static inline HRESULT gc_replace_staged_install_file(const WCHAR* staged,
                                                        const WCHAR* destination,
                                                        bool* discardedStale = nullptr) {
@@ -110,6 +123,7 @@ static inline HRESULT gc_replace_staged_install_file(const WCHAR* staged,
     CloseHandle(output);
     CloseHandle(source);
     if (copyError) { DeleteFileW(temporary); return HRESULT_FROM_WIN32(copyError); }
+    gc_clear_read_only(destination);
     if (!MoveFileExW(temporary, destination,
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         DWORD error = GetLastError();
@@ -142,10 +156,11 @@ static inline HRESULT gc_restore_previous_install_file(const WCHAR* backup,
         DWORD error = GetLastError();
         return HRESULT_FROM_WIN32(error);
     }
+    gc_clear_read_only(destination);
     if (!MoveFileExW(temporary, destination,
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         DWORD error = GetLastError();
-        DeleteFileW(temporary);
+        gc_delete_install_file(temporary);
         return HRESULT_FROM_WIN32(error);
     }
     return S_OK;

@@ -13,6 +13,10 @@
 // reverts the hardened DACLs.
 
 #include "installer_common.h"
+#include "service_scm_wait_policy.h"
+#include "win32_file_identity.h"
+
+#include <tlhelp32.h>
 
 // Bounded waits.  These are not race workarounds: each one waits on a real
 // kernel object (process exit) or on an external state machine (the SCM) that
@@ -21,9 +25,14 @@
 #define GC_GUI_CLOSE_TIMEOUT_MS 15000
 #define GC_SERVICE_STOP_TIMEOUT_MS 20000
 
+// Long enough for a command-line run of the program to end by itself.
+#define GC_OTHER_SESSION_EXIT_TIMEOUT_MS 5000
+
 struct GcCloseWindowsContext {
     DWORD processIds[64];
+    HANDLE handles[64];
     int count;
+    int openFailures;
 };
 
 static BOOL CALLBACK gc_collect_app_window(HWND hwnd, LPARAM param) {
@@ -41,9 +50,30 @@ static BOOL CALLBACK gc_collect_app_window(HWND hwnd, LPARAM param) {
             return TRUE;
         }
     }
-    if (context->count < (int)GC_ARRAY_COUNT(context->processIds)) {
-        context->processIds[context->count++] = processId;
+    if (context->count >= (int)GC_ARRAY_COUNT(context->processIds)) {
+        gc_log_step("stop: more Green Curve windows than can be waited for");
+        context->openFailures++;
+        return TRUE;
     }
+    // Opened before the window is asked to close: afterwards the process may
+    // be gone already, and its number may name another program.
+    HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, processId);
+    if (!process) {
+        const DWORD error = GetLastError();
+        if (error == ERROR_INVALID_PARAMETER) return TRUE;  // ended meanwhile
+        // F-STOP-GUI-OPENFAIL: a process we cannot open cannot be waited
+        // on or terminated, so "all exited" would be an assumption rather
+        // than a fact -- and a still-running GUI holds the very files the
+        // next step replaces.  Fail the stop step and let the user close
+        // it, instead of surfacing the same failure later as a file error.
+        context->openFailures++;
+        gc_log_step("stop: could not open Green Curve process %lu (error %lu); "
+                    "failing the stop step so the user can close it",
+                    (unsigned long)processId, error);
+        return TRUE;
+    }
+    context->handles[context->count] = process;
+    context->processIds[context->count++] = processId;
     // WM_CLOSE reaches the application's normal shutdown path (DestroyWindow ->
     // WM_DESTROY -> PostQuitMessage), which releases the tray icon, the
     // single-instance mutex, and the service connection.  Killing the process
@@ -64,35 +94,19 @@ bool gc_stop_gui_processes(GcInstallContext* context) {
         // replacement race an unobserved running process.
         gc_log_fail("stop: could not enumerate Green Curve windows (error %lu)",
                     GetLastError());
+        for (int i = 0; i < windows.count; i++) CloseHandle(windows.handles[i]);
         return false;
     }
-    if (windows.count == 0) {
+    if (windows.count == 0 && windows.openFailures == 0) {
         gc_log_step("stop: no running Green Curve window found");
         return true;
     }
     gc_report(context, 10, "Closing Green Curve...");
     gc_log_step("stop: asked %d Green Curve process(es) to close", windows.count);
 
-    HANDLE handles[64] = {};
-    DWORD handleCount = 0;
-    int openFailures = 0;
-    for (int i = 0; i < windows.count; i++) {
-        HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, windows.processIds[i]);
-        if (process) {
-            handles[handleCount++] = process;
-        } else {
-            // F-STOP-GUI-OPENFAIL: a process we cannot open cannot be waited
-            // on or terminated, so "all exited" would be an assumption rather
-            // than a fact -- and a still-running GUI holds the very files the
-            // next step replaces.  Fail the stop step and let the user close
-            // it, instead of surfacing the same failure later as a file error.
-            openFailures++;
-            gc_log_step("stop: could not open Green Curve process %lu (error %lu); "
-                        "failing the stop step so the user can close it",
-                        (unsigned long)windows.processIds[i], GetLastError());
-        }
-    }
-    if (openFailures > 0) {
+    const HANDLE* handles = windows.handles;
+    const DWORD handleCount = (DWORD)windows.count;
+    if (windows.openFailures > 0) {
         for (DWORD i = 0; i < handleCount; i++) CloseHandle(handles[i]);
         return false;
     }
@@ -165,6 +179,69 @@ bool gc_stop_gui_processes(GcInstallContext* context) {
     return allExited;
 }
 
+// One installation at a time.  The lock is a file only administrators can
+// create, so no other account can hold it; Windows removes it with the last
+// handle, also after a crash.
+bool gc_acquire_setup_lock(HANDLE* lockOut) {
+    *lockOut = INVALID_HANDLE_VALUE;
+    PWSTR root = nullptr;
+    WCHAR path[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &root)) ||
+        !gc_join_path(root, L"greencurve-setup.lock", path, GC_ARRAY_COUNT(path))) {
+        CoTaskMemFree(root);
+        gc_log_step("setup lock: no place for it; continuing without");
+        return true;
+    }
+    CoTaskMemFree(root);
+    *lockOut = CreateFileW(path, GENERIC_WRITE | DELETE, 0, nullptr, OPEN_ALWAYS,
+        FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (*lockOut != INVALID_HANDLE_VALUE) return true;
+    const DWORD error = GetLastError();
+    gc_log_step("setup lock: not taken (error %lu)", error);
+    // Anything but "somebody has it" must not stop an installation.
+    return error != ERROR_SHARING_VIOLATION && error != ERROR_DELETE_PENDING;
+}
+
+bool gc_program_folder_is_idle(const WCHAR* directory) {
+    WCHAR wanted[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    if (!directory || !directory[0]) return true;
+    if (!gc_join_path(directory, GC_SETUP_GUI_EXE_W, wanted, GC_ARRAY_COUNT(wanted))) return false;
+    GcScopedHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    if (!snapshot.valid() || !Process32FirstW(snapshot.get(), &entry)) {
+        gc_log_fail("stop: the process list could not be read (error %lu)", GetLastError());
+        return false;
+    }
+    bool idle = true;
+    do {
+        if (lstrcmpiW(entry.szExeFile, GC_SETUP_GUI_EXE_W) != 0) continue;
+        GcScopedHandle process(OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+                                           FALSE, entry.th32ProcessID));
+        if (!process.valid()) {
+            const DWORD error = GetLastError();
+            if (error == ERROR_INVALID_PARAMETER) continue;  // ended meanwhile
+            gc_log_fail("stop: Green Curve process %lu could not be checked (error %lu)",
+                        (unsigned long)entry.th32ProcessID, error);
+            idle = false;
+            continue;
+        }
+        WCHAR image[GC_INSTALLER_MAX_PATH_CHARS] = {};
+        DWORD imageChars = GC_ARRAY_COUNT(image);
+        const bool named = QueryFullProcessImageNameW(process.get(), 0, image, &imageChars) != 0;
+        if (named && lstrcmpiW(image, wanted) != 0 && !win32_paths_name_same_file(image, wanted))
+            continue;  // another copy, which holds none of these files
+        if (WaitForSingleObject(process.get(), GC_OTHER_SESSION_EXIT_TIMEOUT_MS) == WAIT_OBJECT_0)
+            continue;
+        DWORD session = 0;
+        ProcessIdToSessionId(entry.th32ProcessID, &session);
+        gc_log_fail("stop: Green Curve still runs in session %lu (process %lu, named=%d)",
+                    (unsigned long)session, (unsigned long)entry.th32ProcessID, named ? 1 : 0);
+        idle = false;
+    } while (Process32NextW(snapshot.get(), &entry));
+    return idle;
+}
+
 // Stop the background service and wait for its process to actually exit.
 //
 // The wait is on the service PROCESS handle rather than on repeated SCM status
@@ -197,48 +274,81 @@ bool gc_stop_background_service(GcInstallContext* context, bool* wasRunningOut) 
     }
 
     SERVICE_STATUS_PROCESS status = {};
-    DWORD needed = 0;
-    if (!QueryServiceStatusEx(service.get(), SC_STATUS_PROCESS_INFO, (LPBYTE)&status,
-                              sizeof(status), &needed)) {
-        gc_set_error(context, "Could not query the Green Curve service state (error %lu).", GetLastError());
-        return false;
-    }
-    if (status.dwCurrentState == SERVICE_STOPPED) {
-        gc_log_step("stop: background service was already stopped");
-        return true;
-    }
-    if (wasRunningOut) *wasRunningOut = true;
-    gc_report(context, 15, "Stopping the background service...");
-
     GcScopedHandle serviceProcess;
-    if (status.dwProcessId != 0) {
-        serviceProcess.reset(OpenProcess(SYNCHRONIZE, FALSE, status.dwProcessId));
-        if (!serviceProcess.valid()) {
-            DWORD error = GetLastError();
-            // F-STOP-SVC-OPENFAIL: without the process handle the exit wait
-            // below cannot run, so "stopped" would be the SCM's word while the
-            // binary may still be mapped.  A PID that is already gone is the
-            // one legitimate exception: there is nothing left to wait for.
-            if (error != ERROR_INVALID_PARAMETER) {
-                gc_set_error(context,
-                             "Could not open the Green Curve service process "
-                             "(error %lu) to wait for it to stop.",
-                             error);
-                return false;
-            }
-            gc_log_step("stop: service process %lu exited before its handle "
-                        "was taken; nothing left to wait for",
-                        (unsigned long)status.dwProcessId);
-        }
-    }
-
-    SERVICE_STATUS control = {};
-    if (!ControlService(service.get(), SERVICE_CONTROL_STOP, &control)) {
-        DWORD error = GetLastError();
-        if (error != ERROR_SERVICE_NOT_ACTIVE) {
-            gc_set_error(context, "Could not stop the Green Curve service (error %lu).", error);
+    bool stopAccepted = false;
+    bool sawRunning = false;
+    GcScmWaitTracker tracker = {};
+    gc_scm_wait_begin(&tracker, GetTickCount64());
+    for (;;) {
+        DWORD needed = 0;
+        if (!QueryServiceStatusEx(service.get(), SC_STATUS_PROCESS_INFO, (LPBYTE)&status,
+                                  sizeof(status), &needed)) {
+            gc_set_error(context, "Could not query the Green Curve service state (error %lu).", GetLastError());
             return false;
         }
+        GcServiceStopStep step = gc_service_stop_step(status.dwCurrentState, stopAccepted);
+        if (step == GC_SERVICE_STOP_DONE) break;
+        if (!sawRunning) {
+            sawRunning = true;
+            if (wasRunningOut) *wasRunningOut = true;
+            gc_report(context, 15, "Stopping the background service...");
+        }
+        if (!serviceProcess.valid() && status.dwProcessId != 0) {
+            serviceProcess.reset(OpenProcess(SYNCHRONIZE, FALSE, status.dwProcessId));
+            if (!serviceProcess.valid()) {
+                DWORD error = GetLastError();
+                // F-STOP-SVC-OPENFAIL: without the process handle the exit wait
+                // below cannot run, so "stopped" would be the SCM's word while the
+                // binary may still be mapped.  A PID that is already gone is the
+                // one legitimate exception: there is nothing left to wait for.
+                if (error != ERROR_INVALID_PARAMETER) {
+                    gc_set_error(context,
+                                 "Could not open the Green Curve service process "
+                                 "(error %lu) to wait for it to stop.",
+                                 error);
+                    return false;
+                }
+                gc_log_step("stop: service process %lu exited before its handle "
+                            "was taken; nothing left to wait for",
+                            (unsigned long)status.dwProcessId);
+            }
+        }
+        if (step == GC_SERVICE_STOP_SEND) {
+            SERVICE_STATUS control = {};
+            if (ControlService(service.get(), SERVICE_CONTROL_STOP, &control)) {
+                stopAccepted = true;
+                gc_scm_wait_begin(&tracker, GetTickCount64());
+                continue;
+            }
+            DWORD error = GetLastError();
+            // Both mean the state changed since it was read; the next reading
+            // decides, within the same bound.
+            if (error != ERROR_SERVICE_NOT_ACTIVE && error != ERROR_SERVICE_CANNOT_ACCEPT_CTRL) {
+                gc_set_error(context, "Could not stop the Green Curve service (error %lu).", error);
+                return false;
+            }
+            gc_log_step("stop: request refused in state %lu (error %lu); reading the state again",
+                        (unsigned long)status.dwCurrentState, error);
+        }
+        // Running although asked to stop, or refusing for now, is a change
+        // under way like any other.
+        const DWORD waitState = gc_scm_state_is_pending(status.dwCurrentState)
+            ? status.dwCurrentState : SERVICE_STOP_PENDING;
+        int verdict = gc_scm_wait_step(&tracker, GetTickCount64(), waitState,
+            status.dwCheckPoint, status.dwWaitHint, SERVICE_STOPPED);
+        if (verdict != GC_SCM_WAIT_CONTINUE) {
+            gc_log_step("stop: gave up waiting (%s, state %lu, stop accepted=%d)",
+                        gc_scm_wait_verdict_name(verdict), (unsigned long)status.dwCurrentState,
+                        stopAccepted ? 1 : 0);
+            gc_set_error(context, "The Green Curve service did not stop in time. "
+                                  "Stop it manually and run setup again.");
+            return false;
+        }
+        Sleep(gc_scm_wait_poll_interval_ms(status.dwWaitHint));
+    }
+    if (!sawRunning) {
+        gc_log_step("stop: background service was already stopped");
+        return true;
     }
 
     if (serviceProcess.valid()) {
@@ -264,15 +374,6 @@ bool gc_stop_background_service(GcInstallContext* context, bool* wasRunningOut) 
                          (unsigned long)wait);
             return false;
         }
-    }
-    ZeroMemory(&status, sizeof(status));
-    if (QueryServiceStatusEx(service.get(), SC_STATUS_PROCESS_INFO, (LPBYTE)&status,
-                             sizeof(status), &needed) &&
-        status.dwCurrentState != SERVICE_STOPPED) {
-        // The process is gone but the SCM has not settled; the binary is
-        // already unlocked, so this is logged rather than treated as fatal.
-        gc_log_step("stop: service process exited; SCM still reports state %lu",
-                    (unsigned long)status.dwCurrentState);
     }
     gc_log_step("stop: background service stopped");
     return true;

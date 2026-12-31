@@ -25,6 +25,7 @@
 // is the file a support report is answered from.
 
 #include "installer_common.h"
+#include "installer_after_commit_policy.h"
 
 // initguid.h re-defines DEFINE_GUID to *emit* each constant instead of merely
 // declaring it, so CLSID_TaskScheduler and IID_ITaskService come out of this
@@ -48,6 +49,9 @@ DEFINE_GUID(CLSID_TaskScheduler,
 DEFINE_GUID(IID_ITaskService,
             0x2faba4c7, 0x4da9, 0x4013,
             0x96, 0xbd, 0x7c, 0xc1, 0xc4, 0x24, 0xa4, 0x9a);
+DEFINE_GUID(IID_IExecAction,
+            0x4c3d624d, 0xfd6b, 0x49a3,
+            0xb9, 0xb7, 0x09, 0xcb, 0x3c, 0xd3, 0xf0, 0x47);
 #endif
 
 // Bounded like every other helper setup runs: a wedged Task Scheduler must not
@@ -209,8 +213,9 @@ static void gc_delete_startup_task(ITaskFolder* root, const WCHAR* name) {
     }
 }
 
-// Remove every `Green Curve Startup - <user>` logon task on the machine.
-void gc_remove_startup_tasks() {
+// Both come back null when the scheduler cannot be used; the caller releases
+// whatever it got.
+static void gc_open_task_folder(ITaskService** serviceOut, ITaskFolder** rootOut) {
     ITaskService* service = nullptr;
     ITaskFolder* root = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER,
@@ -232,6 +237,15 @@ void gc_remove_startup_tasks() {
         gc_log_step("autostart: the Task Scheduler object could not be created (hr 0x%08lx)",
                     (unsigned long)hr);
     }
+    *serviceOut = service;
+    *rootOut = root;
+}
+
+// Remove every `Green Curve Startup - <user>` logon task on the machine.
+void gc_remove_startup_tasks() {
+    ITaskService* service = nullptr;
+    ITaskFolder* root = nullptr;
+    gc_open_task_folder(&service, &root);
 
     GcTaskNameList found = {};
     bool enumerated = gc_enumerate_startup_tasks(root, &found);
@@ -270,7 +284,7 @@ void gc_remove_startup_tasks() {
 
 // Delete our Run value out of one user hive.  `who` only names the hive in the
 // transcript.
-static void gc_remove_tray_autostart_in_hive(HKEY hive, const WCHAR* subKey, const WCHAR* who) {
+static void gc_remove_tray_autostart_in_hive(HKEY hive, const WCHAR* subKey, const WCHAR* who, void*) {
     HKEY key = nullptr;
     LONG status = RegOpenKeyExW(hive, subKey, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &key);
     if (status != ERROR_SUCCESS) return;  // no Run key for this hive: nothing to do
@@ -310,11 +324,11 @@ static void gc_remove_tray_autostart_in_hive(HKEY hive, const WCHAR* subKey, con
 // therefore left alone and the limitation is recorded: a Run value pointing at
 // a deleted executable is inert, and Windows drops it silently at the next
 // logon.
-void gc_remove_tray_autostart_values() {
+static int gc_for_each_user_run_key(void (*visit)(HKEY, const WCHAR*, const WCHAR*, void*), void* context) {
     WCHAR runSubKey[256] = {};
     if (!gc_utf8_to_wide(GC_TRAY_AUTOSTART_RUN_SUBKEY, runSubKey, (int)GC_ARRAY_COUNT(runSubKey))) {
         gc_log_fail("autostart: the Run key path could not be built");
-        return;
+        return 0;
     }
 
     int visited = 0;
@@ -338,9 +352,119 @@ void gc_remove_tray_autostart_values() {
 
         WCHAR path[512] = {};
         if (FAILED(StringCchPrintfW(path, GC_ARRAY_COUNT(path), L"%ls\\%ls", sid, runSubKey))) continue;
-        gc_remove_tray_autostart_in_hive(HKEY_USERS, path, sid);
+        visit(HKEY_USERS, path, sid, context);
         visited++;
     }
+    return visited;
+}
+
+void gc_remove_tray_autostart_values() {
+    const int visited = gc_for_each_user_run_key(gc_remove_tray_autostart_in_hive, nullptr);
     gc_log_step("autostart: checked %d loaded user hive(s) for a tray startup entry; "
                 "hives of users who are not signed in are left untouched", visited);
 }
+
+#if !defined(GREEN_CURVE_UNINSTALLER)
+// ---------------------------------------------------------------------------
+// Following a moved installation
+// ---------------------------------------------------------------------------
+
+struct GcMovedProgram {
+    WCHAR directory[GC_INSTALLER_MAX_PATH_CHARS];
+    WCHAR previousExe[GC_INSTALLER_MAX_PATH_CHARS];
+    WCHAR exe[GC_INSTALLER_MAX_PATH_CHARS];
+};
+
+static void gc_retarget_run_value(HKEY hive, const WCHAR* subKey, const WCHAR* who, void* context) {
+    const auto* moved = (const GcMovedProgram*)context;
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(hive, subKey, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
+    WCHAR command[GC_INSTALLER_MAX_PATH_CHARS] = {};
+    DWORD bytes = sizeof(command) - sizeof(WCHAR);
+    DWORD type = 0;
+    std::wstring updated;
+    if (RegQueryValueExW(key, GC_TRAY_AUTOSTART_VALUE_NAME_W, nullptr, &type,
+                         (LPBYTE)command, &bytes) == ERROR_SUCCESS && type == REG_SZ &&
+        gc_retarget_startup_command(command, moved->previousExe, moved->exe, &updated)) {
+        LONG status = RegSetValueExW(key, GC_TRAY_AUTOSTART_VALUE_NAME_W, 0, REG_SZ,
+            (const BYTE*)updated.c_str(), (DWORD)((updated.size() + 1) * sizeof(WCHAR)));
+        gc_log_step("autostart: tray startup entry for %ls follows the new folder (result %ld)",
+                    who, status);
+    }
+    RegCloseKey(key);
+}
+
+// Only the program path and its working folder change; account, rights and
+// arguments stay what the user registered.
+static bool gc_retarget_task_action(ITaskDefinition* definition, const GcMovedProgram& moved) {
+    IActionCollection* actions = nullptr;
+    IAction* action = nullptr;
+    IExecAction* exec = nullptr;
+    BSTR path = nullptr;
+    bool changed = false;
+    if (SUCCEEDED(definition->get_Actions(&actions)) && actions &&
+        SUCCEEDED(actions->get_Item(1, &action)) && action &&
+        SUCCEEDED(action->QueryInterface(IID_IExecAction, (void**)&exec)) && exec &&
+        SUCCEEDED(exec->get_Path(&path)) && path) {
+        std::wstring current(path);
+        if (current.size() > 1 && current.front() == L'"' && current.back() == L'"')
+            current = current.substr(1, current.size() - 2);
+        if (gc_wide_path_equals(current, moved.previousExe)) {
+            BSTR exe = SysAllocString(moved.exe);
+            BSTR folder = SysAllocString(moved.directory);
+            changed = exe && folder && SUCCEEDED(exec->put_Path(exe)) &&
+                      SUCCEEDED(exec->put_WorkingDirectory(folder));
+            if (exe) SysFreeString(exe);
+            if (folder) SysFreeString(folder);
+        }
+    }
+    if (path) SysFreeString(path);
+    if (exec) exec->Release();
+    if (action) action->Release();
+    if (actions) actions->Release();
+    return changed;
+}
+
+static void gc_retarget_startup_tasks(const GcMovedProgram& moved) {
+    ITaskService* service = nullptr;
+    ITaskFolder* root = nullptr;
+    gc_open_task_folder(&service, &root);
+    GcTaskNameList found = {};
+    if (root && gc_collect_startup_tasks_com(root, &found)) {
+        for (int i = 0; i < found.count; i++) {
+            BSTR name = SysAllocString(found.names[i]);
+            IRegisteredTask* task = nullptr;
+            ITaskDefinition* definition = nullptr;
+            if (name && SUCCEEDED(root->GetTask(name, &task)) && task &&
+                SUCCEEDED(task->get_Definition(&definition)) && definition &&
+                gc_retarget_task_action(definition, moved)) {
+                VARIANT empty;
+                VariantInit(&empty);
+                IRegisteredTask* updated = nullptr;
+                HRESULT hr = root->RegisterTaskDefinition(name, definition, TASK_UPDATE, empty, empty,
+                    TASK_LOGON_INTERACTIVE_TOKEN, empty, &updated);
+                gc_log_step("autostart: logon task \"%s\" follows the new folder (hr 0x%08lx)",
+                            gc_log_identifier(found.names[i]), (unsigned long)hr);
+                if (updated) updated->Release();
+            }
+            if (definition) definition->Release();
+            if (task) task->Release();
+            if (name) SysFreeString(name);
+        }
+    }
+    if (root) root->Release();
+    if (service) service->Release();
+}
+
+void gc_retarget_autostart(const WCHAR* previousDirectory, const WCHAR* directory) {
+    GcMovedProgram moved = {};
+    if (FAILED(StringCchCopyW(moved.directory, GC_ARRAY_COUNT(moved.directory), directory)) ||
+        !gc_join_path(previousDirectory, GC_SETUP_GUI_EXE_W, moved.previousExe,
+                      GC_ARRAY_COUNT(moved.previousExe)) ||
+        !gc_join_path(directory, GC_SETUP_GUI_EXE_W, moved.exe, GC_ARRAY_COUNT(moved.exe))) return;
+    gc_retarget_startup_tasks(moved);
+    const int visited = gc_for_each_user_run_key(gc_retarget_run_value, &moved);
+    gc_log_step("autostart: checked %d loaded user hive(s) for the previous folder; users who are "
+                "not signed in have to switch the startup option on again", visited);
+}
+#endif  // !GREEN_CURVE_UNINSTALLER

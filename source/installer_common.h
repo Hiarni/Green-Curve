@@ -337,6 +337,16 @@ bool gc_uninstall_execute(const WCHAR* installDirectory, bool* folderLeftForRest
 // Ask every running Green Curve GUI to close and wait for the processes to go
 // away.  `context` may be null (the uninstaller has no progress reporting).
 bool gc_stop_gui_processes(GcInstallContext* context);
+// Whether no greencurve.exe of `directory` runs in any session.  Windows of
+// other sessions cannot be asked to close from here.
+bool gc_program_folder_is_idle(const WCHAR* directory);
+// False while another setup or uninstaller is at work.
+bool gc_acquire_setup_lock(HANDLE* lockOut);
+// Setup-only (source/installer_after_commit.cpp).
+void gc_cancel_pending_deletions(const WCHAR* directory);
+// Point startup entries at the folder the program moved to
+// (source/installer_autostart.cpp).
+void gc_retarget_autostart(const WCHAR* previousDirectory, const WCHAR* directory);
 // Stop the background service and wait for its process to exit.  Setup-only:
 // the uninstaller delegates to `greencurve.exe --service-remove`, which also
 // resets the GPU and reverts the hardened DACLs (source/installer_stop.cpp).

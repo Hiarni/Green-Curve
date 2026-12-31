@@ -430,6 +430,7 @@ struct GcInstallTransaction {
         }
         gc_log_step("stop-failure recovery: service state %lu, pid %lu",
                     (unsigned long)state.dwCurrentState, (unsigned long)state.dwProcessId);
+        if (state.dwCurrentState == SERVICE_STOP_PENDING) return GC_STOP_FAILURE_SERVICE_STOPPING;
         return state.dwCurrentState == SERVICE_STOPPED ? GC_STOP_FAILURE_SERVICE_STOPPED
                                                        : GC_STOP_FAILURE_SERVICE_ACTIVE;
     }
@@ -501,7 +502,7 @@ struct GcInstallTransaction {
                             stagedPath, GetLastError());
             if (oldFolder[0] && gc_join_path(oldFolder, names[i], backupPath,
                                              GC_ARRAY_COUNT(backupPath)) &&
-                !DeleteFileW(backupPath) && GetLastError() != ERROR_FILE_NOT_FOUND)
+                !gc_delete_install_file(backupPath) && GetLastError() != ERROR_FILE_NOT_FOUND)
                 gc_log_step("transaction: could not remove backup %ls (error %lu)",
                             backupPath, GetLastError());
         }
