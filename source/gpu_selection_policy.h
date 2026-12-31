@@ -73,6 +73,15 @@ static inline bool gpu_selection_asks_about_profiles(bool savedReadable,
     return !savedReadable || gpu_selection_replaces_card(saved, chosen);
 }
 
+// A record from before the card identity was saved holds only a number.  With
+// one card in the PC it means that card, so the identity is added; with
+// several, the number may have moved and the user has to choose.
+static inline bool configured_gpu_identity_missing_for(const ConfiguredGpuSelection* saved,
+    const GpuAdapterInfo* adapters, unsigned int adapterCount) {
+    return saved && adapters && !saved->stableIdentityPresent && saved->legacyIndex == 0 &&
+        adapterCount == 1 && adapters[0].valid && adapters[0].pciInfoValid && adapters[0].deviceId != 0;
+}
+
 static inline bool configured_gpu_identity_has_bdf(
     const GpuAdapterInfo* adapter) {
     return adapter && adapter->pciDomain <= 0xFFFFu &&

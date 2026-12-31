@@ -846,6 +846,10 @@ checks, and full build 433; RTX 5080 hardware acceptance remains pending.
   a stored `advisory` record `required` on both platforms
   (`configured_gpu_location_role_refresh_due()`, 15273), so the twin is never
   mistaken for the selected card once that one is missing.
+- A Windows record that holds only `selected_index` gets the card identity on the
+  next maintenance pass when exactly one card is present
+  (`configured_gpu_identity_missing_for()`, 15410), so a later card swap is
+  noticed. With several cards the user chooses.
 - Config persistence stores the selected GPU under `[gpu]` with its stable PCI identity and location role; `selected_index` remains the legacy ordinal (see config-profiles.md and persistence-schema.md).
 
 ## VF curve data model

@@ -3275,8 +3275,19 @@ static int run_all_tests(int argc, char** argv) {
         if (!gpu_selection_asks_about_profiles(false, &loaded, &loaded.identity) ||
             !gpu_selection_asks_about_profiles(true, &loaded, &other) ||
             gpu_selection_asks_about_profiles(true, &loaded, &loaded.identity)) return 15407;
+        // 15410: an old record gets the identity only where one card is present.
+        if (configured_gpu_identity_missing_for(&loaded, &other, 1)) return 15410;
         loaded.stableIdentityPresent = false;
         if (gpu_selection_replaces_card(&loaded, &other)) return 15403;
+        loaded.legacyIndex = 0;
+        const GpuAdapterInfo pair[2] = { other, other };
+        if (!configured_gpu_identity_missing_for(&loaded, &other, 1) ||
+            configured_gpu_identity_missing_for(&loaded, pair, 2)) return 15410;
+        loaded.legacyIndex = 1;
+        if (configured_gpu_identity_missing_for(&loaded, &other, 1)) return 15410;
+        loaded.legacyIndex = 0;
+        other.pciInfoValid = false;
+        if (configured_gpu_identity_missing_for(&loaded, &other, 1)) return 15410;
     }
 
     // F-CURVE-PROVENANCE, against a real INI file: a profile that MIXES one

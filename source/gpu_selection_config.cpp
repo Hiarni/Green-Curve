@@ -281,6 +281,16 @@ static void maintain_configured_gpu_selection_record(bool fromFullSync) {
             err[0] ? err : "unknown error");
         return;
     }
+    if (configured_gpu_identity_missing_for(&configured, g_app.adapters, g_app.adapterCount)) {
+        if (!save_configured_gpu_selection_atomic(0, err, sizeof(err))) {
+            debug_log_on_change("gpu selection: adding the card identity to an old record failed: %s; retried on the next snapshot\n",
+                err[0] ? err : "unknown error");
+            return;
+        }
+        settle();
+        debug_log("gpu selection: added the card identity to a record that held only a number\n");
+        return;
+    }
     if (!configured.stableIdentityPresent ||
         !configured_gpu_identity_has_bdf(&configured.identity) ||
         resolve_configured_gpu_selection(&configured, g_app.adapters,

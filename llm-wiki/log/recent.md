@@ -11,6 +11,7 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   beside "Advanced..." switches at once (`ui-translation.md`). Checked with
   example data; setup texts compiled and checked against the table only.
 - The Linux terminal interface does the same, by locale or `[ui] language`.
+- An old GPU record without a card identity gets one when one card is present (15410).
 
 ## 2026-12-31: Main window tidied up
 

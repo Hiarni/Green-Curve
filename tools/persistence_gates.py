@@ -310,6 +310,8 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                      "a live power limit outside the storable range is left out")
     require_text(_p(ctx, "gpu_selection_config.cpp"), "configured_gpu_location_role_refresh_due(configured.locationRole,",
                  "an identical card added later makes the stored location binding")
+    require_text(_p(ctx, "gpu_selection_config.cpp"), "if (configured_gpu_identity_missing_for(&configured, g_app.adapters, g_app.adapterCount)) {",
+                 "a record that holds only a number gets the identity of the one card")
     require_text(_p(ctx, "linux_gpu_target_config.cpp"), "configured_gpu_location_role_refresh_due(gpu->role, liveRole)",
                  "Linux raises the location role by the same rule")
     require_text(_p(ctx, "main_cli_options.cpp"), "return !opts->recognized || opts->logonStart || opts->trayStart;",
