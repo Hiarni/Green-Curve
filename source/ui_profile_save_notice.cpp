@@ -4,8 +4,8 @@
 // Profile Save's honesty notice (profile_save_policy.h).  Included by
 // ui_main.cpp ahead of the window procedure that saves.
 //
-// A no-edit Save stores the scalar domains from live state and no curve.  When
-// the GPU carries a VF curve Green Curve did not set, the slot lacks it, and
+// A Save without curve intent stores the scalar domains and no curve.  When the
+// GPU carries a VF curve Green Curve did not set, the slot lacks it, and
 // saying "saved the current GUI values" over the curve the editor was showing
 // is what made the issue-17 round trip look like it had worked.  A saved lock
 // that live flat-tail detection supplied, with pre-anchor offsets read from
@@ -18,19 +18,27 @@
 
 static ProfileSaveNotice report_profile_save_omissions(int slot,
     const DesiredSettings* saved, bool usedGuiCapture, bool lockFromUserEdit,
+    bool ownCurveApplied,
     bool* captureRequestedOut = nullptr) {
     if (captureRequestedOut) *captureRequestedOut = false;
     int componentKHz[VF_NUM_POINTS] = {};
+    int appliedKHz[VF_NUM_POINTS] = {};
+    const DesiredSettings* active = g_app.usingBackgroundService && g_app.serviceActiveDesiredValid
+        ? &g_app.serviceActiveDesired : nullptr;
     for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
-        componentKHz[ci] = saved->hasGpuOffset
-            ? gpu_offset_component_mhz_for_point(ci, saved->gpuOffsetMHz,
-                  saved->gpuOffsetExcludeLowCount) * 1000
-            : 0;
+        if (gpu_offset_component_mhz_for_point(ci, 1, saved->gpuOffsetExcludeLowCount))
+            componentKHz[ci] = profile_save_gpu_offset_khz(*saved);
+        if (gpu_offset_component_mhz_for_point(ci, 1, active ? active->gpuOffsetExcludeLowCount
+                                                             : g_app.appliedGpuOffsetExcludeLowCount))
+            appliedKHz[ci] = active ? profile_save_gpu_offset_khz(*active)
+                                    : g_app.appliedGpuOffsetMHz * 1000;
     }
+    // A curve Green Curve applied itself is not another writer's.
+    const bool ownCurve = ownCurveApplied || (active && profile_save_record_has_curve(*active));
     int firstOmittedCi = -1;
-    const int omitted = usedGuiCapture ? 0
+    const int omitted = ownCurve || profile_save_record_has_curve(*saved) ? 0
         : profile_save_count_unsaved_programmed_points(g_app.curve, g_app.freqOffsets,
-              componentKHz, &firstOmittedCi);
+              componentKHz, &firstOmittedCi, appliedKHz);
     const int inferred = profile_save_count_inferred_pre_anchor_points(saved, componentKHz);
     // Standalone (no service): this process is the writer, nothing to compare.
     const bool lockOwned = !g_app.usingBackgroundService ||
@@ -46,11 +54,11 @@ static ProfileSaveNotice report_profile_save_omissions(int slot,
         : 0;
     const ProfileSaveNotice notice = profile_save_notice(usedGuiCapture, omitted, saved,
         lockOwned, lockFromUserEdit, inferred, lockObserved);
-    debug_log("profile-save: slot=%d source=%s notice=%s omittedProgrammedPoints=%d"
+    debug_log("profile-save: slot=%d source=%s notice=%s omittedProgrammedPoints=%d ownCurve=%d"
               " firstOmitted=ci%d inferredPreAnchor=%d lock=ci%d/%u MHz owned=%d userLock=%d"
               " observedLock=%d unsavedBelowLock=%d firstBelow=ci%d\n",
         slot, usedGuiCapture ? "gui-capture" : "live-scalars",
-        profile_save_notice_name(notice), omitted, firstOmittedCi, inferred,
+        profile_save_notice_name(notice), omitted, ownCurve ? 1 : 0, firstOmittedCi, inferred,
         saved->hasLock ? saved->lockCi : -1, saved->hasLock ? saved->lockMHz : 0u,
         lockOwned ? 1 : 0, lockFromUserEdit ? 1 : 0, lockObserved ? 1 : 0,
         unsavedBelow, firstBelowCi);

@@ -2259,8 +2259,13 @@ profile loading is not part of these pure units.
 Source anchors: `source/profile_save_policy.h`, `source/gpu_lock_ownership_policy.h`,
 `source/ui_profile_save_notice.cpp`, `source/gui_profile_commands.cpp`,
 `source/main_runtime_control.cpp`, `source/linux_tui_actions.cpp`,
-`tests/curve_plan_tests.cpp` (7880-7884, 7894-7899).
+`tests/curve_plan_tests.cpp` (7880-7884, 7894-7899, 15221-15223).
 
+- The notice depends on the saved record, not on how it was captured
+  (2026-12-31): a Save that edited only memory, power or fan omits a foreign
+  curve just like one without any edit. A curve Green Curve applied itself, and
+  the GPU offset it has applied right now, are not foreign. Offsets are compared
+  in exact kHz, so a fractional one is recognized. Same rule in the Linux TUI.
 - A Save with no curve or lock edit stays a partial live save of the scalar
   domains (unchanged contract), but counts populated graphics points whose
   programmed offset is neither zero nor the saved GPU-offset component

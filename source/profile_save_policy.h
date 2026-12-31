@@ -20,6 +20,23 @@
 #define GREEN_CURVE_PROFILE_SAVE_POLICY_H
 
 #include "gpu_core.h"
+#include "desired_authoring_intent.h"
+
+// The saved record carries curve intent of its own: a lock or any point.
+static inline bool profile_save_record_has_curve(const DesiredSettings& saved) {
+    if (saved.hasLock && saved.lockMHz > 0) return true;
+    for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
+        if ((saved.hasCurvePoint[ci] && saved.curvePointMHz[ci] > 0) ||
+            saved.curvePointCaptured[ci] != 0) return true;
+    }
+    return false;
+}
+
+// The GPU offset of `record` as the VF table holds it: exact, not the whole MHz
+// a fractional offset is shown as.
+static inline int profile_save_gpu_offset_khz(const DesiredSettings& record) {
+    return record.hasGpuOffset ? (int)(desired_graphics_hz(record) / 1000) : 0;
+}
 
 static inline bool profile_save_uses_gui_capture(
     bool userModified, bool pendingCurveOrLock, bool appliedCurveOrLock) {
@@ -30,9 +47,11 @@ static inline bool profile_save_uses_gui_capture(
 // explain.  `savedComponentKHz[ci]` is the saved GPU offset's per-point
 // component (zero where the save carries no GPU offset or excludes the point),
 // so a Green Curve GPU offset written through the VF table is not counted.
+// `appliedComponentKHz` is the same for the offset Green Curve has applied right
+// now, which an edited but not yet applied offset differs from.
 static inline int profile_save_count_unsaved_programmed_points(
     const VFCurvePoint* curve, const int* offsetsKHz, const int* savedComponentKHz,
-    int* firstCiOut) {
+    int* firstCiOut, const int* appliedComponentKHz = nullptr) {
     if (firstCiOut) *firstCiOut = -1;
     if (!curve || !offsetsKHz) return 0;
     int count = 0;
@@ -42,6 +61,7 @@ static inline int profile_save_count_unsaved_programmed_points(
         // Zero is stock (a GPU offset on the separate NVML route leaves the VF
         // table at zero); the saved component explains a VF-table GPU offset.
         if (offsetsKHz[ci] == 0 || offsetsKHz[ci] == component) continue;
+        if (appliedComponentKHz && offsetsKHz[ci] == appliedComponentKHz[ci]) continue;
         if (count == 0 && firstCiOut) *firstCiOut = ci;
         ++count;
     }
@@ -88,7 +108,8 @@ static inline int profile_save_count_unsaved_pre_anchor_points(
 
 enum ProfileSaveNotice {
     PROFILE_SAVE_NOTICE_NONE = 0,
-    // No-edit save over a curve Green Curve did not set: the slot omits it.
+    // Save without curve intent over a curve Green Curve did not set: the slot
+    // omits it, whether or not another field was edited.
     PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE = 1,
     // The saved lock came from live flat-tail detection over a curve Green
     // Curve does not own, with pre-anchor offsets inferred from the GPU: a
@@ -108,9 +129,10 @@ static inline ProfileSaveNotice profile_save_notice(bool usedGuiCapture,
     int unsavedProgrammedPoints, const DesiredSettings* saved,
     bool lockOwnedByGreenCurve, bool lockFromUserEdit, int inferredPreAnchorPoints,
     bool lockObservedExternal = false) {
-    if (!usedGuiCapture)
-        return unsavedProgrammedPoints > 0 ? PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE
-                                           : PROFILE_SAVE_NOTICE_NONE;
+    if (unsavedProgrammedPoints > 0 &&
+        (!usedGuiCapture || (saved && !profile_save_record_has_curve(*saved))))
+        return PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE;
+    if (!usedGuiCapture) return PROFILE_SAVE_NOTICE_NONE;
     if (saved && saved->hasLock && lockObservedExternal && !lockOwnedByGreenCurve)
         return PROFILE_SAVE_NOTICE_OBSERVED_FLATTEN;
     if (saved && saved->hasLock && !lockOwnedByGreenCurve && !lockFromUserEdit &&

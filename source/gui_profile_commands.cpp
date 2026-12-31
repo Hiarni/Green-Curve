@@ -118,7 +118,7 @@ GC_NOINLINE static void gui_profile_save_command() {
         }
         bool captureRequested = false;
         const ProfileSaveNotice saveNotice = report_profile_save_omissions(
-            slot, &desired, usedGuiCapture, lockFromUserEdit, &captureRequested);
+            slot, &desired, usedGuiCapture, lockFromUserEdit, appliedCurveOrLock, &captureRequested);
         populate_desired_into_gui(&desired);
         gui_editor_base_attach(&desired, slot, "save");
         sync_applied_profile_from_service_metadata();

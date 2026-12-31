@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "control_state_clock_domains.h"
 #include "curve_feasibility_message.h"
 #include "curve_plan_fixtures.h"
 #include "curve_plan_precision_cases.h"
@@ -469,6 +470,79 @@ int run_planner_cases() {
     return 0;
 }
 
+// 15221-15223: a Save that edits only another field, over a curve another tool set.
+int run_scalar_edit_save_cases() {
+    Table ext;
+    pascal_external_flatten(&ext);
+    DesiredSettings saved = {};
+    saved.hasMemOffset = true;
+    saved.memOffsetMHz = 200;
+    int componentKHz[VF_NUM_POINTS] = {};
+    if (profile_save_record_has_curve(saved) ||
+        profile_save_notice(true, profile_save_count_unsaved_programmed_points(ext.curve, ext.offsets,
+                                      componentKHz, nullptr), &saved, false, false, 0) !=
+            PROFILE_SAVE_NOTICE_OMITTED_EXTERNAL_CURVE) return 15221;
+    saved.hasCurvePoint[30] = true;
+    saved.curvePointMHz[30] = 1200;
+    if (!profile_save_record_has_curve(saved) ||
+        profile_save_notice(true, 3, &saved, false, false, 0) != PROFILE_SAVE_NOTICE_NONE) return 15221;
+    // The offset Green Curve has applied explains the table while an edited
+    // one is only being saved.
+    Table own;
+    pascal_stock(&own);
+    int appliedKHz[VF_NUM_POINTS] = {};
+    for (int i = 0; i < 80; ++i) {
+        own.offsets[i] = appliedKHz[i] = 100000;
+        componentKHz[i] = 150000;
+    }
+    if (profile_save_count_unsaved_programmed_points(own.curve, own.offsets, componentKHz, nullptr) == 0 ||
+        profile_save_count_unsaved_programmed_points(own.curve, own.offsets, componentKHz, nullptr,
+            appliedKHz) != 0) return 15222;
+    // A fractional offset is compared as it was written, not in whole MHz.
+    DesiredSettings precise = {};
+    precise.hasGpuOffset = true;
+    precise.gpuOffsetMHz = 97;
+    precise.authoring.graphicsPrecise = 1;
+    precise.authoring.graphicsOffsetHz = 97500000;
+    if (profile_save_gpu_offset_khz(precise) != 97500) return 15223;
+    precise.authoring.graphicsPrecise = 0;
+    if (profile_save_gpu_offset_khz(precise) != 97000) return 15223;
+    precise.hasGpuOffset = false;
+    return profile_save_gpu_offset_khz(precise) == 0 ? 0 : 15223;
+}
+
+// 15224: SYS and VIDEO follow a Reset like XBAR does; unsaved edits stay.
+int run_clock_domain_adoption_cases() {
+    struct Editor {
+        int xbarFreqOffsetKhz, xbarMsvddOffsetUv, sysClkFreqOffsetKhz, videoClkFreqOffsetKhz;
+        bool xbarFreqReadbackValid, xbarMsvddReadbackValid, sysClkFreqReadbackValid, videoClkFreqReadbackValid;
+        int guiXbarOffsetKhz, guiXbarMsvddOffsetUv, guiSysClkOffsetKhz, guiVideoClkOffsetKhz;
+    } app = {1, 2, 100000, 60000, false, false, false, false, 1, 2, 100000, 60000};
+    ControlState reset = {};
+    reset.valid = reset.hasXbarOffset = reset.hasXbarMsvddOffset = true;
+    reset.hasSysClkOffset = reset.sysClkOffsetReadbackValid = true;
+    reset.hasVideoClkOffset = reset.videoClkOffsetReadbackValid = true;
+    ControlState merged = {};
+    merged.hasSysClkOffset = merged.hasVideoClkOffset = true;
+    merged.sysClkOffsetKhz = 100000;
+    merged.videoClkOffsetKhz = 60000;
+    control_state_merge_clock_domains(&merged, reset);
+    if (merged.sysClkOffsetKhz || merged.videoClkOffsetKhz || !merged.sysClkOffsetReadbackValid ||
+        !merged.videoClkOffsetReadbackValid) return 15224;
+    Editor dirty = app;
+    control_state_adopt_clock_domains(&dirty, reset, false);
+    if (dirty.sysClkFreqOffsetKhz || dirty.videoClkFreqOffsetKhz ||
+        dirty.guiSysClkOffsetKhz != 100000 || dirty.guiVideoClkOffsetKhz != 60000) return 15224;
+    control_state_adopt_clock_domains(&app, reset, true);
+    if (app.sysClkFreqOffsetKhz || app.guiSysClkOffsetKhz || !app.sysClkFreqReadbackValid ||
+        app.videoClkFreqOffsetKhz || app.guiVideoClkOffsetKhz || !app.videoClkFreqReadbackValid ||
+        app.guiXbarOffsetKhz || app.guiXbarMsvddOffsetUv) return 15224;
+    // A domain the update does not carry stays as it was.
+    app.guiSysClkOffsetKhz = 5;
+    control_state_adopt_clock_domains(&app, ControlState{}, true);
+    return app.guiSysClkOffsetKhz == 5 ? 0 : 15224;
+}
+
 int run_save_and_round_trip_cases() {
     // 7880-7884 (SAVE-01): the no-edit branch over another writer's curve.
     if (profile_save_uses_gui_capture(false, false, false)) return 7880;
@@ -667,6 +741,8 @@ int run_curve_plan_tests() {
     if (int failure = run_detect_cases()) return failure;
     if (int failure = run_planner_cases()) return failure;
     if (int failure = run_save_and_round_trip_cases()) return failure;
+    if (int failure = run_scalar_edit_save_cases()) return failure;
+    if (int failure = run_clock_domain_adoption_cases()) return failure;
     if (int failure = run_ownership_exclusion_cases()) return failure;
     return run_ui_cases();
 }

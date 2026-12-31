@@ -1,4 +1,5 @@
 #include "gpu_selection_write_evidence.h"
+#include "control_state_clock_domains.h"
 static bool hardware_initialize(char* detail, size_t detailSize) {
     if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) return true;
     ServiceHardwareWorkScope hardwareWork("hardware initialize");  // seen by the watchdog when it hangs
@@ -768,16 +769,7 @@ static void apply_control_state_to_gui(const ControlState* state) {
         copy_fan_curve(&merged.fanCurve, &state->fanCurve);
         ensure_valid_fan_curve_config(&merged.fanCurve);
     }
-    if (state->hasXbarOffset) {
-        merged.hasXbarOffset = true;
-        merged.xbarOffsetKhz = state->xbarOffsetKhz;
-        merged.xbarOffsetReadbackValid = state->xbarOffsetReadbackValid;
-    }
-    if (state->hasXbarMsvddOffset) {
-        merged.hasXbarMsvddOffset = true;
-        merged.xbarMsvddOffsetUv = state->xbarMsvddOffsetUv;
-        merged.xbarMsvddOffsetReadbackValid = state->xbarMsvddOffsetReadbackValid;
-    }
+    control_state_merge_clock_domains(&merged, *state);
     g_app.serviceControlStateValid = true;
     g_app.serviceControlState = merged;
     bool updateGui = !gui_state_dirty();
@@ -795,19 +787,14 @@ static void apply_control_state_to_gui(const ControlState* state) {
     if (state->hasPowerLimit) {
         g_app.powerLimitPct = state->powerLimitPct;
     }
-    // XBAR and fan are independent control domains.  In particular, a partial
-    // ControlState may prove XBAR without carrying fan telemetry, so XBAR
-    // adoption must not be nested inside the fan branch.
-    if (state->hasXbarOffset) {
-        g_app.xbarFreqOffsetKhz = state->xbarOffsetKhz;
-        g_app.xbarFreqReadbackValid = state->xbarOffsetReadbackValid;
-        if (updateGui) g_app.guiXbarOffsetKhz = state->xbarOffsetKhz;
-    }
-    if (state->hasXbarMsvddOffset) {
-        g_app.xbarMsvddOffsetUv = state->xbarMsvddOffsetUv;
-        g_app.xbarMsvddReadbackValid = state->xbarMsvddOffsetReadbackValid;
-        if (updateGui) g_app.guiXbarMsvddOffsetUv = state->xbarMsvddOffsetUv;
-    }
+    // The clock domains and fan are independent control domains.  In particular,
+    // a partial ControlState may prove XBAR without carrying fan telemetry, so
+    // their adoption must not be nested inside the fan branch.
+    if (updateGui && ((state->hasSysClkOffset && g_app.guiSysClkOffsetKhz != state->sysClkOffsetKhz) ||
+                      (state->hasVideoClkOffset && g_app.guiVideoClkOffsetKhz != state->videoClkOffsetKhz)))
+        debug_log("apply_control_state_to_gui: editor follows sys %d -> %d kHz, video %d -> %d kHz\n",
+            g_app.guiSysClkOffsetKhz, state->sysClkOffsetKhz, g_app.guiVideoClkOffsetKhz, state->videoClkOffsetKhz);
+    control_state_adopt_clock_domains(&g_app, *state, updateGui);
     if (state->hasFan) {
         g_app.activeFanMode = state->fanMode;
         if (updateGui) {
