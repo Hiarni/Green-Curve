@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include "fan_unreturned_gpu.h"
+
 static bool service_owned_fan_is_non_auto() {
     return g_serviceHasActiveDesired && g_serviceActiveDesired.hasFan &&
         fan_owned_intent_mode(true, g_serviceActiveDesired.fanMode,
@@ -13,13 +15,26 @@ static bool service_owned_fan_is_non_auto() {
 static bool service_reset_fan_to_driver(char* detail, size_t detailSize) {
     const bool running = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
     const bool ownedNonAuto = service_owned_fan_is_non_auto();
+    if (app_fan_control_known_absent() && g_serviceActiveDesiredGpu.valid && g_app.selectedGpu.valid &&
+        !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount)) {
+        // Only a GPU that is gone can still own the settings here, and the fan
+        // went with it.  This one has none to hand back or to force.
+        debug_log("reset fan: the owned fan was on a GPU that is gone, nothing to hand back here\n");
+        stop_fan_curve_runtime();
+        g_app.activeFanMode = FAN_MODE_AUTO;
+        g_app.activeFanFixedPercent = 0;
+        g_app.fanUnreturned = FAN_UNRETURNED_NONE;
+        return true;
+    }
     if (!running && !ownedNonAuto && app_fan_control_known_absent()) {
         debug_log("reset fan: GPU has no controllable fan; no driver handoff needed\n");
         return true;
     }
     if (!running && !ownedNonAuto && g_app.activeFanMode == FAN_MODE_AUTO &&
-        live_fan_policy_readback_complete() && g_app.fanIsAuto)
+        live_fan_policy_readback_complete() && g_app.fanIsAuto) {
+        fan_unreturned_settle(g_app);  // read back, whoever returned it
         return true;
+    }
     if (!nvml_set_fan_auto(detail, detailSize) ||
         (!live_fan_policy_readback_complete() && !live_fan_policy_readback_unsupported())) {
         if (!detail[0]) set_message(detail, detailSize, "Driver Auto could not be verified");
@@ -61,8 +76,8 @@ static bool service_end_fan_runtime_cooled(const char* context, char* detail,
 // handback is independent of the clock Reset and its VF preflight.
 static bool service_shutdown_owned_fan() {
     if (!g_app.fanCurveRuntimeActive && !g_app.fanFixedRuntimeActive &&
-        !service_owned_fan_is_non_auto())
-        return true;
+        !service_owned_fan_is_non_auto() && !fan_unreturned_here(g_app))
+        return g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED;  // open on another GPU
     char fanDetail[192] = {};
     if (service_reset_fan_to_driver(fanDetail, sizeof(fanDetail))) return true;
     return service_force_emergency_fan("service_main: shutdown", fanDetail);
@@ -92,7 +107,7 @@ static void service_reset_retain_running_fan() {
 // success, and choosing another GPU would replace the only note that this one
 // still has a manual fan.  Runtime lock held, g_appLock not.
 static void service_publish_unreturned_fan(const char* summary) {
-    if (g_app.fanUnreturned == FAN_UNRETURNED_NONE) return;
+    if (!fan_unreturned_here(g_app)) return;
     EnterCriticalSection(&g_appLock);
     ServiceFanFault fault = g_serviceFanFault;
     LeaveCriticalSection(&g_appLock);
@@ -112,11 +127,13 @@ static void service_publish_unreturned_fan(const char* summary) {
 // try the fan would keep its last low duty until someone presses Apply.
 static void service_retry_unreturned_fan() {
     if (g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return;
-    if (g_serviceActiveDesiredGpu.valid && g_app.selectedGpu.valid &&
-        !gpu_adapter_is_same_write_target(&g_serviceActiveDesiredGpu, &g_app.selectedGpu, g_app.adapterCount)) {
-        debug_log("fan return: waiting, the selected GPU is not the one with the open fan\n");
-        return;
-    }
+    static bool s_waiting = false;
+    const bool wait = !fan_unreturned_here(g_app);
+    if (wait != s_waiting)
+        debug_log("fan return: %s\n", wait ? "waiting, the selected GPU is not the one with the open fan"
+                                           : "the GPU with the open fan is selected again");
+    s_waiting = wait;
+    if (wait) return;
     static unsigned int s_failed = 0;
     char autoDetail[128] = {}, emergencyDetail[192] = {};
     const bool returned = nvml_set_fan_auto(autoDetail, sizeof(autoDetail));
@@ -160,7 +177,7 @@ static void service_disable_automatic_restore_keeping_fan(DWORD lockoutReason,
         debug_log("automatic restore: failed write left the %s fan runtime live; keeping it\n",
             g_app.fanCurveRuntimeActive ? "curve" : "fixed");
     }
-    const bool fanUnreturned = !fanRunning && g_app.fanUnreturned != FAN_UNRETURNED_NONE;
+    const bool fanUnreturned = !fanRunning && fan_unreturned_here(g_app);
     if (fanUnreturned)
         service_reset_retain_owned_fan(FAN_MODE_FIXED, FAN_RUNTIME_EMERGENCY_PERCENT, nullptr);
     service_disable_automatic_restore(lockoutReason, context, fanRunning || fanUnreturned);

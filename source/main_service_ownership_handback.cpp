@@ -337,6 +337,14 @@ static bool service_ownership_handback_run_locked(const char* origin,
             service_ownership_handback_finish_locked();
             return true;
         }
+        // Selecting another GPU forgets what was read from the one before.  Its
+        // fan is only returned first, or forced, once it is known to have one.
+        if (!hardware_initialize(detail, detailSize) || g_app.deviceRemoved) {
+            debug_log("ownership handback (%s): owned GPU not ready; stays pending: %s\n",
+                origin, detail && detail[0] ? detail : "device removed");
+            if (!g_app.deviceRemoved) service_ownership_handback_fan_first(origin);
+            return false;
+        }
     }
     ServiceSelectedGpuWriteEpoch gpuEpoch = service_selected_gpu_capture_write_epoch();
 

@@ -43,8 +43,12 @@ static bool service_apply_desired_settings(const DesiredSettings* desired, bool 
     }
     if (desired->applicationScope == DESIRED_SCOPE_LEGACY &&
         !service_desired_has_owned_intent(desired)) {
-        set_message(result, resultSize,
-            "No Green Curve-owned settings were requested");
+        EnterCriticalSection(&g_appLock);
+        const bool stalled = g_serviceFanFault.kind == SERVICE_FAN_FAULT_STALL;
+        LeaveCriticalSection(&g_appLock);
+        set_message(result, resultSize, replaceActiveIntent && stalled
+            ? "The profile holds only fan settings, and the fan stays with the driver after a stall. Press Apply to use them again"
+            : "No Green Curve-owned settings were requested");
         return false;
     }
     char detail[256] = {};
@@ -609,7 +613,7 @@ static bool service_reset_all(char* result, size_t resultSize,
     // No duty of ours runs any more, so nothing would raise the fan: the same
     // maximum cooling as after every other refused handback.
     const bool retainOwnedManualFan = !fanHandedBack && !retainFan &&
-        (hadOwnedNonAutoFan || g_app.fanUnreturned != FAN_UNRETURNED_NONE);
+        (hadOwnedNonAutoFan || fan_unreturned_here(g_app));
     const bool fanForced = retainOwnedManualFan &&
         service_force_emergency_fan("service_reset_all:", fanHandoffDetail);
     if (fanHandedBack && fanHandoffNeeded) successCount++;

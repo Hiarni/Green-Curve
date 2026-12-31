@@ -4,6 +4,7 @@
 // Windows card detection against a scripted NVML (assertion codes 15303-15306):
 // the production fan read, NVML match, family fallback and pending probe.
 #include "app_shared.h"
+#include "fan_unreturned_gpu.h"
 #include "control_readback_policy.h"
 #include "fan_request_policy.h"
 #include "fan_curve.h"

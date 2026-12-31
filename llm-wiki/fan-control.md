@@ -16,8 +16,15 @@ Source anchors: `source/main_fan_emergency.h` (`nvml_force_fans_to_maximum()`),
   with. `UNCOOLED` keeps the fan worker alive with no duty to regulate: every 3 s
   it tries Auto, then maximum, and stops at the first that is confirmed. Auto
   confirmed, or a fan written by an Apply, clears the state at the write itself,
-  so no caller can forget it. The try runs in the fan worker, never in the
+  so no caller can forget it. `fanUnreturnedGpu` names the card
+  (`fan_unreturned_gpu.h`): with another one selected nothing is written and
+  nothing is settled (15394). A Reset on a card without a fan forgets the fan of
+  an owner that is gone (15395). A crash handback reads the owned card again
+  after selecting it, otherwise it would count as fanless. The try runs in the fan worker, never in the
   watchdog, because only the worker may hang in the driver and be noticed.
+- **A stalled fan and automatic profiles.** The request is compared with its
+  stored profile first and loses its fan afterwards; the other way round it
+  would no longer be that profile and the previous one's values would stay.
 - **A worker without work retires.** It never sleeps without a limit: after 3 s
   it looks again under the runtime lock and signals its own stop event, so the
   next curve or fixed duty joins it and gets a fresh worker. A sleeping one would

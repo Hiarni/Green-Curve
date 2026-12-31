@@ -15,7 +15,9 @@
 // can try again (main_service_reset_fan.h) and nobody forgets a fan that is
 // neither the driver's nor regulated.
 static bool nvml_force_fans_to_maximum(char* detail, size_t detailSize) {
-    g_app.fanUnreturned = FAN_UNRETURNED_UNCOOLED;
+    if (g_app.fanUnreturned == FAN_UNRETURNED_UNCOOLED && !fan_unreturned_here(g_app))
+        debug_log("fan emergency: replaces the note about an open fan on another GPU\n");
+    fan_unreturned_record(g_app, FAN_UNRETURNED_UNCOOLED);
     if (detail && detailSize) detail[0] = 0;
     if (!nvml_ensure_ready() || !g_nvml_api.setFanSpeed) {
         set_message(detail, detailSize, "Fan manual unsupported");
@@ -62,7 +64,7 @@ static bool nvml_force_fans_to_maximum(char* detail, size_t detailSize) {
     char refresh[128] = {};
     nvml_read_fans(refresh, sizeof(refresh));
     if (securedCount == count) {
-        g_app.fanUnreturned = FAN_UNRETURNED_AT_MAXIMUM;
+        fan_unreturned_record(g_app, FAN_UNRETURNED_AT_MAXIMUM);
         return true;
     }
     for (unsigned int fan = 0; fan < count; fan++) {

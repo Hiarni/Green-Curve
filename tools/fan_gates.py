@@ -435,6 +435,15 @@ def check_service_fan_worker_serialization(ctx, require_text, forbid_text):
                  "a Reset whose fan return is refused forces cooling like every other path")
     require_text(_p(ctx, "main_service_pipe_switch.cpp"), 'service_withhold_stalled_fan(&request->desired,',
                  "an automatic Apply leaves a stalled fan with the driver")
+    pipe_switch = _p(ctx, "main_service_pipe_switch.cpp")
+    with open(pipe_switch, encoding="utf-8") as handle:
+        text = handle.read()
+    if not 0 < text.find("service_validate_requested_profile_metadata(") < text.find("service_withhold_stalled_fan("):
+        raise RuntimeError("an automatic Apply is compared with its profile before the stalled fan is taken out")
+    ctx.require_order_in_operation(
+        _p(ctx, "main_service_ownership_handback.cpp"), "static bool service_ownership_handback_run_locked(",
+        "owned GPU not ready; stays pending", "bool fanOk = true;",
+        "a handback on another GPU reads that GPU before its fan is returned")
     require_text(_p(ctx, "main_service_lifecycle_apply.cpp"), "service_withhold_stalled_fan(&desired,",
                  "a logon profile leaves a stalled fan with the driver")
     require_text(host_cpp, "service_shutdown_owned_fan();",

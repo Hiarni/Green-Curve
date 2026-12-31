@@ -12,6 +12,7 @@
 #include "desired_settings_ui_policy.h"
 #include "fan_intent_policy.h"
 #include "fan_runtime_policy.h"
+#include "fan_unreturned_gpu.h"
 #include "gpu_adapter_identity.h"
 #include "service_scoped_apply_policy.h"
 
@@ -57,13 +58,13 @@ static bool app_is_service_process() { return serviceProcess; }
 static bool nvml_set_fan_auto(char* detail, size_t size) {
     ++autoWrites;
     if (autoRefused) { set_message(detail, size, "refused"); return false; }
-    g_app.fanUnreturned = FAN_UNRETURNED_NONE;
+    fan_unreturned_settle(g_app);
     return true;
 }
 static bool nvml_force_fans_to_maximum(char* detail, size_t size) {
     ++manualWrites;
     lastManualPct = FAN_RUNTIME_EMERGENCY_PERCENT;
-    g_app.fanUnreturned = emergencyRefused ? FAN_UNRETURNED_UNCOOLED : FAN_UNRETURNED_AT_MAXIMUM;
+    fan_unreturned_record(g_app, emergencyRefused ? FAN_UNRETURNED_UNCOOLED : FAN_UNRETURNED_AT_MAXIMUM);
     if (emergencyRefused) { set_message(detail, size, "refused"); return false; }
     g_app.fanIsAuto = false;
     g_app.activeFanMode = FAN_MODE_FIXED;
@@ -440,6 +441,19 @@ static int run_unreturned_fan_cases() {
     g_app.selectedGpu.pciBus = 9;
     service_retry_unreturned_fan();
     if (autoWrites != 2) return 15370;
+    // 15394: not even without an owner, and what happens there settles nothing.
+    g_serviceHasActiveDesired = false;
+    g_serviceActiveDesired = {};
+    g_serviceActiveDesiredGpu = {};
+    autoRefused = false;
+    service_retry_unreturned_fan();
+    if (autoWrites != 2 || service_shutdown_owned_fan() || autoWrites != 2) return 15394;
+    char other[64] = {};
+    if (!nvml_set_fan_auto(other, sizeof(other)) || g_app.fanUnreturned != FAN_UNRETURNED_UNCOOLED) return 15394;
+    g_app.selectedGpu.pciBus = 1;
+    g_app.fanIsAuto = false;
+    resetFanPolicyComplete = true;
+    if (!service_shutdown_owned_fan() || autoWrites != 4 || g_app.fanUnreturned != FAN_UNRETURNED_NONE) return 15394;
     // A rollback that could not return the fan keeps it as intent and on record.
     reset(true);
     disabledCalls = 0;
@@ -541,6 +555,14 @@ static int run_reset_handoff_cases() {
     g_app.fanIsAuto = false;
     gpu_capability_set(&g_app.gpuCapability, SERVICE_MUTATION_DOMAIN_FAN, GPU_DOMAIN_CAP_ABSENT);
     if (!service_reset_fan_to_driver(detail, sizeof(detail)) || autoWrites != 0) return 12909;
+
+    // 15395: the same GPU while the settings still name one that is gone.
+    service_reset_retain_owned_fan(FAN_MODE_FIXED, 60, nullptr);
+    g_app.selectedGpu.pciBus = 9;
+    autoRefused = emergencyRefused = true;
+    if (!service_reset_fan_to_driver(detail, sizeof(detail)) || autoWrites || manualWrites ||
+        g_app.fanUnreturned != FAN_UNRETURNED_NONE) return 15395;
+    autoRefused = emergencyRefused = false;
 
     // Older driver / GPU without getFanControlPolicy_v2 support:
     // live_fan_policy_readback_unsupported() allows verified Auto handback.

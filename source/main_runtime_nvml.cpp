@@ -1,6 +1,7 @@
 // CLI parsing moved to its own shard; included here so definition order in
 // the amalgamated translation unit is exactly what it was before the split.
 #include "main_cli_options.cpp"
+#include "fan_unreturned_gpu.h"
 #include "xbar_telemetry.h"
 #include "memory_offset_units.h"
 #include "nvml_clock_observation.h"
@@ -373,7 +374,7 @@ static bool nvml_set_fan_manual(int pct, bool* exactApplied, char* detail, size_
         rollback_changed_fans();
         return false;
     }
-    g_app.fanUnreturned = FAN_UNRETURNED_NONE;  // regulated again
+    fan_unreturned_settle(g_app);  // regulated again
     return true;
 }
 

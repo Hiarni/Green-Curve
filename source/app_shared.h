@@ -744,6 +744,7 @@ struct AppData {
 
     int activeFanMode;
     int fanUnreturned;  // FanUnreturnedState (fan_runtime_policy.h)
+    GpuAdapterInfo fanUnreturnedGpu;  // whose fan that is (fan_unreturned_gpu.h)
     int activeFanFixedPercent;
     FanCurveConfig activeFanCurve;
     bool fanCurveRuntimeActive;
