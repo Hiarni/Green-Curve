@@ -57,7 +57,7 @@ Reliability and security fixes for the background service, setup, the updater an
 
 ### Security
 
-- **Service connection:** programs that talk to the background service get only the rights they need, and other accounts cannot hold it up.
+- **Service connection:** programs that talk to the background service get only the rights they need, and it no longer waits endlessly for them.
 - **Files in user folders:** the background service changes them only with that user's rights.
 - **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.
 

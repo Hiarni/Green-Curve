@@ -360,5 +360,8 @@ def check_auto_apply_failure_notice(ctx, require_text):
     for name in ("main_service_persist.cpp", "main_service_recovery_ledger.cpp"):
         require_text(_p(ctx, name), "return service_process_lock_acquire(&",
                      f"{name} takes a lock only the service can reach")
+        # The helper itself must keep creating it without a name.
+        require_text(_p(ctx, "service_process_lock.h"), "CreateMutexW(nullptr, FALSE, nullptr)",
+                     "the process lock has no name")
         for call in ("CreateMutex", "OpenMutex"):
             ctx.forbid_text(_p(ctx, name), call, f"{name} creates or opens no lock of its own")

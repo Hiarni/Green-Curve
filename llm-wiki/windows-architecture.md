@@ -521,7 +521,8 @@ compatible with v4 records.
 - GUI/service INI access is serialized by the protected
   `Global\\GreenCurveConfigMutex-v2`, not a session-local mutex. Authenticated
   callers receive only mutex wait/release rights; setup/wait failure is
-  fail-closed. Whole-file profile rewrites retain it through atomic rename and
+  fail-closed. Every wait ends after 5 s, also the logon profile transaction
+  (15192), which stays pending and tries again. Whole-file profile rewrites retain it through atomic rename and
   profile-API cache flush, so they cannot write back a stale logon selection.
 - **Shared "all users" default**: an admin shares a profile (settings, stable
   GPU binding, and default) via the **"Share with all users"** checkbox; it is

@@ -184,6 +184,8 @@ static ServiceSessionIdentityCheckResult service_verify_active_session_identity(
     return SERVICE_SESSION_IDENTITY_MATCH;
 }
 
+static void service_lifecycle_signal();
+
 static bool service_enter_config_storage_lock_interruptible(
     HANDLE* acquiredMutex) {
     return enter_config_storage_lock_interruptible(
@@ -212,7 +214,11 @@ static ServiceLogonProfileResolveResult service_load_logon_profile_from_context(
     // both the process critical section and the Win32 mutex.
     HANDLE configMutex = nullptr;
     if (!service_enter_config_storage_lock_interruptible(&configMutex)) {
-        debug_log("logon profile context: config transaction lock unavailable; keeping intent pending\n");
+        const DWORD lockError = GetLastError();
+        debug_log("logon profile context: config transaction lock unavailable; keeping intent pending (error=%lu)\n", lockError);
+        // Each attempt already waited its full time, so trying again at once
+        // cannot spin.  No other event announces that the lock became free.
+        if (lockError == ERROR_TIMEOUT) service_lifecycle_signal();
         return SERVICE_LOGON_PROFILE_TRANSIENT;
     }
     ServiceLogonProfileResolveResult transactionResult = [&]() {

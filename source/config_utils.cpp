@@ -74,6 +74,14 @@ static HANDLE ensure_config_interprocess_mutex() {
     return g_configInterprocessMutex;
 }
 
+// Every wait for the shared object is bounded: another process may hold it for
+// as long as it likes, and the caller owns g_configLock meanwhile.
+static DWORD config_mutex_wait_ms() {
+    const LONG testTimeout = InterlockedCompareExchange(
+        &g_configMutexTestTimeoutMs, -1, -1);
+    return testTimeout >= 0 ? (DWORD)testTimeout : 5000u;
+}
+
 bool enter_config_storage_lock(HANDLE* acquiredMutex) {
     if (!acquiredMutex) return false;
     *acquiredMutex = nullptr;
@@ -85,10 +93,7 @@ bool enter_config_storage_lock(HANDLE* acquiredMutex) {
         return false;
     }
 
-    const LONG testTimeout = InterlockedCompareExchange(
-        &g_configMutexTestTimeoutMs, -1, -1);
-    const DWORD CONFIG_MUTEX_TIMEOUT_MS = testTimeout >= 0
-        ? (DWORD)testTimeout : 5000u;
+    const DWORD CONFIG_MUTEX_TIMEOUT_MS = config_mutex_wait_ms();
     DWORD waitResult = WaitForSingleObject(mutex, CONFIG_MUTEX_TIMEOUT_MS);
     if (waitResult == WAIT_TIMEOUT) {
         char warning[128] = {};
@@ -191,7 +196,7 @@ bool enter_config_storage_lock_interruptible(HANDLE cancelEvent,
     }
     HANDLE waits[2] = { mutex, cancelEvent };
     DWORD waitCount = cancelEvent ? 2u : 1u;
-    DWORD wait = WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE);
+    DWORD wait = WaitForMultipleObjects(waitCount, waits, FALSE, config_mutex_wait_ms());
     if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED_0) {
         if (wait == WAIT_ABANDONED_0) {
             OutputDebugStringA("[GreenCurve] WARNING: config mutex was abandoned; caller must validate the complete transaction\n");
@@ -199,7 +204,10 @@ bool enter_config_storage_lock_interruptible(HANDLE cancelEvent,
         *acquiredMutex = mutex;
         return true;
     }
+    const DWORD failure = wait == WAIT_FAILED ? GetLastError()
+        : wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_CANCELLED;
     LeaveCriticalSection(&g_configLock);
+    SetLastError(failure);
     return false;
 }
 

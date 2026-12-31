@@ -32,7 +32,7 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, das Setup, die 
 
 ### Sicherheit
 
-- **Verbindung zum Dienst:** Programme, die mit dem Hintergrunddienst sprechen, bekommen nur die nötigen Rechte, und andere Konten können ihn nicht aufhalten.
+- **Verbindung zum Dienst:** Programme, die mit dem Hintergrunddienst sprechen, bekommen nur die nötigen Rechte, und er wartet nicht mehr endlos auf sie.
 - **Dateien in Benutzerordnern:** Der Hintergrunddienst ändert sie nur mit den Rechten des jeweiligen Benutzers.
 - **Mehrere angemeldete Benutzer:** Eine Anmeldung im Hintergrund ersetzt nicht mehr das wartende Profil des aktiven Benutzers.
 

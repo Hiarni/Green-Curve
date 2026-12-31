@@ -301,6 +301,13 @@ int run_config_steady_state_native_tests(const char* scratchConfigPath) {
                 timeoutResult = 14331;
             }
         }
+        // The transaction lock gives up as well, and says that it timed out.
+        HANDLE transaction = nullptr;
+        if (timeoutResult == 0 &&
+            (enter_config_storage_lock_interruptible(nullptr, &transaction) ||
+             GetLastError() != ERROR_TIMEOUT)) {
+            timeoutResult = 15192;
+        }
         config_storage_lock_set_test_timeout_ms(-1);
     }
     if (fx.releaseEvent) SetEvent(fx.releaseEvent);
