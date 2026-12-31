@@ -52,6 +52,17 @@ static bool service_force_emergency_fan(const char* context, const char* autoDet
     return emergencyOk;
 }
 
+// End the running duty for good.  The write's own result decides: once the
+// runtime is stopped, a driver without policy readback reports Auto either way.
+static bool service_end_fan_runtime_cooled(const char* context, char* detail,
+    size_t detailSize, bool* forcedOut) {
+    *forcedOut = false;
+    if (service_reset_fan_to_driver(detail, detailSize)) return true;
+    stop_fan_curve_runtime();
+    *forcedOut = service_force_emergency_fan(context, detail);
+    return false;
+}
+
 // Called with the runtime lock after the pipe workers have drained. Cooling
 // handback is independent of the clock Reset and its VF preflight.
 static bool service_shutdown_owned_fan() {

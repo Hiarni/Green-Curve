@@ -69,7 +69,9 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
             recovery.power.verified ? 1 : 0,
             g_app.powerLimitWriteUncertain ? 1 : 0);
     }
-    // Stop fan runtime and return to driver auto.
+    // Stop fan runtime and return to driver auto.  A duty this runtime wrote is
+    // manual even where the driver cannot read its fan policy back.
+    const bool fanRuntimeWasActive = g_app.fanCurveRuntimeActive || g_app.fanFixedRuntimeActive;
     stop_fan_curve_runtime();
     if (app_is_service_process() && g_serviceFanThread) {
         stop_service_fan_runtime_thread();
@@ -77,7 +79,7 @@ static ApplyRecoveryResult rollback_to_safe_defaults() {
     // A GPU without a controllable fan has nothing to hand back, and claiming a
     // failed handback there would raise a false cooling alarm.
     if (!app_fan_control_known_absent() &&
-        (!g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_AUTO)) {
+        (fanRuntimeWasActive || !g_app.fanIsAuto || g_app.activeFanMode != FAN_MODE_AUTO)) {
         char fanDetail[128] = {};
         recovery.fan.attempted = true;
         if (nvml_set_fan_auto(fanDetail, sizeof(fanDetail))) {

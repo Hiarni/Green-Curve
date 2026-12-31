@@ -382,6 +382,19 @@ static int run_failed_write_fan_cases() {
         g_app.activeFanFixedPercent != FAN_RUNTIME_EMERGENCY_PERCENT) return 15092;
     emergencyRefused = true;
     if (service_force_emergency_fan("test:", "refused")) return 15093;
+    // Handing the fan over for good, on a driver that cannot read its policy
+    // back: a refused write forces maximum, an accepted one does not.
+    char detail[192] = {};
+    bool forced = false;
+    start_fixed_runtime(true);
+    resetFanPolicyUnsupported = autoRefused = true;
+    if (service_end_fan_runtime_cooled("test:", detail, sizeof(detail), &forced) || !forced ||
+        manualWrites != 1 || lastManualPct != FAN_RUNTIME_EMERGENCY_PERCENT ||
+        g_app.fanFixedRuntimeActive) return 15094;
+    start_fixed_runtime(true);
+    resetFanPolicyUnsupported = true;
+    if (!service_end_fan_runtime_cooled("test:", detail, sizeof(detail), &forced) || forced ||
+        manualWrites || g_app.fanFixedRuntimeActive) return 15095;
     return 0;
 }
 

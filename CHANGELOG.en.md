@@ -53,6 +53,10 @@ Reliability and security fixes for the background service, the updater and the L
 
 ### Security
 
+- **Fan during updates:** on GPUs that cannot report their fan mode, a refused handover now also forces the fan to 100%.
+- **Updates:** a month without a successful check is now reported; a portable copy no longer updates a separate installation.
+- **Saved files:** configuration and exported profiles are no longer marked temporary, so backup tools include them.
+- **Linux:** removing the service reports what is left behind, and a reinstall starts even after the old version crashed repeatedly.
 - **Shared profiles:** an interrupted save of the update settings can no longer cost the shared profiles.
 - **Service connection:** programs that talk to the background service get only the pipe rights they need.
 - **Several users signed in:** a logon in the background no longer replaces the pending profile of the active user.

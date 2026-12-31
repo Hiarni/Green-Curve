@@ -608,7 +608,8 @@ static void service_abort_controlled_restart(const char* reason) {
 
 static void service_fail_closed_controlled_restart(const char* reason) {
     service_abort_controlled_restart(reason);
-    service_disable_automatic_restore(
+    // The service goes on without a restart, so a running fan stays regulated.
+    service_disable_automatic_restore_keeping_fan(
         SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
         reason && reason[0] ? reason
                             : "controlled-recovery helper setup failed");

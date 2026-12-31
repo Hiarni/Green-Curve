@@ -28,6 +28,10 @@ Mehr Zuverlässigkeit und Sicherheit für den Hintergrunddienst, die Update-Funk
 
 ### Sicherheit
 
+- **Lüfter während Updates:** Auch auf Grafikkarten, die ihren Lüftermodus nicht melden, läuft der Lüfter mit 100 %, wenn der Treiber ihn nicht übernimmt.
+- **Updates:** Ein Monat ohne erfolgreiche Prüfung wird jetzt gemeldet; eine portable Kopie aktualisiert keine getrennte Installation mehr.
+- **Gespeicherte Dateien:** Konfiguration und exportierte Profile gelten nicht mehr als temporär, Sicherungsprogramme erfassen sie also.
+- **Linux:** Das Entfernen des Dienstes meldet, was übrig bleibt, und eine Neuinstallation startet auch nach mehreren Abstürzen der alten Version.
 - **Geteilte Profile:** Wird das Speichern der Update-Einstellungen unterbrochen, gehen die geteilten Profile nicht mehr verloren.
 - **Verbindung zum Dienst:** Programme, die mit dem Hintergrunddienst sprechen, bekommen nur die nötigen Rechte.
 - **Mehrere angemeldete Benutzer:** Eine Anmeldung im Hintergrund ersetzt nicht mehr das wartende Profil des aktiven Benutzers.

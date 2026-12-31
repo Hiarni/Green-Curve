@@ -192,6 +192,13 @@ static int run_fan_handback_tests() {
     fanAutoFails = fanManualFails = true;
     apply_recover_clock_failure(ceiling, "Lock failed", message, sizeof(message));
     if (!std::strstr(message, "check GPU cooling now")) return 15004;
+    // A driver without policy readback reports Auto while the curve runs.
+    curve_running();
+    g_app.fanIsAuto = true;
+    g_app.activeFanMode = FAN_MODE_AUTO;
+    g_app.fanCurveRuntimeActive = true;
+    (void)rollback_to_safe_defaults();
+    if (fanAutoWrites != 1) return 15007;
     // No controllable fan: nothing to hand back, so no cooling alarm.
     curve_running();
     fanAutoFails = fanManualFails = fanKnownAbsent = true;

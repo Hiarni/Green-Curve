@@ -73,23 +73,20 @@ static void service_update_hand_fans_to_driver_for_install() {
         return;
     }
     g_updateInstallFanCurve = g_app.activeFanCurve;
-    // Restores driver auto and joins the fan worker; the runtime lock is kept
-    // for the whole join (stop_service_fan_runtime_thread).
-    stop_fan_curve_runtime(true);
-    char fanDetail[128] = {};
-    bool readOk = nvml_read_fans(fanDetail, sizeof(fanDetail));
-    const bool handedBack = g_app.fanIsAuto;
-    // The reservation blocks the fan pulse, so nothing would raise a duty the
-    // driver did not take over.
-    const bool forced = !handedBack &&
-        service_force_emergency_fan("update install:", fanDetail);
+    // Joins the fan worker; the runtime lock is kept for the whole join
+    // (stop_service_fan_runtime_thread).  The reservation blocks the fan pulse,
+    // so a duty the driver did not take over is forced to maximum.
+    char fanDetail[192] = {};
+    bool forced = false;
+    const bool handedBack = service_end_fan_runtime_cooled(
+        "update install:", fanDetail, sizeof(fanDetail), &forced);
     populate_control_state(&g_serviceControlState);
     g_serviceControlStateValid = true;
     debug_log("update install: handed the %s fan runtime (fixed=%d%%) to driver auto for the"
-              " install; readback=%d driverAuto=%d%s%s\n",
+              " install; driverAuto=%d forcedMaximum=%d%s%s\n",
         update_install_fan_runtime_name(g_updateInstallFanHandback.runtime),
-        g_updateInstallFanHandback.fixedPercent, readOk ? 1 : 0,
-        handedBack ? 1 : 0, fanDetail[0] ? " detail=" : "", fanDetail);
+        g_updateInstallFanHandback.fixedPercent, handedBack ? 1 : 0,
+        forced ? 1 : 0, fanDetail[0] ? " detail=" : "", fanDetail);
     if (!handedBack && !forced) {
         debug_log("update install: WARNING neither driver auto nor maximum fan could be set; the"
                   " last manual duty may persist until setup stops the service\n");

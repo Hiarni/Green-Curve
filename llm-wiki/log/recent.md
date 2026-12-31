@@ -42,6 +42,17 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Linux state directory:** an unusable `active.bin` is set aside instead of
   deleted and the uncertainty survives a restart; leftovers of interrupted
   atomic writes are swept under the instance lock (daemon state fixture 12-16).
+- **User-folder writes by the service:** always under the user's token, taken
+  from the current log route when no client is impersonated; without one nothing
+  is written. Saved files carry no temporary attribute.
+- **Fan handover:** the write result decides, not a readback after the runtime
+  stopped, for the install handover (15094, 15095) and the rollback (15007). A
+  controlled restart that cannot be prepared keeps a running fan regulated.
+- **Updater state:** `last_success_*` is stored beside `last_check_*` and drives
+  the silence warning (15105-15107); a wrong clock keeps the cached documents
+  (15108); only the copy the service runs from counts as installed (15110-15112).
+- **Linux service removal:** returns 1 and names what is left (15113, 15114);
+  the start limit is reset before the install's restart and the rollback start.
 - **Machine-scoped writes:** the file is protected before it replaces the bank
   (6927), a section is never glued to an unterminated last line (15100-15103),
   and update settings are saved only after the stored ones were read. A refused

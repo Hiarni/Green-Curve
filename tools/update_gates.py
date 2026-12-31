@@ -356,7 +356,13 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
         worker, "service_update_run_install",
         "service_update_hand_fans_to_driver_for_install()", "unlock_service_runtime()",
         "the fan handback happens under the same runtime lock as the reservation")
+    require_text(_p(ctx, "main_service_update_guard.cpp"), "service_end_fan_runtime_cooled(",
+                 "a fan the driver refuses to take over is forced to maximum for the install")
     pipe_switch = _p(ctx, "main_service_pipe_switch.cpp")
+    for name in ("main_service_pipe_switch.cpp", "main_service_lifecycle_apply.cpp",
+                 "main_service_host.cpp", "main_service_controlled_restart.cpp"):
+        require_text(_p(ctx, name), "service_disable_automatic_restore_keeping_fan(",
+                     f"{name}: a failed write keeps a running fan regulated")
     require_text(pipe_switch, "service_update_install_reject_mutation",
                  "APPLY/RESET refuse GPU writes while an install is reserved")
     handoff = _p(ctx, "gui_update_settings_handoff.cpp")
