@@ -200,6 +200,8 @@ static inline ServiceDriverRestoreReport service_driver_restore_attempt(
                 : (uint32_t)SERVICE_AUTO_RESTORE_LOCKOUT_UNSTABLE_APPLY,
             "driver restore authorization changed while waiting for runtime serialization");
         service_driver_recovery_reduce_lockout(ops);
+        // The recovery is over: Apply and Reset must work again.
+        ops.discard_controlled_recovery();
         ops.unlock_runtime();
         report.step = SERVICE_DRIVER_RESTORE_PROOF_REFUSED;
         return report;
@@ -207,6 +209,7 @@ static inline ServiceDriverRestoreReport service_driver_restore_attempt(
     if (!ops.has_owned_intent()) {
         ops.disable_automatic_restore(SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED,
             "validated recovery intent lost its owned GPU identity");
+        ops.discard_controlled_recovery();
         ops.unlock_runtime();
         report.step = SERVICE_DRIVER_RESTORE_INTENT_LOST;
         return report;
@@ -246,6 +249,7 @@ static inline ServiceDriverRestoreReport service_driver_restore_attempt(
     } else if (report.writeAttempted) {
         // Still under the runtime lock, so a later explicit success wins.
         ops.latch_write_failure(detail);
+        ops.discard_controlled_recovery();
     }
     ops.unlock_runtime();
 

@@ -367,6 +367,7 @@ int failed_write() {
         w.proofCommits != 0 || w.snapshotWrites != 0 || w.lifecycle.driverPending ||
         !runtime_balanced(w))
         return fail(7224, "an attempted write that fails is terminal and latches its cause");
+    if (w.validated) return fail(15179, "a failed recovery leaves the user in control of the GPU");
     if (attempt(w).step != SERVICE_DRIVER_RESTORE_NOT_PENDING || w.hardwareWrites != 1)
         return fail(7224, "a failed recovery write is never retried");
     return 0;
@@ -404,6 +405,7 @@ int proof_lost_while_waiting() {
         w.lockout != SERVICE_AUTO_RESTORE_LOCKOUT_UNSTABLE_APPLY || !w.lifecycle.lockedOut ||
         w.hardwareWrites != 0 || !runtime_balanced(w))
         return fail(7226, "a proof lost while waiting latches the lockout without a write");
+    if (w.validated) return fail(15180, "a refused recovery leaves the user in control of the GPU");
     return 0;
 }
 
@@ -440,6 +442,7 @@ int update_install_and_lost_intent() {
         w.lockout != SERVICE_AUTO_RESTORE_LOCKOUT_AUTOMATIC_APPLY_FAILED || w.hardwareWrites != 0 ||
         !runtime_balanced(w))
         return fail(7229, "intent lost before the write latches AUTOMATIC_APPLY_FAILED");
+    if (w.validated) return fail(15181, "a recovery without intent leaves the user in control of the GPU");
     return 0;
 }
 
