@@ -31,6 +31,17 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   requesting session is recorded together with the worker slot, setup records the
   target folder with single backslashes, and the GUI stop matches the running
   file by identity as well as by text.
+- **Failed controlled restart after a driver fault:** fan pulses are suspended
+  while the fault count stands, so a live fan runtime goes to a fresh process
+  that hands it back (`service_failed_restart_needs_fresh_process()`, 15136).
+- **State reads:** another protocol version (`ServiceClientSendOutcome::
+  incompatible`, 15144, 15145) and a refusal without a state envelope (15146)
+  are no longer treated as a busy service or as fresh values.
+- **systemctl exit codes:** 1 answers `is-enabled` only; for `is-active` it means
+  systemd was not reached (15137, 15138).
+- **Updates dialog:** see `updates.md`, "A failed install cannot seed a later
+  silent restore". Only administrators are asked for the machine-wide check
+  preference (15147), and the box follows the held value (15148).
 - **Whole-file profile rewrites** carry foreign sections over through
   `config_section_copy.h` and abandon the save when a key list or value does not
   fit (15060-15066). `lock_ci` is range-checked on every INI load path

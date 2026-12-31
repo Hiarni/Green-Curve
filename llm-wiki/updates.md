@@ -345,7 +345,20 @@ now bound to the exact release version the service advertised
 (`[green_curve_update_restore] expected_version`), and replay is refused unless
 the running binary is exactly that version, the capture is under 24 hours old,
 and the capture still verifies. A failed command also discards the capture
-immediately. The renamed `pending-update-restore.applying.ini` is deleted by
+immediately, and so do a later `FAILED` phase of an accepted install and every
+completed Apply or Reset (`gc_update_capture_abandoned()`, 15140-15142): the same
+version installed by hand soon after would pass both other checks. The service
+leaves `FAILED` when it accepts an install, so a retry is not judged by the
+previous result.
+
+`gui_update_install_flow.cpp` owns the Install button: confirm, let the command
+worker read the READY state, then write the capture and request the install on
+the message thread. The read waits for the service, the write does not; a
+hardware write that completes in between makes the flow read again.
+
+The replay after the update is the only writer of that start: the app-start
+profile stands back (`startup_effective_app_launch_slot()`, 15143), and the end
+of the helper is posted to the main window, which reports a failure. The renamed `pending-update-restore.applying.ini` is deleted by
 the apply helper after its one attempt.
 
 ### A manual check cannot destroy a verified staged package
@@ -1074,7 +1087,7 @@ Source anchor: `source/main_service_update_cache.cpp`.
 
 Everything the last check learned lived only in `GcUpdateRuntimeState`, which is
 process memory. Only the *policy* was persisted (`auto_check`,
-`interval_seconds`, `consecutive_failures`, `last_check`). So any restart —
+`interval_seconds`, `consecutive_failures`, `last_check`, `last_success`). So any restart —
 reboot, SCM restart, controlled recovery — reset `decision` to `REJECTED` and
 `manifestValid` to false, **while `lastCheckUnix` survived**, which kept the next
 automatic check up to a full interval away.
