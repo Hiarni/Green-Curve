@@ -603,7 +603,12 @@ static bool is_safe_output_path(const char* path, char* err, size_t errSize,
 
 static bool service_client_write_file_command(DWORD command, const char* path, const char* source, char* result, size_t resultSize) {
     char resolvedPath[MAX_PATH] = {};
-    if (path && path[0]) {
+    if (path && !path[0]) {
+        set_message(result, resultSize, "No storage folder is available: %s",
+            g_dataPathError[0] ? g_dataPathError : "it could not be resolved");
+        return false;
+    }
+    if (path) {
         char pathErr[256] = {};
         if (!is_safe_output_path(path, pathErr, sizeof(pathErr), resolvedPath, sizeof(resolvedPath))) {
             set_message(result, resultSize, "Path validation failed: %s", pathErr);

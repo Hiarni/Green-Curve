@@ -624,6 +624,11 @@ static int test_weird_valid_curves_and_grid_edge_cases() {
         legacyMissingGpu->hasGpuOffset = 1;
         if (!profile_desired_has_explicit_state(legacyMissingGpu.get(), true, err, sizeof(err)))
             return 13118;
+        // 15276: a profile saved without a storable power limit still loads.
+        legacyMissingGpu->hasPowerLimit = 0;
+        if (!profile_desired_has_explicit_state(legacyMissingGpu.get(), true, err, sizeof(err)))
+            return 15276;
+        legacyMissingGpu->hasPowerLimit = 1;
         legacyMissingGpu->hasCurvePoint[14] = 0;
         if (profile_desired_has_explicit_state(legacyMissingGpu.get(), true, err, sizeof(err)) ||
             !profile_desired_has_explicit_state(legacyMissingGpu.get(), false, err, sizeof(err)))

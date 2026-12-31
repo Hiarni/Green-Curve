@@ -681,6 +681,7 @@ static void set_default_config_path() {
     }
     LeaveCriticalSection(&g_appLock);
 
+    config_file_drop_utf8_mark(resolved);
     invalidate_tray_profile_cache();
 }
 

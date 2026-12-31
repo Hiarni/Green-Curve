@@ -273,6 +273,8 @@ static bool parse_cli_options(LPWSTR cmdLine, CliOptions* opts) {
             opts->desired.curvePointMHz[idx] = (unsigned int)v;
             // --pointN takes an absolute MHz value.
             opts->desired.curvePointFromGpuOffset[idx] = 0;
+        } else if (!wcscmp(arg, L"--elevated")) {
+            // Marks the elevated startup-task helper; changes nothing itself.
         } else if (arg[0] && !opts->unknownArgument[0]) {
             if (!copy_wide_to_utf8(arg, opts->unknownArgument, sizeof(opts->unknownArgument)))
                 StringCchCopyA(opts->unknownArgument, ARRAY_COUNT(opts->unknownArgument), "(unreadable)");

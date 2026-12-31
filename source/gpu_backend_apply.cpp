@@ -1267,11 +1267,11 @@ static bool apply_desired_settings_service(const DesiredSettings* desired,
         return apply_recover_clock_failure(clockCeiling, "Named graphics controls changed before clock handover", result, resultSize);
     // Preserve unrelated pins. Release a temporary ceiling only after the
     // curve has verified, including a VF curve preserved across a VRAM write.
-    bool replacesLockDomain =
-        service_request_replaces_lock_domain(desired);
+    bool replacesLockDomain = service_request_replaces_lock_domain(desired);
     const bool releasesTransitionCeiling = apply_may_lift_clock_cap(replacesLockDomain,
         clockCeiling.armed, clockCeiling.capRetainedBefore,
-        desired->resetOcBeforeApply || (curveRequest && curveTouched && curveRequestOk));
+        desired->resetOcBeforeApply || (curveRequest && curveTouched && curveRequestOk &&
+            apply_unrequested_points_are_safe(desired, hasLock, lockedTailMask)));
     if (lockMode != LOCK_MODE_HARD && clockCeiling.capRetainedBefore && !releasesTransitionCeiling)
         apply_note_clock_cap_kept(curveVerifySummary, sizeof(curveVerifySummary));
     if (lockMode != LOCK_MODE_HARD && releasesTransitionCeiling &&

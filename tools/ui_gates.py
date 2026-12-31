@@ -129,6 +129,12 @@ def check_high_overclock_confirmation(ctx, require_text, forbid_text):
                 "logon/app-launch applies never raise the high-overclock dialog")
 
 
+def check_fan_dialog_sync(ctx, require_text):
+    """Writing the fields of the curve dialog never reads them back half done."""
+    require_text(_p(ctx, "fan_curve_dialog.cpp"), "if (g_fanCurveDialogSyncing) return;",
+                 "the curve dialog ignores its own field updates")
+
+
 def check_manual_apply_origin(ctx, require_text):
     """The GUI Apply button stamps its own origin, distinct from automation.
 
@@ -2017,6 +2023,7 @@ def check_all(ctx, require_text, forbid_text):
     check_visibility_neutral_projection(ctx, require_text, forbid_text)
     check_manual_refresh_preserves_presentation(ctx, require_text, forbid_text)
     check_manual_apply_origin(ctx, require_text)
+    check_fan_dialog_sync(ctx, require_text)
     check_auto_profile_log_privacy(ctx)
     check_owner_draw_checkbox_repaint(ctx, require_text, forbid_text)
     check_right_anchored_controls(ctx, require_text, forbid_text)

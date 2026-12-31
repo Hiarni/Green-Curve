@@ -67,10 +67,8 @@ static inline bool profile_desired_has_explicit_state(
         if (err && errSize > 0) gc_snprintf(err, errSize, "Profile is missing mem_offset_mhz");
         return false;
     }
-    if (!desired->hasPowerLimit) {
-        if (err && errSize > 0) gc_snprintf(err, errSize, "Profile is missing power_limit_pct");
-        return false;
-    }
+    // A missing power limit is left alone by Apply.  Saving omits one that
+    // another tool set outside the storable range.
     if (!desired->hasFan) {
         if (err && errSize > 0) gc_snprintf(err, errSize, "Profile is missing fan_mode/fan settings");
         return false;

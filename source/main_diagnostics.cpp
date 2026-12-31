@@ -34,7 +34,7 @@ static HANDLE open_debug_log_file_locked(const char* debugPath, bool userDestina
 }
 
 static const char* debug_log_path() {
-    return g_debugLogPath[0] ? g_debugLogPath : APP_DEBUG_LOG_FILE;
+    return g_debugLogPath;  // empty: no file, never one in the current folder
 }
 
 static const char* service_early_debug_log_path() {
@@ -42,7 +42,7 @@ static const char* service_early_debug_log_path() {
 
     char dir[MAX_PATH] = {};
     if (!resolve_service_machine_data_dir(dir, sizeof(dir))) {
-        return APP_DEBUG_LOG_FILE; // last-resort relative path
+        return "";
     }
     StringCchPrintfA(g_debugEarlyLogPath, ARRAY_COUNT(g_debugEarlyLogPath),
         "%s\\%s", dir, APP_DEBUG_LOG_FILE);
@@ -50,7 +50,7 @@ static const char* service_early_debug_log_path() {
 }
 
 static const char* json_snapshot_path() {
-    return g_jsonPath[0] ? g_jsonPath : APP_JSON_FILE;
+    return g_jsonPath;
 }
 
 static char g_errorEarlyLogPath[MAX_PATH] = {};
@@ -60,7 +60,7 @@ static const char* service_early_error_log_path() {
 
     char dir[MAX_PATH] = {};
     if (!resolve_service_machine_data_dir(dir, sizeof(dir))) {
-        return APP_LOG_FILE; // last-resort relative path
+        return "";
     }
     StringCchPrintfA(g_errorEarlyLogPath, ARRAY_COUNT(g_errorEarlyLogPath),
         "%s\\%s", dir, APP_LOG_FILE);
@@ -71,7 +71,7 @@ static const char* effective_error_log_path() {
     if (app_is_service_process() && !g_serviceUserPathsResolved) {
         return service_early_error_log_path();
     }
-    return g_errorLogPath[0] ? g_errorLogPath : APP_LOG_FILE;
+    return g_errorLogPath;
 }
 
 static const char* error_log_path() {

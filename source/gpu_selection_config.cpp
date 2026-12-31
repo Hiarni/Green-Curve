@@ -220,6 +220,7 @@ static void maintain_configured_gpu_selection_record(bool fromFullSync) {
     if (settledValid && sameConfigPath && !adaptersChanged && fromFullSync && stampChanged) {
         debug_log("gpu selection: re-checking [gpu] on full sync (config stamp changed)\n");
     }
+    config_file_drop_utf8_mark(g_app.configPath);
 
     auto settle = [&]() {
         memcpy(settledAdapters, g_app.adapters, sizeof(settledAdapters));

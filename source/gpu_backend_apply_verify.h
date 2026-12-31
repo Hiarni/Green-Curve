@@ -85,4 +85,23 @@ static bool apply_verify_curve_targets(const DesiredSettings* desired,
     if (!sawPoint) set_message(detail, detailSize, "No requested VF points could be verified");
     return sawPoint;
 }
+
+// A cap a failed recovery left behind guards the whole curve.  A request for a
+// few points proves those; every other point must read back no higher than
+// stock, or than the GPU offset asked for here.
+static bool apply_unrequested_points_are_safe(const DesiredSettings* desired, bool hasLock,
+    const bool* tailMask) {
+    const int allowed = desired->hasGpuOffset && desired->gpuOffsetMHz > 0
+        ? desired->gpuOffsetMHz * 1000 : 0;
+    for (int ci = 0; ci < VF_NUM_POINTS; ++ci) {
+        if (g_app.curve[ci].freq_kHz == 0 || desired_curve_point_present(desired, ci) ||
+            (hasLock && tailMask[ci])) continue;
+        if (g_app.freqOffsets[ci] > allowed) {
+            debug_log("clock cap kept: unrequested VF point %d still reads %+d kHz (allowed %+d)\n",
+                ci, g_app.freqOffsets[ci], allowed);
+            return false;
+        }
+    }
+    return true;
+}
 #endif

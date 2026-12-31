@@ -89,8 +89,34 @@ static AppLaunchSlotRead read_app_launch_slot(int slot, DesiredSettings* desired
     }
 }
 
+// The assignment itself: a file held open is not "no profile chosen".
+static bool read_app_launch_assignment(int* slot, char* err, size_t errSize) {
+    ConfigStorageLockGuard storageLock;
+    std::string text;
+    if (!storageLock.locked()) set_message(err, errSize, "the configuration is in use");
+    else if (config_profile_text::read(g_app.configPath, text, err, errSize)) {
+        *slot = config_profile_text::integer(text, "profiles", "app_launch_slot", 0);
+        return true;
+    }
+    return false;
+}
+
+// The assignment stays.  The next complete GPU state tries again.
+static void app_launch_unreadable(const char* what, const char* err) {
+    static int s_unreadable = 0;
+    g_app.appLaunchEvaluationPending = ++s_unreadable < 5;
+    debug_log("app-start profile: %s not readable just now, attempt %d: %s\n", what, s_unreadable, err);
+    set_profile_status_text("The app-start profile could not be read and was not applied: %s", err);
+}
+
 static void maybe_load_app_launch_profile_to_gui() {
-    const int configuredSlot = get_config_int(g_app.configPath, "profiles", "app_launch_slot", 0);
+    int configuredSlot = 0;
+    char assignmentErr[256] = {};
+    if (g_app.configPath[0] &&
+        !read_app_launch_assignment(&configuredSlot, assignmentErr, sizeof(assignmentErr))) {
+        app_launch_unreadable("the assignment", assignmentErr);
+        return;
+    }
     int appLaunchSlot = startup_effective_app_launch_slot(configuredSlot, g_app.updateRestoreState);
     StartupEditorSource editorSource = startup_editor_source(
         g_app.launchedFromLogon, appLaunchSlot, CONFIG_NUM_SLOTS);
@@ -141,12 +167,7 @@ static void maybe_load_app_launch_profile_to_gui() {
     char err[256] = {};
     const AppLaunchSlotRead slotRead = read_app_launch_slot(appLaunchSlot, &desired, err, sizeof(err));
     if (slotRead == APP_LAUNCH_SLOT_UNREADABLE) {
-        // The assignment stays.  The next complete GPU state tries again.
-        static int s_unreadable = 0;
-        g_app.appLaunchEvaluationPending = ++s_unreadable < 5;
-        debug_log("app-start profile: slot %d not readable just now, attempt %d: %s\n",
-            appLaunchSlot, s_unreadable, err);
-        set_profile_status_text("App start slot %d could not be read and was not applied: %s", appLaunchSlot, err);
+        app_launch_unreadable("the slot", err);
         return;
     }
     if (slotRead == APP_LAUNCH_SLOT_EMPTY) {

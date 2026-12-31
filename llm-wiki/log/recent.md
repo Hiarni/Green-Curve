@@ -50,7 +50,18 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   them, also when an Apply fails (`gpu-backend.md`, 15261-15268).
 - **Settings and start:** unreadable is no longer read as empty, unknown
   switches stop a command, redirected profile folders work for the user's own
-  process (`config-profiles.md`, 15269-15273).
+  process (`config-profiles.md`, 15269-15273). The program's own hidden
+  switches are pinned against the parser by a gate; a stored profile without a
+  power limit loads, and a UTF-8 mark at the start of a settings file is
+  removed (15276).
+- **Curve planning:** messages name the clock a point really lands at, the
+  Windows pin needs no reachable tail, a point next to the lock is lowered to
+  its own reach, and Linux plans over the reset it is about to do
+  (`gpu-backend.md`, "What the planner judges and names", 15277-15286).
+- **Linux daemon:** a write refused by its own checks changes no record, no fan
+  ownership and no lockout; uncertainty and generations belong to one GPU
+  (`linux-scaffold.md`, "Per-GPU state across requests", 15287-15294; the
+  request-level cases 15291-15294 run on Linux only).
 - **Update reservation:** its release signals the lifecycle worker, so work that
   was held back runs.
 

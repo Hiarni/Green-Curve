@@ -12238,6 +12238,31 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
             saved.fanCurve.points[0].fanPercent != 27)
             return 4746;
 
+        // "--fan-mode fixed" alone never means a standing fan; an owned or
+        // written 0 % stays 0 %.
+        {
+            DesiredSettings bare = {}, fixedCli = {};
+            initialize_desired_settings_defaults(&bare);
+            initialize_desired_settings_defaults(&fixedCli);
+            fixedCli.hasFan = true;
+            fixedCli.fanMode = FAN_MODE_FIXED;
+            LinuxFanCliOverrideMask fixedMask = {};
+            fixedMask.mode = true;
+            DesiredSettings result = bare;
+            merge_linux_cli_fan_overrides(&result, &fixedCli, &fixedMask);
+            if (result.fanMode != FAN_MODE_FIXED || result.fanPercent != 50) return 15275;
+            result = bare;
+            fixedMask.fixedPercent = true;
+            merge_linux_cli_fan_overrides(&result, &fixedCli, &fixedMask);
+            if (result.fanPercent != 0) return 15275;
+            fixedMask.fixedPercent = false;
+            result = bare;
+            result.hasFan = true;
+            result.fanMode = FAN_MODE_FIXED;
+            merge_linux_cli_fan_overrides(&result, &fixedCli, &fixedMask);
+            if (result.fanPercent != 0) return 15275;
+        }
+
         // The dedicated CLI override changes only the fan-off gap.
         DesiredSettings gapCli = {};
         initialize_desired_settings_defaults(&gapCli);

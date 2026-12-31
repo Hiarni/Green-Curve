@@ -707,6 +707,22 @@ static int run(){
    g_app.freqOffsetsHz[1]=0;g_app.vfOffsetsHzValid=false;
    CHECK(!apply_verify_curve_targets(&d,explicitMask,target,true,false,false,
      LOCK_MODE_NONE,tail,0,detail,sizeof(detail)));
+   {
+     // A few proven points do not prove the rest of the curve (A cap kept by a
+     // failed recovery): point 5 is not requested here.
+     const unsigned int before=g_app.curve[5].freq_kHz;
+     DesiredSettings few{};few.hasCurvePoint[1]=true;few.curvePointMHz[1]=2000;
+     bool noTail[VF_NUM_POINTS]{};
+     g_app.curve[5].freq_kHz=1900000;g_app.freqOffsets[5]=15000;
+     CHECK(!apply_unrequested_points_are_safe(&few,false,noTail));
+     few.hasGpuOffset=true;few.gpuOffsetMHz=15;
+     CHECK(apply_unrequested_points_are_safe(&few,false,noTail));
+     few.hasGpuOffset=false;noTail[5]=true;
+     CHECK(!apply_unrequested_points_are_safe(&few,false,noTail)&&apply_unrequested_points_are_safe(&few,true,noTail));
+     g_app.freqOffsets[5]=0;noTail[5]=false;
+     CHECK(apply_unrequested_points_are_safe(&few,false,noTail));
+     g_app.curve[5].freq_kHz=before;
+   }
    g_app.freqOffsets[1]=0;g_app.freqOffsets[2]=0;
    d.hasCurvePoint[1]=true;
    CurveTargetBuildFailure buildFailure{};

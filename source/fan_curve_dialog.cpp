@@ -43,7 +43,12 @@ static void fan_curve_dialog_update_zero_rpm_description() {
     gui_set_window_text_if_changed(g_fanCurveDialog.zeroRpmDescription, description);
 }
 
+// Writing one field raises EN_CHANGE at once, while the fields after it still
+// show the old points; reading them back then would mix both.
+static bool g_fanCurveDialogSyncing = false;
+
 static void fan_curve_dialog_sync_controls() {
+    g_fanCurveDialogSyncing = true;
     for (int i = 0; i < FAN_CURVE_MAX_POINTS; i++) {
         if (g_fanCurveDialog.enableChecks[i]) {
             // Owner-draw: the tick is derived from working.points[i].enabled at
@@ -71,6 +76,7 @@ static void fan_curve_dialog_sync_controls() {
     if (g_fanCurveDialog.zeroRpmCheck) {
         InvalidateRect(g_fanCurveDialog.zeroRpmCheck, nullptr, FALSE);
     }
+    g_fanCurveDialogSyncing = false;
 }
 
 static bool fan_curve_dialog_temperature_bounds(const FanCurveConfig* curve, int pointIndex, int* minimumOut, int* maximumOut) {
@@ -236,6 +242,7 @@ static void fan_curve_dialog_toggle_point(int pointIndex, HWND hwnd) {
 }
 
 static void fan_curve_dialog_update_working_from_controls(HWND hwnd) {
+    if (g_fanCurveDialogSyncing) return;
     FanCurveConfig preview = {};
     if (!fan_curve_dialog_capture_working(false, false, &preview, nullptr, 0)) return;
     g_fanCurveDialog.working = preview;

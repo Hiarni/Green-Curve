@@ -701,6 +701,10 @@ state remains visible and the operation response re-proves service health.
 - Fan-only GUI applies do not trigger OC/VF/memory/power reset or reapply.
 - Fan runtime worker shutdown on timeout preserves the thread handle to prevent a new thread starting while the original may still reference shared events or runtime state.
 
+A Linux CLI override that changes only the mode to fixed takes the duty of the
+owned fixed fan, or 50 % when none is owned (15275). The curve dialog ignores
+the change notifications its own field updates cause (`tools/ui_gates.py`).
+
 ## NVML fan API surface
 
 Key functions used (see the NVML typedef table in `source/gpu_core.h`):

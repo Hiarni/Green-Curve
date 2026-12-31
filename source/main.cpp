@@ -494,6 +494,7 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
     char* err, size_t errSize, bool serviceMachineScope = false);
 static bool write_text_file_atomic_service_scoped(const char* path, const char* data,
     size_t dataSize, GcServiceWriteScope scope, char* err, size_t errSize);
+static void config_file_drop_utf8_mark(const char* path);
 static bool build_log_snapshot(HeapBuffer* report, char* err, size_t errSize);
 static bool build_json_snapshot(HeapBuffer* report, char* err, size_t errSize);
 static bool build_probe_report(HeapBuffer* report, char* err, size_t errSize);

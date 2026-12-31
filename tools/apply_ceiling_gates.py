@@ -1256,6 +1256,8 @@ def check_all(ctx, require_text, forbid_text, require_order_in_operation):
                                "static bool service_ownership_handback_before_write_locked(",
                                "service_gpu_switched_from(&target)", "if (!otherGpu && (ok || !attempted)) return true;",
                                "a handback that selected another GPU stops the write that waited for it")
+    require_text(apply_cpp, "apply_unrequested_points_are_safe(desired, hasLock, lockedTailMask)",
+                 "a kept clock cap goes only with the whole curve proven")
     require_text(_p(ctx, "main_fan_runtime.cpp"), "if (!fan_fixed_tick_writes(firstTick, matches)) {",
                  "a new fixed duty is written even inside the readback tolerance")
     require_text(_p(ctx, "main_service_ownership_handback.cpp"), "*writeFailedOut = attempted && !ok;",

@@ -36,6 +36,10 @@ static inline void merge_linux_cli_fan_overrides(
     const LinuxFanCliOverrideMask* mask) {
     if (!base || !incoming || !mask || !incoming->hasFan) return;
 
+    // A mode switched to fixed without a duty starts at 50 %, never standing.
+    const bool ownedFixed = base->hasFan && base->fanMode == FAN_MODE_FIXED;
+    if (mask->mode && incoming->fanMode == FAN_MODE_FIXED && !mask->fixedPercent &&
+        !ownedFixed && base->fanPercent <= 0) base->fanPercent = 50;
     base->hasFan = true;
     if (mask->mode) {
         base->fanMode = incoming->fanMode;

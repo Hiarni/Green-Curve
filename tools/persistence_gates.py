@@ -31,6 +31,7 @@ instead of an upgrade regression.
 `ctx` is any object exposing SOURCE_DIR.
 """
 import os
+import re
 
 
 def _p(ctx, name):
@@ -298,6 +299,24 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
                  "Linux raises the location role by the same rule")
     require_text(_p(ctx, "main_cli_options.cpp"), "return !opts->recognized || opts->logonStart || opts->trayStart;",
                  "nothing is carried out next to a switch that was not understood")
+    # Every switch this program passes to a copy of itself is one it understands.
+    parser = open(_p(ctx, "main_cli_options.cpp"), encoding="utf-8").read()
+    entry = open(_p(ctx, "entry.cpp"), encoding="utf-8").read()
+    helper = open(_p(ctx, "main_service_admin_client.cpp"), encoding="utf-8").read()
+    for switch in sorted(set(re.findall(r'L"(--[a-z-]+)"', helper))):
+        if f'L"{switch}"' not in parser and f'L"{switch}"' not in entry:
+            raise SystemExit(f"persistence gate: the helper switch {switch} is unknown to the command line parser")
+    for logger in ("debug_log_path", "json_snapshot_path", "effective_error_log_path"):
+        forbid_text(_p(ctx, "main_diagnostics.cpp"), "last-resort relative path",
+                    f"{logger}() never names a file in the current folder")
+    require_text(_p(ctx, "main_diagnostics.cpp"), "return g_debugLogPath;",
+                 "no debug log rather than one in the current folder")
+    require_text(_p(ctx, "ui_curve_prepare.cpp"), "gui_curve_window_verify(input, &moved);",
+                 "an edge offer is planned again before it is made")
+    require_text(startup_cpp, "!read_app_launch_assignment(&configuredSlot,",
+                 "a file held open is not an unset app-start profile")
+    require_text(_p(ctx, "gpu_selection_config.cpp"), "config_file_drop_utf8_mark(g_app.configPath);",
+                 "the first section of a file with a UTF-8 mark is readable again")
     for guarded in ("main_data_paths.cpp", "main_secure_write.cpp"):
         require_text(_p(ctx, guarded), "process_refuses_redirected_folders()",
                      "only processes with more rights than the user refuse redirected folders")
