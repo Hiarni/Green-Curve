@@ -1135,6 +1135,8 @@ covers. The real dialog flow has not been exercised on a window.
 - History (`gui_sensor_history.cpp`, `sensor_history_policy.h`): fed by the
   adopted telemetry, no reads of its own, switched with "Live sensors", left out
   where the curves need the corner. No line across more than 5 s without values.
+- The frequency axis stays as it was at the press while a point is dragged; a new
+  scale would move the point away from the mouse.
 - Lines longer than the VF table are drawn straight: the curve smoothing has a
   buffer for `VF_NUM_POINTS`.
 
@@ -1143,12 +1145,17 @@ covers. The real dialog flow has not been exercised on a window.
 - `gui_keep_settings.cpp`, rules in `keep_settings_policy.h`. Asked after a
   successful Apply from the window when more than the fan changed; never for
   tray, hotkey, automatic, start or logon applies.
-- What was active is noted when Apply is pressed. No answer in 20 s, Esc, closing
+- What was active is noted when Apply is pressed, and again when another write
+  finishes before that Apply runs. No answer in 20 s, Esc, closing
   the question or leaving the program all mean no: the noted settings go through
   the ordinary queue as an absolute request with their slot, or Reset runs when
   nothing was active.
 - Going back waits for a restarting card and a running write. Another selected
-  card or a newer write ends the question. A warning about the same Apply is
+  card, a newer write or newer tuning from elsewhere ends the question. Input
+  typed after the Apply survives going back. An Apply whose result the window
+  could not take over (driver restart, no answer) is asked about from the poll
+  tick once the state is read again. Closing the program waits for the answer;
+  signing out sends the way back from `WM_ENDSESSION`. A warning about the same Apply is
   shown after the answer. "Take back" has the focus, so a blind Enter is safe.
 - `[ui] confirm_apply`; "Do not ask again" switches it off, the Profiles menu
   switches it on again. The countdown lives in the window: if the window's

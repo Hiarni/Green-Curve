@@ -56,9 +56,15 @@ int run_new_card_tests() {
         new_card_test_arrived(2000, 1970, 0, 0) || !new_card_test_arrived(2000, 1970, 30000, 15000)) return 15416;
 
     // Never a write to another card, never over a newer choice.
-    if (new_card_next(false, false, true, false) != NEW_CARD_NEXT_LOST || new_card_next(true, true, true, false) != NEW_CARD_NEXT_REPLACED ||
-        new_card_next(true, false, false, false) != NEW_CARD_NEXT_WAIT || new_card_next(true, false, true, true) != NEW_CARD_NEXT_WAIT ||
-        new_card_next(true, false, true, false) != NEW_CARD_NEXT_RESTORE) return 15416;
+    if (new_card_next(false, false, true) != NEW_CARD_NEXT_LOST || new_card_next(true, true, true) != NEW_CARD_NEXT_WAIT ||
+        new_card_next(true, false, false) != NEW_CARD_NEXT_WAIT || new_card_next(true, false, true) != NEW_CARD_NEXT_RESTORE) return 15416;
+    // A restore that never arrived is repeated; one refused with nothing changed is no loss.
+    if (new_card_restored(false, true, true) != NEW_CARD_RESTORE_AGAIN || new_card_restored(false, false, true) != NEW_CARD_RESTORE_FAILED ||
+        new_card_restored(false, false, false) != NEW_CARD_RESTORED || new_card_restored(true, false, true) != NEW_CARD_RESTORED) return 15416;
+    const unsigned fan = SERVICE_MUTATION_DOMAIN_FAN, curveArea = SERVICE_MUTATION_DOMAIN_VF_CURVE;
+    if (!new_card_foreign_settings(fan, 0) || !new_card_foreign_settings(curveArea, fan) || new_card_foreign_settings(fan, fan) ||
+        new_card_foreign_settings(0, 0) || new_card_foreign_settings(curveArea, SERVICE_MUTATION_DOMAIN_GPU_OFFSET) ||
+        !new_card_foreign_settings(SERVICE_MUTATION_DOMAIN_POWER | curveArea, curveArea)) return 15416;
 
     if (new_card_driver_text((32u << 16) | 0u, (15u << 16) | 9186u) != "591.86" || new_card_driver_text(0, 0) != "unknown" ||
         new_card_driver_text((32u << 16) | 0u, (16u << 16) | 1240u) != "612.40") return 15416;
@@ -73,11 +79,18 @@ int run_keep_settings_tests() {
     if (keep_settings_seconds_left(0) != KEEP_SETTINGS_SECONDS || keep_settings_seconds_left(19001) != 1 ||
         keep_settings_seconds_left(20000) != 0 || keep_settings_seconds_left(9000000) != 0) return 15415;
     // No answer in time goes back; a restarting card or a running write only delays it.
-    if (keep_settings_step(false, true, true, false) != KEEP_SETTINGS_WAIT ||
-        keep_settings_step(true, true, true, false) != KEEP_SETTINGS_REVERT ||
-        keep_settings_step(true, true, false, false) != KEEP_SETTINGS_WAIT ||
-        keep_settings_step(true, true, true, true) != KEEP_SETTINGS_WAIT ||
-        keep_settings_step(true, false, true, false) != KEEP_SETTINGS_DROP) return 15415;
+    if (keep_settings_step(false, true, true, false, false) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, true, true, false, false) != KEEP_SETTINGS_REVERT ||
+        keep_settings_step(true, true, false, false, false) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, true, true, true, false) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, false, true, false, false) != KEEP_SETTINGS_DROP) return 15415;
+    // Something newer from elsewhere stays; before the time is up nothing is decided.
+    if (keep_settings_step(true, true, true, false, true) != KEEP_SETTINGS_DROP || keep_settings_step(false, true, true, false, true) != KEEP_SETTINGS_WAIT ||
+        keep_settings_step(true, true, false, false, true) != KEEP_SETTINGS_WAIT) return 15415;
+    // The driver restarted during the Apply: the question still comes.
+    if (!keep_settings_ask_later(false, true, false, false) || !keep_settings_ask_later(false, false, true, false) ||
+        !keep_settings_ask_later(false, false, false, true) || keep_settings_ask_later(true, true, true, true) ||
+        keep_settings_ask_later(false, false, false, false)) return 15415;
     KeepDesired before, now;
     before.memory = now.memory = 500;
     now.hasFan = true; now.fanPercent = 60; now.resetOcBeforeApply = true;
@@ -106,6 +119,13 @@ int run_graph_interaction_tests() {
         graph_drag_mhz(view, 2647, 200, 202) != 2632) return 15411;
     // Never below one step, never above the axis, never down to a clock it did not have.
     if (graph_drag_mhz(view, 30, 200, 900) != 15 || graph_drag_mhz(view, 3400, 200, -900) != 3500) return 15411;
+    // Dragged over the end of the axis: the scale from the press stays, so the same mouse height is the same clock.
+    int low = 0, high = 4000;
+    graph_hold_axis(view, true, &low, &high);
+    if (low != 0 || high != 3500) return 15411;
+    high = 4000;
+    graph_hold_axis(view, false, &low, &high);
+    if (high != 4000) return 15411;
     GraphView none = view;
     none.valid = false;
     if (graph_drag_mhz(none, 2647, 200, 100) != 2647) return 15411;

@@ -21,6 +21,7 @@ static struct {
     unsigned int startMHz = 0;
     bool moved = false;
     unsigned int serial = 0;
+    GraphView view = {};  // as painted when it was pressed
 } g_graphPress;
 
 // Names the running drag, 0 without one: all its steps are undone together.
@@ -156,6 +157,7 @@ static void gui_graph_end_press(const char* why) {
     g_graphPress.visibleIndex = -1;
     g_graphPress.moved = false;
     if (GetCapture() == g_app.hMainWnd) ReleaseCapture();
+    gui_pending_invalidate_graph();  // the axis may follow the new value now
 }
 
 static void gui_graph_drag_to(int y) {
@@ -167,9 +169,18 @@ static void gui_graph_drag_to(int y) {
     }
     g_graphPress.moved = true;
     char text[16] = {}, shown[16] = {};
-    StringCchPrintfA(text, ARRAY_COUNT(text), "%u", graph_drag_mhz(g_graphView, g_graphPress.startMHz, g_graphPress.startY, y));
+    StringCchPrintfA(text, ARRAY_COUNT(text), "%u", graph_drag_mhz(g_graphPress.view, g_graphPress.startMHz, g_graphPress.startY, y));
     get_window_text_safe(g_app.hEditsMhz[vi], shown, sizeof(shown));
     if (strcmp(text, shown) != 0) ui_text_set(g_app.hEditsMhz[vi], text);
+}
+
+static bool gui_graph_hover_at(HWND hwnd, int x, int y) {
+    const int hit = g_graphView.valid
+        ? graph_nearest_point(g_graphPoints, g_graphPointCount, x, y, dp(GRAPH_HIT_RADIUS_LOGICAL)) : -1;
+    gui_graph_set_hover(hit < 0 ? -1 : g_graphPoints[hit].visibleIndex);
+    TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, hwnd, 0 };
+    TrackMouseEvent(&track);
+    return hit >= 0;
 }
 
 // True when the message was for the graph.
@@ -179,7 +190,10 @@ static bool gui_graph_mouse(HWND hwnd, UINT msg, LPARAM lParam) {
         return false;
     }
     if (msg == WM_CAPTURECHANGED) {
-        if ((HWND)lParam != hwnd) gui_graph_end_press("capture lost");
+        if ((HWND)lParam != hwnd) {
+            gui_graph_end_press("capture lost");
+            gui_graph_set_hover(-1);  // the mouse may be anywhere
+        }
         return false;
     }
     const int x = (int)(short)LOWORD(lParam) + main_layout_scroll_x();
@@ -189,12 +203,7 @@ static bool gui_graph_mouse(HWND hwnd, UINT msg, LPARAM lParam) {
             gui_graph_drag_to(y);
             return true;
         }
-        const int hit = g_graphView.valid
-            ? graph_nearest_point(g_graphPoints, g_graphPointCount, x, y, dp(GRAPH_HIT_RADIUS_LOGICAL)) : -1;
-        gui_graph_set_hover(hit < 0 ? -1 : g_graphPoints[hit].visibleIndex);
-        TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, hwnd, 0 };
-        TrackMouseEvent(&track);
-        return hit >= 0;
+        return gui_graph_hover_at(hwnd, x, y);
     }
     if (msg == WM_LBUTTONDOWN) {
         const int hit = g_graphView.valid
@@ -204,6 +213,7 @@ static bool gui_graph_mouse(HWND hwnd, UINT msg, LPARAM lParam) {
         g_graphPress.startY = y;
         g_graphPress.startMHz = g_graphPoints[hit].mhz;
         g_graphPress.moved = false;
+        g_graphPress.view = g_graphView;
         ++g_graphPress.serial;
         gui_graph_set_hover(g_graphPress.visibleIndex);
         SetCapture(hwnd);
@@ -213,6 +223,7 @@ static bool gui_graph_mouse(HWND hwnd, UINT msg, LPARAM lParam) {
         const int vi = g_graphPress.visibleIndex;
         const bool dragged = g_graphPress.moved;
         gui_graph_end_press("released");
+        (void)gui_graph_hover_at(hwnd, x, y);
         if (!dragged && gui_graph_point_editable(vi)) {
             SetFocus(g_app.hEditsMhz[vi]);
             SendMessageA(g_app.hEditsMhz[vi], EM_SETSEL, 0, -1);

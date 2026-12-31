@@ -27,6 +27,11 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
   profile windows without a German line fail `ui_text_build.py --check`.
 - `%.0s` in a German line only drops an English word ending and a value never
   crosses a line break, so no part of a message gets lost (15419).
+- A request names a shared profile only when the caller does: a profile that is
+  merely loaded in the editor no longer replaces a tray, start or automatic pick
+  (15357). Second reading of the new features: write test and restore (15416),
+  card list (15417-15418), keep question (15415), drag axis (15411), names with
+  "&" and undo after Save (15408). Checked with tests and gates, not on a card.
 - Version 1.0.0 prepared: changelog, both READMEs with pictures per language
   (`docs/*-en.png` for English). Not published.
 

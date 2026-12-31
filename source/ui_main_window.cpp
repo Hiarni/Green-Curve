@@ -819,6 +819,7 @@ static GC_NOINLINE bool handle_main_window_timer(HWND hwnd, WPARAM wParam) {
         // where a modal question would be ambush rather than disclosure.
         // The function is a no-op on every tick but the one that asks.
         gui_update_maybe_prompt_first_run(hwnd);
+        gui_keep_settings_ask_late();
         gui_new_card_maybe_open(hwnd);
         return true;
     }
@@ -948,6 +949,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_CLOSE:
             if (!gui_main_window_can_close()) return 0;
             break;
+
+        case WM_ENDSESSION:
+            if (wParam) gui_keep_settings_on_session_end();
+            return 0;
 
         case WM_SYSCOMMAND:
             if ((wParam & 0xFFF0) == SC_MINIMIZE) {

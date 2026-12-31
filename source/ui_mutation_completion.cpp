@@ -26,12 +26,21 @@ static bool gui_mutation_queue_busy() {
     return busy;
 }
 
+// Running or waiting.  A finished one that was acknowledged does not count.
+static bool gui_mutation_queue_holds(GuiMutationUiContext context) {
+    EnterCriticalSection(&g_guiMutationLock);
+    const bool holds = (g_guiMutationActive && g_guiMutationActiveWork.context == context) ||
+        (g_guiMutationPending && g_guiMutationPendingWork.context == context);
+    LeaveCriticalSection(&g_guiMutationLock);
+    return holds;
+}
+
 #include "gui_keep_settings.cpp"
 #include "gui_new_card.cpp"
 
 static bool gui_main_window_can_close() {
     gui_keep_settings_on_close();
-    if (gui_mutation_queue_busy()) {
+    if (gui_mutation_queue_busy() || gui_new_card_blocks_close()) {
         if (!g_guiCloseWhenIdle)
             debug_log("GUI close: waiting for the GPU operations that are still queued\n");
         g_guiCloseWhenIdle = true;
@@ -49,7 +58,7 @@ static void gui_selected_slot_follow_editor(int slot, bool draftReplaced, const 
 }
 
 static void gui_finish_deferred_close() {
-    if (!gui_deferred_close_due(g_guiCloseWhenIdle, gui_mutation_queue_busy(),
+    if (!gui_deferred_close_due(g_guiCloseWhenIdle, gui_mutation_queue_busy() || gui_new_card_running(),
             g_guiDroppedOperationShown || gc_message_box_open() || gui_keep_settings_open(),
             g_guiDroppedOperation != GUI_MUTATION_CONTEXT_NONE || !g_guiWaitingResult.empty())) return;
     g_guiCloseWhenIdle = false;
@@ -60,6 +69,7 @@ static void gui_finish_deferred_close() {
 // behind another window.  Waits until none is open and no completion is on the
 // stack; the last window to close calls again.
 static void gui_present_dropped_operation() {
+    gui_keep_settings_return_owner();
     if (g_guiCompletionDepth > 0 || g_guiDroppedOperationShown || gc_message_box_open() ||
         gui_keep_settings_open()) return;
     // Another one may be lost, and the window may be told to close, meanwhile.
@@ -307,9 +317,11 @@ static void handle_gui_mutation_completion(GuiMutationCompletion* completion) {
     if (manual && completion->success)
         auto_profile_on_manual_write(work.kind == GUI_MUTATION_APPLY &&
             work.profileSource == SERVICE_PROFILE_SOURCE_USER_SLOT ? work.profileSlot : 0);
-    const bool testRestored = gui_new_card_on_write(work, successForUi, completion->result);
+    const bool testRestored = gui_new_card_on_write(work, successForUi,
+        !contextCurrent || !completion->transportAttempted || completion->success, completion->result);
     if (manual) gui_mutation_acknowledge_and_dispatch_next();
-    const bool wayBack = gui_keep_settings_on_write(work, successForUi);
+    const bool wayBack = gui_keep_settings_on_write(work, successForUi, completion->success,
+        completion->outcomeUnknown, !contextCurrent || !completion->transportAttempted);
     if ((wayBack || testRestored) && successForUi && mayReplaceDraft && work.kind == GUI_MUTATION_APPLY) {
         populate_desired_into_gui(&work.desired);
         gui_draft_mark_clean();
@@ -352,6 +364,7 @@ static void gui_mutation_pending_was_superseded(
     (void)origin;
     debug_log("GUI service I/O: pending operation=%llu context=%d slot=%d superseded before dispatch\n",
         (unsigned long long)operationId, (int)context, profileSlot);
+    if (context == GUI_MUTATION_CONTEXT_NEW_CARD_TEST) gui_new_card_on_superseded();
     if (context == GUI_MUTATION_CONTEXT_AUTO_PROFILE) {
         auto_profile_on_mutation_superseded(profileSlot);
     } else if (context == GUI_MUTATION_CONTEXT_APP_LAUNCH) {

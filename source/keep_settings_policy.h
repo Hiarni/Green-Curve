@@ -13,7 +13,7 @@ enum { KEEP_SETTINGS_SECONDS = 20 };
 enum KeepSettingsStep {
     KEEP_SETTINGS_WAIT = 0,
     KEEP_SETTINGS_REVERT,
-    KEEP_SETTINGS_DROP,  // another card is selected: the settings before were not for it
+    KEEP_SETTINGS_DROP,  // another card, or something newer applies than what was asked about
 };
 
 static inline int keep_settings_seconds_left(unsigned long long elapsedMs) {
@@ -23,10 +23,21 @@ static inline int keep_settings_seconds_left(unsigned long long elapsedMs) {
 
 // `due`: the time is up or the user said no.  A card that is restarting or a
 // write that is still running delays going back, it never cancels it.
-static inline KeepSettingsStep keep_settings_step(bool due, bool sameGpu, bool ready, bool writeRunning) {
+// newerActive: the command line or another user session applied something since.
+static inline KeepSettingsStep keep_settings_step(bool due, bool sameGpu, bool ready, bool writeRunning, bool newerActive) {
     if (!sameGpu) return KEEP_SETTINGS_DROP;
-    return due && ready && !writeRunning ? KEEP_SETTINGS_REVERT : KEEP_SETTINGS_WAIT;
+    if (!due || !ready || writeRunning) return KEEP_SETTINGS_WAIT;
+    return newerActive ? KEEP_SETTINGS_DROP : KEEP_SETTINGS_REVERT;
 }
+
+// An Apply whose result this window could not take over, because the driver
+// restarted during it for example, may still be what runs now.  That is the
+// case the question is for, so it follows as soon as the state is read again.
+// A way back that never reached the card counts the same.
+static inline bool keep_settings_ask_later(bool taken, bool written, bool unknown, bool wayBackLost) {
+    return !taken && (written || unknown || wayBackLost);
+}
+enum { KEEP_SETTINGS_LATE_MS = 120000 };  // afterwards a change is somebody else's
 
 // A fan change cannot freeze the picture, and the same settings once more were
 // already running.

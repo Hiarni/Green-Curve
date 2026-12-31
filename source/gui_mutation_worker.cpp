@@ -686,7 +686,7 @@ static bool gui_mutation_queue_apply(const DesiredSettings* desired,
     return gui_mutation_enqueue(&work, status, statusSize);
 }
 
-static bool gui_mutation_queue_reset(char* status, size_t statusSize, GuiMutationUiContext context = GUI_MUTATION_CONTEXT_MANUAL_RESET) {
+static bool gui_mutation_queue_reset(char* status, size_t statusSize, GuiMutationUiContext context = GUI_MUTATION_CONTEXT_MANUAL_RESET, const unsigned int* draftEditsAtPick = nullptr) {
     GuiMutationWork work = {};
     work.kind = GUI_MUTATION_RESET;
     work.context = context;
@@ -695,7 +695,7 @@ static bool gui_mutation_queue_reset(char* status, size_t statusSize, GuiMutatio
     work.presentationEpoch = gui_service_presentation_epoch();
     ProcessIdToSessionId(GetCurrentProcessId(), &work.sessionId);
     work.queuedTickMs = GetTickCount64();
-    work.draftEdits = g_app.guiDraftEdits;
+    work.draftEdits = draftEditsAtPick ? *draftEditsAtPick : g_app.guiDraftEdits;
     work.notifyWindow = g_app.hMainWnd;
     if (!service_client_build_reset_request(&work.request,
             status, statusSize) ||

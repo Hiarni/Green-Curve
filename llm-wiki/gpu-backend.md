@@ -376,9 +376,15 @@ which decode to `UNKNOWN` topology and `UNPROBED` domains.
 - Write test: one point near the middle goes down 15 MHz through the ordinary
   queue, the clock or the stored offset has to show it, then the noted settings
   apply again (Reset when nothing was active). A refused write is restored too.
-- The restore waits for a restarting card, gives way to a newer waiting choice
-  and is never sent to another card. Tuning of unknown origin blocks the test,
-  because the service could not put it back.
+- The restore waits for a restarting card and for a newer choice; that choice
+  replaces the test value, or fails and the restore follows. It is never sent to
+  another card, is sent again when it did not reach the card, and names the
+  profile from before, not one that is only loaded in the editor. Closing the
+  program waits for it, except when the service does not run.
+- The test never starts behind another write. Every area that is not at its
+  default (curve, memory, power, fan, advanced offsets) must have been set by
+  Green Curve, or the test is not offered: the service could not put it back.
+  Clock locks set through NVML by something else are not visible here.
 - An unsaved draft is kept. The result is stored per chip and board in
   `[tested_cards]` (1 arrived, 2 did not).
 - The report is English text the user copies; nothing is sent.

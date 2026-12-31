@@ -216,6 +216,7 @@ static void draw_graph(HDC hdc, RECT* rc) {
         axisDataMinMv == INT_MAX ? 0 : axisDataMinMv, axisDataMaxMv,
         VOLT_AXIS_MIN_MV, VOLT_AXIS_MAX_MV, VOLT_AXIS_GRID_STEP_MV,
         VOLT_AXIS_MIN_SPAN_MV, VOLT_AXIS_HEADROOM_MV);
+    graph_hold_axis(g_graphPress.view, gui_graph_drag_serial() != 0, &axisRange.minMHz, &axisRange.maxMHz);
     const int MIN_FREQ_MHz = axisRange.minMHz;
     const int MAX_FREQ_MHz = axisRange.maxMHz;
     const int MIN_VOLT_mV = voltRange.minMv;

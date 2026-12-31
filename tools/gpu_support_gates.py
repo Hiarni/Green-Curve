@@ -89,6 +89,12 @@ def check_source_gates(ctx, require_text, forbid_text, forbid_text_in_operation)
         os.path.join(src, "ui_mutation_completion.cpp"), "static void handle_gui_mutation_completion(",
         "gui_new_card_on_write(work, successForUi", "if (!manual) gui_mutation_acknowledge_and_dispatch_next();",
         "the restore is queued before the queue moves on")
+    ctx.require_order_in_operation(
+        new_card, "static void gui_new_card_start_test(",
+        "gui_mutation_queue_busy()", "g_newCardBefore.reset(",
+        "the write test never starts behind another write")
+    require_text(os.path.join(src, "ui_mutation_completion.cpp"), "gui_mutation_queue_busy() || gui_new_card_blocks_close()",
+                 "closing Green Curve waits for the restore of the write test")
     for private in ("GetUserName", "GetComputerName", "configPath", "serial", "GetModuleFileName"):
         forbid_text(os.path.join(src, "new_card_policy.h"), private, "the report for GitHub holds only technical data")
 

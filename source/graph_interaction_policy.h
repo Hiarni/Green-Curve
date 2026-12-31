@@ -54,6 +54,14 @@ static inline int graph_nearest_point(const GraphPoint* points, int count, int x
     return best;
 }
 
+// While a point is dragged the axis stays: a new scale would move the point away
+// from the mouse and turn the same way of the mouse into another clock.
+static inline void graph_hold_axis(const GraphView& pressed, bool dragging, int* minMHz, int* maxMHz) {
+    if (!dragging || !pressed.valid) return;
+    *minMHz = pressed.minMHz;
+    *maxMHz = pressed.maxMHz;
+}
+
 // A press that barely moved is a click.
 static inline bool graph_drag_started(int dy, int threshold) {
     return dy >= threshold || dy <= -threshold;

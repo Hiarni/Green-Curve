@@ -446,8 +446,16 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
         "what was active is noted before an Apply is sent")
     ctx.require_order_in_operation(
         _p(ctx, "ui_mutation_completion.cpp"), "static void handle_gui_mutation_completion(",
-        "gui_keep_settings_on_write(work, successForUi)", "present_manual_mutation_result(",
+        "gui_keep_settings_on_write(work, successForUi, completion->success,", "present_manual_mutation_result(",
         "the question whether to keep the settings comes before any other window")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_mutation_completion.cpp"), "static void gui_present_dropped_operation()",
+        "gui_keep_settings_return_owner();", "if (g_guiCompletionDepth > 0",
+        "the main window is switched on again after a message that outlived the question")
+    ctx.require_text_in_operation(_p(ctx, "ui_main_window.cpp"), "static GC_NOINLINE bool handle_main_window_timer(",
+                                  "gui_keep_settings_ask_late();", "an Apply the driver restarted in is asked about too")
+    require_text(_p(ctx, "ui_main_window.cpp"), "if (wParam) gui_keep_settings_on_session_end();",
+                 "signing out with the question open goes back")
     require_text(_p(ctx, "gui_keep_settings.cpp"), "gui_profile_dialog_show(d.hwnd, revert);",
                  "a blind Enter never keeps settings that broke the picture")
     for name in ("ui_main_apply.cpp", "ui_main_apply_dispatch.h", "auto_profile_win32.cpp"):

@@ -11,6 +11,9 @@
 
 #include <string>
 
+#include "gpu_core.h"
+#include "service_protocol.h"
+
 enum { NEW_CARD_TEST_STEP_MHZ = 15, NEW_CARD_TEST_TOLERANCE_MHZ = 7 };
 
 enum NewCardWriteTest {
@@ -84,17 +87,33 @@ static inline bool new_card_test_arrived(int beforeMhz, int afterMhz, int before
     return stepped(beforeMhz * 1000, afterMhz * 1000) || stepped(beforeOffsetKhz, afterOffsetKhz);
 }
 
-// What follows a finished write of the test.
+// What follows a finished write of the test.  A newer choice that waits runs
+// first: it replaces the test value, or fails and the restore follows then.
 enum NewCardNext {
     NEW_CARD_NEXT_RESTORE = 0,
-    NEW_CARD_NEXT_WAIT,      // the card restarts or something else is written; try again
-    NEW_CARD_NEXT_REPLACED,  // a newer choice sets everything anyway
-    NEW_CARD_NEXT_LOST,      // another card is selected now: never write to that one
+    NEW_CARD_NEXT_WAIT,  // the card restarts or something else is written; try again
+    NEW_CARD_NEXT_LOST,  // another card is selected now: never write to that one
 };
-static inline NewCardNext new_card_next(bool sameCard, bool newerWaits, bool ready, bool busy) {
+static inline NewCardNext new_card_next(bool sameCard, bool otherWrite, bool ready) {
     if (!sameCard) return NEW_CARD_NEXT_LOST;
-    if (newerWaits) return NEW_CARD_NEXT_REPLACED;
-    return ready && !busy ? NEW_CARD_NEXT_RESTORE : NEW_CARD_NEXT_WAIT;
+    return ready && !otherWrite ? NEW_CARD_NEXT_RESTORE : NEW_CARD_NEXT_WAIT;
+}
+
+// What a finished restore means.  One that never reached the card, or whose
+// answer belongs to a card that restarted meanwhile, is sent again.
+enum NewCardRestored { NEW_CARD_RESTORED = 0, NEW_CARD_RESTORE_AGAIN, NEW_CARD_RESTORE_FAILED };
+static inline NewCardRestored new_card_restored(bool succeeded, bool contextLost, bool testValueStays) {
+    if (succeeded) return NEW_CARD_RESTORED;
+    if (contextLost) return NEW_CARD_RESTORE_AGAIN;
+    return testValueStays ? NEW_CARD_RESTORE_FAILED : NEW_CARD_RESTORED;
+}
+
+// Areas of the card that are not at their default, and the ones Green Curve set
+// itself (SERVICE_MUTATION_DOMAIN bits).  Any other one would be lost.
+static inline bool new_card_foreign_settings(unsigned changed, unsigned owned) {
+    const unsigned graphics = SERVICE_MUTATION_DOMAIN_VF_CURVE | SERVICE_MUTATION_DOMAIN_GPU_OFFSET | SERVICE_MUTATION_DOMAIN_LOCK;
+    if (owned & graphics) owned |= graphics;  // all three end up in the curve
+    return (changed & ~owned) != 0;
 }
 
 // 32.0.15.9186 is driver 591.86.

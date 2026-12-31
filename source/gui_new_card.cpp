@@ -44,10 +44,30 @@ static NewCardFacts gui_new_card_facts() {
 // The test puts back what Green Curve set.  Settings of another tool are not
 // known to the service, so they would be lost.
 static bool gui_new_card_foreign_settings() {
-    if (g_app.serviceActiveDesiredValid) return false;
-    for (int i = 0; i < VF_NUM_POINTS; ++i) if (g_app.freqOffsets[i] != 0) return true;
-    return g_app.gpuClockOffsetkHz != 0 || g_app.memClockOffsetkHz != 0 ||
-        (g_app.powerLimitPct > 0 && g_app.powerLimitPct != 100);
+    unsigned changed = g_app.gpuClockOffsetkHz != 0 ? SERVICE_MUTATION_DOMAIN_GPU_OFFSET : 0u;
+    for (int i = 0; i < VF_NUM_POINTS; ++i) if (g_app.freqOffsets[i] != 0) changed |= SERVICE_MUTATION_DOMAIN_VF_CURVE;
+    if (g_app.memClockOffsetkHz != 0) changed |= SERVICE_MUTATION_DOMAIN_MEM_OFFSET;
+    if (g_app.powerLimitPct > 0 && g_app.powerLimitPct != 100) changed |= SERVICE_MUTATION_DOMAIN_POWER;
+    if (g_app.fanSupported && g_app.fanCount > 0 && !g_app.fanIsAuto && g_app.serviceControlState.fanPolicyReadbackValid)
+        changed |= SERVICE_MUTATION_DOMAIN_FAN;
+    if ((g_app.xbarFreqReadbackValid && g_app.xbarFreqOffsetKhz != 0) || (g_app.xbarMsvddReadbackValid && g_app.xbarMsvddOffsetUv != 0))
+        changed |= SERVICE_MUTATION_DOMAIN_XBAR;
+    if (g_app.sysClkFreqReadbackValid && g_app.sysClkFreqOffsetKhz != 0) changed |= SERVICE_MUTATION_DOMAIN_SYS_CLK;
+    if (g_app.videoClkFreqReadbackValid && g_app.videoClkFreqOffsetKhz != 0) changed |= SERVICE_MUTATION_DOMAIN_VIDEO_CLK;
+    const unsigned owned = g_app.serviceActiveDesiredValid ? service_desired_mutation_domains(&g_app.serviceActiveDesired) : 0u;
+    const bool foreign = new_card_foreign_settings(changed, owned);
+    debug_log_on_change("new card: areas changed=0x%X set by Green Curve=0x%X foreign=%d\n", changed, owned, foreign ? 1 : 0);
+    return foreign;
+}
+
+// The value of the test is still what applies.
+static bool gui_new_card_test_value_stays() {
+    if (g_newCardPoint < 0) return false;
+    const DesiredSettings& active = g_app.serviceActiveDesired;
+    return g_app.freqOffsets[g_newCardPoint] != g_newCardBeforeOffsetKhz || (g_app.serviceActiveDesiredValid &&
+        active.hasCurvePoint[g_newCardPoint] && (int)active.curvePointMHz[g_newCardPoint] == g_newCardBeforeMhz - NEW_CARD_TEST_STEP_MHZ &&
+        !(g_newCardBefore && g_newCardBefore->hasCurvePoint[g_newCardPoint] &&
+          g_newCardBefore->curvePointMHz[g_newCardPoint] == active.curvePointMHz[g_newCardPoint]));
 }
 
 static void gui_new_card_refresh() {
@@ -74,7 +94,9 @@ static void gui_new_card_refresh() {
     gui_set_window_enabled_if_changed(d.start, facts.curvePlausible && !foreign && !gui_new_card_running() &&
         g_newCardTest != NEW_CARD_TEST_PASSED && gui_service_model_ready(&g_app.guiServiceModel) && !g_app.applyInFlight);
     gui_set_window_enabled_if_changed(d.report, !gui_new_card_running());
-    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running());
+    // Also while a restore waits for a service that does not run any more.
+    gui_set_window_enabled_if_changed(d.later, !gui_new_card_running() || (g_newCardTest == NEW_CARD_TEST_RESTORING &&
+        !gui_mutation_queue_busy() && !(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning)));
     gui_set_window_text_if_changed(d.later, g_newCardTest == NEW_CARD_TEST_NONE || gui_new_card_running() ? "Later" : "Close");
     for (int i = 0; i < 5; ++i) InvalidateRect(GetDlgItem(d.hwnd, NEW_CARD_MARK + i), nullptr, FALSE);
 }
@@ -88,10 +110,14 @@ static void gui_new_card_finish(NewCardWriteTest result) {
         new_card_test_report_text(result), key.c_str(), saved ? 1 : 0);
     g_newCardBefore.reset();
     gui_new_card_refresh();
+    // Closing Green Curve may have waited for this.
+    if (g_app.hMainWnd) PostMessageW(g_app.hMainWnd, APP_WM_OPERATION_DROPPED, 0, 0);
 }
 
 static void gui_new_card_start_test() {
-    if (gui_new_card_running() || !gui_service_model_ready(&g_app.guiServiceModel) || gui_new_card_foreign_settings()) return;
+    // Behind another write, "before" would be what that write is replacing.
+    if (gui_new_card_running() || g_app.applyInFlight || gui_mutation_queue_busy() ||
+        !gui_service_model_ready(&g_app.guiServiceModel) || gui_new_card_foreign_settings()) return;
     const int point = new_card_test_point(g_app.curve, VF_NUM_POINTS);
     if (point < 0) {
         debug_log("new card: no curve point can be lowered by one step\n");
@@ -126,28 +152,40 @@ static bool gui_new_card_send_restore() {
     } else {
         desired_prepare_replacement_request(g_newCardBefore.get());
         const bool slot = service_profile_metadata_claims_slot((unsigned int)g_newCardBeforeSource, g_newCardBeforeSlot, CONFIG_NUM_SLOTS);
+        // Names the profile from before, not the one that is loaded in the editor.
+        const int loaded = g_app.loadedSharedSlot;
+        g_app.loadedSharedSlot = 0;
         queued = gui_mutation_queue_apply(g_newCardBefore.get(), true, SERVICE_APPLY_ORIGIN_GUI,
             slot ? g_newCardBeforeSource : SERVICE_PROFILE_SOURCE_AD_HOC, slot ? g_newCardBeforeSlot : 0,
             GUI_MUTATION_CONTEXT_NEW_CARD_TEST, "new card restore", status, sizeof(status));
+        g_app.loadedSharedSlot = loaded;
     }
     debug_log("new card: restore queued=%d reset=%d %s\n", queued ? 1 : 0, g_newCardBefore ? 0 : 1, status);
     return queued;
+}
+
+// Without the service nothing can be restored, and the windows must still close.
+static bool gui_new_card_blocks_close() {
+    if (g_newCardTest == NEW_CARD_TEST_RESTORING && !gui_mutation_queue_busy() &&
+        !(g_app.backgroundServiceInstalled && g_app.backgroundServiceRunning)) {
+        debug_log("new card: closing without the service, the test value stays\n");
+        gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED);
+    }
+    return gui_new_card_running();
 }
 
 // ownWrite: called from the completion of the test's own write, which still
 // counts as active.  Otherwise from the timer, for a restore that had to wait.
 static void gui_new_card_try_restore(bool ownWrite) {
     if (g_newCardTest != NEW_CARD_TEST_RESTORING || g_newCardRestoreSent) return;
-    switch (new_card_next(gui_gpu_identity_equal(&g_newCardGpu, &g_app.selectedGpu), ownWrite && gui_mutation_queue_has_pending(),
-            gui_service_model_ready(&g_app.guiServiceModel), !ownWrite && gui_mutation_queue_busy())) {
-        case NEW_CARD_NEXT_WAIT: return;
+    switch (new_card_next(gui_gpu_identity_equal(&g_newCardGpu, &g_app.selectedGpu),
+            ownWrite ? gui_mutation_queue_has_pending() : gui_mutation_queue_busy(), gui_service_model_ready(&g_app.guiServiceModel))) {
+        case NEW_CARD_NEXT_WAIT:
+            if (g_guiCloseWhenIdle) (void)gui_new_card_blocks_close();
+            return;
         case NEW_CARD_NEXT_RESTORE:
             g_newCardRestoreSent = gui_new_card_send_restore();
             if (!g_newCardRestoreSent) gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED);
-            return;
-        case NEW_CARD_NEXT_REPLACED:
-            debug_log("new card: a newer operation waits and replaces the test value\n");
-            gui_new_card_finish(g_newCardResult);
             return;
         case NEW_CARD_NEXT_LOST:
             debug_log("new card: another card is selected, nothing is written to it\n");
@@ -158,8 +196,16 @@ static void gui_new_card_try_restore(bool ownWrite) {
 
 // The completion of either half.  Called before the queue moves on, so closing
 // the program waits for the restore too.  True: the settings before apply again.
-static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, const char* result) {
-    if (work.context != GUI_MUTATION_CONTEXT_NEW_CARD_TEST) return false;
+// contextLost: it was not sent, or the card or the service restarted meanwhile.
+static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, bool contextLost, const char* result) {
+    if (work.context != GUI_MUTATION_CONTEXT_NEW_CARD_TEST) {
+        // A newer choice ran between the test and its restore.
+        if (succeeded && g_newCardTest == NEW_CARD_TEST_RESTORING && !g_newCardRestoreSent) {
+            debug_log("new card: a newer operation replaced the test value\n");
+            gui_new_card_finish(gui_new_card_test_value_stays() && work.kind != GUI_MUTATION_RESET ? NEW_CARD_TEST_NOT_RESTORED : g_newCardResult);
+        }
+        return false;
+    }
     if (g_newCardTest == NEW_CARD_TEST_WRITING) {
         const int after = (int)(g_app.curve[g_newCardPoint].freq_kHz / 1000u);
         g_newCardResult = !succeeded ? NEW_CARD_TEST_REFUSED
@@ -174,8 +220,22 @@ static bool gui_new_card_on_write(const GuiMutationWork& work, bool succeeded, c
         return false;
     }
     if (g_newCardTest != NEW_CARD_TEST_RESTORING) return false;
-    gui_new_card_finish(succeeded ? g_newCardResult : NEW_CARD_TEST_NOT_RESTORED);
+    switch (new_card_restored(succeeded, contextLost, gui_new_card_test_value_stays())) {
+        case NEW_CARD_RESTORED: gui_new_card_finish(g_newCardResult); break;
+        case NEW_CARD_RESTORE_FAILED: gui_new_card_finish(NEW_CARD_TEST_NOT_RESTORED); break;
+        case NEW_CARD_RESTORE_AGAIN:
+            debug_log("new card: the restore did not reach the card, it is sent again: %s\n", result);
+            g_newCardRestoreSent = false;
+            break;
+    }
     return succeeded;
+}
+
+// A write of the test left the queue without being sent; the timer goes on.
+static void gui_new_card_on_superseded() {
+    if (g_newCardTest == NEW_CARD_TEST_WRITING) g_newCardResult = NEW_CARD_TEST_REFUSED;
+    if (gui_new_card_running()) g_newCardTest = NEW_CARD_TEST_RESTORING;
+    g_newCardRestoreSent = false;
 }
 
 static std::string gui_new_card_report() {
@@ -256,7 +316,7 @@ static LRESULT CALLBACK gui_new_card_proc(HWND hwnd, UINT msg, WPARAM wParam, LP
         case WM_CTLCOLORBTN: return gui_profile_dialog_color(d.brushes, msg, (HDC)wParam, (HWND)lParam, true);
         case WM_ERASEBKGND: gui_profile_dialog_paint_background(hwnd, (HDC)wParam); return 1;
         case WM_THEMECHANGED: case WM_SETTINGCHANGE: apply_system_titlebar_theme(hwnd); allow_dark_mode_for_window(hwnd); break;
-        case WM_CLOSE: if (!gui_new_card_running()) DestroyWindow(hwnd); return 0;
+        case WM_CLOSE: if (!gui_new_card_blocks_close()) DestroyWindow(hwnd); return 0;
         case WM_DESTROY:
             KillTimer(hwnd, 1);
             gui_profile_dialog_release(d.brushes);
