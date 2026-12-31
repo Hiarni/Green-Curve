@@ -239,7 +239,8 @@ static void gui_draft_discard() {
     gui_pending_changes_refresh();
 }
 
-// The one rule for the GPU selector, shared by every place that enables it.
+// The one rule for the GPU selector: usable in READY, DEGRADED and
+// DEVICE_MISSING, so no draft or degraded target GPU traps the user.
 static bool gui_gpu_selector_enabled(bool ready) {
     const GuiServicePhase phase = g_app.guiServiceModel.phase;
     return gpu_selector_combo_enabled(ready, g_app.backgroundServiceAvailable,
@@ -280,10 +281,7 @@ static void gui_set_editor_enabled(bool ready) {
         EnableWindow(g_app.hApplyBtn,
             gui_pending_apply_button_enabled(allowDraft, gui_pending_summary())
                 ? TRUE : FALSE);
-    // Keep GPU selection available in READY, DEGRADED, and DEVICE_MISSING so
-    // neither a detached draft nor a degraded target GPU traps the user.
-    if (g_app.hGpuSelectCombo)
-        EnableWindow(g_app.hGpuSelectCombo, gui_gpu_selector_enabled(ready) ? TRUE : FALSE);
+    if (g_app.hGpuSelectCombo) EnableWindow(g_app.hGpuSelectCombo, gui_gpu_selector_enabled(ready));
     if (g_app.hRefreshBtn) EnableWindow(g_app.hRefreshBtn, TRUE);
     // The profile row is gated on service reachability, not on readiness, so it
     // has to be re-projected here: this is the one function every phase change,
