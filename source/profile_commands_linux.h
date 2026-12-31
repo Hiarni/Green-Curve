@@ -73,9 +73,17 @@ static bool profile_commands_linux(int argc, char** argv, int& exitCode) {
         return profile_commands_run(args, defaultConfig, io, exitCode);
     }
     if (!profile_commands_run(args, defaultConfig, io, exitCode)) return false;
-    if (exitCode == PROFILE_COMMAND_OK && profile_command_parse(args, defaultConfig, command, handled, &error) && handled &&
-        !linux_startup_sync_report_written_slots(command.config.c_str(), command.slots, command.count))
+    if (exitCode != PROFILE_COMMAND_OK || !profile_command_parse(args, defaultConfig, command, handled, &error) || !handled)
+        return true;
+    // The daemon only knows the slot number.  An import into some other file must
+    // not replace what the standard configuration's slot applies at startup.
+    if (!startup_snapshot_import_is_for_startup(command.config.c_str(), defaultConfig)) {
+        io.message("Note: " + command.config + " is not the standard configuration, so what applies at startup is unchanged. "
+                   "To use a profile from it, run --startup-profile N with the same --config.\n");
+        linux_debug_logf("startup sync: import of %d slot(s) into a separate configuration not reported", command.count);
+    } else if (!linux_startup_sync_report_written_slots(command.config.c_str(), command.slots, command.count)) {
         exitCode = PROFILE_COMMAND_IO;
+    }
     return true;
 }
 #endif

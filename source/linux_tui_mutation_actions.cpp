@@ -177,12 +177,15 @@ void sync_startup_snapshot_after_profile_write(TuiState* state, int slot,
     if (!state->serviceOnline && !state->service.state.serviceInstanceId) {
         sync.action = STARTUP_SNAPSHOT_SYNC_UNREACHABLE;
         snprintf(sync.message, sizeof(sync.message),
-                 "daemon offline: if slot %d applies at startup, its previous values still do", slot);
+                 "daemon offline: if slot %d or another saved one applies at startup, its previous values still do", slot);
         linux_debug_logf("startup sync: slot %d written while the startup policy is unknown", slot);
     }
     if (sync.action == STARTUP_SNAPSHOT_SYNC_NONE) return;
     size_t used = strlen(state->status);
-    if (used + 1 < sizeof(state->status)) {
+    // Several imported slots owe the same offline hint; say it once.
+    const bool repeated = sync.action == STARTUP_SNAPSHOT_SYNC_UNREACHABLE &&
+                          strstr(state->status, "daemon offline: ");
+    if (!repeated && used + 1 < sizeof(state->status)) {
         snprintf(state->status + used, sizeof(state->status) - used, " • %s",
                  sync.message);
     }

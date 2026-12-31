@@ -1878,6 +1878,9 @@ def check_canonical_tui_documents(ctx, require_text, forbid_text):
                  "an imported profile refreshes what applies at startup")
     require_text(_p(ctx, "profile_commands_linux.h"), "linux_startup_sync_report_written_slots(",
                  "a command line import refreshes what applies at startup")
+    ctx.require_order_in_operation(_p(ctx, "profile_commands_linux.h"), "static bool profile_commands_linux(",
+                                   "startup_snapshot_import_is_for_startup(", "linux_startup_sync_report_written_slots(",
+                                   "an import into another configuration leaves the startup copy alone")
     require_text(_p(ctx, "linux_tui_refresh.cpp"), "if (!wasOnline) tui_refresh_startup_snapshot(state);",
                  "a returning daemon is compared with the profiles again")
     require_text(actions, "tui_capture_read(*state,", "Capture reads through the bounded passive adapter")

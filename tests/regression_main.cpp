@@ -14784,6 +14784,16 @@ static int run_all_tests_final() {
         if (!strstr(where, "clock lock MHz (boots 0, config 1800)")) return 15183;
         startup_snapshot_first_difference(edited, snapshotted, where, sizeof(where));
         if (!strstr(where, "a value above")) return 15184;
+        other = edited; other.memOffsetPrecise = true; other.memOffsetHz = 250000;
+        startup_snapshot_first_difference(edited, other, where, sizeof(where));
+        if (!strstr(where, "memory offset Hz (boots 0, config 250000)")) return 15186;
+        DesiredSettings pinned = edited; pinned.hasLock = true; pinned.lockMode = LOCK_MODE_FLATTEN;
+        other = pinned; other.lockMode = LOCK_MODE_HARD;
+        startup_snapshot_first_difference(pinned, other, where, sizeof(where));
+        if (!strstr(where, "clock lock mode")) return 15187;
+        if (!startup_snapshot_import_is_for_startup("/home/u/.config/greencurve/config.ini", "/home/u/.config/greencurve/config.ini") ||
+            startup_snapshot_import_is_for_startup("/tmp/other.ini", "/home/u/.config/greencurve/config.ini") ||
+            startup_snapshot_import_is_for_startup("", "")) return 15188;
 
         // Saving the slot the policy boots must push the new content.
         if (startup_snapshot_sync_after_profile_write(true,

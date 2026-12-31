@@ -111,6 +111,14 @@ static inline StartupSnapshotState startup_snapshot_state_for(
         : STARTUP_SNAPSHOT_STATE_DIVERGED;
 }
 
+// Whether an imported slot may refresh the startup copy: only in the standard
+// configuration, because the daemon cannot tell which file a slot came from.
+static inline bool startup_snapshot_import_is_for_startup(const char* configPath,
+                                                          const char* standardConfigPath) {
+    return configPath && standardConfigPath && *configPath &&
+           strcmp(configPath, standardConfigPath) == 0;
+}
+
 // Names one thing the two disagree on, so a report that they differ never shows
 // two equal lines.  The summary line covers the plain fan, offset and power values.
 static inline void startup_snapshot_first_difference(
@@ -133,6 +141,10 @@ static inline void startup_snapshot_first_difference(
     const struct { const char* name; long long boots, config; } values[] = {
         {"clock lock MHz", boots.hasLock ? (long long)boots.lockMHz : 0, config.hasLock ? (long long)config.lockMHz : 0},
         {"clock lock point", boots.hasLock ? boots.lockCi : -1, config.hasLock ? config.lockCi : -1},
+        {"clock lock mode", boots.hasLock ? (long long)boots.lockMode : 0, config.hasLock ? (long long)config.lockMode : 0},
+        {"memory offset Hz", boots.memOffsetPrecise ? (long long)boots.memOffsetHz : 0, config.memOffsetPrecise ? (long long)config.memOffsetHz : 0},
+        {"power ratio numerator", boots.powerLimitRatio ? (long long)boots.powerRatioNumerator : 0, config.powerLimitRatio ? (long long)config.powerRatioNumerator : 0},
+        {"power ratio denominator", boots.powerLimitRatio ? (long long)boots.powerRatioDenominator : 0, config.powerLimitRatio ? (long long)config.powerRatioDenominator : 0},
         {"low points left out of the core offset", boots.gpuOffsetExcludeLowCount, config.gpuOffsetExcludeLowCount},
         {"XBAR offset kHz", boots.hasXbarOffsetKhz ? boots.xbarOffsetKhz : 0, config.hasXbarOffsetKhz ? config.xbarOffsetKhz : 0},
         {"SYS offset kHz", boots.hasSysClkOffsetKhz ? boots.sysClkOffsetKhz : 0, config.hasSysClkOffsetKhz ? config.sysClkOffsetKhz : 0},

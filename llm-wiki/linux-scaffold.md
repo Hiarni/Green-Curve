@@ -1663,7 +1663,9 @@ behaves exactly as every pre-v13 build did.
   - **Clearing the bound slot unbinds the policy** (client sets `none`) instead
     of leaving a deleted profile applying at every boot.
   - An offline daemon cannot be told, so the save reports that the boot-apply
-    snapshot is now stale rather than reporting plain success. The TUI judges
+    snapshot is now stale rather than reporting plain success. An import
+    into a file other than the standard configuration never refreshes the startup
+    copy, because the daemon cannot tell which file a slot came from. The TUI judges
     that by the policy the daemon last published, and compares again when the
     daemon returns.
   - Divergence is still *detected*, not assumed away: hand-editing `config.ini`
