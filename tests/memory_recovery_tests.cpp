@@ -449,6 +449,18 @@ static int run_gpu_selection_evidence_tests() {
     const auto recovery = rollback_to_safe_defaults();
     if (recovery.memory.attempted) return 7662;
 
+    // Offset limits hold for the card they were read from, and only for it.
+    GpuAdapterInfo readFrom = {};
+    readFrom.valid = readFrom.pciInfoValid = true;
+    readFrom.deviceId = 0x268410DE; readFrom.subSystemId = 1; readFrom.pciBus = 1;
+    g_app.selectedGpu = readFrom;
+    g_app.adapterCount = 2;
+    g_app.gpuOffsetRangeKnown = g_app.memOffsetRangeKnown = true;
+    if (forget_offset_ranges_of_other_gpu(&g_app, readFrom) || !g_app.gpuOffsetRangeKnown) return 15176;
+    g_app.selectedGpu.deviceId = 0x278210DE; g_app.selectedGpu.pciBus = 2;
+    if (!forget_offset_ranges_of_other_gpu(&g_app, readFrom) ||
+        g_app.gpuOffsetRangeKnown || g_app.memOffsetRangeKnown) return 15177;
+
     // The previous GPU read 1500 MHz with fresh evidence; the new GPU has not
     // been read, so the same target is written rather than skipped.
     initialize(true);

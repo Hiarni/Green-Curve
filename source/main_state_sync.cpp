@@ -1,3 +1,8 @@
+#include "gpu_selection_write_evidence.h"
+
+// The card the offset limits in g_app were read from (nvml_read_clock_offsets).
+static GpuAdapterInfo g_offsetRangeGpu = {};
+
 static bool hardware_initialize(char* detail, size_t detailSize) {
     if (g_app.gpuHandle && g_app.loaded && g_app.vfBackend) return true;
     set_last_apply_phase("hardware initialize: begin");
@@ -45,6 +50,8 @@ static bool hardware_initialize(char* detail, size_t detailSize) {
     if (nvml_crash_recovery_active()) {
         debug_log("hardware_initialize: skipping global state refresh during NVML crash recovery (crashCount=%ld)\n",
             (long)g_nvmlCrashCount);
+        if (forget_offset_ranges_of_other_gpu(&g_app, g_offsetRangeGpu))
+            debug_log("hardware_initialize: offset limits of the previous GPU dropped\n");
     } else {
         set_last_apply_phase("hardware initialize: global state refresh");
         refresh_global_state(detail, detailSize);

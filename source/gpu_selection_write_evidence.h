@@ -5,6 +5,7 @@
 
 #include "app_shared.h"
 #include "control_readback_policy.h"
+#include "gpu_adapter_identity.h"
 
 // Readback and write uncertainty describe the GPU that answered or received
 // the write. A newly selected GPU starts from its own reads: a carried-over
@@ -32,6 +33,15 @@ static inline void reset_selected_gpu_write_evidence(AppData* app) {
     app->powerLimitRecoveryDefaultmW = 0;
     app->powerLimitRecoveryMinmW = 0;
     app->powerLimitRecoveryMaxmW = 0;
+}
+
+// While recovering from a driver fault the offset limits are not read again.
+// Those read from the selected card still hold, those of another one do not.
+static inline bool forget_offset_ranges_of_other_gpu(AppData* app, const GpuAdapterInfo& readFrom) {
+    if (!app || (!app->gpuOffsetRangeKnown && !app->memOffsetRangeKnown)) return false;
+    if (gpu_adapter_is_same_write_target(&readFrom, &app->selectedGpu, app->adapterCount)) return false;
+    app->gpuOffsetRangeKnown = app->memOffsetRangeKnown = false;
+    return true;
 }
 
 #endif
