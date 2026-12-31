@@ -111,7 +111,7 @@ ClaimStep set_aside_unproven(const wchar_t* path, bool haveIdentity,
         set_claim_err(err, errSize, "Cannot identify the unproven object", ERROR_INVALID_DATA);
         return STEP_FAIL;
     }
-    return service_set_aside_by_name(path, &now, err, errSize) ? STEP_DONE : STEP_FAIL;
+    return service_set_aside_by_name(path, &now, false, err, errSize) ? STEP_DONE : STEP_FAIL;
 }
 
 }  // namespace

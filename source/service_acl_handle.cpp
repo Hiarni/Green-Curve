@@ -201,7 +201,7 @@ bool service_handle_owner_is_privileged(void* handle) {
 }
 
 bool service_set_aside_by_name(const wchar_t* path, const void* expectedIdentityRaw,
-                               char* err, size_t errSize) {
+                               bool keepFile, char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
     const BY_HANDLE_FILE_INFORMATION* expected =
         (const BY_HANDLE_FILE_INFORMATION*)expectedIdentityRaw;
@@ -251,7 +251,7 @@ bool service_set_aside_by_name(const wchar_t* path, const void* expectedIdentity
         // Best effort: a non-empty directory simply stays renamed aside.  The
         // original name is free either way, which is what the caller needs.
         if (isDirectory) RemoveDirectoryW(aside);
-        else DeleteFileW(aside);
+        else if (!keepFile) DeleteFileW(aside);
         return true;
     }
     set_handle_acl_err(err, errSize, "Cannot rename the unproven object aside", lastError);
@@ -455,12 +455,13 @@ bool service_prepare_shared_bank_handle(void** handleInOut, const wchar_t* path,
         // Never adopted, never truncated in place: whoever created it may still
         // hold a WRITE_DAC handle that a re-ACL would not revoke, and a second
         // hard link would make a write through this name a write elsewhere.
-        // Only this NAME is removed; the object's bytes are never touched.
+        // Only this NAME is freed; the bytes stay beside it for the
+        // administrator, whose restored or hand-edited copy this may be.
         // The caller's handle denies FILE_SHARE_DELETE, so it is closed for
         // the move and the moved object is matched to its file id instead.
         CloseHandle(handle);
         *handleInOut = INVALID_HANDLE_VALUE;
-        if (!service_set_aside_by_name(path, &info, err, errSize)) return false;
+        if (!service_set_aside_by_name(path, &info, true, err, errSize)) return false;
         if (discarded) *discarded = true;
         return true;
     }

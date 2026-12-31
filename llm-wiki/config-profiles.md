@@ -1987,7 +1987,10 @@ The proof runs under the cross-process config lock, and every admin writer
 holds that lock across write AND re-harden (`write_machine_config_int_hardened`,
 the publication transaction, `service_update_save_settings`): a first write
 creates the file with the folder's INHERITED ACL, and a proof landing in that
-window would discard a legitimate write as unproven. Coverage: source gates in
+window would discard a legitimate write as unproven. The atomic writer
+(`write_text_file_atomic`, both the service and the elevated window/command
+line) additionally protects its temporary file BEFORE the rename, so every step
+of a multi-write publication leaves a provable bank. Coverage: source gates in
 `security_gates.check_audit_finding_gates`; the handle-level truncate/hard-link
 rules in `tests/security_audit_tests.cpp`. The re-proof state machine itself
 has no executing test (it lives in the service amalgamation). Stale-risk: not

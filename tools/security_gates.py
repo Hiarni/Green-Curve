@@ -1512,11 +1512,15 @@ def check_audit_finding_gates(ctx, require_text):
                                   "static bool harden_machine_config_file_required(",
                                   "apply_protected_service_dacl_to_handle(file, GC_SERVICE_ACL_CONFIG",
                                   "bank files are re-hardened through a reparse-safe handle")
-    ctx.require_order_in_operation(path("main_secure_write.cpp"),
-        "static bool write_text_file_atomic_service_scoped(",
-        "harden_machine_config_file_required(wideTemp.value",
-        "gc_MoveFileExUtf8(tempPath, path,",
-        "a machine-scoped file is protected before it replaces the bank")
+    ctx.require_text_in_operation(path("main_secure_write.cpp"),
+        "static bool protect_machine_config_temp(", "harden_machine_config_file_required(wideTemp.value",
+        "a machine-scoped file gets the exact bank protection")
+    for anchor in ("static bool write_text_file_atomic(const char* path, const char* data, "
+                   "size_t dataSize, char* err, size_t errSize)",
+                   "static bool write_text_file_atomic_service_scoped("):
+        ctx.require_order_in_operation(path("main_secure_write.cpp"), anchor,
+            "protect_machine_config_temp(tempPath, err, errSize)", "gc_MoveFileExUtf8(tempPath, path,",
+            "a machine-scoped file is protected before it replaces the bank")
     ctx.require_text_in_operation(path("main_service_update_state.cpp"),
                                   "static bool service_update_save_settings(",
                                   "if (!loaded) {",

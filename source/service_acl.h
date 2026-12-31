@@ -92,11 +92,11 @@ bool service_prepare_shared_bank_handle(void** handle, const wchar_t* path,
 // Move whatever holds `path` out of the way without writing through it: a
 // same-directory rename to "<path>.unproven-<suffix>" (a link is moved, never
 // its target), then a best-effort delete (a non-empty directory stays renamed
-// aside).  `expectedIdentity` (a BY_HANDLE_FILE_INFORMATION*, may be null) is
+// aside; `keepFile` keeps a file too).  `expectedIdentity` (a BY_HANDLE_FILE_INFORMATION*, may be null) is
 // the file id the caller inspected; a moved object with a different id fails
 // the call and is left aside untouched.
 bool service_set_aside_by_name(const wchar_t* path, const void* expectedIdentity,
-                               char* err, size_t errSize);
+                               bool keepFile, char* err, size_t errSize);
 
 // ---------------------------------------------------------------------------
 // Never adopt what we did not create (service_acl_claim.cpp).

@@ -452,12 +452,15 @@ int run_security_audit_tests() {
     WIN32_FILE_ATTRIBUTE_DATA linkedData = {};
     ok = ok && GetFileAttributesExW(linkedPath, GetFileExInfoStandard, &linkedData) &&
         linkedData.nFileSizeLow == sizeof(planted)-1;
-    // The set-aside name was marked for deletion and is gone once closed.
+    // The set-aside file is kept with every byte: it may be the only copy an
+    // administrator restored from a backup.
     WCHAR asidePattern[MAX_PATH] = {};
     wsprintfW(asidePattern, L"%ls.unproven-*", path);
     WIN32_FIND_DATAW asideData = {};
     HANDLE aside = FindFirstFileW(asidePattern, &asideData);
-    if (aside != INVALID_HANDLE_VALUE) { FindClose(aside); ok = false; }
+    ok = ok && aside != INVALID_HANDLE_VALUE && asideData.nFileSizeLow == sizeof(planted)-1;
+    if (aside != INVALID_HANDLE_VALUE) FindClose(aside);
+    ok = ok && claim_test_sweep_aside(path, true) == 1;
     // While another opener denies delete sharing the name cannot move, so
     // the bank is refused rather than adopted, and keeps every byte.
     if (linked) ok = ok && MoveFileW(linkedPath, path);

@@ -289,8 +289,9 @@ static bool service_prove_shared_bank(const char* origin) {
     if (trusted) {
         InterlockedExchange(&g_sharedBankContentTrusted, 1);
         InterlockedExchange(&g_sharedBankProofFailureLogged, 0);
-        debug_log("shared bank: %s proof trusted=1 discardedUnprovenContent=%d\n",
-                  origin, discarded ? 1 : 0);
+        debug_log("shared bank: %s proof trusted=1 discardedUnprovenContent=%d%s\n",
+                  origin, discarded ? 1 : 0,
+                  discarded ? "; the previous file is kept beside it as *.unproven-*" : "");
     } else if (InterlockedExchange(&g_sharedBankProofFailureLogged, 1) == 0) {
         // Every content consumer fails closed while this holds: the machine
         // default, shared slots, the shared-only policy (so a non-admin APPLY

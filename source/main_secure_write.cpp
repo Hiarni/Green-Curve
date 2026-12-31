@@ -65,6 +65,20 @@ static bool secure_random_temp_suffix(gc_u64* suffixOut, char* err,
     return true;
 }
 
+// The bank is trusted by its exact ACL, and a rename keeps the ACL of the file
+// it moves.  Protected before the rename, the new content is provably ours from
+// its first moment; protected after it, an interruption between the two would
+// make the next service start discard every shared profile.  Shared by both
+// writers: the elevated window and command line publish into the same bank.
+static bool protect_machine_config_temp(const char* tempPath, char* err, size_t errSize) {
+    Win32Utf8Path wideTemp(tempPath);
+    if (wideTemp.valid_for(tempPath) &&
+        harden_machine_config_file_required(wideTemp.value, tempPath, err, errSize)) return true;
+    debug_log("machine config write: temporary file not protected; previous content kept\n");
+    gc_DeleteFileUtf8(tempPath);
+    return false;
+}
+
 static bool write_text_file_atomic(const char* path, const char* data, size_t dataSize, char* err, size_t errSize) {
     if (app_is_service_process()) {
         if (g_serviceUserPathsResolved) {
@@ -130,6 +144,8 @@ static bool write_text_file_atomic(const char* path, const char* data, size_t da
         gc_DeleteFileUtf8(tempPath);
         return false;
     }
+    if (service_path_is_within_machine_config(path, nullptr, 0) &&
+        !protect_machine_config_temp(tempPath, err, errSize)) return false;
 
     if (!gc_MoveFileExUtf8(tempPath, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         set_message(err, errSize, "Failed finalizing %s (error %lu)", path, GetLastError());
@@ -287,19 +303,8 @@ static bool write_text_file_atomic_service_scoped(const char* path, const char* 
         StringCchCopyA(err, errSize, verifyErr[0] ? verifyErr : "Temporary output path failed final verification");
         return false;
     }
-    // The bank is trusted by its exact ACL, and a rename keeps the ACL of the
-    // file it moves.  Protected before the rename, the new content is provably
-    // ours from its first moment; protected after it, an interruption between
-    // the two would make the next start discard every shared profile.
-    if (scope == GC_SERVICE_WRITE_MACHINE_CONFIG) {
-        Win32Utf8Path wideTemp(tempPath);
-        if (!wideTemp.valid_for(tempPath) ||
-            !harden_machine_config_file_required(wideTemp.value, tempPath, err, errSize)) {
-            debug_log("write_text_file_atomic_service: machine-scoped file not protected; previous content kept\n");
-            gc_DeleteFileUtf8(tempPath);
-            return false;
-        }
-    }
+    if (scope == GC_SERVICE_WRITE_MACHINE_CONFIG &&
+        !protect_machine_config_temp(tempPath, err, errSize)) return false;
     if (!gc_MoveFileExUtf8(tempPath, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         set_message(err, errSize, "Failed finalizing %s (error %lu)", path, GetLastError());
         gc_DeleteFileUtf8(tempPath);
