@@ -517,8 +517,7 @@ static bool write_config_sections_atomic(const char* path, const char* newSectio
     if (!encode_config_text_for_file(newSectionsData, what, &encodedSections,
             &encodedSectionsSize, err, errSize))
         return false;
-    bool ok = write_config_sections_atomic_encoded(path, encodedSections,
-        replaceSections, replaceCount, err, errSize, serviceMachineScope);
+    bool ok = write_config_sections_atomic_encoded(path, encodedSections, replaceSections, replaceCount, err, errSize, serviceMachineScope);
     HeapFree(GetProcessHeap(), 0, encodedSections);
     return ok;
 }
