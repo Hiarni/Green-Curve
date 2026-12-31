@@ -35,10 +35,12 @@ void gui_update_maybe_prompt_first_run(HWND parent) {
     HWND owner = parent ? parent : g_app.hMainWnd;
     bool interactive = owner && IsWindowVisible(owner) && IsWindowEnabled(owner) &&
                        !g_app.applyInFlight;
+    // Membership does not change while this runs; asked once, on the first tick.
+    static const bool s_mayDecide = current_user_is_local_admin();
     if (!gc_update_should_prompt_auto_check(
             haveState ? (GcUpdateAutoCheck)stateValue.autoCheck
                       : GC_UPDATE_AUTO_CHECK_UNSET,
-            haveState, interactive, s_asked)) {
+            haveState, interactive, s_mayDecide, s_asked)) {
         return;
     }
     s_asked = true;

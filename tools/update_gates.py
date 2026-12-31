@@ -320,8 +320,20 @@ def check_gui_cannot_choose_the_target(ctx, require_text, forbid_text):
     # opening the dialog or of a refresh tick.
     require_text(dialog, "GUD_INSTALL_BTN_ID",
                  "installing is bound to an explicit button")
-    require_text(dialog, "MB_YESNO",
-                 "installing is confirmed before it is requested")
+    flow = _p(ctx, "gui_update_install_flow.cpp")
+    ctx.require_order_in_operation(flow, "static void gui_update_begin_install(", "MB_YESNO",
+                                   "gui_update_request_capture_state()",
+                                   "installing is confirmed before it is requested")
+    # Reading the applied settings waits for the service, so it belongs to the
+    # command worker like every other round trip.
+    for source in (dialog, flow):
+        for blocking in ("settings_transfer_export(", "service_client_get_ready_state"):
+            forbid_text(source, blocking,
+                        "the Install button never waits for the service on the message thread")
+    require_text(dialog, "gc_update_auto_check_shown(",
+                 "the auto-check box follows the value the service holds")
+    forbid_text(_p(ctx, "gui_update_settings_handoff.cpp"), "settings_transfer_export(",
+                "the update capture is written from a state that was already read")
     # The tray opens the dialog; it does not install.  A context-menu click must
     # not be able to stop the service and drop the GPU to stock.
     forbid_text(_p(ctx, "gui_tray_menu.cpp"), "gui_update_request_install",

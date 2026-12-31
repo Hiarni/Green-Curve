@@ -45,6 +45,7 @@
 #define GREEN_CURVE_UPDATE_PRESENTATION_POLICY_H
 
 #include <stddef.h>
+#include <stdio.h>
 
 #include "update_manifest_policy.h"
 #include "update_schedule_policy.h"
@@ -290,6 +291,9 @@ static inline bool gc_update_should_notify_channel(GcUpdateChannelState state,
 //     start goes straight to the tray, and throwing a dialog at somebody who is
 //     watching their desktop appear is exactly the behaviour that makes people
 //     distrust an updater.  It waits until they open the window.
+//   * `mayDecide` -- the preference is machine-wide, so the service accepts it
+//     from an administrator only.  Anybody else would answer in vain, on every
+//     start.
 //   * `alreadyAsked` -- per process, so a failed save (service stopping, pipe
 //     busy) cannot turn the next poll tick into a second dialog.  The answer
 //     itself is machine scope and persisted, so a saved answer ends it for
@@ -297,11 +301,35 @@ static inline bool gc_update_should_notify_channel(GcUpdateChannelState state,
 static inline bool gc_update_should_prompt_auto_check(GcUpdateAutoCheck setting,
                                                       bool stateKnown,
                                                       bool windowInteractive,
+                                                      bool mayDecide,
                                                       bool alreadyAsked) {
     if (alreadyAsked) return false;
     if (!stateKnown) return false;
-    if (!windowInteractive) return false;
+    if (!windowInteractive || !mayDecide) return false;
     return setting == GC_UPDATE_AUTO_CHECK_UNSET;
+}
+
+// What the "check automatically" box shows: the user's own click while it is on
+// its way to the service, otherwise what the service holds.
+static inline bool gc_update_auto_check_shown(bool policyPending, bool shown,
+                                              bool stateKnown,
+                                              GcUpdateAutoCheck held) {
+    return policyPending ? shown : stateKnown && held == GC_UPDATE_AUTO_CHECK_ON;
+}
+
+// The question before an install: everything that would otherwise surprise.
+// The window closes, the GPU is at stock while the service is stopped, and only
+// APPLIED settings come back.
+static inline void gc_update_install_prompt(char* out, size_t outSize,
+                                            bool fullscreenApp, bool unappliedChanges) {
+    snprintf(out, outSize, "%s%s%s",
+        fullscreenApp ? "A fullscreen application appears to be running.\n\n" : "",
+        "Install the update now?\n\n"
+        "Green Curve will close, the background service will restart, and your "
+        "applied settings will be restored afterwards. Your GPU returns to stock "
+        "settings for a few seconds during the update.",
+        unappliedChanges ? "\n\nYou have changes that are not applied. They will be "
+                           "lost unless you apply or save them first." : "");
 }
 
 #endif // GREEN_CURVE_UPDATE_PRESENTATION_POLICY_H

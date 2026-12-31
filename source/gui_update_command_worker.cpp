@@ -53,6 +53,9 @@ struct GuiUpdateCommandCompletion {
     bool reportFailure;
     bool settingsCaptured;
     bool success;
+    // SERVICE_CMD_GET_SNAPSHOT only: the state an install captures
+    // (gui_update_install_flow.cpp).  Heap; freed with the completion.
+    ServiceResponse* state;
     ULONGLONG durationMs;
     char err[256];
 };
@@ -62,8 +65,18 @@ struct GuiUpdateCommandCompletion {
 // completion could not be delivered at all).
 static volatile LONG g_guiUpdateCommandInFlight = 0;
 
+// The command behind the claim above; meaningful only while it is held.
+static volatile LONG g_guiUpdateInFlightCommand = 0;
+
 static bool gui_update_command_active() {
     return InterlockedCompareExchange(&g_guiUpdateCommandInFlight, 0, 0) != 0;
+}
+
+// The user's checkbox value is on its way to the service.
+static bool gui_update_policy_pending() {
+    return gui_update_command_active() &&
+           InterlockedExchangeAdd(&g_guiUpdateInFlightCommand, 0) ==
+               (LONG)SERVICE_CMD_SET_UPDATE_POLICY;
 }
 
 static void gui_update_command_release() {
@@ -117,6 +130,23 @@ static bool gui_update_send(ServiceCommand command, gc_u32 autoCheck,
 static void gui_update_dialog_apply_command_completion(
     const GuiUpdateCommandCompletion* completion);
 
+static void gui_update_completion_free(GuiUpdateCommandCompletion* completion) {
+    if (completion->state) HeapFree(GetProcessHeap(), 0, completion->state);
+    HeapFree(GetProcessHeap(), 0, completion);
+}
+
+// The complete state the service holds, on the service's own deadline.
+static bool gui_update_read_state(GuiUpdateCommandCompletion* completion) {
+    completion->state = (ServiceResponse*)HeapAlloc(GetProcessHeap(),
+        HEAP_ZERO_MEMORY, sizeof(ServiceResponse));
+    if (!completion->state) {
+        set_message(completion->err, sizeof(completion->err), "Not enough memory");
+        return false;
+    }
+    return service_client_get_ready_state_contracted(completion->state,
+        "gui update capture", completion->err, sizeof(completion->err));
+}
+
 static DWORD WINAPI gui_update_command_thread_proc(void* param) {
     GuiUpdateCommandWork work = {};
     if (param) {
@@ -141,8 +171,10 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
     completion->settingsCaptured = work.settingsCaptured;
 
     ULONGLONG started = GetTickCount64();
-    completion->success = gui_update_send(work.command, work.autoCheck,
-        work.intervalSeconds, completion->err, sizeof(completion->err));
+    completion->success = work.command == SERVICE_CMD_GET_SNAPSHOT
+        ? gui_update_read_state(completion)
+        : gui_update_send(work.command, work.autoCheck,
+              work.intervalSeconds, completion->err, sizeof(completion->err));
     completion->durationMs = GetTickCount64() - started;
     if (completion->success && work.command == SERVICE_CMD_INSTALL_UPDATE &&
         work.settingsCaptured)
@@ -164,7 +196,7 @@ static DWORD WINAPI gui_update_command_thread_proc(void* param) {
             gc_update_capture_refused(work.settingsCaptured, completion->success)) {
             gui_update_discard_pending_restore();
         }
-        HeapFree(GetProcessHeap(), 0, completion);
+        gui_update_completion_free(completion);
         gui_update_command_release();
     }
     return 0;
@@ -180,6 +212,7 @@ static bool gui_update_command_begin(ServiceCommand command, gc_u32 autoCheck,
                   (unsigned int)command);
         return false;
     }
+    InterlockedExchange(&g_guiUpdateInFlightCommand, (LONG)command);
     GuiUpdateCommandWork* work = (GuiUpdateCommandWork*)HeapAlloc(
         GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(GuiUpdateCommandWork));
     if (!work) {
@@ -223,5 +256,5 @@ void gui_update_notify_command_complete(void* completionPtr) {
     // buttons as idle again.
     gui_update_command_release();
     gui_update_dialog_apply_command_completion(completion);
-    HeapFree(GetProcessHeap(), 0, completion);
+    gui_update_completion_free(completion);
 }

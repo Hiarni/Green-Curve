@@ -776,7 +776,7 @@ def check_all(ctx, require_text, forbid_text):
     require_text(source("gui_update_settings_handoff.cpp"),
                  "return noActive ? GC_SETTINGS_CAPTURE_NONE_ACTIVE :",
                  "the updater distinguishes an empty active state from capture failure")
-    require_text(source("gui_update_dialog.cpp"),
+    require_text(source("gui_update_install_flow.cpp"),
                  "capture == GC_SETTINGS_CAPTURE_FAILED",
                  "the updater warns before an update that cannot preserve settings")
     require_text(source("installer_main.cpp"),

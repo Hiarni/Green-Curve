@@ -16916,24 +16916,39 @@ static int run_all_tests_final() {
         // Asked exactly when the setting has never been answered, the service
         // told us so, and there is a window in front of the user to ask in.
         if (!gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_UNSET,
-                                                true, true, false)) return 4350;
+                                                true, true, true, false)) return 4350;
+        // The service refuses the answer of a standard user, so none is asked.
+        if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_UNSET,
+                                               true, true, false, false)) return 15147;
+        // The box shows the service's value unless a click is on its way.
+        if (!gc_update_auto_check_shown(false, false, true, GC_UPDATE_AUTO_CHECK_ON) ||
+            gc_update_auto_check_shown(false, true, true, GC_UPDATE_AUTO_CHECK_OFF) ||
+            gc_update_auto_check_shown(false, true, false, GC_UPDATE_AUTO_CHECK_ON) ||
+            gc_update_auto_check_shown(true, false, true, GC_UPDATE_AUTO_CHECK_ON)) return 15148;
+        for (int variant = 0; variant < 4; ++variant) {
+            char prompt[768] = {};
+            gc_update_install_prompt(prompt, sizeof(prompt), (variant & 1) != 0, (variant & 2) != 0);
+            if (!strstr(prompt, "will close") || !strstr(prompt, "stock") ||
+                (strstr(prompt, "fullscreen") != nullptr) != ((variant & 1) != 0) ||
+                (strstr(prompt, "not applied") != nullptr) != ((variant & 2) != 0)) return 15149;
+        }
         // Answered already -- either way -- is never asked again.
         if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_ON,
-                                               true, true, false)) return 4351;
+                                               true, true, true, false)) return 4351;
         if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_OFF,
-                                               true, true, false)) return 4352;
+                                               true, true, true, false)) return 4352;
         // No service answer: the question would be one whose answer we cannot
         // record, which spends the single prompt for nothing.
         if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_UNSET,
-                                               false, true, false)) return 4353;
+                                               false, true, true, false)) return 4353;
         // A logon start goes straight to the tray.  Ambushing a user who is
         // watching their desktop appear is how an updater earns distrust.
         if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_UNSET,
-                                               true, false, false)) return 4354;
+                                               true, false, true, false)) return 4354;
         // Already asked in this process: a service that could not save the
         // answer must not turn the next poll tick into a second dialog.
         if (gc_update_should_prompt_auto_check(GC_UPDATE_AUTO_CHECK_UNSET,
-                                               true, true, true)) return 4355;
+                                               true, true, true, true)) return 4355;
     }
 
     // --- The persisted last-check time (4360-4369) -----------------------

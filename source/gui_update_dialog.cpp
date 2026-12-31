@@ -246,6 +246,11 @@ GC_NOINLINE static void gud_refresh_controls() {
     const ServiceUpdateState* state =
         gui_update_state(&stateValue) ? &stateValue : nullptr;
 
+    const bool autoCheck = gc_update_auto_check_shown(
+        gui_update_policy_pending(), gud_check_get(), state != nullptr,
+        state ? (GcUpdateAutoCheck)state->autoCheck : GC_UPDATE_AUTO_CHECK_UNSET);
+    if (autoCheck != gud_check_get()) gud_check_set(autoCheck);
+
     char status[512] = {};
     gui_update_status_text(status, sizeof(status));
 
@@ -384,6 +389,8 @@ static void gud_report_error(HWND hwnd, const char* action, const char* err) {
     gc_message_box(hwnd, message, "Green Curve", MB_OK | MB_ICONWARNING);
 }
 
+#include "gui_update_install_flow.cpp"
+
 // One posted update-command result, applied on the message thread.
 //
 // Called from gui_update_notify_command_complete(), which owns the allocation
@@ -392,6 +399,11 @@ static void gud_report_error(HWND hwnd, const char* action, const char* err) {
 static void gui_update_dialog_apply_command_completion(
         const GuiUpdateCommandCompletion* completion) {
     if (!completion) return;
+    if (completion->command == SERVICE_CMD_GET_SNAPSHOT) {
+        gui_update_continue_install(completion);
+        gud_refresh_controls();
+        return;
+    }
     if (!completion->success) {
         const char* action = "The update request";
         switch (completion->command) {
@@ -408,12 +420,6 @@ static void gui_update_dialog_apply_command_completion(
         if (completion->command == SERVICE_CMD_INSTALL_UPDATE &&
             gc_update_capture_refused(completion->settingsCaptured, false)) {
             gui_update_discard_pending_restore();
-        }
-        // The preference toggle is optimistic, so a refusal has to put the
-        // checkbox back to what the service actually holds.
-        if (completion->command == SERVICE_CMD_SET_UPDATE_POLICY &&
-            g_updateDialog.hwnd) {
-            gud_check_set(!gud_check_get());
         }
         if (completion->reportFailure && g_updateDialog.hwnd) {
             gud_report_error(g_updateDialog.hwnd, action, completion->err);
@@ -434,14 +440,10 @@ GC_NOINLINE static void gud_apply_auto_check(HWND hwnd) {
                        : GC_UPDATE_INTERVAL_DEFAULT_SECONDS;
     GcUpdateAutoCheck wanted = gud_check_get() ? GC_UPDATE_AUTO_CHECK_ON
                                                : GC_UPDATE_AUTO_CHECK_OFF;
-    // Dispatched, not awaited. The checkbox keeps the user's optimistic value
-    // until the service answers; a refusal puts it back in the completion
-    // handler, because showing it ticked when the service did not record it
-    // would be a lie the next restart silently corrects.
+    // Dispatched, not awaited.  The checkbox keeps the user's value until the
+    // service answers; the refresh then shows what the service holds.
     (void)hwnd;
-    if (!gui_update_set_policy(wanted, interval, true)) {
-        gud_check_set(!gud_check_get());
-    }
+    (void)gui_update_set_policy(wanted, interval, true);
     gud_refresh_controls();
 }
 
@@ -524,7 +526,6 @@ GC_NOINLINE static void gud_create_controls(HWND hwnd) {
     ServiceUpdateState stateValue = {};
     const ServiceUpdateState* state =
         gui_update_state(&stateValue) ? &stateValue : nullptr;
-    gud_check_set(state && state->autoCheck == GC_UPDATE_AUTO_CHECK_ON);
     // Unconditional, unlike the change-gated line inside the refresh: the
     // failure this exists to catch is the refresh not running AT ALL, and a
     // change-gated log cannot distinguish "same text as last time" from
@@ -600,56 +601,7 @@ static LRESULT CALLBACK GuiUpdateDialogProc(HWND hwnd, UINT msg,
                 return 0;
             }
             if (id == GUD_INSTALL_BTN_ID) {
-                // The confirmation states the two consequences that actually
-                // surprise people: the app disappears for a moment, and the GPU
-                // returns to stock while the service is stopped.
-                const char* prompt =
-                    "Install the update now?\n\n"
-                    "Green Curve will close, the background service will "
-                    "restart, and your settings will be restored afterwards. "
-                    "Your GPU returns to stock settings for a few seconds "
-                    "during the update.";
-                // The service cannot see the user's session, so this check
-                // lives here.  It warns rather than refuses: the user asked,
-                // and a courtesy check is not something to hard-block on.
-                if (gui_update_foreground_app_active()) {
-                    prompt =
-                        "A fullscreen application appears to be running.\n\n"
-                        "Installing now stops the background service, which "
-                        "returns your GPU to stock settings for a few seconds. "
-                        "Install anyway?";
-                }
-                if (gc_message_box(hwnd, prompt, "Green Curve",
-                                   MB_YESNO | MB_ICONQUESTION) != IDYES) {
-                    return 0;
-                }
-                // Capture the applied settings BEFORE the install is
-                // requested.  Setup's own capture cannot work here: the
-                // updater launches it in session 0, where the service refuses
-                // its helpers.  This process is in the authorized session and
-                // already connected, so it does the job itself. A failed read
-                // differs from a confirmed empty state: proceeding can lose
-                // the user's currently applied GPU settings.
-                GcSettingsCaptureResult capture =
-                    gui_update_capture_settings_for_restore();
-                if (capture == GC_SETTINGS_CAPTURE_FAILED &&
-                    gc_message_box(hwnd,
-                        "Green Curve could not save your currently applied settings "
-                        "for this update. The GPU will return to stock when the "
-                        "service stops. Install anyway?",
-                        "Green Curve", MB_YESNO | MB_ICONWARNING) != IDYES) {
-                    return 0;
-                }
-                bool captured = capture == GC_SETTINGS_CAPTURE_SAVED;
-
-                // The capture travels with the request: if the service
-                // refuses the install, the completion handler discards it
-                // again. Doing that here is no longer possible -- the answer
-                // has not arrived yet, and waiting for it is the freeze this
-                // whole path exists to remove.
-                if (!gui_update_request_install(captured) && captured) {
-                    gui_update_discard_pending_restore();
-                }
+                gui_update_begin_install(hwnd);
                 gud_refresh_controls();
                 return 0;
             }

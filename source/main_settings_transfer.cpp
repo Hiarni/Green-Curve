@@ -35,6 +35,22 @@
 // section so it cannot collide with a profile key now or later.
 #define SETTINGS_TRANSFER_IDENTITY_SECTION "transfer"
 
+static bool settings_transfer_write(const char* path, const DesiredSettings& active,
+                                    unsigned int profileSource, unsigned int profileSlot,
+                                    char* result, size_t resultSize);
+
+// The export for a caller that already holds a READY answer of the service.
+static bool settings_transfer_export_state(const char* path, const ServiceResponse& state,
+                                           char* result, size_t resultSize, bool* noActiveOut) {
+    if (noActiveOut) *noActiveOut = !state.state.activeDesiredValid;
+    if (!state.state.activeDesiredValid) {
+        set_message(result, resultSize, "The background service is not holding any applied settings");
+        return false;
+    }
+    return settings_transfer_write(path, state.desired, state.snapshot.activeProfileSource,
+                                   state.snapshot.activeProfileSlot, result, resultSize);
+}
+
 // Write the settings the service currently holds to `path`.
 //
 // Fails when nothing is applied.  That is a meaningful answer, not an error to
@@ -66,7 +82,14 @@ static bool settings_transfer_export(const char* path, char* result, size_t resu
         debug_log("settings transfer: export skipped because the service reports no active intent\n");
         return false;
     }
+    return settings_transfer_write(path, active, (unsigned int)g_app.serviceActiveProfileSource,
+                                   g_app.serviceActiveProfileSlot, result, resultSize);
+}
 
+static bool settings_transfer_write(const char* path, const DesiredSettings& active,
+                                    unsigned int profileSource, unsigned int profileSlot,
+                                    char* result, size_t resultSize) {
+    char err[256] = {};
     int curvePoints = 0;
     int projectedPoints = 0;
     for (int i = 0; i < VF_NUM_POINTS; i++) {
@@ -97,12 +120,11 @@ static bool settings_transfer_export(const char* path, char* result, size_t resu
     // Best-effort: a snapshot that restores the correct SETTINGS with no slot
     // name is still far better than failing the upgrade over a label.
     if (!set_config_int(path, SETTINGS_TRANSFER_IDENTITY_SECTION,
-            "active_profile_source", (int)g_app.serviceActiveProfileSource) ||
+            "active_profile_source", (int)profileSource) ||
         !set_config_int(path, SETTINGS_TRANSFER_IDENTITY_SECTION,
-            "active_profile_slot", (int)g_app.serviceActiveProfileSlot)) {
+            "active_profile_slot", (int)profileSlot)) {
         debug_log("settings transfer: could not record the active profile identity (source=%u slot=%u); the restore will be ad-hoc\n",
-            (unsigned int)g_app.serviceActiveProfileSource,
-            g_app.serviceActiveProfileSlot);
+            profileSource, profileSlot);
     }
     // Read the snapshot back before reporting success.  The caller (setup) is
     // about to stop this process and every other Green Curve process on the

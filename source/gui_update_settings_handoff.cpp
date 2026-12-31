@@ -72,11 +72,14 @@ static bool gui_update_pending_restore_path(const char* leaf, char* out, size_t 
 }
 
 // Capture the applied settings just before asking the service to install.
+// `state` is a READY answer read off the message thread, or null when that read
+// failed (`readError` says why).
 //
 // Returns a distinct no-intent result only after the service has been read
 // successfully. A transport or file failure needs a warning before the update
 // stops the service and returns the GPU to stock.
-static GcSettingsCaptureResult gui_update_capture_settings_for_restore() {
+static GcSettingsCaptureResult gui_update_capture_settings_for_restore(
+        const ServiceResponse* state, const char* readError) {
     char path[MAX_PATH] = {};
     if (!gui_update_pending_restore_path(GC_UPDATE_PENDING_RESTORE_NAME,
                                          path, sizeof(path))) {
@@ -89,7 +92,8 @@ static GcSettingsCaptureResult gui_update_capture_settings_for_restore() {
 
     char result[512] = {};
     bool noActive = false;
-    if (!settings_transfer_export(path, result, sizeof(result), &noActive)) {
+    if (!state) set_message(result, sizeof(result), "%s", readError ? readError : "");
+    if (!state || !settings_transfer_export_state(path, *state, result, sizeof(result), &noActive)) {
         debug_log("update handoff: capture %s: %s\n",
                   noActive ? "confirmed no active intent" : "failed",
                   result[0] ? result : "unknown");

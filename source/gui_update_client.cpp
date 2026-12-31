@@ -42,11 +42,14 @@ static SRWLOCK g_guiUpdateLock = SRWLOCK_INIT;
 #include "update_restore_policy.h"
 // Set once the service accepted an INSTALL that has a settings capture.
 static volatile LONG g_guiUpdateCaptureArmed = 0;
+// Completed hardware writes, so a capture can tell that it was overtaken.
+static volatile LONG g_guiUpdateWriteSerial = 0;
 // gui_update_settings_handoff.cpp, compiled after this shard.
 static void gui_update_discard_pending_restore();
 
 // Called for every response and for every completed Apply/Reset, on any thread.
 static void gui_update_drop_abandoned_capture(bool updateFailed, bool settingsWritten) {
+    if (settingsWritten) InterlockedIncrement(&g_guiUpdateWriteSerial);
     const bool armed = InterlockedExchangeAdd(&g_guiUpdateCaptureArmed, 0) != 0;
     if (!gc_update_capture_abandoned(armed, updateFailed, settingsWritten)) return;
     InterlockedExchange(&g_guiUpdateCaptureArmed, 0);
