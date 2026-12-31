@@ -87,12 +87,28 @@ static inline GcUpdateRestoreDecision gc_update_restore_decide(
     return GC_UPDATE_RESTORE_APPLY;
 }
 
-static inline bool gc_update_install_completed(const char* recordVersionText,
-                                               const char* runningVersionText) {
+// What a starting service makes of the install recorded last.  A completed one
+// stays recorded, marked as such: the settings carried over are checked against
+// it, and a version put here by hand later is no failed update.
+enum GcUpdateInstallRecordFate {
+    GC_UPDATE_RECORD_KEEP = 0,
+    GC_UPDATE_RECORD_CONFIRM,
+    GC_UPDATE_RECORD_FORGET,
+    GC_UPDATE_RECORD_FAILED
+};
+
+static inline GcUpdateInstallRecordFate gc_update_install_record_fate(
+    const char* recordVersionText, bool confirmed, const char* runningVersionText) {
+    if (!recordVersionText || !recordVersionText[0]) return GC_UPDATE_RECORD_KEEP;
     GcUpdateVersion record, running;
-    gc_update_version_parse(recordVersionText ? recordVersionText : "", &record);
+    gc_update_version_parse(recordVersionText, &record);
     gc_update_version_parse(runningVersionText, &running);
-    return record.valid && running.valid && gc_update_version_compare(&record, &running) == 0;
+    if (!record.valid || !running.valid) return GC_UPDATE_RECORD_FORGET;
+    const int order = gc_update_version_compare(&running, &record);
+    if (order == 0) return confirmed ? GC_UPDATE_RECORD_KEEP : GC_UPDATE_RECORD_CONFIRM;
+    // A newer build than the one recorded was installed since; nothing about
+    // the older attempt concerns the user any more.
+    return confirmed || order > 0 ? GC_UPDATE_RECORD_FORGET : GC_UPDATE_RECORD_FAILED;
 }
 
 // How far before the install record a capture may have been written: the GUI

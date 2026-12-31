@@ -26,7 +26,7 @@ namespace {
 int run_settings_text() {
     char text[512];
     const long long when = (3LL << 32) | 0x80000001LL;
-    GcUpdateSettings s = {1, 86400, 2, when, 5, "0.35.0", "", 0};
+    GcUpdateSettings s = {1, 86400, 2, when, 5, "0.35.0", "", 0, false};
     if (!gc_update_format_settings_section(s, text, sizeof(text))) return 15040;
     // One section, every value, and both halves of one timestamp.
     if (strcmp(text, "[updates]\r\nauto_check=1\r\ninterval_seconds=86400\r\n"
@@ -41,7 +41,10 @@ int run_settings_text() {
     s.installUnix = when;
     if (!gc_update_format_settings_section(s, text, sizeof(text)) ||
         !strstr(text, "\r\ninstall_version=0.36.0\r\ninstall_time_high=3\r\n"
-                      "install_time_low=-2147483647\r\n")) return 15153;
+                      "install_time_low=-2147483647\r\n") || strstr(text, "install_confirmed")) return 15153;
+    s.installConfirmed = true;
+    if (!gc_update_format_settings_section(s, text, sizeof(text)) ||
+        !strstr(text, "install_time_low=-2147483647\r\ninstall_confirmed=1\r\n")) return 15172;
     char tiny[24];
     if (gc_update_format_settings_section(s, tiny, sizeof(tiny)) || tiny[0]) return 15044;
     return 0;

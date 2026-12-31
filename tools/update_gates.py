@@ -395,13 +395,18 @@ def check_install_reservation_and_restore_gate(ctx, require_text, require_order)
     require_text(client, "if (!service_response_carries_update_state(response->state.serviceInstanceId)) return;",
                  "a refusal does not replace the known update state")
     require_text(client, "gui_update_note_write_completed(", "the write serial is declared with the client")
-    require_text(_p(ctx, "main_service_update_worker.cpp"), "service_update_record_install(true);",
-                 "an install is recorded before the windows close")
+    require_text(_p(ctx, "main_service_update_worker.cpp"), "if (!recorded || !service_update_stop_gui_processes(",
+                 "an install is recorded before the windows close, and not started without the record")
     require_text(_p(ctx, "main_service_update_worker_thread.cpp"),
                  "if (!service_update_install_reserved()) service_update_record_install(false);",
                  "a failed install removes its record")
-    require_text(_p(ctx, "main_service_update_cache.cpp"), "gc_update_install_completed(version, APP_VERSION)",
+    require_text(_p(ctx, "main_service_update_cache.cpp"), "gc_update_install_record_fate(version,",
                  "a start after an unfinished install says so")
+    require_text(_p(ctx, "main_service_update_cache.cpp"),
+                 "service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, detail);",
+                 "an unfinished install is shown even while its package is ready")
+    require_text(_p(ctx, "main_service_update_state.cpp"), '"install_confirmed", 0) != 0;',
+                 "a completed install stays known as completed")
     require_text(_p(ctx, "ui_mutation_completion.cpp"),
                  "gui_update_note_write_completed(&completion->response, hasEnvelope, completion->success);",
                  "a completed Apply or Reset refreshes the capture of a requested install")

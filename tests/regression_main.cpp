@@ -3473,8 +3473,16 @@ static int run_all_tests(int argc, char** argv) {
         if (after(true, true, false, true) != GC_UPDATE_CAPTURE_KEEP ||
             after(true, false, true, true) != GC_UPDATE_CAPTURE_KEEP ||
             after(false, true, true, true) != GC_UPDATE_CAPTURE_KEEP) return 15151;
-        if (!gc_update_install_completed("0.36", "0.36.0") || gc_update_install_completed("0.36.0", "0.35.0") ||
-            gc_update_install_completed("", "0.35.0")) return 15152;
+        const auto fate = gc_update_install_record_fate;
+        if (fate("0.36", false, "0.36.0") != GC_UPDATE_RECORD_CONFIRM ||
+            fate("0.36.0", true, "0.36.0") != GC_UPDATE_RECORD_KEEP ||
+            fate("0.36.0", false, "0.35.0") != GC_UPDATE_RECORD_FAILED ||
+            fate("", false, "0.35.0") != GC_UPDATE_RECORD_KEEP) return 15152;
+        // Another version put here by hand later, newer or older.
+        if (fate("0.36.0", true, "0.37.0") != GC_UPDATE_RECORD_FORGET ||
+            fate("0.36.0", true, "0.35.0") != GC_UPDATE_RECORD_FORGET ||
+            fate("0.36.0", false, "0.37.0") != GC_UPDATE_RECORD_FORGET ||
+            fate("garbage", false, "0.35.0") != GC_UPDATE_RECORD_FORGET) return 15171;
         // An accepted install keeps it, delivered answer or not.
         if (gc_update_capture_refused(true, true) || gc_update_capture_refused(false, false) ||
             !gc_update_capture_refused(true, false)) return 15142;

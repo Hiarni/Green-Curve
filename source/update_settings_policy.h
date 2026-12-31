@@ -22,6 +22,7 @@ struct GcUpdateSettings {
     // The install the service started last, "" when it did not complete.
     const char* installVersion;
     long long installUnix;
+    bool installConfirmed;  // that version has started since
 };
 
 // The complete [updates] section.  It is replaced as a whole, so a reader never
@@ -35,13 +36,14 @@ static inline bool gc_update_format_settings_section(const GcUpdateSettings& s,
     gc_update_split_timestamp(s.lastSuccessUnix, &successHigh, &successLow);
     const char* version = s.highestSeenVersion ? s.highestSeenVersion : "";
     const char* install = s.installVersion ? s.installVersion : "";
-    char record[128] = "";
+    char record[160] = "";
     if (install[0]) {
         int installHigh = 0, installLow = 0;
         gc_update_split_timestamp(s.installUnix, &installHigh, &installLow);
         const int length = snprintf(record, sizeof(record),
-            "install_version=%s\r\ninstall_time_high=%d\r\ninstall_time_low=%d\r\n",
-            install, installHigh, installLow);
+            "install_version=%s\r\ninstall_time_high=%d\r\ninstall_time_low=%d\r\n%s",
+            install, installHigh, installLow,
+            s.installConfirmed ? "install_confirmed=1\r\n" : "");
         if (length < 0 || (size_t)length >= sizeof(record)) {
             out[0] = 0;
             return false;

@@ -635,16 +635,18 @@ static bool service_update_run_install(char* err, size_t errSize) {
         return false;
     }
 
-    service_update_record_install(true);
+    // Without the record the new version would throw the settings away.
+    const bool recorded = service_update_record_install(true);
+    if (!recorded) set_message(err, errSize, "The update could not be recorded, so nothing was changed; try again");
     // Close every GUI BEFORE setup starts.  Setup runs in session 0 (the
     // service launched it) and cannot see, let alone close, a window in the
     // user's session -- so left to itself it reports "no running Green Curve
     // window found" and then fails replacing greencurve.exe with error 5.
     int closedGuiCount = 0;
-    if (!service_update_stop_gui_processes(installDir, &closedGuiCount,
-                                           err, errSize)) {
-        service_update_launch_dir_discard(&launch, "Green Curve windows could not be closed");
-        service_update_release_install_reservation("Green Curve windows could not be closed");
+    if (!recorded || !service_update_stop_gui_processes(installDir, &closedGuiCount, err, errSize)) {
+        const char* why = recorded ? "Green Curve windows could not be closed" : "the install was not recorded";
+        service_update_launch_dir_discard(&launch, why);
+        service_update_release_install_reservation(why);
         GcUpdateStateLock guard;
         g_updateState.installRunning = false;
         return false;

@@ -368,21 +368,27 @@ static void service_update_restore_from_cache() {
     // nobody was left to say so: setup had stopped the service and the updater
     // had closed the window.
     char version[GC_UPDATE_VERSION_MAX_CHARS] = {};
-    bool ready = false;
+    GcUpdateInstallRecordFate fate = GC_UPDATE_RECORD_KEEP;
     {
         GcUpdateStateLock guard;
         StringCchCopyA(version, sizeof(version), g_updateState.installVersion);
-        ready = g_updateState.phase == SERVICE_UPDATE_PHASE_READY;
+        fate = gc_update_install_record_fate(version, g_updateState.installConfirmed, APP_VERSION);
+        if (fate == GC_UPDATE_RECORD_CONFIRM) g_updateState.installConfirmed = true;
     }
-    if (!version[0]) return;
-    const bool completed = gc_update_install_completed(version, APP_VERSION);
-    debug_log("update install: the recorded install of %s %s (running %s)\n", version,
-              completed ? "completed" : "did not complete", APP_VERSION);
-    if (completed) return;
-    service_update_record_install(false);
+    if (fate == GC_UPDATE_RECORD_KEEP) return;
+    debug_log("update install: recorded install of %s, running %s, fate=%d\n",
+              version, APP_VERSION, (int)fate);
+    if (fate == GC_UPDATE_RECORD_CONFIRM) {
+        (void)service_update_save_settings();
+        return;
+    }
+    (void)service_update_record_install(false);
+    if (fate == GC_UPDATE_RECORD_FORGET) return;
     char detail[256] = {};
     StringCchPrintfA(detail, sizeof(detail),
         "The update to %s was not completed; %s is still installed and the GPU may run at stock settings.",
         version, APP_VERSION);
-    service_update_set_phase(ready ? SERVICE_UPDATE_PHASE_READY : SERVICE_UPDATE_PHASE_FAILED, detail);
+    // Also when the package is still there: READY shows no reason, and a failed
+    // install leaves the button enabled for it.
+    service_update_set_phase(SERVICE_UPDATE_PHASE_FAILED, detail);
 }
