@@ -237,12 +237,15 @@ static LRESULT CALLBACK GcMessageBoxProc(HWND hwnd, UINT msg, WPARAM wParam,
             }
             break;
         case DM_GETDEFID:
-            // IsDialogMessage asks for this to route Enter to the default
-            // button; without it Enter would do nothing.
+            // IsDialogMessage asks for this to route Enter; without it Enter
+            // would do nothing.
             if (state && state->buttons.count > 0) {
-                return MAKELRESULT(
-                    GC_MESSAGE_BOX_FIRST_BUTTON_ID + state->buttons.defaultIndex,
-                    DC_HASDEFID);
+                int focused = -1;
+                const HWND focus = GetFocus();
+                for (int i = 0; focus && i < state->buttons.count; ++i)
+                    if (state->button[i] == focus) focused = i;
+                return MAKELRESULT(GC_MESSAGE_BOX_FIRST_BUTTON_ID +
+                    message_box_enter_index(state->buttons, focused), DC_HASDEFID);
             }
             break;
         case WM_COMMAND:
@@ -304,15 +307,29 @@ static void gc_message_box_place(HWND hwnd, HWND owner, int width, int height) {
     SetWindowPos(hwnd, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+// The box's own copy: the main window deletes the shared font when it moves to
+// a monitor with another scaling, also while a box is open.
+struct GcMessageBoxFont {
+    HFONT font = nullptr;
+    GcMessageBoxFont() {
+        LOGFONTW description = {};
+        if (GetObjectW(get_ui_font(), sizeof(description), &description)) font = CreateFontIndirectW(&description);
+    }
+    ~GcMessageBoxFont() { if (font) DeleteObject(font); }
+    GcMessageBoxFont(const GcMessageBoxFont&) = delete;
+    GcMessageBoxFont& operator=(const GcMessageBoxFont&) = delete;
+};
+
 int gc_message_box(HWND owner, const char* text, const char* caption,
                    unsigned int type) {
+    const GcMessageBoxFont ownFont;  // outlives the window below
     GcMessageBoxState state = {};
     state.buttons = message_box_button_set(type);
     state.result = state.buttons.escapeId;
     state.text = text ? text : "";
     state.textWide = gc_message_box_utf8_to_wide(state.text);
     state.palette = gc_message_box_palette();
-    state.font = get_ui_font();
+    state.font = ownFont.font ? ownFont.font : get_ui_font();
     state.icon = gc_message_box_icon(type);
     state.iconSize = state.icon ? dp(32) : 0;
 
@@ -368,13 +385,13 @@ int gc_message_box(HWND owner, const char* text, const char* caption,
 
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     const DWORD exStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
-    RECT frame = { 0, 0, state.plan.clientWidth, state.plan.clientHeight };
-    AdjustWindowRectEx(&frame, style, FALSE, exStyle);
+    // The frame grows with the monitor like the content does.
+    const SIZE frame = adjusted_window_size_for_client(state.plan.clientWidth, state.plan.clientHeight, style, exStyle);
 
     HWND hwnd = CreateWindowExA(exStyle, wc.lpszClassName,
         caption ? caption : "Green Curve", style,
         CW_USEDEFAULT, CW_USEDEFAULT,
-        frame.right - frame.left, frame.bottom - frame.top,
+        frame.cx, frame.cy,
         owner, nullptr, g_app.hInst, nullptr);
     if (!hwnd) {
         debug_log("themed message box: window creation FAILED lastError=%lu; "
@@ -398,8 +415,7 @@ int gc_message_box(HWND owner, const char* text, const char* caption,
         }
     }
 
-    gc_message_box_place(hwnd, owner, frame.right - frame.left,
-                         frame.bottom - frame.top);
+    gc_message_box_place(hwnd, owner, frame.cx, frame.cy);
     bool ownerWasEnabled = owner && IsWindow(owner) && IsWindowEnabled(owner);
     if (ownerWasEnabled) EnableWindow(owner, FALSE);
     MessageBeep(type & GC_MB_ICONMASK);

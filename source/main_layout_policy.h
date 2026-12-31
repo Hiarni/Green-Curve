@@ -208,6 +208,15 @@ static inline MainLayoutSize main_layout_grow_size(
     return result;
 }
 
+// GetWindowPlacement() counts from the work area, CreateWindowEx() from the
+// monitor. They differ when a taskbar sits at the top or on the left.
+static inline MainLayoutRect main_layout_placement_to_screen(
+    MainLayoutRect placement, MainLayoutRect monitor, MainLayoutRect work) {
+    const int dx = work.left - monitor.left, dy = work.top - monitor.top;
+    MainLayoutRect result = { placement.left + dx, placement.top + dy, placement.right + dx, placement.bottom + dy };
+    return result;
+}
+
 static inline MainLayoutRect main_layout_center_rect(
     MainLayoutRect bounds, int requestedWidth, int requestedHeight) {
     int boundsWidth = main_layout_max_int(1, bounds.right - bounds.left);

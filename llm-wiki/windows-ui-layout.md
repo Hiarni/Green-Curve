@@ -450,9 +450,7 @@ under the cursor; later launches restore the last validated normal placement.
 - Because the graph now **reads a cached projection**, the rule that every
   editor mutation calls `gui_pending_changes_refresh()` is load-bearing rather
   than tidiness. Two lock transitions used to skip it: the same-point
-  flatten -> hard-pin change, and unlock (`unlock_all()` refreshes while still
-  clean and is then marked dirty again, which re-snapshots `GuiDraft`). Both
-  reachable from the checkbox and from the right-click lock menu, and both left
+  flatten -> hard-pin change, and unlock. Both reachable from the checkbox and from the right-click lock menu, and both left
   a stale Apply enable even before the graph depended on them. Gated in
   `tools/ui_gates.py`.
 - **The lock frequency is compared within one VF grid step**, never exactly. The
@@ -1065,6 +1063,29 @@ Open questions: no undo of an accepted repair beyond editing or reloading
 the slot; after a repair, points the GUI used to infer from live offsets are
 no longer inferred (an explicit point exists), which the next Apply's check
 covers. The real dialog flow has not been exercised on a window.
+
+## Keyboard, scaling and placement rules (2026-12-31)
+
+- **Enter in a message box** presses the focused button
+  (`message_box_enter_index()`, 15331). Owner-drawn buttons never report
+  themselves as the default, so `DM_GETDEFID` has to answer with the focus.
+- **Removing a lock** removes the lock only (`unlock_by_user()`): typed points
+  stay, also those behind the anchor; the anchor stays when it was typed before
+  the lock (`lock_removal_keeps_point()`). `unlock_all()` forgets every point
+  and belongs to replacing the editor's content.
+- **An empty "Exclude first" field** is an error while an offset needs it, not
+  the number typed before (`gui_editor_exclude_low_count()`, 15332).
+- **Logon task after a choice in the window** goes through
+  `update_startup_task_after_choice()`: unreadable settings leave the task alone
+  and are reported (15333).
+- **Scaling:** frames of all own windows come from
+  `adjusted_window_size_for_client()`; windows that are not children (tooltip)
+  get the new font before the old one is deleted; a message box has a copy.
+- **Placement** is stored in screen coordinates
+  (`main_layout_placement_to_screen()`, 15334). A maximized window is never
+  clamped to the work area.
+- **Tray:** the Advanced offsets count as overclocking (15335), and an elevated
+  window lets `TaskbarCreated` through.
 
 ## Service status notices live in a tooltip (2026-09-23)
 

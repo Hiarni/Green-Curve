@@ -88,6 +88,9 @@ rules as the topic pages (`secret-leak-prevention.md`, "Public wiki safety").
 - **Old profile files:** an export of an own slot holds what its loader applies,
   and an import asks when nothing tells the memory unit (`config-profiles.md`,
   "Explicit legacy transfer", 15325-15329).
+- **Window:** Enter follows the focus in message boxes, removing a lock keeps
+  typed points, and scaling, placement and tray rules
+  (`windows-ui-layout.md`, "Keyboard, scaling and placement rules", 15331-15335).
 
 ## 2026-12-31: Reliability and security fix series after 0.34.0
 

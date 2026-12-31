@@ -139,7 +139,7 @@ def check_xbar_clk_domains(ctx, require_text, forbid_text):
                  "main_self_test.cpp"):
         forbid_text(_p(ctx, name), "g_xbarSchemas[0].",
                     f"F-XBAR-SCHEMA-TABLE: {name} resolves entry fields from the response schema")
-    require_text(dialog_cpp, "(int)outerSize.cx, (int)outerSize.cy,",
+    require_text(dialog_cpp, "main_layout_rect_from_win32(anchor), (int)outerSize.cx, (int)outerSize.cy)), work);",
                  "F-XBAR-DIALOG: CreateWindow receives the adjusted frame size")
     forbid_text(dialog_cpp, "x, y, dlgW, dlgH,",
                 "F-XBAR-DIALOG: client dimensions are never passed as outer bounds")

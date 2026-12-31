@@ -490,10 +490,13 @@ static void open_xbar_dialog() {
     const DWORD dialogExStyle = WS_EX_DLGMODALFRAME;
     SIZE outerSize = adjusted_window_size_for_client(
         clientW, clientH, dialogStyle, dialogExStyle);
-    RECT work = {};
-    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
-    int x = work.left + (work.right - work.left - (int)outerSize.cx) / 2;
-    int y = work.top + (work.bottom - work.top - (int)outerSize.cy) / 2;
+    // Over the main window, on its monitor, like the other dialogs.
+    HWND owner = g_app.hMainWnd;
+    RECT anchor = {};
+    const RECT work = owner ? main_window_work_area(owner) : main_window_work_area_for_rect(nullptr);
+    if (!owner || !GetWindowRect(owner, &anchor)) anchor = work;
+    const RECT target = clamp_window_rect_to_work_area(main_layout_rect_to_win32(main_layout_center_rect(
+        main_layout_rect_from_win32(anchor), (int)outerSize.cx, (int)outerSize.cy)), work);
 
     // Disable main window while dialog is open (modal-like) to match license dialog behavior.
     if (g_app.hMainWnd) EnableWindow(g_app.hMainWnd, FALSE);
@@ -501,14 +504,13 @@ static void open_xbar_dialog() {
     g_xbarDialog.hwnd = CreateWindowExA(
         dialogExStyle, XBAR_DIALOG_CLASS, "Advanced",
         dialogStyle,
-        x, y, (int)outerSize.cx, (int)outerSize.cy,
+        target.left, target.top, target.right - target.left, target.bottom - target.top,
         g_app.hMainWnd, nullptr, g_app.hInst, nullptr);
     if (!g_xbarDialog.hwnd) {
         if (g_app.hMainWnd) EnableWindow(g_app.hMainWnd, TRUE);
         return;
     }
     g_xbarDialog.active = true;
-    HFONT hFont = get_ui_font();
 
     // Labels and edits
     int margin = dp(16);
@@ -517,7 +519,7 @@ static void open_xbar_dialog() {
     int rowH = dp(22);
     int y0 = dp(16);
 
-    HWND lblOffset = CreateWindowExA(0, "STATIC", "XBAR Clock Offset (MHz):",
+    CreateWindowExA(0, "STATIC", "XBAR Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y0 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_CURRENT_LABEL_ID, g_app.hInst, nullptr);
@@ -532,7 +534,7 @@ static void open_xbar_dialog() {
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_OFFSET_EDIT_ID, g_app.hInst, nullptr);
 
     int y1 = y0 + rowH + dp(12);
-    HWND lblMsvdd = CreateWindowExA(0, "STATIC", "XBAR Voltage Offset (mV):",
+    CreateWindowExA(0, "STATIC", "XBAR Voltage Offset (mV):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y1 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
@@ -548,7 +550,7 @@ static void open_xbar_dialog() {
 
 
     int y2 = y1 + rowH + dp(12);
-    HWND lblSys = CreateWindowExA(0, "STATIC", "SYS Clock Offset (MHz):",
+    CreateWindowExA(0, "STATIC", "SYS Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y2 + dp(2), labelW, dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
@@ -561,10 +563,9 @@ static void open_xbar_dialog() {
         margin + labelW + dp(8) + editW + dp(10), y2 + dp(2),
         clientW - margin*2 - labelW - editW - dp(18), dp(18),
         g_xbarDialog.hwnd, nullptr, g_app.hInst, nullptr);
-    (void)lblSys;
 
     int y2b = y2 + rowH + dp(12);
-    HWND lblVideo = CreateWindowExA(0, "STATIC", "Video Clock Offset (MHz):",
+    CreateWindowExA(0, "STATIC", "Video Clock Offset (MHz):",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         margin, y2b + dp(2), labelW + dp(30), dp(18),
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_HINT_LABEL_ID, g_app.hInst, nullptr);
@@ -621,15 +622,9 @@ static void open_xbar_dialog() {
         margin, btnY, btnW, btnH,
         g_xbarDialog.hwnd, (HMENU)(INT_PTR)XBAR_RESET_BTN_ID, g_app.hInst, nullptr);
 
-    // Apply fonts
-    HWND ctrls[] = { lblOffset, g_xbarDialog.hOffsetEdit, lblMsvdd, g_xbarDialog.hMsvddEdit,
-        lblSys, g_xbarDialog.hSysEdit, lblVideo, g_xbarDialog.hVideoEdit,
-        g_xbarDialog.hXbarNowLabel, g_xbarDialog.hMsvddNowLabel, g_xbarDialog.hSysNowLabel, g_xbarDialog.hVideoNowLabel,
-        g_xbarDialog.hCurrentLabel, g_xbarDialog.hMeasuredLabel, g_xbarDialog.hOkBtn, g_xbarDialog.hCancelBtn, g_xbarDialog.hResetBtn };
-    for (HWND c : ctrls) if (c) SendMessageA(c, WM_SETFONT, (WPARAM)hFont, TRUE);
+    // Windows does not inherit a font: every control gets it, the hints too.
+    apply_ui_font_to_children(g_xbarDialog.hwnd);
 
-    // Hint lines fonts
-    // Apply to all static children (already covered for labels; hint lines will inherit via parent font enumeration)
     // Ensure edits are styled like other inputs (border etc.)
     if (g_xbarDialog.hOffsetEdit) style_input_control(g_xbarDialog.hOffsetEdit);
     if (g_xbarDialog.hMsvddEdit) style_input_control(g_xbarDialog.hMsvddEdit);

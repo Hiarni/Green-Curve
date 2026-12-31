@@ -32,6 +32,15 @@ static inline LockMode lock_mode_after_activation(bool samePoint, LockMode curre
     return LOCK_MODE_NONE;
 }
 
+// What the user takes back with a lock is the lock.  Typed points stay, also
+// those behind it; the anchor only when it was typed before the lock, because
+// typing into a locked anchor sets the lock's clock.
+static inline bool lock_removal_keeps_point(bool behindOrAtAnchor, bool isAnchor,
+                                            bool typed, bool anchorTypedWhileLocked) {
+    if (!behindOrAtAnchor) return true;
+    return typed && !(isAnchor && anchorTypedWhileLocked);
+}
+
 enum LockActivationDecision {
     LOCK_ACTIVATION_IGNORE_NOTIFICATION = 0,
     LOCK_ACTIVATION_ACCEPT_UNARMED,

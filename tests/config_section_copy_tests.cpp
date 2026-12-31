@@ -48,7 +48,14 @@ int run_task_scheduler_ids() {
     return ok ? 0 : 15313;
 }
 #endif
+// 15333: settings that could not be read never take the logon task away.
+int run_task_choice() {
+    return startup_task_change_for_choice(false, false) == STARTUP_TASK_KEEP &&
+        startup_task_change_for_choice(true, false) == STARTUP_TASK_TAKE_AWAY &&
+        startup_task_change_for_choice(true, true) == STARTUP_TASK_SET_UP ? 0 : 15333;
+}
 int run_profile_text() {
+    if (int failed = run_task_choice()) return failed;
     using config_profile_text::integer;
     const char* prefs = "\xef\xbb\xbf[Profiles]\r\nlogon_slot = \"2\"\r\nLOGON_SLOT=3\r\nbad=2x\r\nneg=-4\n"
         "[other]\napplied_slot=5\n[profiles]\napplied_slot=4\n";

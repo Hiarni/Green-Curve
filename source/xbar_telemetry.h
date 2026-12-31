@@ -49,6 +49,8 @@ static bool xbar_refresh_live_state() {
         g_app.xbarMsvddReadbackValid = false;
         g_app.sysClkFreqReadbackValid = false;
         g_app.videoClkFreqReadbackValid = false;
+        g_app.xbarMeasuredClockKhz = 0;
+        g_app.sysClkMeasuredClockKhz = 0;
         g_app.videoClkMeasuredClockKhz = 0;
         g_app.xbarMeasuredVoltageUv = 0;
         return false;

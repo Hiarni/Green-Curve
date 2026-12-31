@@ -588,7 +588,7 @@ static bool nvml_read_clock_offsets(char* detail, size_t detailSize);
 static bool nvml_read_fans(char* detail, size_t detailSize);
 static bool is_start_on_logon_enabled(const char* path);
 static bool set_start_on_logon_enabled(const char* path, bool enabled);
-static bool should_enable_startup_task_from_config(const char* path);
+static bool update_startup_task_after_choice(const char* path, char* err, size_t errSize);
 static bool set_tray_autostart_enabled_for_config(const char* configPath,
     bool enabled, char* err, size_t errSize);
 static bool sync_tray_autostart_from_config(const char* configPath,

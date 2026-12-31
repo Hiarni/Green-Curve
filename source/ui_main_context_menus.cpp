@@ -50,12 +50,7 @@ static void show_lock_context_menu(HWND hwnd, int vi, POINT screenPt) {
     if (cmd == LOCK_CTX_NONE_ID) {
         if (vi == g_app.lockedVi) {
             record_ui_action("unlock point %d via menu (was %s)", ci, lock_mode_name(g_app.lockMode));
-            unlock_all();
-            set_gui_state_dirty(true);
-            // unlock_all() refreshes while still CLEAN; the dirty transition
-            // after it captures a fresh draft, which the graph preview and the
-            // Apply enable are both projections of.
-            gui_pending_changes_refresh();
+            unlock_by_user();
             invalidate_main_window();
         }
     } else if (cmd == LOCK_CTX_FLATTEN_ID || cmd == LOCK_CTX_PIN_ID) {

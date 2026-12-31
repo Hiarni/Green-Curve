@@ -2388,6 +2388,10 @@ static int run_all_tests(int argc, char** argv) {
         MainLayoutRect centered = main_layout_center_rect(work, 1000, 600);
         if (centered.left != 600 || centered.top != 350 ||
             centered.right != 1600 || centered.bottom != 950) return 727;
+        // 15334: a taskbar at the top must not move the window up at every start.
+        const MainLayoutRect placed = main_layout_placement_to_screen(
+            { 300, 100, 1300, 700 }, { 0, 0, 2560, 1440 }, { 0, 48, 2560, 1440 });
+        if (placed.left != 300 || placed.top != 148 || placed.right != 1300 || placed.bottom != 748) return 15334;
         MainLayoutRect oversized = main_layout_center_rect(work, 4000, 3000);
         if (oversized.left != work.left || oversized.top != work.top ||
             oversized.right != work.right || oversized.bottom != work.bottom) return 728;
@@ -7667,6 +7671,10 @@ static int run_all_tests(int argc, char** argv) {
         if (lock_mode_after_activation(false, LOCK_MODE_NONE) != LOCK_MODE_FLATTEN) return 624;
         if (lock_mode_after_activation(true, LOCK_MODE_FLATTEN) != LOCK_MODE_HARD) return 625;
         if (lock_mode_after_activation(true, LOCK_MODE_HARD) != LOCK_MODE_NONE) return 626;
+        // 15337: removing a lock keeps typed points, and an anchor typed before it.
+        if (!lock_removal_keeps_point(false, false, false, false) || !lock_removal_keeps_point(true, false, true, true) ||
+            lock_removal_keeps_point(true, false, false, false) || !lock_removal_keeps_point(true, true, true, false) ||
+            lock_removal_keeps_point(true, true, true, true)) return 15337;
         if (decide_lock_activation(BN_SETFOCUS, BN_CLICKED, false, false, -1, 27, none, none)
                 != LOCK_ACTIVATION_IGNORE_NOTIFICATION) return 627;
         if (decide_lock_activation(BN_DBLCLK, BN_CLICKED, false, false, -1, 27, none, none)
@@ -11791,17 +11799,19 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         // power, or curve delta is nonzero, so a pinned-clock + custom-fan
         // profile reads as OC + Custom Fan instead of plain Custom Fan.
         if (!gui_tray_live_state_has_custom_oc(
-                false, false, false, false, true)) return 4031;
+                false, false, false, false, true, false)) return 4031;
+        if (!gui_tray_live_state_has_custom_oc(
+                false, false, false, false, false, true)) return 15335;
         if (gui_tray_live_state_has_custom_oc(
-                false, false, false, false, false)) return 4032;
+                false, false, false, false, false, false)) return 4032;
         if (!gui_tray_live_state_has_custom_oc(
-                true, false, false, false, false)) return 4033;
+                true, false, false, false, false, false)) return 4033;
         if (!gui_tray_live_state_has_custom_oc(
-                false, true, false, false, false)) return 4034;
+                false, true, false, false, false, false)) return 4034;
         if (!gui_tray_live_state_has_custom_oc(
-                false, false, true, false, false)) return 4035;
+                false, false, true, false, false, false)) return 4035;
         if (!gui_tray_live_state_has_custom_oc(
-                false, false, false, true, false)) return 4036;
+                false, false, false, true, false, false)) return 4036;
 
         // In flight outranks all four: mid-write neither the old nor the new
         // OC/fan state is truthfully what the GPU has.
@@ -12816,6 +12826,10 @@ static int run_all_tests_middle([[maybe_unused]] char** argv) {
         // must not change which buttons appear.
         set = message_box_button_set(GC_MB_YESNO | GC_MB_ICONWARNING);
         if (set.count != 2 || set.id[0] != GC_ID_YES) return 1448;
+        // 15331: Enter follows the focus; without one it takes the default.
+        if (message_box_enter_index(set, 1) != 1 || message_box_enter_index(set, 0) != 0 ||
+            message_box_enter_index(set, -1) != set.defaultIndex || message_box_enter_index(set, 2) != set.defaultIndex)
+            return 15331;
         set = message_box_button_set(GC_MB_YESNO | GC_MB_DEFBUTTON2);
         if (set.defaultIndex != 1) return 1449;
         // A default button past the end of the set falls back to the first one

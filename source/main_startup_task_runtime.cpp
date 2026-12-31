@@ -272,6 +272,24 @@ static void synchronize_startup_task_preserving_indeterminate(
     }
 }
 
+// The same after a choice in the window, where a failure is shown.
+static bool update_startup_task_after_choice(const char* path, char* err, size_t errSize) {
+    StartupTaskLock lock;
+    if (!lock.held()) {
+        set_message(err, errSize, "Another change of the startup task is still running");
+        return false;
+    }
+    bool settingsRead = false;
+    const ConfigEnablementState state = startup_task_config_state(path, &settingsRead);
+    const StartupTaskChange change = startup_task_change_for_choice(settingsRead, state == CONFIG_ENABLEMENT_ENABLED);
+    if (change == STARTUP_TASK_KEEP) {
+        debug_log("startup task: settings could not be read after a choice; task left as it is\n");
+        set_message(err, errSize, "The settings file is in use by another program, so the startup task was left as it is");
+        return false;
+    }
+    return set_startup_task_enabled(change == STARTUP_TASK_SET_UP, err, errSize);
+}
+
 static void sync_logon_combo_from_system() {
     if (!g_app.hLogonCombo) return;
 

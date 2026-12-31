@@ -24,7 +24,9 @@ static bool live_state_has_custom_oc() {
         g_app.powerLimitPct != 100,
         curveOffsets,
         g_app.appliedLockMode != LOCK_MODE_NONE &&
-            g_app.appliedLockFreq > 0);
+            g_app.appliedLockFreq > 0,
+        g_app.xbarFreqOffsetKhz != 0 || g_app.xbarMsvddOffsetUv != 0 ||
+            g_app.sysClkFreqOffsetKhz != 0 || g_app.videoClkFreqOffsetKhz != 0);
 }
 static bool live_state_has_custom_fan() {
     return current_green_curve_fan_intent_mode() != FAN_MODE_AUTO;

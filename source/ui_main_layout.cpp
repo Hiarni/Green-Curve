@@ -166,6 +166,11 @@ static bool persist_main_window_placement(HWND hwnd) {
         return false;
     }
     RECT normal = placement.rcNormalPosition;
+    MONITORINFO monitor = {};
+    monitor.cbSize = sizeof(monitor);
+    if (GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor))
+        normal = main_layout_rect_to_win32(main_layout_placement_to_screen(main_layout_rect_from_win32(normal),
+            main_layout_rect_from_win32(monitor.rcMonitor), main_layout_rect_from_win32(monitor.rcWork)));
     int width = normal.right - normal.left;
     int height = normal.bottom - normal.top;
     bool valid = width >= 320 && width <= 32768 &&
@@ -731,6 +736,10 @@ static void reset_main_window_dpi_resources(HWND hwnd, int newDpi) {
     g_dpi = newDpi;
     g_scale = (float)newDpi / 96.0f;
     apply_ui_font_to_children(hwnd);
+    if (g_app.hLockTooltip) {  // a window of its own, not a child
+        apply_ui_font(g_app.hLockTooltip);
+        SendMessageA(g_app.hLockTooltip, TTM_SETMAXTIPWIDTH, 0, (LPARAM)dp(320));
+    }
     if (oldUiFont) DeleteObject(oldUiFont);
     if (g_app.hCachedFont) { DeleteObject(g_app.hCachedFont); g_app.hCachedFont = nullptr; }
     if (g_app.hCachedFontSmall) { DeleteObject(g_app.hCachedFontSmall); g_app.hCachedFontSmall = nullptr; }
@@ -760,6 +769,11 @@ static void main_layout_handle_dpi_changed(HWND hwnd, int newDpi, const RECT* su
 
 static void ensure_main_window_fits_work_area(HWND hwnd) {
     if (!hwnd) return;
+    // Windows places a maximized window itself, its frame outside the work area.
+    if (IsZoomed(hwnd) || IsIconic(hwnd)) {
+        layout_main_window(hwnd);
+        return;
+    }
     RECT window = {};
     GetWindowRect(hwnd, &window);
     RECT work = main_window_work_area(hwnd);

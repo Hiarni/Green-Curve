@@ -429,6 +429,45 @@ static void sync_locked_tail_preview_from_anchor() {
     gui_pending_changes_refresh();
 }
 
+// The user removes the lock and nothing else (unlock_all() also forgets every
+// point, which is right only when a whole record replaces the editor).
+static void unlock_by_user() {
+    set_gui_state_dirty(true);  // the draft starts from the state before
+    const int anchorVi = g_app.lockedVi;
+    const bool anchorTypedWhileLocked = !g_app.guiLockTracksAnchor;
+    g_app.lockedVi = -1;
+    g_app.lockedCi = -1;
+    g_app.lockedFreq = 0;
+    g_app.lockMode = LOCK_MODE_NONE;
+    g_app.guiLockTracksAnchor = true;
+    int kept = 0;
+    begin_programmatic_edit_update();
+    for (int vi = 0; vi < g_app.numVisible; vi++) {
+        SendMessageA(g_app.hEditsMhz[vi], EM_SETREADONLY, FALSE, 0);
+        EnableWindow(g_app.hEditsMhz[vi], TRUE);
+        EnableWindow(g_app.hLocks[vi], TRUE);
+        InvalidateRect(g_app.hLocks[vi], nullptr, FALSE);
+        const int ci = g_app.visibleMap[vi];
+        if (anchorVi < 0 || vi < anchorVi || ci < 0 || ci >= VF_NUM_POINTS) continue;
+        GuiDraft& draft = g_app.guiDraft;
+        if (lock_removal_keeps_point(true, vi == anchorVi, g_app.guiCurvePointTyped[ci], anchorTypedWhileLocked)) {
+            ++kept;
+        } else {
+            const unsigned int liveMHz = displayed_curve_mhz(g_app.curve[ci].freq_kHz);
+            gui_set_curve_point_origin(ci, false, false);
+            g_app.guiCurvePointTyped[ci] = false;
+            draft.curveMHz[ci] = liveMHz;
+            draft.curveValueValid[ci] = liveMHz != 0;
+            StringCchPrintfA(draft.curveText[ci], ARRAY_COUNT(draft.curveText[ci]), "%u", liveMHz);
+        }
+        gui_set_window_text_if_changed(g_app.hEditsMhz[vi], draft.curveText[ci]);
+    }
+    end_programmatic_edit_update();
+    debug_log("unlock: anchor row %d released, %d typed point(s) from there on kept\n", anchorVi, kept);
+    gui_pending_changes_refresh();
+    sync_vf_curve_field_values();
+}
+
 static void unlock_all() {
     // Note: NVML locked clocks reset is handled by the service apply pipeline,
     // not here — the GUI process does not own the NVML device handle.

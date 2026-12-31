@@ -118,11 +118,8 @@ static void activate_lock_checkbox_once(int vi) {
         record_ui_action("unlock point %d (was %s)",
                          g_app.lockedCi, lock_mode_name(g_app.lockMode));
     }
-    // unlock_all() clears g_app.lockedVi and repaints every lock checkbox AFTER
-    // the model change, which is the only ordering that can paint the new tick.
-    unlock_all();
-    set_gui_state_dirty(true);
-    // unlock_all() refreshes while still CLEAN; the dirty transition after it
-    // captures a fresh draft, so the pending state has to be re-read once more.
-    gui_pending_changes_refresh();
+    // Clears g_app.lockedVi and repaints every lock checkbox AFTER the model
+    // change, which is the only ordering that can paint the new tick, and
+    // re-reads the pending state last.
+    unlock_by_user();
 }

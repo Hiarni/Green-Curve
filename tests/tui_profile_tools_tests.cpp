@@ -91,6 +91,30 @@ static int startup_picker_layout() {
     return 0;
 }
 
+// 15336: every profile that would be imported can be seen, also in the smallest
+// terminal with both questions of an older file open.
+static int import_shows_every_profile() {
+    DesiredSettings desired{};
+    for (const int width : {72, 80}) {
+        TuiViewModel vm{};
+        vm.desired = &desired;
+        vm.tab = TUI_TAB_PROFILES;
+        auto& v = vm.transfer;
+        v.active = v.importing = v.probed = v.legacyFile = v.askMemory = v.askCurve = v.canRun = true;
+        v.rows = 5;
+        for (int i = 0; i < 5; ++i) v.rowEnabled[i] = v.rowAvailable[i] = true;
+        TuiLayout layout{};
+        build_tui_layout(vm, width, 24, &layout);
+        int records = 0, slots = 0;
+        for (const ClickAction& action : layout.actions) {
+            records += action.type == ACTION_TRANSFER_RECORD;
+            slots += action.type == ACTION_TRANSFER_SLOT;
+        }
+        if (!tui_layout_actions_valid(layout) || records != 5 || slots != 5) return 15336;
+    }
+    return 0;
+}
+
 static int run() {
     auto state = std::make_unique<TuiState>(); auto& s = *state;
     std::strcpy(s.configPath, "bank.ini"); s.currentSlot = 2; s.dirty = true;
@@ -254,5 +278,6 @@ static int run() {
 }  // namespace tui_profile_tools_fixture
 int run_tui_profile_tools_tests() {
     if (int result = tui_profile_tools_fixture::startup_picker_layout()) return result;
+    if (int result = tui_profile_tools_fixture::import_shows_every_profile()) return result;
     return tui_profile_tools_fixture::run();
 }

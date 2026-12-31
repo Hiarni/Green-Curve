@@ -337,6 +337,36 @@ def check_profile_curve_format(ctx, require_text, forbid_text):
         "StartupTaskLock lock;", "startup_task_config_state(configPath)",
         "the background check reads the logon choice inside the task lock")
     ctx.require_order_in_operation(
+        task_cpp, "static bool update_startup_task_after_choice(",
+        "StartupTaskLock lock;", "startup_task_config_state(path, &settingsRead)",
+        "a choice in the window reads the settings inside the task lock")
+    forbid_text(_p(ctx, "ui_main_window.cpp"), "set_startup_task_enabled(",
+                "the window leaves the task alone when the settings cannot be read")
+    for shard in ("ui_lock_checkbox.cpp", "ui_main_context_menus.cpp"):
+        require_text(_p(ctx, shard), "unlock_by_user();", "removing a lock keeps the points the user typed")
+        forbid_text(_p(ctx, shard), "unlock_all();", "removing a lock keeps the points the user typed")
+    require_text(_p(ctx, "main_shell.cpp"), "gui_editor_exclude_low_count(g_app.guiDraft.gpuOffsetExcludeLowText,",
+                 "Apply and Save read the excluded points from the field, not from an earlier number")
+    require_text(_p(ctx, "ui_message_box.cpp"), "message_box_enter_index(state->buttons, focused)",
+                 "Enter presses the focused button of a message")
+    require_text(_p(ctx, "ui_message_box.cpp"), "adjusted_window_size_for_client(state.plan.clientWidth",
+                 "a message box frame grows with its monitor")
+    require_text(_p(ctx, "single_instance_ready.h"), "g_taskbarCreatedMessage, MSGFLT_ALLOW",
+                 "an elevated window hears about a new taskbar")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_main_layout.cpp"), "static void reset_main_window_dpi_resources(",
+        "apply_ui_font(g_app.hLockTooltip)", "DeleteObject(oldUiFont)",
+        "no window keeps a deleted font after a change of scaling")
+    ctx.require_order_in_operation(
+        _p(ctx, "ui_main_layout.cpp"), "static void ensure_main_window_fits_work_area(",
+        "IsZoomed(hwnd)", "SetWindowPos(", "a maximized window is left where Windows puts it")
+    require_text(_p(ctx, "xbar_dialog.cpp"), "apply_ui_font_to_children(g_xbarDialog.hwnd);",
+                 "every text of the Advanced dialog has the program's font")
+    ctx.require_order_in_operation(
+        _p(ctx, "xbar_telemetry.h"), "static bool xbar_refresh_live_state(",
+        "g_app.xbarMeasuredClockKhz = 0;", "xbar_measure_clock(measure,",
+        "a failed measurement leaves no old clock behind")
+    ctx.require_order_in_operation(
         task_cpp, "static bool set_startup_task_enabled(bool enabled",
         "StartupTaskLock lock;", "set_startup_task_enabled_direct(enabled",
         "one change of the logon task at a time")

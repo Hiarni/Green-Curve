@@ -137,9 +137,7 @@ static GC_NOINLINE bool handle_main_window_start_on_logon_click() {
     // Tray residency is independent from the handoff task.  A
     // configured profile still needs that task, so validate/repair
     // it separately without rolling back the tray preference.
-    if (!set_startup_task_enabled(
-            should_enable_startup_task_from_config(g_app.configPath),
-            err, sizeof(err))) {
+    if (!update_startup_task_after_choice(g_app.configPath, err, sizeof(err))) {
         const char* taskError = err[0] ? err : "Unknown scheduled-task repair error";
         write_error_report_log_for_user_failure(
             "Logon startup task synchronization failed", taskError);
@@ -291,7 +289,7 @@ static GC_NOINLINE bool handle_main_window_profile_clear() {
         gc_message_box(g_app.hMainWnd, err, "Green Curve", MB_OK | MB_ICONERROR);
         return false;
     }
-    bool taskOk = set_startup_task_enabled(should_enable_startup_task_from_config(g_app.configPath), err, sizeof(err));
+    bool taskOk = update_startup_task_after_choice(g_app.configPath, err, sizeof(err));
     if (!taskOk) {
         write_error_report_log_for_user_failure("Startup task update failed after profile clear", err[0] ? err : "Unknown error");
         gc_message_box(g_app.hMainWnd, err[0] ? err : "Failed to update startup task after profile clear", "Green Curve", MB_OK | MB_ICONWARNING);
@@ -342,8 +340,7 @@ static GC_NOINLINE bool handle_main_window_logon_combo_change() {
         refresh_profile_controls_from_config();
         return false;
     }
-    bool taskSynchronized = set_startup_task_enabled(
-        should_enable_startup_task_from_config(g_app.configPath), err, sizeof(err));
+    bool taskSynchronized = update_startup_task_after_choice(g_app.configPath, err, sizeof(err));
     if (!taskSynchronized) {
         const char* taskError = err[0] ? err : "Unknown scheduled-task repair error";
         write_error_report_log_for_user_failure(

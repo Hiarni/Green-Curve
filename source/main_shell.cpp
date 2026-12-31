@@ -604,6 +604,11 @@ static bool capture_gui_desired_settings(DesiredSettings* desired, bool includeC
         }
     }
     int gpuOffsetExcludeLowCount = g_app.guiGpuOffsetExcludeLowCount;
+    if (gui_state_dirty() && !gui_editor_exclude_low_count(g_app.guiDraft.gpuOffsetExcludeLowText,
+            gpuOffsetMHz, &gpuOffsetExcludeLowCount)) {
+        set_message(err, errSize, "Invalid number of excluded points");
+        return false;
+    }
     int desiredActiveGpuOffsetExcludeLowCount = (gpuOffsetExcludeLowCount > 0 && gpuOffsetMHz != 0) ? gpuOffsetExcludeLowCount : 0;
     debug_log("capture_gui: gpuOffsetMHz=%d excludeState=%d desiredExclude=%d currentExclude=%d\n",
         gpuOffsetMHz, gpuOffsetExcludeLowCount, desiredActiveGpuOffsetExcludeLowCount, currentGpuOffsetExcludeLowCount);

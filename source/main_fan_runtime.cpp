@@ -111,7 +111,10 @@ static bool read_config_int_strict_locked(const char* path,
     return parse_int_strict(text, valueOut);
 }
 
-static ConfigEnablementState startup_task_config_state(const char* path) {
+// `readOut`: every file that exists was readable. Without the shared bank's
+// file the state stays indeterminate, yet the account's own choice is known.
+static ConfigEnablementState startup_task_config_state(const char* path, bool* readOut = nullptr) {
+    if (readOut) *readOut = false;
     if (!path || !path[0]) return CONFIG_ENABLEMENT_INDETERMINATE;
     HANDLE configMutex = nullptr;
     if (!enter_config_storage_lock(&configMutex)) {
@@ -148,6 +151,9 @@ static ConfigEnablementState startup_task_config_state(const char* path) {
                                 ? CONFIG_ENABLEMENT_ENABLED
                                 : CONFIG_ENABLEMENT_DISABLED;
                         }
+                    } else if (readOut && machineAttrs == INVALID_FILE_ATTRIBUTES) {
+                        const DWORD missing = GetLastError();
+                        *readOut = missing == ERROR_FILE_NOT_FOUND || missing == ERROR_PATH_NOT_FOUND;
                     }
                     // A temporarily absent shared bank is indeterminate.  An
                     // explicit profile/default clear synchronizes the task in
@@ -157,6 +163,7 @@ static ConfigEnablementState startup_task_config_state(const char* path) {
             }
         }
     }
+    if (readOut && state != CONFIG_ENABLEMENT_INDETERMINATE) *readOut = true;
     leave_config_storage_lock(configMutex);
     return state;
 }
@@ -182,9 +189,6 @@ static ConfigEnablementState tray_autostart_config_state(const char* path) {
     return state;
 }
 
-static bool should_enable_startup_task_from_config(const char* path) {
-    return startup_task_config_state(path) == CONFIG_ENABLEMENT_ENABLED;
-}
 static void refresh_fan_curve_button_text() {
     if (!g_app.hFanCurveBtn) return;
     ensure_valid_fan_curve_config(&g_app.guiFanCurve);

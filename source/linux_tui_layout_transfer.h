@@ -43,7 +43,7 @@ static inline void tui_draw_transfer_dialog(TuiCanvas* canvas) {
         ++y;
     }
     const bool lines = v.report && !v.report->empty();
-    for (int i = 0; i < v.rows && i < 5 && y < buttons - 3; ++i, ++y) {
+    for (int i = 0; i < v.rows && i < 5 && y < buttons - 2; ++i, ++y) {
         char label[24]{};
         std::snprintf(label, sizeof(label), "%s %s %d", v.rowEnabled[i] ? "[x]" : "[ ]", v.importing ? "Profile" : "Slot", i + 1);
         if (v.rowAvailable[i]) canvas->button({x, y, 14, 1}, label, ACTION_TRANSFER_RECORD, i, 0, v.rowEnabled[i]);

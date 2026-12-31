@@ -12,6 +12,11 @@ static void signal_single_instance_window_ready() {
     if (g_app.hMainWnd && !ChangeWindowMessageFilterEx(g_app.hMainWnd,
             APP_WM_ACTIVATE_EXISTING_INSTANCE, MSGFLT_ALLOW, nullptr))
         debug_log("single instance: activation by a normal start not allowed (error %lu)\n", GetLastError());
+    // Explorer runs without those rights too.  Its news about a new taskbar only
+    // makes the window add its own icon again.
+    if (g_app.hMainWnd && g_taskbarCreatedMessage &&
+        !ChangeWindowMessageFilterEx(g_app.hMainWnd, g_taskbarCreatedMessage, MSGFLT_ALLOW, nullptr))
+        debug_log("tray icon: news about a new taskbar not allowed (error %lu)\n", GetLastError());
     HANDLE ready = OpenEventA(EVENT_MODIFY_STATE, FALSE,
                               APP_SINGLE_INSTANCE_READY_NAME);
     if (!ready) return;

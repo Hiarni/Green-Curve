@@ -98,6 +98,12 @@ static inline MessageBoxButtonSet message_box_button_set(unsigned int type) {
     return set;
 }
 
+// Enter presses the button that has the focus.  An owner-drawn button never
+// tells the dialog manager that it is the default one, so the box says it.
+static inline int message_box_enter_index(const MessageBoxButtonSet& set, int focusedIndex) {
+    return focusedIndex >= 0 && focusedIndex < set.count ? focusedIndex : set.defaultIndex;
+}
+
 struct MessageBoxLayoutInput {
     int dpi;
     bool hasIcon;

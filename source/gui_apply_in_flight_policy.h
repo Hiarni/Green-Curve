@@ -48,12 +48,13 @@ enum {
 // The OC half of the tray's live-state class.  Kept pure so the reported class
 // is unit-tested.  An active lock/pin belongs to the OC domain even when no
 // GPU offset, memory offset, power-limit, or VF curve delta is nonzero: a hard
-// NVML pin owns the clocks without writing a per-point VF offset.
+// NVML pin owns the clocks without writing a per-point VF offset.  So do the
+// offsets of the Advanced dialog (XBAR, MSVDD, SYS, VIDEO).
 static inline bool gui_tray_live_state_has_custom_oc(
     bool gpuClockOffset, bool memClockOffset, bool powerLimitChanged,
-    bool curveOffsets, bool activeLock) {
+    bool curveOffsets, bool activeLock, bool advancedOffsets) {
     return gpuClockOffset || memClockOffset || powerLimitChanged ||
-           curveOffsets || activeLock;
+           curveOffsets || activeLock || advancedOffsets;
 }
 
 // The one user-facing phrase, shared by every surface.

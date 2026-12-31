@@ -239,6 +239,19 @@ static inline bool gui_editor_overlay(const DesiredSettings& base, const Desired
     return true;
 }
 
+bool parse_int_strict(const char* s, int* out);
+
+// The number of excluded low points as the field shows it.  An empty field is
+// not the number typed before it, and only matters while there is an offset.
+static inline bool gui_editor_exclude_low_count(const char* text, int gpuOffsetMHz, int* count) {
+    int value = 0;
+    if (text && parse_int_strict(text, &value)) {
+        *count = value < 0 ? 0 : value;
+        return true;
+    }
+    return gpuOffsetMHz == 0;
+}
+
 // One line for the diagnostics log: which domains were taken from the editor.
 static inline void gui_editor_edits_describe(const GuiEditorEdits& e, char* text, size_t size) {
     if (!text || !size) return;

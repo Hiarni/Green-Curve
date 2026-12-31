@@ -2973,7 +2973,7 @@ def run_source_regression_checks():
     require_text(tray_autostart_cpp, "--tray-start --config",
                  "resident tray launch uses a distinct internal argument")
     forbid_text_in_operation(main_fan_runtime_cpp,
-                             "static bool should_enable_startup_task_from_config",
+                             "static ConfigEnablementState startup_task_config_state",
                              "is_start_on_logon_enabled",
                              "tray residency must not keep the bounded handoff task enabled")
     require_text_in_operation(main_fan_runtime_cpp,

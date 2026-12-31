@@ -276,5 +276,12 @@ int run_gui_editor_base_tests() {
     if (!overlay(*base, *moved, current, typed, *out, &edits)) return 12333;
     gui_editor_edits_describe(edits, line, sizeof(line));
     if (!strstr(line, "lock=1 lockFrom=74") || !strstr(line, "power=0")) return 12333;
+
+    // 15332: an empty exclusion field is no number while an offset needs one.
+    int count = 7;
+    if (gui_editor_exclude_low_count("", 100, &count) || gui_editor_exclude_low_count("7x", 100, &count) ||
+        !gui_editor_exclude_low_count("", 0, &count) || count != 7 ||
+        !gui_editor_exclude_low_count("70", 100, &count) || count != 70 ||
+        !gui_editor_exclude_low_count("-3", 100, &count) || count != 0) return 15332;
     return 0;
 }

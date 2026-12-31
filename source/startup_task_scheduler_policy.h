@@ -17,6 +17,15 @@ static inline StartupTaskPresence startup_task_presence_from_result(unsigned lon
     return result == 0x80070002ul ? STARTUP_TASK_MISSING : STARTUP_TASK_UNKNOWN;  // ERROR_FILE_NOT_FOUND
 }
 
+enum StartupTaskChange { STARTUP_TASK_KEEP = 0, STARTUP_TASK_SET_UP, STARTUP_TASK_TAKE_AWAY };
+
+// After a choice in the window: the task follows what the settings say, and
+// settings that could not be read say nothing.
+static inline StartupTaskChange startup_task_change_for_choice(bool settingsRead, bool slotChosen) {
+    if (!settingsRead) return STARTUP_TASK_KEEP;
+    return slotChosen ? STARTUP_TASK_SET_UP : STARTUP_TASK_TAKE_AWAY;
+}
+
 // Only a refusal is worth an administrator prompt; any other failure would
 // fail the same way there.
 static inline bool startup_task_result_needs_elevation(unsigned long result) {
