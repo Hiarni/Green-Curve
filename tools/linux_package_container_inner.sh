@@ -119,9 +119,22 @@ check files_present "files present after upgrade"
 check group_ok "group kept after upgrade"
 
 say "removing"
+mkdir -p /var/lib/greencurve && : > /var/lib/greencurve/check
 pm_remove 2>&1 | indent
 check "test -z \"\$(installed_ver)\"" "package removed"
 check files_absent "files gone after removal"
+check "test -e /var/lib/greencurve/check" "settings kept by a removal"
+
+if [ "$FMT" = deb ]; then
+    say "installing again after a removal, then purging"
+    gpasswd -d $TEST_USER greencurve >/dev/null 2>&1
+    groupdel greencurve
+    pm_install "$NEW" 2>&1 | indent
+    check group_ok "group created again"
+    check user_enrolled "user enrolled again"
+    dpkg --purge greencurve 2>&1 | indent
+    check "test ! -e /var/lib/greencurve" "settings gone after a purge"
+fi
 
 if [ $FAIL = 0 ]; then say "RESULT: PASS"; else say "RESULT: FAIL"; fi
 exit $FAIL

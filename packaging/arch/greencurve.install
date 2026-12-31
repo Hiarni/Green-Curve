@@ -1,3 +1,18 @@
+# greencurve-setup.sh and `greencurve --service-install` put a unit of the same
+# name where systemd prefers it over this package's, so the old program would go
+# on running.  Both ways together are not supported; say so, and leave the other
+# installation alone.
+_other_installation() {
+    [ -e /etc/systemd/system/greencurve.service ]
+}
+
+_warn_other_installation() {
+    echo "==> WARNING: Green Curve is also installed by its setup script, and systemd"
+    echo "==> keeps using that older copy. Remove it once; your settings are kept:"
+    echo "==>   sudo ./greencurve-setup.sh uninstall    (from the extracted archive)"
+    echo "==>   sudo systemctl enable --now greencurve.service"
+}
+
 _setup_group_enrollment() {
     # Ensure the greencurve group exists.  pacman's sysusers hook normally
     # creates it; dpkg and rpm have no such hook, so apply our own sysusers
@@ -15,11 +30,13 @@ _setup_group_enrollment() {
         echo "==>   sudo groupadd -r greencurve"
     fi
 
+    # An account that was named wins, also when it turns out to be unusable:
+    # nobody else gets GPU control in its place.
     local candidate=""
-    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-        candidate="$SUDO_USER"
-    elif [ -n "${GREENCURVE_USER:-}" ] && [ "$GREENCURVE_USER" != "root" ]; then
+    if [ -n "${GREENCURVE_USER:-}" ]; then
         candidate="$GREENCURVE_USER"
+    elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        candidate="$SUDO_USER"
     else
         candidate="$(logname 2>/dev/null || true)"
     fi
@@ -52,6 +69,10 @@ _setup_group_enrollment() {
 post_install() {
     echo "==> Green Curve was installed successfully."
     _setup_group_enrollment
+    if _other_installation; then
+        _warn_other_installation
+        return 0
+    fi
     cat <<EOF
 ==> Enable and start the background daemon:
 ==>   sudo systemctl enable --now greencurve.service
@@ -65,6 +86,14 @@ EOF
 }
 
 post_upgrade() {
+    if _other_installation; then
+        _warn_other_installation
+        return 0
+    fi
+    # dpkg calls a reinstall after a removal an upgrade as well.
+    if ! getent group greencurve >/dev/null 2>&1; then
+        _setup_group_enrollment
+    fi
     # If daemon was running, reload systemd and restart service
     if systemctl is-active --quiet greencurve.service 2>/dev/null; then
         systemctl daemon-reload 2>/dev/null || true
@@ -73,10 +102,14 @@ post_upgrade() {
     else
         echo "==> Green Curve upgraded. Start the daemon with:"
         echo "==>   sudo systemctl enable --now greencurve.service"
+        echo "==> Enable resume-restore after system suspend:"
+        echo "==>   sudo systemctl enable greencurve-resume.service"
     fi
 }
 
 pre_remove() {
+    # The running service is not this package's.
+    if _other_installation; then return 0; fi
     # Stop and disable daemon before pacman removes the binary and units
     systemctl stop greencurve.service 2>/dev/null || true
     systemctl disable greencurve.service 2>/dev/null || true

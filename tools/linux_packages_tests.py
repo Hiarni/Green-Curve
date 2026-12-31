@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import arch_package  # noqa: E402
 import deb_package  # noqa: E402
+import linux_install_script_tests  # noqa: E402
 import linux_package_container_check  # noqa: E402
 import linux_payload  # noqa: E402
 import release_manifest  # noqa: E402
@@ -459,13 +460,28 @@ class ContainerCheckTests(unittest.TestCase):
 
         exc = subprocess.TimeoutExpired(cmd=["docker"], timeout=900,
                                         output=b"partial stdout", stderr=b"\npartial stderr")
-        with mock.patch.object(linux_package_container_check.subprocess, "run", side_effect=exc):
+        with mock.patch.object(linux_package_container_check.subprocess, "run",
+                               side_effect=[exc, subprocess.CompletedProcess([], 0)]):
             code, output, _ = linux_package_container_check.run_distro(
                 "docker", "opensuse-leap-15.6", "suse", "img", "/old", "/new", False, "linux/amd64")
         self.assertEqual(code, 124)
         self.assertIn("partial stdout", output)
         self.assertIn("partial stderr", output)
         self.assertIn("TIMEOUT after 900s", output)
+
+    def test_timeout_removes_the_container_and_accepts_text_output(self):
+        from unittest import mock
+
+        exc = subprocess.TimeoutExpired(cmd=["docker"], timeout=900, output="partial\n", stderr="")
+        done = subprocess.CompletedProcess([], 0)
+        with mock.patch.object(linux_package_container_check.subprocess, "run",
+                               side_effect=[exc, done]) as run:
+            code, output, _ = linux_package_container_check.run_distro(
+                "docker", "arch", "arch", "img", "/old", "/new", False, None)
+        self.assertEqual(code, 124)
+        self.assertIn("partial", output)
+        started, removed = (call.args[0] for call in run.call_args_list)
+        self.assertEqual(removed, ["docker", "rm", "-f", started[started.index("--name") + 1]])
 
     def test_msys_tool_path_converts_drive_paths(self):
         self.assertEqual(rpm_sign.tool_path("gpg.exe", "C:\\tmp\\gnupg", _msys=True),
@@ -482,7 +498,9 @@ def run_tests():
     loader = unittest.defaultTestLoader
     suite = unittest.TestSuite()
     for case in (FileNameTests, PackageBuildTests, GroupEnrollmentTests, SignaturePacketTests,
-                 RpmSigningTests, RpmHeaderTests, ContainerCheckTests):
+                 RpmSigningTests, RpmHeaderTests, ContainerCheckTests,
+                 linux_install_script_tests.InstallScriptTests,
+                 linux_install_script_tests.LinuxToolTests):
         suite.addTests(loader.loadTestsFromTestCase(case))
     result = unittest.TextTestRunner().run(suite)
     if not result.wasSuccessful():

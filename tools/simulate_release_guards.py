@@ -490,7 +490,18 @@ def _write_with_service_stopped(ini_path, target, layout, service):
             steps.append("saved the applied settings")
     try:
         if stop:
-            service.stop()
+            try:
+                service.stop()
+            except (OSError, RuntimeError) as exc:
+                kept = transfer.keep() if transfer else None
+                if not kept:
+                    raise
+                transfer = None
+                # The stop may still finish, which returns the GPU to stock.
+                raise RuntimeError(
+                    f"{exc}. The applied settings are kept in {kept}. Once the service has "
+                    f"stopped: sc start {service.name}, then "
+                    f'greencurve.exe --apply-settings-file "{kept}"') from exc
             steps.append(f"stopped {service.name} "
                          f"(was {windows_service_control.state_name(state)})")
         error = None

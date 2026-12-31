@@ -93,6 +93,10 @@ class FakeTransfer:
         self._note("reapply")
         return self.applied, "fake apply exit 1"
 
+    def keep(self):
+        self._note("keep")
+        return Path("kept-settings")
+
     def discard(self):
         self._note("discard")
 
@@ -161,6 +165,10 @@ class ServiceRestartTests(unittest.TestCase):
         restored, message = guards.restore_highest_seen(self.state, self.ini, elevated=True)
         self.assertFalse(restored)
         self.assertIn("stalled", message)
+        # The stop may still finish: the settings stay, with the way back.
+        self.assertEqual(self.service.sequence(), ["capture", "stop", "keep"])
+        self.assertIn("sc start GreenCurveService", message)
+        self.assertIn('--apply-settings-file "kept-settings"', message)
         self.assertEqual(self.service.steps(), ["stop"])
         self.assertEqual(guards.read_highest_seen(self.ini), "0.28.1")
 

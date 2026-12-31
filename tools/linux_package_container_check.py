@@ -81,7 +81,8 @@ def stage_old_set(packages_dir, version, arch, dest):
 
 
 def run_distro(engine, name, fmt, image, old_dir, new_dir, signed, platform):
-    cmd = [engine, "run", "--rm", "--pull=missing",
+    container = f"greencurve-check-{name}-{os.getpid()}"
+    cmd = [engine, "run", "--rm", "--pull=missing", "--name", container,
            "-v", f"{old_dir}:/old:ro", "-v", f"{new_dir}:/new:ro",
            "-v", f"{INNER}:/check.sh:ro"]
     if platform:
@@ -95,9 +96,14 @@ def run_distro(engine, name, fmt, image, old_dir, new_dir, signed, platform):
                                 timeout=CONTAINER_TIMEOUT_S)
         output, code = result.stdout + result.stderr, result.returncode
     except subprocess.TimeoutExpired as exc:
-        partial = (exc.stdout or b"") + (exc.stderr or b"")
-        if isinstance(partial, bytes):
-            partial = partial.decode(errors="replace")
+        # Only the client was killed; the container itself would go on.
+        try:
+            subprocess.run([engine, "rm", "-f", container], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"  could not remove container {container}: {error}")
+        # POSIX hands over bytes, Windows text.
+        partial = "".join(part.decode(errors="replace") if isinstance(part, bytes) else part or ""
+                          for part in (exc.stdout, exc.stderr))
         output, code = partial + f"\n  TIMEOUT after {CONTAINER_TIMEOUT_S}s", 124
     return code, output, time.monotonic() - start
 

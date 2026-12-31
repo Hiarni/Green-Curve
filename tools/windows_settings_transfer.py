@@ -169,6 +169,11 @@ class SettingsTransfer:
             self.discard()
         return ran and code == 0, f"exit {code}: {detail}" if detail else f"exit {code}"
 
+    def keep(self):
+        """Leave the saved settings on disk; returns their path."""
+        kept, self.snapshot, self.scratch = self.snapshot, None, None
+        return kept
+
     def discard(self):
         if self.snapshot:
             self.snapshot.unlink(missing_ok=True)

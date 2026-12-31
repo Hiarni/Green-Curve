@@ -346,7 +346,17 @@ Source anchors: `tools/linux_payload.py` (shared payload, names, glibc floor),
   `packaging/arch/greencurve.install` verbatim and add only a dispatcher for
   their argument scheme (dpkg `configure <old>` / `remove`; rpm `$1` counts),
   plus a `systemctl daemon-reload` after install/upgrade. Scripts are POSIX sh
-  and best-effort (no `set -e`), like the pacman scriptlet.
+  and best-effort (no `set -e`), like the pacman scriptlet. dpkg calls a
+  reinstall after a removal an upgrade, so `post_upgrade` enrolls again when the
+  group is missing. `apt purge` removes `/var/lib/greencurve`, a removal keeps it.
+- **Package or setup script, never both.** Both use the unit name
+  `greencurve.service`, and `/etc/systemd/system` wins over `/usr/lib`. The
+  scriptlets leave a unit in `/etc` alone and name the way out;
+  `--service-install` refuses while the package's unit exists.
+- **Account to enroll:** a named `GREENCURVE_USER` wins over `SUDO_USER`, and
+  nobody takes its place when it is unusable. `tools/linux_install_script_tests.py`
+  runs both scripts against stub commands and a temporary root (needs bash;
+  Git's is used on Windows).
 - **No distro tooling needed.** deb (ar + `control.tar.xz` + `data.tar.xz`) and
   rpm (v4 lead, signature header, immutable main header, xz `newc` cpio with
   `./` names) are written with the standard library, byte-identical from Windows
@@ -2087,6 +2097,9 @@ things the binary deliberately refuses to do itself: `usermod -aG greencurve`
 for the invoking `$SUDO_USER`, and a per-user `.desktop` entry. `uninstall`
 keeps `/var/lib/greencurve` and the group unless `--purge` is given, because a
 reinstall is the common case and a discarded tuned curve is unrecoverable.
+When `--service-remove` fails and systemd still reports the daemon as active (or
+gives no answer), `uninstall` stops before it deletes anything; every other
+failure is cleaned up and ends with a non-zero exit code.
 The root wrapper performs desktop-directory creation and the atomic
 temp-file/rename entirely through `runuser`; root never follows a path or
 desktop-file symlink in the user-controlled home tree.

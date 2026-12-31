@@ -11,6 +11,7 @@
 // systemd install / remove  (requires root)
 // ===========================================================================
 #define GC_UNIT_PATH "/etc/systemd/system/greencurve.service"
+#define GC_PACKAGE_UNIT_PATH "/usr/lib/systemd/system/greencurve.service"
 #define GC_RESUME_UNIT_NAME "greencurve-resume.service"
 #define GC_RESUME_UNIT_PATH "/etc/systemd/system/" GC_RESUME_UNIT_NAME
 #define GC_INSTALL_DIR "/usr/local/libexec/greencurve"
@@ -474,6 +475,14 @@ int linux_service_install(char* err, size_t errSize,
     if (err && errSize) err[0] = 0;
     if (geteuid() != 0) {
         gc_strlcpy(err, errSize, "--service-install requires root (use sudo)");
+        return 1;
+    }
+    // A second unit of the same name would hide the package's, and its updates
+    // would restart the older copy.
+    if (access(GC_PACKAGE_UNIT_PATH, F_OK) == 0) {
+        dlog("service-install: refused, %s belongs to a distribution package\n", GC_PACKAGE_UNIT_PATH);
+        gc_strlcpy(err, errSize, "Green Curve is installed as a package; start its daemon with: "
+                                 "sudo systemctl enable --now greencurve.service");
         return 1;
     }
     char exe[4096] = {};

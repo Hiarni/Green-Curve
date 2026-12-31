@@ -56,13 +56,13 @@ def main():
     for i in range(nfans):
         fa = afans[i] if i < len(afans) else {}
         fb = bfans[i] if i < len(bfans) else {}
-        for key in ("percent", "rpm", "policy", "signal", "target"):
+        for key in ("percent", "requested_percent", "rpm", "policy", "signal", "target"):
             va = fa.get(key, "?")
             vb = fb.get(key, "?")
             marker = " *DIFF*" if va != vb else ""
             if marker:
                 print(f"  fan[{i}].{key:10s}: baseline={str(va):>6s}  comparison={str(vb):>6s}{marker}")
-    if not any(fa != fb for fa, fb in zip(afans, bfans)):
+    if afans == bfans:
         print("  (all fans identical)")
     print()
 
@@ -78,6 +78,7 @@ def main():
 
     total_freq_drift = 0
     count_freq_diff = 0
+    count_missing = 0
     max_freq_drift = 0
     max_freq_drift_idx = -1
 
@@ -91,6 +92,11 @@ def main():
         vb = pb.get("volt_mv", 0)
         oa = pa.get("offset_khz", 0)
         ob = pb.get("offset_khz", 0)
+
+        if (fa > 0) != (fb > 0):
+            print(f"  {idx:4d}  missing in the {'baseline' if fa <= 0 else 'comparison'}")
+            count_missing += 1
+            continue
 
         fd = fb - fa
         vd = vb - va
@@ -136,10 +142,11 @@ def main():
     tail_stats(tail_a, "Baseline")
     tail_stats(tail_b, "Comparison")
 
-    # Detect tail drift pattern
-    if len(tail_a) == len(tail_b) == 51:
-        drift_a = [tail_a[i] - tail_a[0] for i in range(len(tail_a))]
-        drift_b = [tail_b[i] - tail_b[0] for i in range(len(tail_b))]
+    # Detect tail drift pattern, over the points both files have
+    shared = [(fa, fb) for fa, fb in zip(tail_a, tail_b) if fa > 0 and fb > 0]
+    if shared:
+        drift_a = [fa - shared[0][0] for fa, _ in shared]
+        drift_b = [fb - shared[0][1] for _, fb in shared]
         print()
 
         # Check which has less drift
@@ -172,6 +179,8 @@ def main():
     print()
     print("--- SUMMARY ---")
     print(f"  VF points with frequency diff >= 2 MHz: {count_freq_diff}/128")
+    if count_missing:
+        print(f"  VF points missing in one file: {count_missing}")
     print(f"  Total absolute frequency drift: {total_freq_drift} MHz")
     if max_freq_drift_idx >= 0:
         print(f"  Max individual point drift: {max_freq_drift} MHz at index {max_freq_drift_idx}")

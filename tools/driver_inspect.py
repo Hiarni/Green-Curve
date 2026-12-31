@@ -146,6 +146,15 @@ def check_source_gates(ctx, require_text):
                  "the id scan covers NvAPI_Initialize (matches NVAPI_INIT_ID)")
 
 
+def _elf_machine(path):
+    """e_machine of an ELF image, or None."""
+    with open(path, "rb") as handle:
+        head = handle.read(20)
+    if len(head) < 20 or head[:4] != b"\x7fELF":
+        return None
+    return struct.unpack("<H" if head[5] == 1 else ">H", head[18:20])[0]
+
+
 def inspect_aarch64_driver(ctx, path):
     """Verify, WITHOUT arm64 hardware, that an aarch64 NVIDIA driver ships the
     libraries + symbols our backend needs.  `path` is an extracted
@@ -173,6 +182,7 @@ def inspect_aarch64_driver(ctx, path):
         nm = shutil.which("llvm-nm") or shutil.which("nm")
 
     found = {}   # label -> bool (library present AND all required symbols exported)
+    unverified = False
     for label, (prefix, symbols) in wanted.items():
         match = None
         for root, _dirs, files in os.walk(path):
@@ -187,16 +197,20 @@ def inspect_aarch64_driver(ctx, path):
             found[label] = False
             continue
         print(f"  {label}: {os.path.relpath(match, path)}")
+        machine = _elf_machine(match)
+        if machine != 183:  # EM_AARCH64
+            print(f"\nVerdict: WRONG ARCHITECTURE (ELF machine {machine}), this is not an aarch64 driver.")
+            return 1
         if not nm:
             print("    (no llvm-nm/nm available; cannot verify exported symbols)")
-            found[label] = True  # present, symbols unverified
+            found[label] = unverified = True
             continue
         try:
             exported = subprocess.run([nm, "-D", "--defined-only", match],
                                       capture_output=True, text=True, errors="ignore").stdout
         except OSError:
             print("    (symbol read failed)")
-            found[label] = True
+            found[label] = unverified = True
             continue
         all_syms = True
         for sym in symbols:
@@ -207,7 +221,9 @@ def inspect_aarch64_driver(ctx, path):
 
     have_nvml = found.get("NVML (libnvidia-ml.so)", False)
     have_nvapi = found.get("NvAPI (libnvidia-api.so)", False)
-    if not have_nvml:
+    if unverified:
+        verdict = "UNVERIFIED — the libraries are there, but their symbols could not be read."
+    elif not have_nvml:
         verdict = "NVML MISSING — this driver cannot drive the GPU (not a usable target)."
     elif have_nvapi:
         verdict = "FULL — NVML + NvAPI present: VF-curve OC/UV expected to work on this driver."
@@ -215,7 +231,7 @@ def inspect_aarch64_driver(ctx, path):
         verdict = ("NVML-ONLY — NvAPI absent: clock offsets / power / fan / locked clocks work, "
                    "but no VF-curve editing on this driver version.")
     print("\nVerdict:", verdict)
-    return 0 if have_nvml else 1
+    return 0 if have_nvml and not unverified else 1
 
 
 def _pe_read_exports(path):

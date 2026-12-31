@@ -54,8 +54,16 @@ exit 0
 """
 _POSTRM_DISPATCH = """
 case "$1" in
-    remove|purge)
+    remove)
         post_remove
+        if [ -d /var/lib/greencurve ]; then
+            echo "==> Kept /var/lib/greencurve with the settings applied at boot (apt purge greencurve removes it)."
+        fi
+        ;;
+    purge)
+        post_remove
+        # The setup script's installation keeps its state in the same folder.
+        [ -e /etc/systemd/system/greencurve.service ] || rm -rf /var/lib/greencurve
         ;;
 esac
 exit 0

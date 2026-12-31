@@ -32,6 +32,7 @@ BIN_DIR="/usr/local/bin"
 BIN_PATH="$BIN_DIR/greencurve"
 STATE_DIR="/var/lib/greencurve"
 SOCKET_PATH="/run/greencurve/greencurve.sock"
+SYSTEMD_RUNNING="/run/systemd/system"  # exists where systemd is the init
 
 PURGE=0
 
@@ -109,6 +110,11 @@ target_user() {
 cmd_install() {
     require_root install
     require_binary
+
+    # target_user would go on to somebody else.
+    if [ -n "${GREENCURVE_USER:-}" ] && ! usable_account "$GREENCURVE_USER"; then
+        die "GREENCURVE_USER='$GREENCURVE_USER' is not a login account on this system."
+    fi
 
     local user
     user="$(target_user)"
@@ -209,7 +215,7 @@ Version=1.0
 Name=Green Curve
 Comment=NVIDIA VF curve, overclock, undervolt and fan control
 Exec="$exec_binary" --tui --from-desktop
-Icon=greencurve
+Icon=video-display
 Terminal=true
 Categories=Utility;System;Settings;
 StartupNotify=false
@@ -237,7 +243,17 @@ cmd_uninstall() {
     require_binary
 
     say "Removing the Green Curve daemon..."
-    "$BINARY" --service-remove || warn "--service-remove reported a failure; continuing with cleanup"
+    local failed=0
+    "$BINARY" --service-remove || failed=1
+    if [ "$failed" -eq 1 ] && [ -d "$SYSTEMD_RUNNING" ]; then
+        # Never delete under a daemon that still controls the card. Codes other
+        # than 0 (active) and 1 (no answer) mean it is not running.
+        local state=0
+        systemctl is-active --quiet "$UNIT_NAME" || state=$?
+        [ "$state" -gt 1 ] || die "the daemon could not be stopped; nothing was deleted.
+Try: sudo systemctl stop $UNIT_NAME   and then run this again."
+    fi
+    [ "$failed" -eq 0 ] || warn "--service-remove reported a failure; continuing with cleanup"
 
     # The binary removes the unit; these are the leftovers it deliberately keeps
     # so that an upgrade does not lose anything.
@@ -279,6 +295,7 @@ cmd_uninstall() {
         getent group "$GROUP_NAME" >/dev/null &&
             info "kept the '$GROUP_NAME' group (pass --purge to remove it)"
     fi
+    [ "$failed" -eq 0 ] || die "cleaned up, but --service-remove had failed (see above)."
     say "Done."
 }
 

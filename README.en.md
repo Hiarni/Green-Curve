@@ -129,6 +129,7 @@ greencurve.exe --service-install
 
 ```bash
 tar xf greencurve-<version>-linux-<arch>.tar.xz
+cd greencurve
 sudo ./greencurve-setup.sh install
 ```
 
