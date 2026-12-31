@@ -557,7 +557,7 @@ static LRESULT CALLBACK AutoProfileDialogProc(HWND hwnd, UINT msg, WPARAM wParam
 }
 
 bool auto_profile_dialog_route_message(MSG& msg) {
-    const HWND dialog = g_apDialog.hwnd;
+    HWND dialog = g_apDialog.hwnd;
     if (!dialog || (msg.hwnd != dialog && !IsChild(dialog, msg.hwnd))) return false;
     const bool key = msg.message == WM_KEYDOWN;
     // A hotkey field takes every key for itself except plain Tab.
