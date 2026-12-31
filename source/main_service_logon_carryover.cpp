@@ -76,8 +76,8 @@ static void service_carry_pending_logon_over_restart(bool afterDriverFailure) {
 static bool service_start_reason(DWORD* reason) {
     typedef BOOL (WINAPI *QueryFn)(SERVICE_STATUS_HANDLE, DWORD, PVOID*);
     const HMODULE library = GetModuleHandleW(L"advapi32.dll");
-    const QueryFn query = library ? reinterpret_cast<QueryFn>(reinterpret_cast<void*>(
-        GetProcAddress(library, "QueryServiceDynamicInformation"))) : nullptr;
+    QueryFn query = library ? reinterpret_cast<QueryFn>(
+        GetProcAddress(library, "QueryServiceDynamicInformation")) : nullptr;
     PVOID info = nullptr;
     const DWORD startReasonLevel = 1;  // SERVICE_DYNAMIC_INFORMATION_LEVEL_START_REASON
     if (!query || !query(g_serviceStatusHandle, startReasonLevel, &info) || !info) return false;

@@ -67,6 +67,12 @@ static inline bool gpu_selection_replaces_card(const ConfiguredGpuSelection* sav
         !configured_gpu_base_identity_matches(&saved->identity, chosen);
 }
 
+// A saved card that cannot be read may be any card, so the user is asked then too.
+static inline bool gpu_selection_asks_about_profiles(bool savedReadable,
+    const ConfiguredGpuSelection* saved, const GpuAdapterInfo* chosen) {
+    return !savedReadable || gpu_selection_replaces_card(saved, chosen);
+}
+
 static inline bool configured_gpu_identity_has_bdf(
     const GpuAdapterInfo* adapter) {
     return adapter && adapter->pciDomain <= 0xFFFFu &&

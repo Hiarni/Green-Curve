@@ -90,8 +90,9 @@ static bool gui_gpu_selection_ask_about_profiles(unsigned int index) {
     ConfiguredGpuSelection saved = {};
     std::string text;
     char err[256] = {};
-    if (!load_configured_gpu_selection(g_app.configPath, &saved, err, sizeof(err)) ||
-        !gpu_selection_replaces_card(&saved, &chosen)) return true;
+    const bool savedReadable = load_configured_gpu_selection(g_app.configPath, &saved, err, sizeof(err));
+    if (!savedReadable) debug_log("gpu selection: saved card not readable, asking as for another card: %s\n", err);
+    if (!gpu_selection_asks_about_profiles(savedReadable, &saved, &chosen)) return true;
     if (!config_profile_text::read_for_rewrite(g_app.configPath, text, err, sizeof(err))) {
         debug_log("gpu selection: automatic profiles not readable, switched off for the new card: %s\n", err);
         g_guiSelectionStopsAutomatic = true;
@@ -99,7 +100,9 @@ static bool gui_gpu_selection_ask_about_profiles(unsigned int index) {
     }
     const config_profile_text::AutomaticProfiles automatic = config_profile_text::automatic_profiles(text);
     if (!config_profile_text::any_automatic(automatic)) return true;
-    std::string question = "Your profiles were tuned for another graphics card. These still load by themselves:\n\n";
+    std::string question = savedReadable
+        ? "Your profiles were tuned for another graphics card. These still load by themselves:\n\n"
+        : "It is not known which graphics card your profiles were tuned for. These load by themselves:\n\n";
     if (automatic.logon > 0) question += "- Profile " + std::to_string(automatic.logon) + " at logon\n";
     if (automatic.appLaunch > 0) question += "- Profile " + std::to_string(automatic.appLaunch) + " at app start\n";
     if (automatic.rules) question += "- Auto-switch profiles\n";

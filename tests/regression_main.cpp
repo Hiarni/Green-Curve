@@ -3260,6 +3260,10 @@ static int run_all_tests(int argc, char** argv) {
         if (gpu_selection_replaces_card(&loaded, &other)) return 15403;
         other.deviceId ^= 0x10000u;
         if (!gpu_selection_replaces_card(&loaded, &other)) return 15403;
+        // 15407: an unreadable record must not let old profiles load unasked.
+        if (!gpu_selection_asks_about_profiles(false, &loaded, &loaded.identity) ||
+            !gpu_selection_asks_about_profiles(true, &loaded, &other) ||
+            gpu_selection_asks_about_profiles(true, &loaded, &loaded.identity)) return 15407;
         loaded.stableIdentityPresent = false;
         if (gpu_selection_replaces_card(&loaded, &other)) return 15403;
     }
