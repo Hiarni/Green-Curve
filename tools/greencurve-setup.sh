@@ -244,8 +244,11 @@ cmd_uninstall() {
     require_binary
 
     say "Removing the Green Curve daemon..."
-    local failed=0
-    if [ ! -e "$UNIT_PATH" ] && [ -e "$PACKAGE_UNIT_PATH" ]; then
+    local failed=0 package_unit=0
+    # An edited or masked copy of the package's unit lies at the same path, but
+    # does not start the program from here.
+    if [ -e "$PACKAGE_UNIT_PATH" ] && ! grep -qs "^ExecStart=.*$INSTALL_DIR/" "$UNIT_PATH"; then
+        package_unit=1
         info "the daemon belongs to the installed package and stays, with its settings"
         PURGE=0
     else
@@ -267,7 +270,7 @@ Try: sudo systemctl stop $UNIT_NAME   and then run this again."
 
     # The binary removes the unit; these are the leftovers it deliberately keeps
     # so that an upgrade does not lose anything.
-    rm -f "$UNIT_PATH"
+    [ "$package_unit" -eq 1 ] || rm -f "$UNIT_PATH"
     systemctl daemon-reload 2>/dev/null || true
     if [ -L "$BIN_PATH" ] || [ -f "$BIN_PATH" ]; then
         rm -f "$BIN_PATH"
