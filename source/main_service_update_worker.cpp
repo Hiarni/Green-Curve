@@ -380,37 +380,39 @@ static bool service_update_run_download(char* err, size_t errSize) {
     return true;
 }
 
-static bool service_update_staged_package_matches_manifest(
+#include "update_worker_recovery_policy.h"
+static GcUpdateStagedProof service_update_staged_package_proof(
     const GcUpdateManifest* manifest, char* err, size_t errSize) {
     if (err && errSize) err[0] = 0;
-    if (!manifest || !manifest->valid) return false;
+    if (!manifest || !manifest->valid) return GC_UPDATE_STAGED_MISMATCH;
     {
         GcUpdateStateLock guard;
         if (!gc_update_fresh_time_valid(&g_updateState.freshness, service_update_now_unix())) {
             set_message(err, errSize, "Signed update metadata has expired; check for updates again");
-            return false;
+            return GC_UPDATE_STAGED_UNPROVEN;
         }
     }
-    const GcUpdateAsset* asset =
-        gc_update_select_asset(manifest, service_update_host_arch());
-    if (!asset) return false;
-
+    const GcUpdateAsset* asset = gc_update_select_asset(manifest, service_update_host_arch());
     char stagedPath[MAX_PATH] = {};
     {
         GcUpdateStateLock guard;
         StringCchCopyA(stagedPath, sizeof(stagedPath), g_updateState.stagedPath);
     }
-    if (!stagedPath[0]) return false;
+    if (!asset || !stagedPath[0]) return GC_UPDATE_STAGED_MISMATCH;
 
-    HANDLE verify = gc_CreateFileUtf8(stagedPath, GENERIC_READ, FILE_SHARE_READ,
-                                      nullptr, OPEN_EXISTING,
-                                      FILE_ATTRIBUTE_NORMAL |
-                                          FILE_FLAG_OPEN_REPARSE_POINT,
-                                      nullptr);
-    if (verify == INVALID_HANDLE_VALUE) return false;
+    HANDLE verify = gc_CreateFileUtf8(stagedPath, GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (verify == INVALID_HANDLE_VALUE) {
+        const DWORD error = GetLastError();
+        set_message(err, errSize, "The downloaded package cannot be opened (error %lu)", error);
+        return gc_update_staged_open_failure(error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND);
+    }
     bool matches = gc_update_staged_file_matches(verify, asset, err, errSize);
     CloseHandle(verify);
-    return matches;
+    if (!matches) return GC_UPDATE_STAGED_MISMATCH;
+    GcUpdateStateLock guard;
+    g_updateState.packageVerified = true;
+    return GC_UPDATE_STAGED_MATCHES;
 }
 
 // ---------------------------------------------------------------------------
@@ -567,6 +569,7 @@ static bool service_update_run_install(char* err, size_t errSize) {
     {
         GcUpdateStateLock guard;
         g_updateState.installRunning = true;
+        g_updateState.guiShutdownRequested = false;
     }
 
     // BOTH command lines are built and encoded HERE, before a single window is

@@ -72,6 +72,7 @@
 #include "installer_cli_policy.h"
 #include "installer_plan_policy.h"
 #include "installer_uninstall_policy.h"
+#include "update_close_request_policy.h"
 // Why did installing/removing the background service fail?  Setup and the
 // uninstaller run the same --service-install/--service-remove helper work the
 // GUI drives, so they wait on the same derived budget and render the same

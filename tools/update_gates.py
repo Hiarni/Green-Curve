@@ -433,6 +433,14 @@ def check_install_failure_recovery(ctx, require_text, forbid_text):
       binary as well, so a short-lived helper exiting mid-enumeration is normal
       and must not abort the install; ERROR_ACCESS_DENIED still must.
     """
+    require_text(_p(ctx, "main_service_update_state.cpp"),
+                 "g_updateState.guiShutdownRequested && g_updateState.installRunning",
+                 "windows are asked to close for as long as the install runs")
+    require_text(_p(ctx, "installer_launch.cpp"), "WCHAR title[] = GC_OPENED_BY_SETUP_TITLE;",
+                 "the window setup opens is not closed by the run that opened it")
+    forbid_text(_p(ctx, "main_service_update_gui_stop.cpp"),
+                "g_updateState.guiShutdownRequested = false",
+                "the request to close is not withdrawn while setup replaces files")
     worker = _p(ctx, "main_service_update_worker.cpp")
     forbid_text(worker, "processExited",
                 "releasing the reservation must not depend on having observed "
@@ -513,7 +521,7 @@ def check_cache_is_reverified_not_trusted(ctx, require_text, forbid_text,
     # A re-adopted package is re-hashed through the same write-denying handle
     # the download used.  Trusting "we staged it last boot" would mean the one
     # file the service launches as SYSTEM is the one it never re-measured.
-    require_text(cache, "service_update_staged_package_matches_manifest",
+    require_text(cache, "service_update_staged_package_proof",
                  "a staged package left by a previous process is re-verified "
                  "before it is re-adopted")
     # And the name is rebuilt from the verified manifest, never read off disk,

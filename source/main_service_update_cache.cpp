@@ -213,7 +213,7 @@ static void service_update_cache_store(const char* manifestText, size_t manifest
 //
 // The name is not read from disk: it is rebuilt from the manifest that was just
 // verified, so a file the sweep missed under some other name can never be
-// picked up. `service_update_staged_package_matches_manifest()` then re-hashes
+// picked up. `service_update_staged_package_proof()` then re-hashes
 // it through a write-and-delete-denying handle, exactly as the download did.
 // The install path re-verifies AGAIN through a freshly pinned handle before
 // CreateProcessW, so this is a "do we need to download it again?" question, not
@@ -248,7 +248,15 @@ static void service_update_adopt_staged_package(const GcUpdateManifest* manifest
         StringCchCopyA(g_updateState.stagedPath, sizeof(g_updateState.stagedPath),
                        stagedPath);
     }
-    if (!service_update_staged_package_matches_manifest(manifest, err, sizeof(err))) {
+    const GcUpdateStagedProof proof = service_update_staged_package_proof(manifest, err, sizeof(err));
+    if (proof == GC_UPDATE_STAGED_UNPROVEN) {
+        // Kept but not offered; the next successful check judges it again.
+        GcUpdateStateLock guard;
+        g_updateState.packageStaged = true;
+        debug_log("update cache: staged package cannot be judged now (%s); keeping it\n", err);
+        return;
+    }
+    if (proof == GC_UPDATE_STAGED_MISMATCH) {
         debug_log("update cache: staged package does not match the cached manifest (%s); discarding it\n",
                   err[0] ? err : "no reason given");
         service_update_clear_staging();

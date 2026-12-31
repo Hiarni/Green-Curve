@@ -12,6 +12,19 @@ enum GcUpdateFailedCheckRecovery {
     GC_UPDATE_FAILED_CHECK_KEEP_READY,
 };
 
+// What looking at the staged package established.  A package that cannot be
+// judged right now -- expired metadata, a wrong clock, a file another program
+// holds open -- is not installed, and not thrown away either.
+enum GcUpdateStagedProof {
+    GC_UPDATE_STAGED_MISMATCH = 0,
+    GC_UPDATE_STAGED_UNPROVEN,
+    GC_UPDATE_STAGED_MATCHES
+};
+
+static inline GcUpdateStagedProof gc_update_staged_open_failure(bool missing) {
+    return missing ? GC_UPDATE_STAGED_MISMATCH : GC_UPDATE_STAGED_UNPROVEN;
+}
+
 static inline GcUpdateFailedCheckRecovery gc_update_failed_check_recovery(
     bool packageStaged,
     bool decisionAvailable,
@@ -29,8 +42,8 @@ enum GcUpdateStagedCheckAction {
 };
 
 static inline GcUpdateStagedCheckAction gc_update_staged_check_action(
-    bool manifestValid, bool stagedPackageMatchesManifest) {
-    return manifestValid && stagedPackageMatchesManifest
+    bool manifestValid, GcUpdateStagedProof proof) {
+    return manifestValid && proof != GC_UPDATE_STAGED_MISMATCH
                ? GC_UPDATE_STAGED_KEEP
                : GC_UPDATE_STAGED_DISCARD;
 }

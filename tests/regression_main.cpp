@@ -194,6 +194,7 @@ typedef int (*NvApiFunc)(void*, void*);
 // F-03-003: per-format escaping for the generated Linux .desktop / unit files.
 #include "linux_asset_escaping_policy.h"
 #include "update_worker_recovery_policy.h"
+#include "update_close_request_policy.h"
 
 #if defined(_WIN32)
 // The real CNG verifier, compiled straight into the harness so the
@@ -17720,12 +17721,21 @@ static int run_all_tests_final() {
             gc_update_failed_check_recovery(true, true, true, false) !=
                 GC_UPDATE_FAILED_CHECK_MARK_FAILED) return 4528;
 
-        if (gc_update_staged_check_action(true, true) !=
+        if (gc_update_staged_check_action(true, GC_UPDATE_STAGED_MATCHES) !=
             GC_UPDATE_STAGED_KEEP) return 4529;
-        if (gc_update_staged_check_action(false, true) !=
+        if (gc_update_staged_check_action(false, GC_UPDATE_STAGED_MATCHES) !=
                 GC_UPDATE_STAGED_DISCARD ||
-            gc_update_staged_check_action(true, false) !=
+            gc_update_staged_check_action(true, GC_UPDATE_STAGED_MISMATCH) !=
                 GC_UPDATE_STAGED_DISCARD) return 4530;
+        // A package nobody can judge right now is kept; a missing one is not.
+        if (gc_update_staged_check_action(true, GC_UPDATE_STAGED_UNPROVEN) != GC_UPDATE_STAGED_KEEP ||
+            gc_update_staged_open_failure(false) != GC_UPDATE_STAGED_UNPROVEN ||
+            gc_update_staged_open_failure(true) != GC_UPDATE_STAGED_MISMATCH) return 15175;
+        // A window opened during an install closes; the one setup opens stays,
+        // and closes like any other for the next install.
+        GcUpdateCloseRequest opened = {false}, bySetup = {true};
+        if (!gc_update_close_requested(&opened, true) || gc_update_close_requested(&bySetup, true) ||
+            gc_update_close_requested(&bySetup, false) || !gc_update_close_requested(&bySetup, true)) return 15178;
     }
 
     // ------------------------------------------------------------------

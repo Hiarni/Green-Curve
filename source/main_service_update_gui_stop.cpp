@@ -167,6 +167,13 @@ static bool service_update_stop_gui_processes(const char* installDir,
                                               int* closedCountOut,
                                               char* err, size_t errSize) {
     if (closedCountOut) *closedCountOut = 0;
+    // Asked before looking, and asked until the install is over: a window
+    // opened meanwhile would hold the files setup is about to replace.  The
+    // request only counts while an install runs (service_update_fill_state).
+    {
+        GcUpdateStateLock guard;
+        g_updateState.guiShutdownRequested = true;
+    }
     HANDLE handles[GC_UPDATE_MAX_GUI_PROCESSES] = {};
     int count = 0;
     if (!service_update_collect_gui_processes(
@@ -181,13 +188,9 @@ static bool service_update_stop_gui_processes(const char* installDir,
         return true;
     }
 
-    // Publish the request and let each GUI run its own Exit path.  Graceful
-    // matters: that path releases the tray icon, the single-instance mutex and
-    // the service connection, none of which TerminateProcess would.
-    {
-        GcUpdateStateLock guard;
-        g_updateState.guiShutdownRequested = true;
-    }
+    // Each GUI runs its own Exit path.  Graceful matters: that path releases
+    // the tray icon, the single-instance mutex and the service connection,
+    // none of which TerminateProcess would.
     debug_log("update install: asked %d GUI process(es) to close\n", count);
 
     DWORD waited = WaitForMultipleObjects((DWORD)count, handles, TRUE,
@@ -211,10 +214,6 @@ static bool service_update_stop_gui_processes(const char* installDir,
     }
 
     for (int i = 0; i < count; ++i) CloseHandle(handles[i]);
-    {
-        GcUpdateStateLock guard;
-        g_updateState.guiShutdownRequested = false;
-    }
 
     if (!allGone) {
         set_message(err, errSize,

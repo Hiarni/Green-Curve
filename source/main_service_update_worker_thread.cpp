@@ -73,11 +73,13 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
             }
             // Its own buffer: `err` still holds why the check failed.
             char verifyErr[256] = {};
-            bool stagedPackageMatches = stagedStillVerified &&
-                currentManifestValid &&
-                service_update_staged_package_matches_manifest(
-                    &currentManifest, verifyErr, sizeof(verifyErr));
-            if (stagedStillVerified && !stagedPackageMatches) {
+            const GcUpdateStagedProof proof = stagedStillVerified && currentManifestValid
+                ? service_update_staged_package_proof(&currentManifest, verifyErr, sizeof(verifyErr))
+                : GC_UPDATE_STAGED_MISMATCH;
+            const bool stagedPackageMatches = proof == GC_UPDATE_STAGED_MATCHES;
+            if (stagedStillVerified && proof == GC_UPDATE_STAGED_UNPROVEN)
+                debug_log("update check: the staged package cannot be judged now (%s); keeping it\n", verifyErr);
+            if (stagedStillVerified && proof == GC_UPDATE_STAGED_MISMATCH) {
                 debug_log("update check: the staged package is missing or no longer valid (%s); discarding it\n",
                           verifyErr[0] ? verifyErr : "cannot open it");
                 service_update_clear_staging();
@@ -110,11 +112,10 @@ static DWORD WINAPI service_update_worker_thread(LPVOID param) {
             }
             if (staged) {
                 char verifyErr[256] = {};
-                bool stagedPackageMatches = currentManifestValid &&
-                    service_update_staged_package_matches_manifest(
-                        &currentManifest, verifyErr, sizeof(verifyErr));
-                if (gc_update_staged_check_action(currentManifestValid,
-                                                  stagedPackageMatches) ==
+                const GcUpdateStagedProof proof = currentManifestValid
+                    ? service_update_staged_package_proof(&currentManifest, verifyErr, sizeof(verifyErr))
+                    : GC_UPDATE_STAGED_MISMATCH;
+                if (gc_update_staged_check_action(currentManifestValid, proof) ==
                     GC_UPDATE_STAGED_KEEP) {
                     service_update_set_phase(SERVICE_UPDATE_PHASE_READY, nullptr);
                     staged = true;

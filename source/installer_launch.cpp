@@ -120,6 +120,8 @@ bool gc_launch_installed_gui(const WCHAR* installDirectory,
             // draw on and dies immediately.
             WCHAR desktop[] = L"winsta0\\default";
             startup.lpDesktop = desktop;
+            WCHAR title[] = GC_OPENED_BY_SETUP_TITLE;
+            startup.lpTitle = title;
             // The user's OWN environment block, not this process's.
             //
             // CreateProcessAsUser with lpEnvironment=nullptr hands the child the

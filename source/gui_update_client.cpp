@@ -39,7 +39,16 @@ static GuiUpdateCache g_guiUpdate = {};
 static SRWLOCK g_guiUpdateLock = SRWLOCK_INIT;
 
 #ifndef GREEN_CURVE_SERVICE_BINARY
+#include "update_close_request_policy.h"
 #include "update_restore_policy.h"
+
+static GcUpdateCloseRequest gui_update_initial_close_request() {
+    STARTUPINFOW startup = {};
+    GetStartupInfoW(&startup);
+    const bool bySetup = startup.lpTitle && wcscmp(startup.lpTitle, GC_OPENED_BY_SETUP_TITLE) == 0;
+    if (bySetup) debug_log("gui update: opened by setup; the request to close belongs to that run\n");
+    return {bySetup};
+}
 // Completed hardware writes, so a capture can tell that it was overtaken.
 static volatile LONG g_guiUpdateWriteSerial = 0;
 // gui_update_settings_handoff.cpp, compiled after this shard.
@@ -87,7 +96,8 @@ static void gui_update_note_response(const ServiceResponse* response) {
         haveCurrent = g_guiUpdate.valid;
         ReleaseSRWLockShared(&g_guiUpdateLock);
     }
-    if (haveCurrent && current.guiShutdownRequested && !s_shutdownPosted &&
+    static GcUpdateCloseRequest s_closeRequest = gui_update_initial_close_request();
+    if (haveCurrent && gc_update_close_requested(&s_closeRequest, current.guiShutdownRequested != 0) && !s_shutdownPosted &&
         g_app.hMainWnd) {
         s_shutdownPosted = true;
         debug_log("gui update: service requested shutdown for an install; closing\n");
