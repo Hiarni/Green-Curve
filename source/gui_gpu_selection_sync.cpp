@@ -246,6 +246,12 @@ static void gui_gpu_selection_after_read(
         return;
     }
     if (action != GPU_SELECTION_RECONCILE_REQUEST) return;
+    // Advancing the epoch drops a queued Apply/Reset, the same reason a choice
+    // by hand is refused meanwhile.  The next full read reconciles.
+    if (g_app.applyInFlight) {
+        debug_log_on_change("gpu selection: saved nvapi=%u waits for the running Apply/Reset\n", saved);
+        return;
+    }
     debug_log("gpu selection: saved nvapi=%u differs from shown nvapi=%u; asking the service to show it\n",
         saved, g_app.selectedGpuIndex);
     g_guiSelectionReconcilePending = true;
